@@ -23,6 +23,7 @@ It works a bit like a translator. Xbox games are 32-bit x86 programs, just like 
 
 - **Windows 10 or 11** (64-bit) and pretty much any graphics card from the last 15 years.
 - **About 2.5 GB** of free space.
+- **Steam Deck and Linux: best effort.** ReJet is a Windows program, but it runs through Proton: add ReJet.exe to Steam as a non-Steam game and force a Proton version in its compatibility settings. On a Deck it picks the Steam Deck settings by itself the first time (Display > Use Steam Deck settings brings them back). It's tested now and then, not for every release.
 - **Your own copy of Jet Set Radio Future**, as a disc image (`.iso`) or a folder you've already extracted it to. ReJet doesn't include any part of the game, and never will.
 
 ### Which version of the game?
@@ -70,6 +71,7 @@ Press **F1**, or **Back and Start together** on a controller, at any time. The g
 - **Sharper textures** with anisotropic filtering (great on floors and roads at an angle).
 - **Cleaner 2D**: no dark fringes or stray lines around text and menus at high resolutions.
 - **A smoother, clearer boost**: on the Xbox the boost picture only changes every other frame and ghosts over the last one; ReJet shows a fresh, clear picture every frame (Display > Boost trails brings the original back).
+- **Steam Deck settings**: the Deck's own 1280×800 screen in full screen, tuned for frame rate, picked by themselves on a Deck.
 - **Volume control**, mute while you're in another window, an FPS counter, VSync.
 - **Smooth frame pacing**: on 60, 120 and 240 Hz displays every frame lines up with the screen's refresh, so motion stays even.
 - **Always 60 Hz**: the European disc's 50 Hz mode is gone, so the game always runs at full speed.
@@ -107,6 +109,7 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md).
 - A few flickering dark patches on grind rails in the intro fly-through.
 - Mostly tested in the first part of the game; later levels, local multiplayer and custom soundtracks haven't been tried yet.
 - 60 fps only, as on the Xbox.
+- On a Steam Deck (through Proton) the game has frozen with the music still playing, and the frame rate can dip. This version writes where it froze to the log; if it happens, please send the log from ReJet's `logs` folder.
 - With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
 - The ReJet HUD is single player only for now. In local multiplayer (split screen), use the Classic HUD; ReJet's will come once the single-player HUD is finished.
 
