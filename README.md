@@ -23,7 +23,7 @@ It works a bit like a translator. Xbox games are 32-bit x86 programs, just like 
 
 - **Windows 10 or 11** (64-bit) and pretty much any graphics card from the last 15 years.
 - **About 2.5 GB** of free space.
-- **Steam Deck and Linux: best effort.** ReJet is a Windows program, but it runs through Proton: add ReJet.exe to Steam as a non-Steam game and force a Proton version in its compatibility settings. On a Deck it says so when it starts, and picks settings made for it: its own 1280×800 screen in full screen, tuned for a steady 60 fps. It's tested now and then, not for every release.
+- **Steam Deck and Linux: best effort.** ReJet is a Windows program, but it runs through Proton: add ReJet.exe to Steam as a non-Steam game and force a Proton version in its compatibility settings. On a Deck it says so when it starts, and picks settings made for it: its own 1280×800 screen in full screen, tuned for a steady 60 fps. It's tested now and then, not for every release. The freeze in cutscenes, the crackling music and the frame-rate dips that Deck players saw in 0.5.x are fixed.
 - **Your own copy of Jet Set Radio Future**, as a disc image (`.iso`) or a folder you've already extracted it to. ReJet doesn't include any part of the game, and never will.
 
 ### Which version of the game?
@@ -110,7 +110,6 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md).
 - A few flickering dark patches on grind rails in the intro fly-through.
 - Mostly tested in the first part of the game; later levels, local multiplayer and custom soundtracks haven't been tried yet.
 - 60 fps only, as on the Xbox.
-- On a Steam Deck (through Proton) the game has frozen with the music still playing. This version writes where it froze to the log; if it happens, please send the log from ReJet's `logs` folder. (The frame rate dips came from a window taller than the Deck's screen; the Steam Deck settings fix them.)
 - With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
 - The ReJet HUD is single player only for now. In local multiplayer (split screen), use the Classic HUD; ReJet's will come once the single-player HUD is finished.
 
