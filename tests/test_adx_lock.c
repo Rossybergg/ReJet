@@ -1,0 +1,101 @@
+/* CRI ADX's lock as ReJet replaces it under Wine (loader/core/audio/adx_lock.c). */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include "audio/adx_lock.h"
+#include "test.h"
+
+static volatile LONG g_inside, g_overlaps, g_total;
+
+static DWORD WINAPI contender(void *arg)
+{
+    (void)arg;
+    for (int i = 0; i < 20000; i++) {
+        adx_lock();
+        adx_lock(); /* nested, as the library's own calls nest */
+        if (InterlockedIncrement(&g_inside) != 1)
+            InterlockedIncrement(&g_overlaps);
+        g_total++; /* plain increment: only safe while the lock excludes */
+        InterlockedDecrement(&g_inside);
+        adx_unlock();
+        adx_unlock();
+    }
+    return 0;
+}
+
+static DWORD WINAPI try_take(void *arg)
+{
+    adx_lock();
+    *(volatile LONG *)arg = 1;
+    adx_unlock();
+    return 0;
+}
+
+/* Issue 2: under Proton the library's priority lock let two threads in, its count went wrong
+ * and the game thread looped in "unlock while my priority is 15" for ever (the DJ K cutscene
+ * freeze on a Steam Deck). The real lock nests per thread, "unlock all" says how many it
+ * released and frees it for others, and two threads are never inside together. */
+static void nesting_and_unlock_all(void)
+{
+    volatile LONG got = 0;
+    HANDLE t;
+    adx_lock();
+    adx_lock();
+    adx_lock();
+    t = CreateThread(NULL, 0, try_take, (void *)&got, 0, NULL);
+    CHECK(WaitForSingleObject(t, 100) == WAIT_TIMEOUT); /* held: the other thread waits */
+    CHECK_EQ(got, 0);
+    CHECK_EQ(adx_unlock_all(), 3);
+    CHECK(WaitForSingleObject(t, 5000) == WAIT_OBJECT_0); /* released completely: it got in */
+    CHECK_EQ(got, 1);
+    CloseHandle(t);
+    CHECK_EQ(adx_unlock_all(), 0); /* not held: nothing to release, and no loop */
+    adx_unlock();                  /* an unlock without a lock is ignored, not counted */
+    for (int i = 0; i < 3; i++)    /* 0x144280 takes it back that many times */
+        adx_lock();
+    CHECK_EQ(adx_unlock_all(), 3);
+}
+
+static DWORD WINAPI release_once(void *arg)
+{
+    (void)arg;
+    adx_unlock();
+    return 0;
+}
+
+/* The library's count is global: an unlock from another thread counts, as on the Xbox. The
+ * first replacement ignored those, left the lock held, and froze in the same cutscene. */
+static void unlock_from_another_thread(void)
+{
+    volatile LONG got = 0;
+    HANDLE t;
+    adx_lock();
+    t = CreateThread(NULL, 0, release_once, NULL, 0, NULL);
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+    t = CreateThread(NULL, 0, try_take, (void *)&got, 0, NULL);
+    CHECK(WaitForSingleObject(t, 5000) == WAIT_OBJECT_0); /* free again */
+    CHECK_EQ(got, 1);
+    CloseHandle(t);
+    CHECK_EQ(adx_unlock_all(), 0); /* and no longer ours */
+}
+
+static void excludes_other_threads(void)
+{
+    HANDLE t[4];
+    g_inside = g_overlaps = g_total = 0;
+    for (int i = 0; i < 4; i++)
+        t[i] = CreateThread(NULL, 0, contender, NULL, 0, NULL);
+    WaitForMultipleObjects(4, t, TRUE, INFINITE);
+    for (int i = 0; i < 4; i++)
+        CloseHandle(t[i]);
+    CHECK_EQ(g_overlaps, 0);
+    CHECK_EQ(g_total, 4 * 20000);
+}
+
+void test_adx_lock(void)
+{
+    nesting_and_unlock_all();
+    unlock_from_another_thread();
+    excludes_other_threads();
+}

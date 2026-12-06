@@ -14,6 +14,11 @@ void log_printf(const char *fmt, ...)
     (void)fmt;
 }
 
+void log_backtrace(const void *stack, unsigned depth)
+{
+    (void)stack, (void)depth;
+}
+
 /* psh.c compiles through the shader cache; the tests never compile, they only translate. */
 void *shader_compile(const char *src, const char *name, const char *profile, char *err, size_t errcap)
 {
@@ -36,6 +41,7 @@ static const struct {
     {"disc images", test_iso},
     {"settings", test_settings},
     {"platform", test_platform},
+    {"CRI ADX lock", test_adx_lock},
 };
 
 int main(void)

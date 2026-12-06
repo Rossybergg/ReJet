@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "hle.h"
+#include "audio/adx_lock.h"
 #include "ui/hud.h"
 #include "kernel.h"
 #include "xboxkrnl_impl.h"
@@ -104,6 +105,10 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
     n += patch_table(g_input_patches, g_input_patch_count);
     n += patch_table(g_audio_patches, g_audio_patch_count);
     n += patch_table(g_hud_patches, g_hud_patch_count);
+    if (adx_lock_wanted()) { /* Proton: CRI ADX's priority lock doesn't hold there (audio/adx_lock.c) */
+        n += patch_table(g_adx_lock_patches, g_adx_lock_patch_count);
+        log_printf("hle: CRI ADX lock replaced by a real lock\n");
+    }
     FlushInstructionCache(GetCurrentProcess(), NULL, 0);
     log_printf("hle: xbe hash ok, %u functions patched\n", n);
     return 1;

@@ -39,3 +39,4 @@ void test_widescreen(void);
 void test_iso(void);
 void test_settings(void);
 void test_platform(void);
+void test_adx_lock(void);

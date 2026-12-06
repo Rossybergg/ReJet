@@ -18,6 +18,7 @@
 #include "emu_thread.h"
 #include "hle.h"
 #include "kernel.h"
+#include "audio/adx_lock.h"
 #include "perf.h"
 #include "platform.h"
 #include "settings.h"
@@ -228,6 +229,7 @@ static void dump_threads(const char *why)
     DWORD self = GetCurrentThreadId();
     log_printf("threads (%s): loader lock owner %lu, lock count %ld\n", why,
                (unsigned long)(UINT_PTR)ll->OwningThread, ll->LockCount);
+    adx_lock_log();
     if (snap == INVALID_HANDLE_VALUE)
         return;
     te.dwSize = sizeof te;
