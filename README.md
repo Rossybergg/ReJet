@@ -23,7 +23,7 @@ It works a bit like a translator. Xbox games are 32-bit x86 programs, just like 
 
 - **Windows 10 or 11** (64-bit) and pretty much any graphics card from the last 15 years.
 - **About 2.5 GB** of free space.
-- **Steam Deck and Linux: best effort.** ReJet is a Windows program, but it runs through Proton: add ReJet.exe to Steam as a non-Steam game and force a Proton version in its compatibility settings. On a Deck it says so when it starts, and picks settings made for it: its own 1280×800 screen in full screen, tuned for a steady 60 fps. It's tested now and then, not for every release. The freeze in cutscenes, the crackling music and the frame-rate dips that Deck players saw in 0.5.x are fixed.
+- **Steam Deck and Linux** work too, through Steam's Proton: see [Playing on a Steam Deck](#playing-on-a-steam-deck). Tested now and then, not for every release.
 - **Your own copy of Jet Set Radio Future**, as a disc image (`.iso`) or a folder you've already extracted it to. ReJet doesn't include any part of the game, and never will.
 
 ### Which version of the game?
@@ -41,6 +41,17 @@ You don't need to work out which version you have: ReJet checks your disc image 
 5. From then on, ReJet.exe goes straight into the game.
 
 Your saves and settings are kept between sessions.
+
+### Playing on a Steam Deck
+
+1. In **Desktop mode**, unzip ReJet somewhere with room for the game (the SD card is fine), and copy your disc image there too.
+2. In Steam, choose **Add a Game > Add a Non-Steam Game**, and pick **ReJet.exe**.
+3. Right-click ReJet in your library: **Properties > Compatibility**, tick **Force the use of a specific Steam Play compatibility tool**, and choose a **Proton** version.
+4. Back in **Game mode**, start ReJet. The first time, it asks for your game like on a PC.
+
+ReJet spots the Deck and picks settings made for it: full screen on its own screen, running at a smooth 60 fps. To quit, use **Quit ReJet** in the ReJet menu (**Back + Start** together, the Deck's two buttons either side of the screen). To type a bug report note, open the on-screen keyboard with **Steam + X**.
+
+For library artwork, `tools/art/make_steam_art.ps1` makes a cover and banners from ReJet's logo; set them with **right-click > Manage > Set custom artwork**.
 
 ### Controls
 
