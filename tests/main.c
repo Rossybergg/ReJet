@@ -35,6 +35,7 @@ static const struct {
     {"widescreen", test_widescreen},
     {"disc images", test_iso},
     {"settings", test_settings},
+    {"platform", test_platform},
 };
 
 int main(void)

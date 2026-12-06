@@ -38,3 +38,4 @@ void test_psh(void);
 void test_widescreen(void);
 void test_iso(void);
 void test_settings(void);
+void test_platform(void);

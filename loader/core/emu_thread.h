@@ -52,3 +52,9 @@ void emu_arm_watchpoint(void);
 /* IRQL of the calling thread (the value patched fs:[0x24] reads). */
 unsigned char emu_irql_get(void);
 void emu_irql_set(unsigned char irql);
+
+/* Moves every thread that isn't an Xbox thread off the Xbox core and its sibling, by hard
+ * affinity. Under Wine the soft rule (CPU sets) does nothing, and Linux threads start on their
+ * creator's cores, so the graphics layer's and audio's threads land beside the game's. Cheap;
+ * call now and then to catch new threads. Returns how many threads it moved. */
+unsigned emu_keep_host_threads_off_xbox_core(void);

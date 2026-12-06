@@ -71,7 +71,7 @@ __declspec(noreturn) VOID XBAPI xbox_KeBugCheck(ULONG BugCheckCode)
     log_printf("KeBugCheck(%08lX) from %08X, thread %lu, irql %u\n", BugCheckCode,
                (unsigned)(UINT_PTR)_ReturnAddress(), GetCurrentThreadId(), emu_irql_get());
     log_backtrace(_AddressOfReturnAddress(), 16);
-    ExitProcess(5);
+    loader_exit(5);
 }
 
 /* KeTickCount is a kernel variable the game reads directly through its thunk slot. */

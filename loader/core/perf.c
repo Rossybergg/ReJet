@@ -137,6 +137,7 @@ static double probe_us(void)
 }
 
 volatile LONG g_perf_working; /* between the vblank wait and Swap: profile.c samples only then */
+volatile LONG g_perf_frames;  /* Swaps so far: the freeze watchdog (loader.c) watches it */
 
 void perf_wait_done(void)
 {
@@ -157,6 +158,7 @@ void perf_frame(unsigned long frame, unsigned long draws)
     LONGLONG ticks[PERF_COUNT];
     g_perf_working = 0;
     LONG calls[PERF_COUNT];
+    InterlockedIncrement(&g_perf_frames);
 
     if (threshold_ms < 0) {
         char env[16] = "";

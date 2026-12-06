@@ -20,6 +20,12 @@ __declspec(noreturn) void kernel_unimplemented(unsigned ordinal, void *caller, v
 
 void log_printf(const char *fmt, ...);
 
+/* Ends the process at once, with the game's threads still running: the log is closed first and
+ * no DLL is unloaded under them (ExitProcess did that under Proton, and the game thread then
+ * crashed in freed code on every quit, issue 2). The log and the game's files are already
+ * written to the OS. */
+__declspec(noreturn) void loader_exit(unsigned code);
+
 /* Logs one kernel call from a generated trace wrapper. */
 void ktrace_call(const char *name, void *caller, int has_result, unsigned long long result);
 

@@ -115,7 +115,7 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 {
     if (m == WM_CLOSE) {
         log_printf("d3d: window closed; exiting\n");
-        ExitProcess(0);
+        loader_exit(0);
     }
     if (m == WM_SETCURSOR && LOWORD(lp) == HTCLIENT && !menu_is_open()) { /* the game has no pointer */
         SetCursor(NULL);

@@ -19,6 +19,8 @@ enum {
 
 extern volatile LONGLONG g_perf_ticks[PERF_COUNT];
 extern volatile LONG g_perf_calls[PERF_COUNT];
+/* Frames presented so far (counted in perf_frame). */
+extern volatile LONG g_perf_frames;
 
 static __inline LONGLONG perf_now(void)
 {

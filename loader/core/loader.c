@@ -19,7 +19,9 @@
 #include "hle.h"
 #include "kernel.h"
 #include "perf.h"
+#include "platform.h"
 #include "settings.h"
+#include "ui/menu.h"
 #include "ui/setup.h"
 #include "version.gen.h"
 #include "xboxkrnl_impl.h"
@@ -97,6 +99,13 @@ static void log_memory(const char *reg, DWORD value)
     log_printf("  [%s] %08lX: %08X %08X %08X %08X\n", reg, value, v[0], v[1], v[2], v[3]);
 }
 
+__declspec(noreturn) void loader_exit(unsigned code)
+{
+    log_printf("exit %u\n", code); /* log_printf flushes each line to the OS, so nothing is lost */
+    TerminateProcess(GetCurrentProcess(), code);
+    ExitProcess(code); /* not reached */
+}
+
 static const char *import_name(unsigned ordinal)
 {
     for (unsigned i = 0; i < g_kernel_import_count; i++)
@@ -113,7 +122,7 @@ __declspec(noreturn) void kernel_unimplemented(unsigned ordinal, void *caller, v
                args[0], args[1], args[2], args[3], args[4], args[5]);
     log_backtrace(stack, 12);
     log_printf("stop: kernel function not implemented\n");
-    ExitProcess(3);
+    loader_exit(3);
 }
 
 static void log_exception(EXCEPTION_POINTERS *ep);
@@ -142,7 +151,7 @@ static LONG CALLBACK on_exception(EXCEPTION_POINTERS *ep)
         er->ExceptionCode == EXCEPTION_PRIV_INSTRUCTION) {
         log_exception(ep);
         log_printf("stop: fatal fault in XBE code\n");
-        ExitProcess(4);
+        loader_exit(4);
     }
     return EXCEPTION_CONTINUE_SEARCH; /* game code may use SEH legitimately */
 }
@@ -151,7 +160,7 @@ static LONG WINAPI on_unhandled(EXCEPTION_POINTERS *ep)
 {
     log_exception(ep);
     log_printf("stop: unhandled exception in host code\n");
-    ExitProcess(5);
+    loader_exit(5);
 }
 
 static void log_exception(EXCEPTION_POINTERS *ep)
@@ -250,6 +259,51 @@ static DWORD WINAPI hangdump_thread(void *arg)
     Sleep((DWORD)(UINT_PTR)arg * 1000);
     dump_threads("REJET_HANGDUMP");
     return 0;
+}
+
+/* Freeze watchdog (and, under Wine, the host thread layout): when the game stops presenting for FREEZE_SECONDS while the ReJet menu is shut,
+ * write where every thread is to the log, so a player's report shows where it's stuck (issue 2:
+ * a freeze on a Steam Deck with the music still playing, and nothing in the log). Logs, never
+ * stops the game; at most FREEZE_DUMPS a session. */
+#define FREEZE_SECONDS 5
+#define FREEZE_DUMPS 3
+static DWORD WINAPI freeze_watchdog(void *arg)
+{
+    LONG last = 0;
+    unsigned still = 0, dumps = 0, moved_logs = 0;
+    int frozen = 0;
+    char env[8] = "";
+    /* Under Wine (Proton), keep host threads off the Xbox core by hand: its CPU sets do nothing
+     * (emu_thread.c). REJET_HOSTLAYOUT=1 does the same on Windows, for testing. */
+    int host_layout = platform_get()->wine[0] ||
+                      (GetEnvironmentVariableA("REJET_HOSTLAYOUT", env, sizeof env) && atoi(env) == 1);
+    (void)arg;
+    for (;;) {
+        LONG now;
+        Sleep(1000);
+        if (host_layout) {
+            unsigned moved = emu_keep_host_threads_off_xbox_core();
+            if (moved && moved_logs < 10) {
+                moved_logs++;
+                log_printf("emu: %u host threads moved off the Xbox core\n", moved);
+            }
+        }
+        now = g_perf_frames;
+        if (now != last || !now || menu_is_open()) { /* drawing, not started yet, or paused in the menu */
+            if (frozen)
+                log_printf("freeze: frames again after %u s (frame %ld)\n", still, now);
+            last = now;
+            still = 0;
+            frozen = 0;
+            continue;
+        }
+        if (++still == FREEZE_SECONDS && dumps < FREEZE_DUMPS) {
+            frozen = 1;
+            dumps++;
+            log_printf("freeze: no frame for %u s after frame %ld\n", still, now);
+            dump_threads("freeze");
+        }
+    }
 }
 
 static unsigned char *read_file(const char *path, DWORD *size)
@@ -449,6 +503,10 @@ static int run(void *image_base, unsigned image_size)
         log_printf("ReJet %s (built %s), session %04u-%02u-%02u %02u:%02u:%02u, Windows %lu.%lu.%lu, image %08X size "
                    "%08X\n", REJET_BUILD, REJET_BUILD_DATE, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
                    os.dwMajorVersion, os.dwMinorVersion, os.dwBuildNumber, (unsigned)(UINT_PTR)image_base, image_size);
+        if (platform_get()->wine[0]) /* Proton reports Windows; say what it really is */
+            log_printf("platform: Wine %s on %s%s\n", platform_get()->wine,
+                       platform_get()->host[0] ? platform_get()->host : "?",
+                       platform_get()->steam_deck ? " (Steam Deck)" : "");
     }
 
     settings_load(); /* before the title runs (console settings), and for the game folder */
@@ -504,6 +562,7 @@ static int run(void *image_base, unsigned image_size)
         char env[16] = "";
         if (GetEnvironmentVariableA("REJET_HANGDUMP", env, sizeof env) && atoi(env) > 0)
             CloseHandle(CreateThread(NULL, 0, hangdump_thread, (void *)(UINT_PTR)atoi(env), 0, NULL));
+        CloseHandle(CreateThread(NULL, 0, freeze_watchdog, NULL, 0, NULL));
     }
     AddVectoredExceptionHandler(1, on_exception);
     SetUnhandledExceptionFilter(on_unhandled);
@@ -526,7 +585,5 @@ static int run(void *image_base, unsigned image_size)
 /* Never returns: the stub's code is overwritten by the XBE mapping. */
 __declspec(dllexport) __declspec(noreturn) void __stdcall rw_main(void *image_base, unsigned image_size)
 {
-    int rc = run(image_base, image_size);
-    log_printf("exit %d\n", rc);
-    ExitProcess(rc);
+    loader_exit((unsigned)run(image_base, image_size));
 }

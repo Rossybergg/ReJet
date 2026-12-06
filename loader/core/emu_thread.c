@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
+#include <tlhelp32.h>
 
 #include "emu_thread.h"
 #include "kernel.h"
@@ -71,6 +72,11 @@ void emu_arm_watchpoint(void)
  * sibling: work on the sibling slowed the game thread to less than half speed in some frames
  * (a timed fixed loop took 77 instead of 33 us), and each of those frames missed its vblank.
  * Soft: Windows' default CPU sets for the process; the Xbox threads' affinity overrides it. */
+static DWORD_PTR g_xbox_core;      /* the Xbox core and its hyperthread sibling */
+static DWORD g_xbox_tid[64];       /* Xbox threads (emu_thread_attach) */
+static LONG g_xbox_tids;
+static SRWLOCK g_xbox_tid_lock = SRWLOCK_INIT; /* a thread is listed before it's pinned */
+
 static void reserve_xbox_core(DWORD_PTR mask)
 {
     DWORD_PTR core = mask;
@@ -82,6 +88,7 @@ static void reserve_xbox_core(DWORD_PTR mask)
         for (DWORD i = 0; i < len / sizeof lpi[0]; i++)
             if (lpi[i].Relationship == RelationProcessorCore && (lpi[i].ProcessorMask & mask))
                 core = lpi[i].ProcessorMask;
+    g_xbox_core = core;
     if (!GetSystemCpuSetInformation((PSYSTEM_CPU_SET_INFORMATION)cs, sizeof cs, &cs_len, GetCurrentProcess(), 0))
         return;
     for (ULONG off = 0; off < cs_len && n < 64;) {
@@ -127,8 +134,12 @@ static DWORD_PTR xbox_cpu_mask(void)
 
 EmuThread *emu_thread_attach(unsigned tls_size)
 {
+    AcquireSRWLockExclusive(&g_xbox_tid_lock);
+    if (g_xbox_tids < 64)
+        g_xbox_tid[g_xbox_tids++] = GetCurrentThreadId();
     if (xbox_cpu_mask())
         SetThreadAffinityMask(GetCurrentThread(), xbox_cpu_mask());
+    ReleaseSRWLockExclusive(&g_xbox_tid_lock);
     emu_arm_watchpoint();
     EmuThread *t = (EmuThread *)calloc(1, sizeof *t);
     unsigned char *prcb;
@@ -171,4 +182,44 @@ unsigned char emu_irql_get(void)
 void emu_irql_set(unsigned char irql)
 {
     TlsSetValue(g_slot[FS_SLOT_IRQL], (void *)(UINT_PTR)irql);
+}
+
+unsigned emu_keep_host_threads_off_xbox_core(void)
+{
+    DWORD_PTR proc = 0, sys = 0, host;
+    HANDLE snap;
+    THREADENTRY32 te;
+    unsigned moved = 0;
+    if (!xbox_cpu_mask() || !g_xbox_core)
+        return 0;
+    GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
+    host = proc & ~g_xbox_core;
+    if (!host)
+        return 0;
+    snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE)
+        return 0;
+    te.dwSize = sizeof te;
+    AcquireSRWLockShared(&g_xbox_tid_lock);
+    for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+        HANDLE h;
+        DWORD_PTR was;
+        int xbox = 0;
+        if (te.th32OwnerProcessID != GetCurrentProcessId())
+            continue;
+        for (LONG i = 0; i < g_xbox_tids && !xbox; i++)
+            xbox = g_xbox_tid[i] == te.th32ThreadID;
+        if (xbox)
+            continue;
+        h = OpenThread(THREAD_SET_INFORMATION | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
+        if (!h)
+            continue;
+        was = SetThreadAffinityMask(h, host);
+        if (was && was != host)
+            moved++;
+        CloseHandle(h);
+    }
+    ReleaseSRWLockShared(&g_xbox_tid_lock);
+    CloseHandle(snap);
+    return moved;
 }

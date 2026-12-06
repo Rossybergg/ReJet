@@ -54,7 +54,7 @@ __declspec(noreturn) VOID XBAPI xbox_HalReturnToFirmware(ULONG Routine)
     log_printf("HalReturnToFirmware(%lu) from %08X: title asked to leave; exiting\n", Routine,
                (unsigned)(UINT_PTR)_ReturnAddress());
     log_backtrace(_AddressOfReturnAddress(), 16);
-    ExitProcess(0);
+    loader_exit(0);
 }
 
 PVOID XBAPI xbox_AvGetSavedDataAddress(void)
