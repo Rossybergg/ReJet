@@ -14,7 +14,24 @@ FIRST START
 3. Choose your disc image (.iso) or a folder you already extracted it to. ReJet checks it is
    the supported PAL release and copies the game files (about 2.5 GB) into
    %LOCALAPPDATA%\rejet\Game, next to your saves. Newer versions of ReJet find them there.
-4. The game starts. Next time, ReJet.exe starts the game straight away.
+4. The game starts, full screen at your screen's resolution with ReJet's improvements on.
+   Next time, ReJet.exe starts the game straight away.
+
+Updating from an older ReJet? Your settings are kept. To get the new recommended ones, open
+the ReJet menu and choose Display > Use recommended settings. (Display > Use original
+settings gives you the Xbox's look.)
+
+
+STEAM DECK
+
+1. In Desktop mode, unzip ReJet somewhere with room for the game (the SD card is fine) and
+   copy your disc image there too.
+2. In Steam: Add a Game > Add a Non-Steam Game > ReJet.exe.
+3. Right-click ReJet in your library: Properties > Compatibility > Force the use of a
+   specific Steam Play compatibility tool, and pick a Proton version.
+4. Start it in Game mode. ReJet spots the Deck and uses settings made for its screen.
+   Quit with "Quit ReJet" in the ReJet menu (the two buttons either side of the screen,
+   together). Steam + X opens the keyboard for bug report notes.
 
 
 PLAYING

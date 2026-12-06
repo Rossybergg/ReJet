@@ -102,9 +102,9 @@ Finish the single-player ReJet HUD before any multiplayer or split-screen work. 
 
 **Then split screen** (multiplayer): the per-viewport walkers (0x11680 etc.), the HUD values per player index, and a multiplayer test setup.
 
-## Do next (backlog after 0.4.2, alpha 4 released 2026-10-30)
+## Alpha 7 plan (the backlog after 0.4.2; moved from alpha 6 on 2026-12-06)
 
-Not blocking alpha 5: any HUD piece ReJet doesn't redraw yet shows the game's own, so the game stays fully playable.
+Alpha 6 became Steam Deck compatibility (below), so this backlog moved to alpha 7 unchanged. Not blocking: any HUD piece ReJet doesn't redraw yet shows the game's own, so the game stays fully playable.
 
 Single-player ReJet HUD (finish before any split screen):
 1. ~~The spray / tag gauge (0x107300)~~: kept, the game's own draws cleanly at any resolution (user, 10-30).
@@ -116,7 +116,7 @@ Single-player ReJet HUD (finish before any split screen):
 
 Release gate and setup:
 7. The gate's scripted route only reaches the title's attract demo: give it its own save and HDD folder (not the user's) that loads straight into a stage, and re-baseline.
-8. Test fresh default settings in the gate (a positional defaults list shipped Japanese and HudEdges in 0.4.0/0.4.1 test builds).
+8. ~~Test fresh default settings~~ (done in alpha 6 as unit tests: `recommended_for_machines`, `recommended_on_first_start`).
 9. ~~Extract the game to a shared folder~~ (done in 0.5.0) (%LOCALAPPDATA%\rejet\Game, beside the saves) so new versions skip setup.
 
 Split screen for the ReJet HUD comes after all of the single-player items.
@@ -129,3 +129,16 @@ Goal: someone can play for hours without screens breaking in widescreen, so the 
 2. Performance while boosting (user): the game looks slower during a boost. Measure it (REJET_PERFLOG over a boost: frame work, stutters, which draws or copies the boost effect adds, e.g. its full-screen render-to-texture passes) and fix what costs time. **Done 10-30:** not a cost (every frame on time); the boost picture changed only every other frame (the scene alternates between two render targets) and ghosted over the last one. Fixed behind Display > Boost trails, off by default (docs/ENHANCEMENTS.md). Also fixed on the way: character select's scenery floating (fixed-function draws ignored a partial viewport) and camera jerks in gameplay (the menu check matched stale stack values).
 3. Long play sessions by the user (launched from Explorer, so saves land on the real disk), with bugs reported through the ReJet menu.
 4. Fix what those sessions turn up; then release alpha 5.
+
+## Alpha 6 plan (user, 2026-12-06): Steam Deck compatibility
+
+Goal: ReJet plays well on a Steam Deck through Proton, from GitHub issues #1 and #2 (a Deck freezing in the DJ K cutscene, fps dips, a crash on quitting) and the user's own Deck. Everything else moved to alpha 7. Details in docs/PROGRESS.md (2026-12-06).
+
+1. ~~Diagnostics~~: the log names Wine/Proton and a Steam Deck; a freeze writes every thread's position to the log.
+2. ~~The crash on quitting~~ (no DLL unloading under the running game).
+3. ~~The freeze~~: CRI ADX's priority lock made a real lock under Proton, released while its holder waits. Also ended the crackling music.
+4. ~~The fps dips~~: a window taller than the Deck's screen; the Steam Deck settings (1280x800 full screen) hold 60 fps.
+5. ~~Recommended settings on a first start~~ for every machine (full screen, native resolution, enhancements on; the Deck its own set), with "Use recommended / original settings" in the menu.
+6. ~~No stutter after waking from sleep~~.
+7. ~~README: Playing on a Steam Deck~~, and Steam library artwork (`tools/art/make_steam_art.ps1`).
+8. Release 0.6.0, then post the replies to issues #1 and #2 (drafts kept outside the repo).

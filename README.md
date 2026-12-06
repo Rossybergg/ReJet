@@ -40,7 +40,7 @@ You don't need to work out which version you have: ReJet checks your disc image 
 4. That's it. ReJet starts full screen at your screen's own resolution and shape, with all of its improvements on (widescreen, the ReJet HUD, sharp textures and smooth edges) and the game in your Windows language if it has it. Change anything in the ReJet menu; **Display > Use original settings** gives you the Xbox's look, and **Use recommended settings** brings these back.
 5. From then on, ReJet.exe goes straight into the game.
 
-Your saves and settings are kept between sessions.
+Your saves and settings are kept between sessions. **Updating from an older version?** ReJet keeps your settings as they were; choose **Display > Use recommended settings** once to get the new ones.
 
 ### Playing on a Steam Deck
 
@@ -51,7 +51,7 @@ Your saves and settings are kept between sessions.
 
 ReJet spots the Deck and picks settings made for it: full screen on its own screen, running at a smooth 60 fps. To quit, use **Quit ReJet** in the ReJet menu (**Back + Start** together, the Deck's two buttons either side of the screen). To type a bug report note, open the on-screen keyboard with **Steam + X**.
 
-For library artwork, `tools/art/make_steam_art.ps1` makes a cover and banners from ReJet's logo; set them with **right-click > Manage > Set custom artwork**.
+Want artwork in your library? The source code has `tools/art/make_steam_art.ps1`, which makes a cover and banners with ReJet's logo on a PC; set them with **right-click > Manage > Set custom artwork**.
 
 ### Controls
 

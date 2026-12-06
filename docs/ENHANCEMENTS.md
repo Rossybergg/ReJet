@@ -9,7 +9,7 @@ What ReJet adds to the original game, done and planned. Every enhancement is a s
 | ReJet menu | In-game pause menu in the JSRF style with the ReJet logo and animations (slide in/out, staggered rows, gliding selection); controller and keyboard, with Xbox button icons when a controller is connected; settings saved at once. |
 | Presentation | ReJet icon (from the logo's R), clean window title, a start-up splash with the logo that fades into the game's first logo. |
 | Bug reports | Menu → Report a bug: a capture of the moment plus a category and typed note (`note.txt`). F10/F11/F12 for markers, captures, screenshots, with on-screen confirmations. |
-| Any resolution | 480 to 2160 lines in the chosen aspect, live (device reset). VSync live too. |
+| Any resolution | 480 to 2160 lines in the chosen aspect (800 for the Steam Deck, and the display's own height marked "native"), live (device reset). VSync live too. |
 | Widescreen (Hor+) | 16:10, 16:9, 21:9, live: the game's projection and its culling are widened (more visible at the sides, same vertical view, no pop-in at the old edges); 2D keeps 4:3 proportions in the middle (full-screen 2D such as fades and cutscene bars spans the screen). The front-end and pause screens (Now Loading, the load screen, character select, the map, the intro) are 3D sets built for 4:3, so they're shown as the original picture stretched to fill instead. |
 | First-run setup | No launcher needed: with no game files found, ReJet asks for the disc image (checked, extracted to `Game\` with progress) or an extracted folder, and remembers it; the ReJet menu can ask again. |
 | Cleaner 2D at high resolution | No dark seams around 2D art (DXT transparent texels get their neighbours' colour) and no coloured lines along text boxes (quad texture coordinates pulled in by half a texel). |
@@ -19,6 +19,8 @@ What ReJet adds to the original game, done and planned. Every enhancement is a s
 | Volume, mute in background | Live; music is lowered while the menu is open. |
 | Always 60 Hz | The PAL disc runs as PAL60; 50 Hz is gone. |
 | Anti-aliasing (MSAA 2x, 4x, 8x) | Smooth edges on outlines and geometry; Display page, live, off by default. The game draws into a multisampled colour and depth surface, resolved into the back buffer at Swap and before screen copies (d3d.c, `msaa_*`); render-to-texture targets stay single-sampled. |
+| Recommended settings | A first start (no display settings in `rejet.ini`) sets ReJet up for the machine: full screen at the display's resolution and closest shape, ReJet HUD, 16x filtering, 4x MSAA, the game in Windows' language (`settings_recommended`). Display > Use recommended / Use original settings (the Xbox's look, keeping the resolution). Players' saved settings are never replaced. |
+| Steam Deck (through Proton) | Detected (`platform.c`); its own settings (1280x800 full screen, no MSAA, 2x filtering) hold 60 fps, with a "Steam Deck detected" message. Under Proton CRI ADX's priority lock is replaced by a real one (`audio/adx_lock.c`): no cutscene freeze, no music crackle. Clean quit, no stutter after sleep. README: Playing on a Steam Deck; `tools/art/make_steam_art.ps1` for library artwork. |
 
 ## Next (Phase 4)
 
