@@ -566,12 +566,31 @@ static BOOL CALLBACK vblank_init(PINIT_ONCE once, PVOID param, PVOID *ctx)
     return TRUE;
 }
 
+/* More than a second of vblanks nobody has counted: the whole process was stopped (a Steam Deck
+ * or laptop asleep), since CRI ADX's vblank thread counts them all the time otherwise, even with
+ * the ReJet menu open. Catching up ran the game's vblank callback thousands of times in one go,
+ * a stutter on waking; instead the grid moves on and the count continues from the next vblank. */
+#define VBLANK_GAP 60
+
 static ULONG vblank_now(void)
 {
     LARGE_INTEGER now;
+    ULONG n;
     InitOnceExecuteOnce(&g_vblank_once, vblank_init, NULL, NULL);
     QueryPerformanceCounter(&now);
-    return (ULONG)(((double)now.QuadPart - g_vb_start) / g_vb_period);
+    n = (ULONG)(((double)now.QuadPart - g_vb_start) / g_vb_period);
+    if (g_vblank_count && n > g_vblank_count + VBLANK_GAP) {
+        EnterCriticalSection(&g_vblank_lock);
+        n = (ULONG)(((double)now.QuadPart - g_vb_start) / g_vb_period);
+        if (n > g_vblank_count + VBLANK_GAP) {
+            log_printf("d3d: %lu vblanks missed (the system was asleep?); continuing from the next\n",
+                       n - g_vblank_count);
+            g_vb_start += (double)(n - g_vblank_count - 1) * g_vb_period;
+            n = g_vblank_count + 1;
+        }
+        LeaveCriticalSection(&g_vblank_lock);
+    }
+    return n;
 }
 
 static void run_vblank_callbacks(void)
