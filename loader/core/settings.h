@@ -36,6 +36,15 @@ typedef struct Settings {
 
 extern Settings g_settings;
 
+/* 1 when rejet.ini had no display settings yet (the first start): loader.c then picks defaults for
+ * the machine, such as the Steam Deck preset. */
+extern int g_settings_fresh;
+
+/* The Steam Deck preset: its own 1280 x 800 (16:10) screen in full screen, so nothing is scaled;
+ * no anti-aliasing (the most graphics time, and a 7-inch screen hides jagged edges); 2x texture
+ * filtering (nearly free, keeps roads sharp); boost trails off. VSync stays as the default. */
+void settings_steam_deck(Settings *s);
+
 /* Load rejet.ini (missing keys keep their defaults). Called once at startup. */
 void settings_load(void);
 

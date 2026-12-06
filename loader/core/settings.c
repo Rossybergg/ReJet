@@ -17,7 +17,21 @@ Settings g_settings = {
     .language = GAME_LANG_ENGLISH,
 };
 
+int g_settings_fresh;
+
 static WCHAR g_path[MAX_PATH]; /* rejet.ini, or REJET_INI */
+
+void settings_steam_deck(Settings *s)
+{
+    s->width = 1280;
+    s->height = 800;
+    s->window_height = 800;
+    s->aspect = ASPECT_16_10;
+    s->fullscreen = 1;
+    s->antialiasing = 1;
+    s->anisotropy = 2;
+    s->boost_trails = 0;
+}
 
 float settings_aspect_ratio(int aspect)
 {
@@ -48,6 +62,7 @@ void settings_load(void)
             GetFullPathNameW(alt, MAX_PATH, g_path, NULL);
     }
 
+    g_settings_fresh = GetPrivateProfileIntW(L"Display", L"Height", -1, g_path) == -1;
 #define GET(section, key, field, lo, hi) \
     s->field = clampi((int)GetPrivateProfileIntW(L##section, L##key, s->field, g_path), lo, hi)
     GET("Display", "Width", width, 320, 7680);

@@ -510,6 +510,11 @@ static int run(void *image_base, unsigned image_size)
     }
 
     settings_load(); /* before the title runs (console settings), and for the game folder */
+    if (g_settings_fresh && platform_get()->steam_deck) { /* the first start on a Deck: its preset */
+        settings_steam_deck(&g_settings);
+        settings_save();
+        log_printf("settings: first start on a Steam Deck; using the Steam Deck preset\n");
+    }
     argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argc >= 2) { /* developers: ReJet.exe <Default.xbe> [seconds, 0 = until closed] */
         WideCharToMultiByte(CP_ACP, 0, argv[1], -1, xbe_path, MAX_PATH, NULL, NULL);

@@ -1294,10 +1294,12 @@ static float g_sel_pos; /* the selection bar's row, gliding towards the selected
 
 /* Choice lists and the indices the menu edits (synced with g_settings). */
 /* Resolution and window size are chosen by height; the width follows the aspect setting. */
-static const int RES_H[] = {480, 720, 960, 1080, 1200, 1440, 1600, 2160};
-static const int WIN_H[] = {480, 600, 720, 840, 960, 1080, 1200, 1440};
-static char g_res_text[8][16], g_win_text[8][16];
-static const char *RES_NAMES[8], *WIN_NAMES[8];
+/* 800: the Steam Deck's screen at 16:10 (1280 x 800), and 1200 a 1920 x 1200 monitor's. */
+#define SIZE_COUNT 9
+static const int RES_H[SIZE_COUNT] = {480, 720, 800, 960, 1080, 1200, 1440, 1600, 2160};
+static const int WIN_H[SIZE_COUNT] = {480, 600, 720, 800, 840, 960, 1080, 1200, 1440};
+static char g_res_text[SIZE_COUNT][16], g_win_text[SIZE_COUNT][16];
+static const char *RES_NAMES[SIZE_COUNT], *WIN_NAMES[SIZE_COUNT];
 static const char *const ASPECT_NAMES[] = {"4:3 (original)", "16:10", "16:9", "21:9"};
 static const int ANISO[] = {1, 2, 4, 8, 16};
 static const char *const ANISO_NAMES[] = {"Original", "2x", "4x", "8x", "16x"};
@@ -1315,7 +1317,7 @@ static char g_folder_text[96]; /* where the game files are, for the Game page */
 static void size_names(void)
 {
     float ar = settings_aspect_ratio(g_settings.aspect);
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < SIZE_COUNT; i++) {
         snprintf(g_res_text[i], sizeof g_res_text[i], "%d x %d", ((int)(RES_H[i] * ar + 0.5f) + 1) & ~1, RES_H[i]);
         snprintf(g_win_text[i], sizeof g_win_text[i], "%d x %d", (int)(WIN_H[i] * ar + 0.5f), WIN_H[i]);
         RES_NAMES[i] = g_res_text[i];
@@ -1381,6 +1383,14 @@ static void changed_aa(void)
     g_settings.antialiasing = AA[g_aa_i];
     changed_display(); /* a new multisampled scene target, through the same device reset */
 }
+static void use_steam_deck(void)
+{
+    settings_steam_deck(&g_settings);
+    sync_from_settings();
+    changed_display(); /* saves, resets the device and resizes the window */
+    log_printf("menu: Steam Deck preset\n");
+    menu_toast("Steam Deck settings applied");
+}
 static void changed_window(void)
 {
     g_settings.window_height = WIN_H[g_win_i];
@@ -1418,6 +1428,8 @@ static Item g_main[] = {
     ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game. Save in the game first."),
 };
 static Item g_display[] = {
+    ACTION("Use Steam Deck settings", -2, use_steam_deck,
+           "Sets everything below for the Steam Deck's screen and the best frame rate on it."),
     CHOICE("Internal resolution", g_res_i, RES_NAMES, 0, changed_display,
            "How sharp the game looks. Higher is clearer but needs a faster graphics card."),
     CHOICE("Aspect ratio", g_settings.aspect, ASPECT_NAMES, 0, changed_display,
