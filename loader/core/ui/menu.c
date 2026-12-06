@@ -1515,7 +1515,7 @@ static Item g_controls[] = { /* the game's own layout (its manual); controller i
 };
 static Item g_report[] = {
     CHOICE("What went wrong", g_kind_i, REPORT_KINDS, 0, NULL, "Pick the closest."),
-    {IT_TEXT, "Note", NULL, NULL, 0, 0, -1, NULL, "Optional: type what happened (keyboard)."},
+    {IT_TEXT, "Note", NULL, NULL, 0, 0, -1, NULL, "Optional: type what happened (keyboard; on a Steam Deck, Steam + X)."},
     ACTION("Save report", -1, report_save, "Saves a capture of the game screen with your note."),
     ACTION("Cancel", -2, NULL, NULL),
 };
