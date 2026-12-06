@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio/adx_lock.h"
 #include "kernel.h"
 #include "xboxkrnl_impl.h"
 
@@ -41,7 +42,11 @@ VOID XBAPI xbox_RtlInitializeCriticalSection(PXRTL_CRITICAL_SECTION CriticalSect
 
 VOID XBAPI xbox_RtlEnterCriticalSection(PXRTL_CRITICAL_SECTION CriticalSection)
 {
-    EnterCriticalSection(host_cs(CriticalSection));
+    if (!TryEnterCriticalSection(host_cs(CriticalSection))) { /* it waits: CRI ADX's lock goes meanwhile */
+        int held = adx_wait_begin();
+        EnterCriticalSection(host_cs(CriticalSection));
+        adx_wait_end(held);
+    }
     CriticalSection->OwningThread = (HANDLE)(UINT_PTR)GetCurrentThreadId();
     CriticalSection->RecursionCount++;
     CriticalSection->LockCount++;

@@ -9,6 +9,15 @@ void __cdecl adx_lock(void);
 void __cdecl adx_unlock(void);
 int __cdecl adx_unlock_all(void);
 
+/* Around every wait an Xbox thread makes (kernel waits and sleeps, critical sections, suspending
+ * itself, the vblank wait): the Xbox's priority lock only shut others out while its holder ran,
+ * and the library holds it across waits (its vblank thread waits for the next vblank holding
+ * it). adx_wait_begin releases the lock if this thread holds it and returns the count, which
+ * adx_wait_end takes back. Both do nothing when the thread doesn't hold it (always on Windows,
+ * where the lock isn't replaced). */
+int adx_wait_begin(void);
+void adx_wait_end(int count);
+
 /* For the freeze dump: who holds the lock, its count, and how many unlocks came from another
  * thread. Nothing if the lock isn't in use. */
 void adx_lock_log(void);

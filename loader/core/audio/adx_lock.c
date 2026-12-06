@@ -15,6 +15,9 @@
  * one for the lock, nesting for its holder, and an unlock from any thread counts (a first
  * version that ignored other threads' unlocks left the lock held and froze in the same
  * cutscene). Those unlocks are logged, and the freeze dump says who holds it (adx_lock_log).
+ * And like the original it only excludes while its holder runs: every wait an Xbox thread makes
+ * releases it and takes it back after (adx_wait_begin / adx_wait_end). A second version without
+ * that froze with the vblank thread waiting for a vblank while holding it.
  * Only under Wine: Windows keeps the original (REJET_ADXLOCK=1 tries this one there). */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -96,6 +99,23 @@ int __cdecl adx_unlock_all(void)
     }
     LeaveCriticalSection(&g_state);
     return n;
+}
+
+int adx_wait_begin(void)
+{
+    if (!g_free || g_owner != GetCurrentThreadId()) /* only this thread sets g_owner to itself */
+        return 0;
+    return adx_unlock_all();
+}
+
+void adx_wait_end(int count)
+{
+    if (count <= 0)
+        return;
+    adx_lock();
+    EnterCriticalSection(&g_state);
+    g_depth = count;
+    LeaveCriticalSection(&g_state);
 }
 
 void adx_lock_log(void)

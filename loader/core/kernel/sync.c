@@ -1,5 +1,6 @@
 /* Ob handles and Nt synchronisation objects. Xbox handles for events, semaphores, mutants
  * and threads are host Windows handles. Object names are logged but not shared yet. */
+#include "audio/adx_lock.h"
 #include "kernel.h"
 #include "xboxkrnl_impl.h"
 
@@ -78,34 +79,45 @@ NTSTATUS XBAPI xbox_NtReleaseMutant(HANDLE MutantHandle, PLONG PreviousCount)
     return ReleaseMutex(MutantHandle) ? STATUS_SUCCESS : nt_last_error_status();
 }
 
+/* Every wait releases CRI ADX's lock if the thread holds it, as the Xbox's priority lock did
+ * (audio/adx_lock.c); a zero timeout only polls. */
+#define ADX_WAIT(ms, call)                                         do {                                                               DWORD ms_ = (ms);                                              int held_ = ms_ ? adx_wait_begin() : 0;                        DWORD r_ = (call);                                             adx_wait_end(held_);                                           result = r_;                                               } while (0)
+
 NTSTATUS XBAPI xbox_NtWaitForSingleObject(HANDLE Handle, BOOLEAN Alertable, PLARGE_INTEGER Timeout)
 {
-    return nt_wait_status(WaitForSingleObjectEx(Handle, nt_timeout_ms(Timeout), Alertable), 1);
+    DWORD result;
+    ADX_WAIT(nt_timeout_ms(Timeout), WaitForSingleObjectEx(Handle, ms_, Alertable));
+    return nt_wait_status(result, 1);
 }
 
 NTSTATUS XBAPI xbox_NtWaitForSingleObjectEx(HANDLE Handle, KPROCESSOR_MODE WaitMode, BOOLEAN Alertable,
                                             PLARGE_INTEGER Timeout)
 {
+    DWORD result;
     (void)WaitMode;
-    return nt_wait_status(WaitForSingleObjectEx(Handle, nt_timeout_ms(Timeout), Alertable), 1);
+    ADX_WAIT(nt_timeout_ms(Timeout), WaitForSingleObjectEx(Handle, ms_, Alertable));
+    return nt_wait_status(result, 1);
 }
 
 NTSTATUS XBAPI xbox_NtWaitForMultipleObjectsEx(ULONG Count, HANDLE *Handles, ULONG WaitType,
                                                KPROCESSOR_MODE WaitMode, BOOLEAN Alertable,
                                                PLARGE_INTEGER Timeout)
 {
+    DWORD result;
     (void)WaitMode;
     /* WaitType: 0 = WaitAll, 1 = WaitAny. */
-    return nt_wait_status(WaitForMultipleObjectsEx(Count, Handles, WaitType == 0, nt_timeout_ms(Timeout),
-                                                   Alertable), Count);
+    ADX_WAIT(nt_timeout_ms(Timeout), WaitForMultipleObjectsEx(Count, Handles, WaitType == 0, ms_, Alertable));
+    return nt_wait_status(result, Count);
 }
 
 NTSTATUS XBAPI xbox_NtSignalAndWaitForSingleObjectEx(HANDLE SignalHandle, HANDLE WaitHandle,
                                                      KPROCESSOR_MODE WaitMode, BOOLEAN Alertable,
                                                      PLARGE_INTEGER Timeout)
 {
+    DWORD result;
     (void)WaitMode;
-    return nt_wait_status(SignalObjectAndWait(SignalHandle, WaitHandle, nt_timeout_ms(Timeout), Alertable), 1);
+    ADX_WAIT(nt_timeout_ms(Timeout), SignalObjectAndWait(SignalHandle, WaitHandle, ms_, Alertable));
+    return nt_wait_status(result, 1);
 }
 
 NTSTATUS XBAPI xbox_NtYieldExecution(void)
@@ -116,9 +128,10 @@ NTSTATUS XBAPI xbox_NtYieldExecution(void)
 
 NTSTATUS XBAPI xbox_KeDelayExecutionThread(KPROCESSOR_MODE WaitMode, BOOLEAN Alertable, PLARGE_INTEGER Interval)
 {
+    DWORD result;
     (void)WaitMode;
-    return SleepEx(nt_timeout_ms(Interval), Alertable) == WAIT_IO_COMPLETION ? (NTSTATUS)0x000000C0L
-                                                                              : STATUS_SUCCESS;
+    ADX_WAIT(nt_timeout_ms(Interval), SleepEx(ms_, Alertable));
+    return result == WAIT_IO_COMPLETION ? (NTSTATUS)0x000000C0L : STATUS_SUCCESS;
 }
 
 NTSTATUS XBAPI xbox_NtResumeThread(HANDLE ThreadHandle, PULONG PreviousSuspendCount)
@@ -133,7 +146,11 @@ NTSTATUS XBAPI xbox_NtResumeThread(HANDLE ThreadHandle, PULONG PreviousSuspendCo
 
 NTSTATUS XBAPI xbox_NtSuspendThread(HANDLE ThreadHandle, PULONG PreviousSuspendCount)
 {
+    /* suspending itself is a wait too (CRI ADX's worker, 0x13BDBD) */
+    int self = GetThreadId(ThreadHandle) == GetCurrentThreadId();
+    int held = self ? adx_wait_begin() : 0;
     DWORD r = SuspendThread(ThreadHandle);
+    adx_wait_end(held);
     if (r == (DWORD)-1)
         return nt_last_error_status();
     if (PreviousSuspendCount)

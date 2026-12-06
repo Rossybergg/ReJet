@@ -26,6 +26,7 @@
 #include <string.h>
 #include <Xinput.h>
 
+#include "audio/adx_lock.h"
 #include "hle.h"
 #include "kernel.h"
 #include "memdump.h"
@@ -598,12 +599,14 @@ static __declspec(thread) HANDLE t_vblank_timer;
 static void wait_vblank_until(ULONG target)
 {
     LARGE_INTEGER now, due;
+    int held;
     run_vblank_callbacks();
     if (!t_vblank_timer) {
         t_vblank_timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
         if (!t_vblank_timer) /* older Windows: a normal timer (about 1 ms resolution with timeBeginPeriod) */
             t_vblank_timer = CreateWaitableTimerW(NULL, FALSE, NULL);
     }
+    held = adx_wait_begin(); /* CRI ADX's vblank thread waits here holding its lock (adx_lock.c) */
     for (;;) {
         LONGLONG boundary = (LONGLONG)ceil(g_vb_start + (double)target * g_vb_period);
         QueryPerformanceCounter(&now);
@@ -619,6 +622,7 @@ static void wait_vblank_until(ULONG target)
         else
             WaitForSingleObject(t_vblank_timer, INFINITE);
     }
+    adx_wait_end(held);
     run_vblank_callbacks();
 }
 

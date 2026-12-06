@@ -80,6 +80,28 @@ static void unlock_from_another_thread(void)
     CHECK_EQ(adx_unlock_all(), 0); /* and no longer ours */
 }
 
+/* The Xbox's priority lock only shut others out while its holder ran: the library's vblank
+ * thread waits for the next vblank holding it. Every wait releases it and takes the same count
+ * back after (the third Deck freeze: the vblank thread asleep holding it, the game waiting). */
+static void released_while_waiting(void)
+{
+    volatile LONG got = 0;
+    HANDLE t;
+    int held;
+    adx_lock();
+    adx_lock();
+    held = adx_wait_begin(); /* as a kernel wait does */
+    CHECK_EQ(held, 2);
+    t = CreateThread(NULL, 0, try_take, (void *)&got, 0, NULL);
+    CHECK(WaitForSingleObject(t, 5000) == WAIT_OBJECT_0); /* another thread gets in meanwhile */
+    CHECK_EQ(got, 1);
+    CloseHandle(t);
+    adx_wait_end(held);
+    CHECK_EQ(adx_unlock_all(), 2); /* back with the same count */
+    CHECK_EQ(adx_wait_begin(), 0); /* not held: nothing to release */
+    adx_wait_end(0);
+}
+
 static void excludes_other_threads(void)
 {
     HANDLE t[4];
@@ -97,5 +119,6 @@ void test_adx_lock(void)
 {
     nesting_and_unlock_all();
     unlock_from_another_thread();
+    released_while_waiting();
     excludes_other_threads();
 }
