@@ -43,3 +43,19 @@ const Platform *platform_get(void)
     }
     return &p;
 }
+
+void platform_machine(Machine *m)
+{
+    DEVMODEW dm;
+    memset(&dm, 0, sizeof dm);
+    dm.dmSize = sizeof dm;
+    memset(m, 0, sizeof *m);
+    if (EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &dm)) { /* real pixels, always */
+        m->screen_w = (int)dm.dmPelsWidth;
+        m->screen_h = (int)dm.dmPelsHeight;
+    }
+    /* Not DPI aware: scaled pixels and 96 dpi; aware: real pixels and the real dpi. */
+    m->scaled_h = MulDiv(GetSystemMetrics(SM_CYSCREEN), 96, (int)GetDpiForSystem());
+    m->steam_deck = platform_get()->steam_deck;
+    m->ui_lang = PRIMARYLANGID(GetUserDefaultUILanguage());
+}

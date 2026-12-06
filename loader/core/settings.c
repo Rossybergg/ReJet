@@ -1,6 +1,7 @@
 /* User settings (see settings.h). */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <math.h>
 #include <stdio.h>
 #include <wchar.h>
 
@@ -21,16 +22,60 @@ int g_settings_fresh;
 
 static WCHAR g_path[MAX_PATH]; /* rejet.ini, or REJET_INI */
 
-void settings_steam_deck(Settings *s)
+/* 800: the Steam Deck's screen at 16:10 (1280 x 800), and 1200 a 1920 x 1200 monitor's. */
+const int SETTINGS_RENDER_H[SETTINGS_SIZE_COUNT] = {480, 720, 800, 960, 1080, 1200, 1440, 1600, 2160};
+const int SETTINGS_WINDOW_H[SETTINGS_SIZE_COUNT] = {480, 600, 720, 800, 840, 960, 1080, 1200, 1440};
+
+static int game_language(int ui_lang)
 {
-    s->width = 1280;
-    s->height = 800;
-    s->window_height = 800;
-    s->aspect = ASPECT_16_10;
+    switch (ui_lang) {
+    case LANG_JAPANESE: return GAME_LANG_JAPANESE;
+    case LANG_FRENCH: return GAME_LANG_FRENCH;
+    case LANG_GERMAN: return GAME_LANG_GERMAN;
+    case LANG_SPANISH: return GAME_LANG_SPANISH;
+    case LANG_ITALIAN: return GAME_LANG_ITALIAN;
+    default: return GAME_LANG_ENGLISH;
+    }
+}
+
+void settings_recommended(Settings *s, const Machine *m)
+{
+    float shape = m->screen_h > 0 ? (float)m->screen_w / (float)m->screen_h : 16.0f / 9.0f;
+    int best = 0;
+    for (int a = 1; a < ASPECT_COUNT; a++) /* the closest shape ReJet has */
+        if (fabsf(settings_aspect_ratio(a) - shape) < fabsf(settings_aspect_ratio(best) - shape))
+            best = a;
+    s->aspect = best;
+    s->height = m->screen_h >= 240 ? m->screen_h : 960;
+    s->width = ((int)(s->height * settings_aspect_ratio(best) + 0.5f) + 1) & ~1;
+    s->window_height = SETTINGS_WINDOW_H[0];
+    for (int i = 0; i < SETTINGS_SIZE_COUNT; i++) /* the largest window that fits comfortably */
+        if (SETTINGS_WINDOW_H[i] <= m->scaled_h * 4 / 5)
+            s->window_height = SETTINGS_WINDOW_H[i];
     s->fullscreen = 1;
-    s->antialiasing = 1;
-    s->anisotropy = 2;
+    s->hud_style = 1;
     s->boost_trails = 0;
+    s->anisotropy = 16;
+    s->antialiasing = 4;
+    s->language = game_language(m->ui_lang);
+    if (m->steam_deck) { /* its own screen, docked or not, and frame rate first */
+        s->aspect = ASPECT_16_10;
+        s->width = 1280;
+        s->height = 800;
+        s->window_height = 800;
+        s->antialiasing = 1;
+        s->anisotropy = 2;
+    }
+}
+
+void settings_original(Settings *s)
+{
+    s->aspect = ASPECT_4_3;
+    s->width = ((int)(s->height * settings_aspect_ratio(ASPECT_4_3) + 0.5f) + 1) & ~1;
+    s->hud_style = 0;
+    s->boost_trails = 1;
+    s->anisotropy = 1;
+    s->antialiasing = 1;
 }
 
 float settings_aspect_ratio(int aspect)

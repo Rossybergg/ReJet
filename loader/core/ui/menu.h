@@ -32,6 +32,9 @@ int menu_window_message(UINT msg, WPARAM wp);
 /* A short on-screen message (printf format), e.g. "Screenshot saved". Any thread. */
 void menu_toast(const char *fmt, ...);
 
+/* A message shown once the start-up splash ends, under the welcome one ("Steam Deck detected"). */
+void menu_start_notice(const char *text);
+
 /* The menu is open (the game is paused). */
 int menu_is_open(void);
 

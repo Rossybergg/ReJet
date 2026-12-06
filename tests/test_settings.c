@@ -48,38 +48,80 @@ static void load_clamp_and_round_trip(void)
     DeleteFileW(path);
 }
 
-/* The Steam Deck preset is chosen only on a first start (no display settings yet), so a player's
- * own choices are never overwritten; its values fit the Deck's 1280x800 screen and survive a
- * save and load (issue 2: a Deck rendering 1708x960 and scaling it down). */
-static void steam_deck_preset_on_first_start(void)
+/* A first start gets the recommended settings for the machine (loader.c), only then, so a
+ * player's own choices are never overwritten; what's saved loads back (issue 2: a Steam Deck
+ * rendering a 1280x960 window on its 800-high screen ran at 42 fps; its own resolution, 60). */
+static void recommended_on_first_start(void)
 {
     WCHAR dir[MAX_PATH], path[MAX_PATH];
     const Settings defaults = g_settings;
+    const Machine deck = {1280, 800, 800, 1, LANG_ENGLISH};
     GetTempPathW(MAX_PATH, dir);
-    swprintf(path, MAX_PATH, L"%srejet_test_deck.ini", dir);
+    swprintf(path, MAX_PATH, L"%srejet_test_first.ini", dir);
     SetEnvironmentVariableW(L"REJET_INI", path);
     write_ini(path, "[Game]\nFolder=D:\\Games\\JSRF\n"); /* setup has run, nothing else */
     settings_load();
     CHECK_EQ(g_settings_fresh, 1);
-    settings_steam_deck(&g_settings);
-    CHECK_EQ(g_settings.height, 800);
-    CHECK_EQ((int)(g_settings.height * settings_aspect_ratio(g_settings.aspect) + 0.5f), 1280);
-    CHECK_EQ(g_settings.fullscreen, 1);
-    CHECK_EQ(g_settings.antialiasing, 1);
+    settings_recommended(&g_settings, &deck);
     settings_save();
     g_settings = defaults;
     settings_load();
     CHECK_EQ(g_settings_fresh, 0); /* the next start keeps the player's settings */
     CHECK_EQ(g_settings.height, 800);
     CHECK_EQ(g_settings.aspect, ASPECT_16_10);
-    CHECK_EQ(g_settings.anisotropy, 2);
+    CHECK_EQ(g_settings.fullscreen, 1);
     g_settings = defaults;
     SetEnvironmentVariableW(L"REJET_INI", NULL);
     DeleteFileW(path);
 }
 
+/* What the first start picks: the display's own resolution and shape in full screen, ReJet's
+ * enhancements on, Windows' language if the game has it; the Deck its own lighter set. */
+static void recommended_for_machines(void)
+{
+    static const struct {
+        Machine m;
+        int width, height, aspect, window_height, aa, aniso, language;
+    } CASES[] = {
+        {{2560, 1440, 1440, 0, LANG_ENGLISH}, 2560, 1440, ASPECT_16_9, 1080, 4, 16, GAME_LANG_ENGLISH},
+        {{3840, 2160, 1440, 0, LANG_FRENCH}, 3840, 2160, ASPECT_16_9, 1080, 4, 16, GAME_LANG_FRENCH}, /* 150% */
+        {{1920, 1200, 1200, 0, LANG_GERMAN}, 1920, 1200, ASPECT_16_10, 960, 4, 16, GAME_LANG_GERMAN},
+        {{1366, 768, 768, 0, LANG_DUTCH}, 1366, 768, ASPECT_16_9, 600, 4, 16, GAME_LANG_ENGLISH}, /* native, no game Dutch */
+        {{3440, 1440, 1440, 0, LANG_JAPANESE}, 3360, 1440, ASPECT_21_9, 1080, 4, 16, GAME_LANG_JAPANESE},
+        {{1600, 1200, 1200, 0, LANG_ITALIAN}, 1600, 1200, ASPECT_4_3, 960, 4, 16, GAME_LANG_ITALIAN},
+        {{1280, 800, 800, 1, LANG_SPANISH}, 1280, 800, ASPECT_16_10, 800, 1, 2, GAME_LANG_SPANISH}, /* Steam Deck */
+        {{2560, 1440, 1440, 1, LANG_ENGLISH}, 1280, 800, ASPECT_16_10, 800, 1, 2, GAME_LANG_ENGLISH}, /* docked */
+    };
+    const Settings defaults = g_settings;
+    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        g_settings = defaults;
+        settings_recommended(&g_settings, &CASES[i].m);
+        CHECK_EQ(g_settings.width, CASES[i].width);
+        CHECK_EQ(g_settings.height, CASES[i].height);
+        CHECK_EQ(g_settings.aspect, CASES[i].aspect);
+        CHECK_EQ(g_settings.window_height, CASES[i].window_height);
+        CHECK_EQ(g_settings.antialiasing, CASES[i].aa);
+        CHECK_EQ(g_settings.anisotropy, CASES[i].aniso);
+        CHECK_EQ(g_settings.language, CASES[i].language);
+        CHECK_EQ(g_settings.fullscreen, 1);
+        CHECK_EQ(g_settings.hud_style, 1);
+        CHECK_EQ(g_settings.boost_trails, 0);
+        CHECK_EQ(g_settings.vsync, defaults.vsync); /* unchanged: ReJet paces frames itself */
+    }
+    /* and the original look is one switch away, keeping the resolution */
+    settings_original(&g_settings);
+    CHECK_EQ(g_settings.aspect, ASPECT_4_3);
+    CHECK_EQ(g_settings.height, 800); /* the docked Deck case before */
+    CHECK_EQ(g_settings.hud_style, 0);
+    CHECK_EQ(g_settings.boost_trails, 1);
+    CHECK_EQ(g_settings.antialiasing, 1);
+    CHECK_EQ(g_settings.anisotropy, 1);
+    g_settings = defaults;
+}
+
 void test_settings(void)
 {
     load_clamp_and_round_trip();
-    steam_deck_preset_on_first_start();
+    recommended_on_first_start();
+    recommended_for_machines();
 }

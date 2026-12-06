@@ -510,10 +510,16 @@ static int run(void *image_base, unsigned image_size)
     }
 
     settings_load(); /* before the title runs (console settings), and for the game folder */
-    if (g_settings_fresh && platform_get()->steam_deck) { /* the first start on a Deck: its preset */
-        settings_steam_deck(&g_settings);
+    if (g_settings_fresh) { /* the first start: the recommended settings for this machine */
+        Machine m;
+        platform_machine(&m);
+        settings_recommended(&g_settings, &m);
         settings_save();
-        log_printf("settings: first start on a Steam Deck; using the Steam Deck preset\n");
+        log_printf("settings: first start on a %dx%d display%s; recommended %dx%d, aspect %d, language %d\n",
+                   m.screen_w, m.screen_h, m.steam_deck ? " (Steam Deck)" : "", g_settings.width, g_settings.height,
+                   g_settings.aspect, g_settings.language);
+        if (m.steam_deck)
+            menu_start_notice("Steam Deck detected: using the Steam Deck settings");
     }
     argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argc >= 2) { /* developers: ReJet.exe <Default.xbe> [seconds, 0 = until closed] */

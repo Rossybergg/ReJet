@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "kernel.h"
+#include "platform.h"
 #include "settings.h"
 #include "ui/hud.h"
 #include "ui/menu.h"
@@ -1294,12 +1295,15 @@ static float g_sel_pos; /* the selection bar's row, gliding towards the selected
 
 /* Choice lists and the indices the menu edits (synced with g_settings). */
 /* Resolution and window size are chosen by height; the width follows the aspect setting. */
-/* 800: the Steam Deck's screen at 16:10 (1280 x 800), and 1200 a 1920 x 1200 monitor's. */
-#define SIZE_COUNT 9
-static const int RES_H[SIZE_COUNT] = {480, 720, 800, 960, 1080, 1200, 1440, 1600, 2160};
-static const int WIN_H[SIZE_COUNT] = {480, 600, 720, 800, 840, 960, 1080, 1200, 1440};
-static char g_res_text[SIZE_COUNT][16], g_win_text[SIZE_COUNT][16];
-static const char *RES_NAMES[SIZE_COUNT], *WIN_NAMES[SIZE_COUNT];
+/* The settings' heights (settings.c), and in the resolution list the display's own height too
+ * when it isn't one of them (1366 x 768, 1600 x 900): marked "native", as the first start uses. */
+#define SIZE_COUNT SETTINGS_SIZE_COUNT
+#define WIN_H SETTINGS_WINDOW_H
+static int RES_H[SIZE_COUNT + 1], g_res_n, g_native_h = -1;
+static char g_res_text[SIZE_COUNT + 1][32], g_win_text[SIZE_COUNT][16];
+static const char *RES_NAMES[SIZE_COUNT + 1], *WIN_NAMES[SIZE_COUNT];
+static char g_recommended_label[48]; /* "Use recommended settings (Steam Deck)" */
+static void display_items_update(void);
 static const char *const ASPECT_NAMES[] = {"4:3 (original)", "16:10", "16:9", "21:9"};
 static const int ANISO[] = {1, 2, 4, 8, 16};
 static const char *const ANISO_NAMES[] = {"Original", "2x", "4x", "8x", "16x"};
@@ -1317,12 +1321,31 @@ static char g_folder_text[96]; /* where the game files are, for the Game page */
 static void size_names(void)
 {
     float ar = settings_aspect_ratio(g_settings.aspect);
+    if (g_native_h < 0) {
+        Machine m;
+        platform_machine(&m);
+        g_native_h = m.screen_h;
+        snprintf(g_recommended_label, sizeof g_recommended_label, "Use recommended settings (%s)",
+                 m.steam_deck ? "Steam Deck" : "this PC");
+    }
+    g_res_n = 0;
     for (int i = 0; i < SIZE_COUNT; i++) {
-        snprintf(g_res_text[i], sizeof g_res_text[i], "%d x %d", ((int)(RES_H[i] * ar + 0.5f) + 1) & ~1, RES_H[i]);
-        snprintf(g_win_text[i], sizeof g_win_text[i], "%d x %d", (int)(WIN_H[i] * ar + 0.5f), WIN_H[i]);
+        if (g_native_h > (i ? SETTINGS_RENDER_H[i - 1] : 0) && g_native_h < SETTINGS_RENDER_H[i])
+            RES_H[g_res_n++] = g_native_h;
+        RES_H[g_res_n++] = SETTINGS_RENDER_H[i];
+    }
+    if (g_native_h > SETTINGS_RENDER_H[SIZE_COUNT - 1])
+        RES_H[g_res_n++] = g_native_h;
+    for (int i = 0; i < g_res_n; i++) {
+        snprintf(g_res_text[i], sizeof g_res_text[i], "%d x %d%s", ((int)(RES_H[i] * ar + 0.5f) + 1) & ~1, RES_H[i],
+                 RES_H[i] == g_native_h ? " (native)" : "");
         RES_NAMES[i] = g_res_text[i];
+    }
+    for (int i = 0; i < SIZE_COUNT; i++) {
+        snprintf(g_win_text[i], sizeof g_win_text[i], "%d x %d", (int)(WIN_H[i] * ar + 0.5f), WIN_H[i]);
         WIN_NAMES[i] = g_win_text[i];
     }
+    display_items_update();
 }
 static char g_note[160];
 
@@ -1355,7 +1378,7 @@ static void sync_from_settings(void)
         snprintf(g_folder_text, sizeof g_folder_text, "%s%s", len > 60 ? "..." : "", narrow + (len > 60 ? len - 60 : 0));
     }
     size_names();
-    g_res_i = index_of(RES_H, (int)(sizeof RES_H / sizeof RES_H[0]), g_settings.height);
+    g_res_i = index_of(RES_H, g_res_n, g_settings.height);
     g_win_i = index_of(WIN_H, (int)(sizeof WIN_H / sizeof WIN_H[0]), g_settings.window_height);
     g_aniso_i = index_of(ANISO, (int)(sizeof ANISO / sizeof ANISO[0]), g_settings.anisotropy);
     g_aa_i = index_of(AA, (int)(sizeof AA / sizeof AA[0]), g_settings.antialiasing);
@@ -1383,13 +1406,23 @@ static void changed_aa(void)
     g_settings.antialiasing = AA[g_aa_i];
     changed_display(); /* a new multisampled scene target, through the same device reset */
 }
-static void use_steam_deck(void)
+static void use_recommended(void)
 {
-    settings_steam_deck(&g_settings);
+    Machine m;
+    platform_machine(&m);
+    settings_recommended(&g_settings, &m);
     sync_from_settings();
     changed_display(); /* saves, resets the device and resizes the window */
-    log_printf("menu: Steam Deck preset\n");
-    menu_toast("Steam Deck settings applied");
+    log_printf("menu: recommended settings%s\n", m.steam_deck ? " (Steam Deck)" : "");
+    menu_toast(m.steam_deck ? "Steam Deck settings applied" : "Recommended settings applied");
+}
+static void use_original(void)
+{
+    settings_original(&g_settings);
+    sync_from_settings();
+    changed_display();
+    log_printf("menu: original settings\n");
+    menu_toast("Original Xbox look applied");
 }
 static void changed_window(void)
 {
@@ -1428,8 +1461,10 @@ static Item g_main[] = {
     ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game. Save in the game first."),
 };
 static Item g_display[] = {
-    ACTION("Use Steam Deck settings", -2, use_steam_deck,
-           "Sets everything below for the Steam Deck's screen and the best frame rate on it."),
+    ACTION(NULL, -2, use_recommended, /* label: display_items_update */
+           "Full screen at your screen's own resolution, with all of ReJet's improvements."),
+    ACTION("Use original settings", -2, use_original,
+           "The Xbox's look: 4:3, the Classic HUD, boost trails, no smoothing. Keeps the resolution."),
     CHOICE("Internal resolution", g_res_i, RES_NAMES, 0, changed_display,
            "How sharp the game looks. Higher is clearer but needs a faster graphics card."),
     CHOICE("Aspect ratio", g_settings.aspect, ASPECT_NAMES, 0, changed_display,
@@ -1446,6 +1481,11 @@ static Item g_display[] = {
     TOGGLE("VSync", g_settings.vsync, 0, changed_display,
            "Matches frames to your monitor to stop screen tearing. Off can feel more responsive."),
 };
+static void display_items_update(void)
+{
+    g_display[0].label = g_recommended_label;
+    g_display[2].nchoices = g_res_n; /* Internal resolution: the native height may add one */
+}
 static Item g_audio[] = {
     {IT_SLIDER, "Volume", &g_settings.volume, NULL, 0, 0, -1, changed_save, "Master volume."},
     TOGGLE("Mute in background", g_settings.mute_in_background, 0, changed_save,
@@ -2200,6 +2240,12 @@ static void run_menu(void)
  * message waits for the splash to end. */
 static double g_splash_start = -1.0, g_splash_end;
 static int g_splash_done, g_drawn_frames;
+static char g_start_notice[96]; /* menu_start_notice: after the welcome message */
+
+void menu_start_notice(const char *text)
+{
+    snprintf(g_start_notice, sizeof g_start_notice, "%s", text);
+}
 
 static void draw_splash(unsigned long frame_draws)
 {
@@ -2223,6 +2269,8 @@ static void draw_splash(unsigned long frame_draws)
                 toast_for(8000, "ReJet %s   -   Menu:  [Back] + [Start]   or   F1", REJET_VERSION);
             else
                 toast_for(8000, "ReJet %s   -   Menu:  F1   (or Back + Start on a controller)", REJET_VERSION);
+            if (g_start_notice[0])
+                toast_for(8000, "%s", g_start_notice);
             return;
         }
     }

@@ -1,5 +1,5 @@
-/* User settings: rejet.ini next to ReJet.exe. Every option defaults to the original
- * behaviour, except where noted; environment variables (REJET_*) used for debugging still
+/* User settings: rejet.ini next to ReJet.exe. The defaults below are the original behaviour; a
+ * first start replaces them with the recommended settings for the machine (settings_recommended); environment variables (REJET_*) used for debugging still
  * override where they exist. The in-game ReJet menu (ui/menu.c) changes them and saves them
  * back, so they are kept between sessions. */
 #pragma once
@@ -36,14 +36,33 @@ typedef struct Settings {
 
 extern Settings g_settings;
 
-/* 1 when rejet.ini had no display settings yet (the first start): loader.c then picks defaults for
- * the machine, such as the Steam Deck preset. */
+/* 1 when rejet.ini had no display settings yet (the first start): loader.c then sets up the
+ * recommended settings for the machine. */
 extern int g_settings_fresh;
 
-/* The Steam Deck preset: its own 1280 x 800 (16:10) screen in full screen, so nothing is scaled;
- * no anti-aliasing (the most graphics time, and a 7-inch screen hides jagged edges); 2x texture
- * filtering (nearly free, keeps roads sharp); boost trails off. VSync stays as the default. */
-void settings_steam_deck(Settings *s);
+/* The render heights and window heights the menu offers (the width follows the aspect). */
+#define SETTINGS_SIZE_COUNT 9
+extern const int SETTINGS_RENDER_H[SETTINGS_SIZE_COUNT];
+extern const int SETTINGS_WINDOW_H[SETTINGS_SIZE_COUNT];
+
+/* What a first start is set up for (loader.c reads it from the system). */
+typedef struct Machine {
+    int screen_w, screen_h; /* the primary display's mode, in real pixels */
+    int scaled_h;           /* its height in Windows' scaled pixels (what window sizes are in) */
+    int steam_deck;         /* platform_get()->steam_deck */
+    int ui_lang;            /* Windows' display language, a primary LANG_* id */
+} Machine;
+
+/* The recommended settings: ReJet's enhancements on (widescreen, the ReJet HUD, sharp textures),
+ * full screen at the display's own resolution and shape, and the game in Windows' language if it
+ * has it. A Steam Deck gets its own screen (1280x800) without anti-aliasing and with 2x texture
+ * filtering: the frame rate matters most there. The original is always one switch away. Pure,
+ * for the tests. */
+void settings_recommended(Settings *s, const Machine *m);
+
+/* The Xbox's look: 4:3, the Classic HUD, the boost trails, no filtering or anti-aliasing. Keeps
+ * the resolution, window and full screen, language and audio. */
+void settings_original(Settings *s);
 
 /* Load rejet.ini (missing keys keep their defaults). Called once at startup. */
 void settings_load(void);
