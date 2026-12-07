@@ -3,9 +3,9 @@
     python tools/make_release.py [--allow-dirty] [--skip-check]
 
 The version comes from the VERSION file (semantic: MAJOR.MINOR.PATCH; bump it before every
-release). Releases are built from a clean, committed tree so the build string
-(<version>+<commit>, shown in the ReJet menu and in every log and capture) identifies the exact
-code; --allow-dirty is for trying the packaging only. The package holds ReJet.exe,
+release). Releases are built from a clean, committed tree, tagged v<version>, so the build
+string shown in the ReJet menu and in every log and capture is the version alone (development
+builds add the commit, tools/loader/gen_version.py); --allow-dirty is for trying the packaging only. The package holds ReJet.exe,
 rejet.dll, a player readme and the GPL-3.0 licence; never game files (the script refuses anything else).
 The release gate (tools/release_check.py: unit tests, a scripted run against this machine's
 performance baseline) must pass first; --skip-check is for trying the packaging only.
@@ -43,7 +43,7 @@ def main():
         sys.exit("The release check failed: fix it before packaging (tools/release_check.py).")
     build = (ROOT / "loader" / "core" / "version.gen.h").read_text(encoding="utf-8")
     build = build.split('#define REJET_BUILD "')[1].split('"')[0]
-    if not build.startswith(version + "+"):
+    if build != version and not (allow_dirty and build.startswith(version + "+")):  # a clean release: the version alone
         sys.exit(f"Built {build}, expected version {version}")
 
     name = f"ReJet-{version}"
