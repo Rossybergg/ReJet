@@ -125,6 +125,7 @@ Release gate and setup:
 Found while fixing issue 3 (user, 2026-12-07):
 10. A full bug walk through the Garage's graffiti area, the "create your own graffiti" editor above all: every size (SS to XL; the canvas is invisible below L, docs/KNOWN_BUGS.md), every tool, saving, and using the result in play.
 11. Camera clipping: find where the camera clips through scenery and fix it or explain it (check against the original first).
+12. Precise depth: a reversed float depth buffer (or equivalent), so layers a game model puts under 2 depth steps apart keep their order on every graphics chip. Test case: the Garage Graffiti page's middle icon on a Steam Deck (0.6.1 fixed PC; docs/KNOWN_BUGS.md). It changes every 3D draw's depth test, so check stages, cutscenes and shadows too.
 
 Split screen for the ReJet HUD comes after all of the single-player items.
 
