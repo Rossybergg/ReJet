@@ -2514,6 +2514,7 @@ static HRESULT XBAPI hle_D3DDevice_SetStreamSource(UINT Stream, XD3DResource *pS
 static DWORD g_dl_prim, g_dl_count;
 static const BYTE *g_dl_verts; /* a small draw-up's vertices, dumped into captures */
 static UINT g_dl_stride;
+static const WORD *g_dl_idx; /* its indices, if indexed */
 static DWORD g_dl_callers[8]; /* the game functions behind this draw (find_game_callers) */
 
 static void draw_log(void)
@@ -2559,9 +2560,11 @@ static void draw_log(void)
                     XTEXTURE_STATE[s][12], XTEXTURE_STATE[s][14], XTEXTURE_STATE[s][15], XTEXTURE_STATE[s][16],
                     XTEXTURE_STATE[s][28]);
         }
-        if (g_cur_vs & 1) { /* a vertex program: its declaration and constants c[96..135], once per program */
+        if (g_cur_vs & 1) { /* a vertex program: its declaration and constants c[96..135] once per program, then
+                             * the constants that changed since the last listing (an object's colour, position) */
             static unsigned char listed[MAX_SHADERS];
             static ULONG listed_frame;
+            static float last[136][4];
             unsigned i = g_cur_vs >> 1;
             if (listed_frame != g_frame) {
                 memset(listed, 0, sizeof listed);
@@ -2577,6 +2580,12 @@ static void draw_log(void)
                     fprintf(g_capture_log, "      c%u: %g %g %g %g\n", r, g_vconst[r][0], g_vconst[r][1],
                             g_vconst[r][2], g_vconst[r][3]);
             }
+            else
+                for (unsigned r = 96; r < 136; r++)
+                    if (memcmp(last[r], g_vconst[r], sizeof last[r]))
+                        fprintf(g_capture_log, "      c%u: %g %g %g %g (changed)\n", r, g_vconst[r][0],
+                                g_vconst[r][1], g_vconst[r][2], g_vconst[r][3]);
+            memcpy(last[96], g_vconst[96], sizeof(float[4]) * 40);
         }
         if (g_textures[0] && tex_name(g_textures[0]))
             fprintf(g_capture_log, "      t0 name %016llX\n", tex_name(g_textures[0]));
@@ -2585,6 +2594,15 @@ static void draw_log(void)
             for (int k = 0; k < 8 && g_dl_callers[k]; k++)
                 fprintf(g_capture_log, " %08lX", g_dl_callers[k]);
             fputc('\n', g_capture_log);
+        }
+        if (g_dl_verts && g_dl_stride >= 12 && g_dl_count) { /* the model-space z of the vertices drawn */
+            float z0 = 1e30f, z1 = -1e30f;
+            for (DWORD k = 0; k < g_dl_count; k++) {
+                const float *q = (const float *)(g_dl_verts + (SIZE_T)(g_dl_idx ? g_dl_idx[k] : k) * g_dl_stride);
+                z0 = q[2] < z0 ? q[2] : z0;
+                z1 = q[2] > z1 ? q[2] : z1;
+            }
+            fprintf(g_capture_log, "      z range %.7g .. %.7g%s\n", z0, z1, g_dl_idx ? " (indexed)" : "");
         }
         if (g_dl_verts) /* raw vertices: all of small draws, the first 8 of others */
             for (DWORD v = 0; v < g_dl_count && v < 8; v++) {
@@ -3187,7 +3205,10 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
     if (stride <= 64) { /* captures list the first vertices (in buffer order) */
         g_dl_verts = verts;
         g_dl_stride = stride;
+        g_dl_idx = idx;
     }
+    else
+        g_dl_verts = NULL; /* not the last draw's vertices with this draw's count */
     if (!verts || !stride || !convert_prim(xprim, count, &pt, &prims, &quads) || !prepare_draw())
         return;
     { /* TEMPORARY shadow debugging: REJET_SHADOWDEBUG=1 draws the stencil-tested darkening quad red
