@@ -6,7 +6,7 @@
 
 #include "test.h"
 
-int g_test_failures;
+int g_test_failures, g_test_checks;
 
 /* The loader code under test logs through log_printf; the tests don't need its output. */
 void log_printf(const char *fmt, ...)
@@ -47,11 +47,17 @@ static const struct {
 
 int main(void)
 {
-    for (size_t i = 0; i < sizeof GROUPS / sizeof GROUPS[0]; i++) {
-        int before = g_test_failures;
+    size_t groups = sizeof GROUPS / sizeof GROUPS[0];
+    for (size_t i = 0; i < groups; i++) {
+        int before = g_test_failures, checks = g_test_checks;
         GROUPS[i].run();
-        printf("%-24s %s\n", GROUPS[i].name, g_test_failures == before ? "ok" : "FAILED");
+        printf("%-24s %s (%d checks)\n", GROUPS[i].name, g_test_failures == before ? "ok" : "FAILED",
+               g_test_checks - checks);
     }
-    printf(g_test_failures ? "%d check(s) failed\n" : "all tests passed\n", g_test_failures);
+    /* The last line is read by tools/release_check.py (and the README's badge): keep its form. */
+    if (g_test_failures)
+        printf("%d of %d checks failed\n", g_test_failures, g_test_checks);
+    else
+        printf("all tests passed: %d checks in %u groups\n", g_test_checks, (unsigned)groups);
     return g_test_failures ? 1 : 0;
 }

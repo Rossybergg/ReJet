@@ -2,6 +2,19 @@
 
 <p align="center"><b>Jet Set Radio Future on your PC, from your own disc, with a few modern upgrades.</b></p>
 
+<p align="center">
+  <a href="https://github.com/Rossybergg/ReJet/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Rossybergg/ReJet?include_prereleases&sort=semver&label=release"></a>
+  <a href="https://github.com/Rossybergg/ReJet/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Rossybergg/ReJet/total"></a>
+  <img alt="Platform: Windows and Steam Deck" src="https://img.shields.io/badge/platform-Windows%20%7C%20Steam%20Deck-0078D6">
+  <img alt="Needs your own PAL disc" src="https://img.shields.io/badge/needs-your%20own%20PAL%20disc-orange">
+  <br>
+  <a href="tests/README.md"><img alt="Unit tests" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Ftests.json"></a>
+  <a href="tests/README.md"><img alt="Release check" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Frelease-check.json"></a>
+  <a href="https://github.com/Rossybergg/ReJet/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/Rossybergg/ReJet"></a>
+  <a href="https://github.com/Rossybergg/ReJet/commits/feat/alpha7"><img alt="Last commit on alpha 7" src="https://img.shields.io/github/last-commit/Rossybergg/ReJet/feat%2Falpha7?label=alpha%207%20last%20commit"></a>
+  <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/Rossybergg/ReJet"></a>
+</p>
+
 ---
 
 Jet Set Radio Future never got a PC release. ReJet lets you play your own Xbox copy natively on Windows, at any resolution, in widescreen, with a controller or keyboard, without an emulator.

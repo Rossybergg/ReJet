@@ -40,6 +40,15 @@ python tools/release_check.py --update-baseline
 
 Run-to-run noise on one machine is large. On the development PC, the median CPU time per frame swings between about 3.8 and 4.9 ms on the Balanced power plan. So the gate allows 25% on the median and 30% on the worst 1%: it catches real regressions (3 ms more work per frame failed it), not small ones. For a precise comparison, record sessions with `REJET_PERFLOG=1` and compare them with `tools/perf_report.py` (docs/TESTING.md).
 
+## The README badges
+
+The badges at the top of the README come from [shields.io](https://shields.io). Release, downloads, open issues, last commit and licence are read live from GitHub. The tests don't run on GitHub, so two badges are files in this repository, which shields.io reads from `main`:
+
+- `docs/badges/tests.json`: "unit tests: N passing", the checks counted by `rejet_tests.exe`;
+- `docs/badges/release-check.json`: "release check: passed for X.Y.Z".
+
+The release check rewrites both when a release version (no `-dev`) passes. They change only with a release, so they're committed with it and reach `main` in the release merge. When a new alpha branch starts, point the README's "last commit" badge at it (`feat%2Falpha8`, and so on).
+
 ## Adding a test
 
 - Only add a test that would catch a real regression. Pin the bug it guards against in a comment, with the date.
