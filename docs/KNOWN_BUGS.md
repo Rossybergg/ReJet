@@ -4,6 +4,7 @@ Seen but parked until the main features work. Newest first; move an entry to `PR
 
 | Seen | Where | What | Notes |
 |---|---|---|---|
+| 2026-12-07 | Garage, Graffiti > create your own graffiti | The canvas is invisible for sizes below L (SS, S and M); L and XL show it | User report while checking issue 3. Not yet captured: press F11 on the editor with a small size picked. Part of alpha 7's walk through the graffiti editor (docs/ALPHA2_PLAN.md). |
 | 2026-12-06 | Steam Deck, bug report note | The on-screen keyboard doesn't open by itself; Steam + X opens it | `steam://open/keyboard` from a Proton game doesn't reach Steam; Steam's own API would need the game to be a Steam app. The note's help says Steam + X. |
 | 2026-10-30 | ReJet HUD, graffiti soul pickup | Sometimes the game's own soul text shows alongside ReJet's "GET No. N" | Intermittent: the logs show the game's soul title (0xFBD40) and popup (0x1054D0) skipped on every run, and no other node drawing. Next time: run with `REJET_HUDLOG=1` and check the "soul-time node" lines, plus a snip of the text (docs/HUD.md). |
 | 2026-10-30 | ReJet HUD, split screen | Not adapted to local multiplayer yet: it reads player 0 and draws for the whole screen | Parked on purpose (user): finish the single-player HUD first (docs/ALPHA2_PLAN.md), then the per-viewport walkers (0x11680 etc.) and per-player values. Use the Classic HUD in split screen. |

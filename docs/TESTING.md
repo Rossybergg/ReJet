@@ -74,6 +74,7 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_AUDIODUMP=1` | The final audio mix to `mix.wav` |
 | `REJET_DUMPVS=1` | Vertex programs and declarations to `vsh\` |
 | `REJET_INI=<file>` | Another settings file instead of `rejet.ini` |
+| `REJET_XDKDEPTH=0` | Vertex programs' depth the old way (divided in the shader, then multiplied back); for comparing the issue 3 icon fix |
 | `REJET_ADXLOCK=1` | CRI ADX's real lock on Windows too (it's on by itself under Proton; `=0` turns it off there) |
 | `REJET_HOSTLAYOUT=1` | Keep host threads off the Xbox core by hard affinity, as under Proton |
 | `SteamDeck=1` | With Wine, makes ReJet treat the machine as a Steam Deck (Steam sets it on a Deck) |
