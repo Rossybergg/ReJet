@@ -1923,20 +1923,15 @@ typedef void(XBAPI *SetProjectionFn)(void *self, int fov, float zn, float zf);
 static SetProjectionFn g_orig_set_projection;
 
 /* The game's front-end and pause screens (the load screen, character select, the map) are 3D
- * sets built for a 4:3 view: widened, their unfinished edges show. Their code is one block,
- * 0x110000-0x11FFFF, and it is on the stack when they set their camera; gameplay's never is
- * (captures 10-30). Those frames are drawn as the original 4:3 picture stretched to fill:
- * no Hor+ widening and no 2D squeeze. The Now Loading screen sets its camera from its own
- * FUN_00066D10, seen only before the intro and before a stage loads. Only the nearest game
- * callers count: deeper, the stack holds stale values, and gameplay matched one every ~2.4 s
- * (a camera jerk as it flicked to 4:3). */
+ * sets built for a 4:3 view: widened, their unfinished edges show. Their code (ws_is_menu_code:
+ * the menu block 0x110000-0x11FFFF, Now Loading's camera, two Garage page functions) is on the
+ * stack when they set their camera; gameplay's never is (captures 10-30). Those frames are drawn
+ * as the original 4:3 picture stretched to fill: no Hor+ widening and no 2D squeeze. Only the
+ * nearest game callers count: deeper, the stack holds stale values, and gameplay matched one
+ * every ~2.4 s (a camera jerk as it flicked to 4:3). */
 #define GAME_CODE_START 0x00011000u
 #define GAME_CODE_END 0x0013B010u
 #define MENU_CALLER_DEPTH 3
-#define MENU_CODE_START 0x00110000u
-#define MENU_CODE_END 0x00120000u
-#define LOADING_CAMERA_START 0x00066D10u
-#define LOADING_CAMERA_END 0x00066DA6u
 static ULONG g_menu_frame = (ULONG)-10; /* the last frame a menu screen set its camera */
 static DWORD g_menu_code;                /* the menu code that set it (logged) */
 
@@ -1954,8 +1949,7 @@ static int menu_on_stack(void)
     for (int n = 0; sp < end; sp++) { /* n: game-code values passed, nearest caller first */
         if (*sp < GAME_CODE_START || *sp >= GAME_CODE_END)
             continue;
-        if ((*sp >= MENU_CODE_START && *sp < MENU_CODE_END) ||
-            (*sp >= LOADING_CAMERA_START && *sp < LOADING_CAMERA_END)) {
+        if (ws_is_menu_code(*sp)) {
             static ULONG logged_frame = (ULONG)-100;
             if (n < MENU_CALLER_DEPTH) {
                 g_menu_code = *sp;

@@ -3,6 +3,20 @@
 
 #include "widescreen.h"
 
+int ws_is_menu_code(DWORD addr)
+{
+    static const DWORD MENU_CODE[][2] = {
+        {0x00110000u, 0x00120000u}, /* the menu block */
+        {0x00066D10u, 0x00066DA6u}, /* Now Loading's camera, FUN_00066D10 */
+        {0x00120880u, 0x00120B3Fu}, /* Garage pages, FUN_00120880 (703 bytes) */
+        {0x00120B50u, 0x00120CA6u}, /* Garage pages, FUN_00120B50 (342 bytes) */
+    };
+    for (size_t i = 0; i < sizeof MENU_CODE / sizeof MENU_CODE[0]; i++)
+        if (addr >= MENU_CODE[i][0] && addr < MENU_CODE[i][1])
+            return 1;
+    return 0;
+}
+
 float ws_k(unsigned w, unsigned h)
 {
     return ((float)w / (float)h) / (4.0f / 3.0f);
