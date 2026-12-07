@@ -106,6 +106,9 @@ Finish the single-player ReJet HUD before any multiplayer or split-screen work. 
 
 Alpha 6 became Steam Deck compatibility (below), so this backlog moved to alpha 7 unchanged. Not blocking: any HUD piece ReJet doesn't redraw yet shows the game's own, so the game stays fully playable.
 
+First, housekeeping (user, 2026-12-07):
+0. Refactor: one shared helper for reading `REJET_*` switches (the same few lines are copied about 41 times across 15 files), then move the bug-capture code out of `d3d/d3d.c` (about 3,600 lines) into its own file. No behaviour change; the release gate and unit tests must pass before and after.
+
 Single-player ReJet HUD (finish before any split screen):
 1. ~~The spray / tag gauge (0x107300)~~: kept, the game's own draws cleanly at any resolution (user, 10-30).
 2. Unknown HUD nodes: 0x101BC0 (with can pickups), 0x1017A0 and 0x105A90 (3D-drawn): identify, then redraw or keep.
