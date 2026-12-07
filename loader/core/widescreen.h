@@ -18,3 +18,9 @@ typedef struct WsProjection {
     float original, patched;
 } WsProjection;
 void ws_patch_projection(WsProjection *st, D3DMATRIX *m, float k);
+
+/* Game code that sets the camera of a front-end or pause screen: a 3D set built for 4:3, which
+ * is shown stretched instead of widened (d3d.c, menu_on_stack). The menu block 0x110000-0x11FFFF;
+ * Now Loading's FUN_00066D10; and the Garage's Graffiti and System pages, FUN_00120880 and
+ * FUN_00120B50 just past the block (issue 3, 12-07). */
+int ws_is_menu_code(DWORD addr);
