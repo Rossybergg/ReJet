@@ -78,12 +78,14 @@ add_executable(rejet_tests
   ../tests/test_settings.c
   ../tests/test_platform.c
   ../tests/test_adx_lock.c
+  ../tests/test_vsh.c
   core/d3d/texconv.c
   core/d3d/psh.c
   core/widescreen.c
   core/iso.c
   core/settings.c
   core/platform.c
-  core/audio/adx_lock.c)
+  core/audio/adx_lock.c
+  core/d3d/vsh.c)
 target_include_directories(rejet_tests PRIVATE core ../tests ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 target_compile_options(rejet_tests PRIVATE /W4 /arch:IA32)

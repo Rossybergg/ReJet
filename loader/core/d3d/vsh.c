@@ -60,6 +60,23 @@ static const char *const OUT_NAME[16] = {"opos", NULL, NULL, "od0", "od1", "ofog
  * epilogue uses): 3D programs do, 2D programs give screen pixels directly and do not. */
 static int g_reads_viewport;
 
+/* Set if the program ends with the XDK epilogue (mul oPos.xyz, oPos, c-38 : rcc; mad c-37):
+ * the clip-space position is kept in `clip` just before it, so the depth can be given to D3D9
+ * without the epilogue's divide by w and our multiply back (each rounds). Issue 3: the Garage
+ * icons' picture sits under 2 depth steps in front of its tile, and those extra roundings
+ * flipped whole icons (all tile, or all black). REJET_XDKDEPTH=0 keeps the old way. */
+static int g_clip_saved;
+
+static int xdk_depth_wanted(void)
+{
+    static int v = -1;
+    if (v < 0) {
+        char env[4] = "";
+        v = !(GetEnvironmentVariableA("REJET_XDKDEPTH", env, sizeof env) && env[0] == '0');
+    }
+    return v;
+}
+
 int vsh_last_is_2d(void)
 {
     return !g_reads_viewport;
@@ -171,6 +188,7 @@ int vsh_to_hlsl(const DWORD *program, const DWORD *decl, char *hlsl, size_t cap)
     parse_decl(decl, present);
 
     g_reads_viewport = 0;
+    g_clip_saved = 0;
     emit(&o, "float4 c[198] : register(c0);\n");
     emit(&o, "struct VIn {\n");
     {
@@ -204,7 +222,7 @@ int vsh_to_hlsl(const DWORD *program, const DWORD *decl, char *hlsl, size_t cap)
     emit(&o, "    float4 opos = float4(0, 0, 0, 1), od0 = 0, od1 = 0, ofog = 0, opts = 0, ob0 = 0, ob1 = 0,"
              " ot0 = float4(0, 0, 0, 1), ot1 = float4(0, 0, 0, 1), ot2 = float4(0, 0, 0, 1),"
              " ot3 = float4(0, 0, 0, 1);\n");
-    emit(&o, "    int a0 = 0;\n    float4 mac, ilu;\n");
+    emit(&o, "    int a0 = 0;\n    float4 mac, ilu, clip = 0;\n");
 
     for (unsigned k = 0; k < n; k++) {
         const DWORD *w = program + 1 + 4 * k;
@@ -221,6 +239,11 @@ int vsh_to_hlsl(const DWORD *program, const DWORD *decl, char *hlsl, size_t cap)
         source(b, sizeof b, field(w2, 11, 2), field(w2, 13, 4), v, cidx, a0x, field(w2, 25, 1), field(w2, 17, 8));
         source(cc, sizeof cc, field(w3, 28, 2), creg, v, cidx, a0x, field(w2, 10, 1), field(w2, 2, 8));
         emit(&o, "    // %u: mac %u ilu %u\n", k, mac, ilu);
+        if (mac == 2 && !g_clip_saved && o_is_reg && o_addr == 0 && (o_mask & 2) && !a0x &&
+            !strncmp(a, "(opos.", 6) && !strncmp(b, "(c[58].", 7) && xdk_depth_wanted()) {
+            emit(&o, "    clip = opos; // the XDK epilogue starts here\n");
+            g_clip_saved = 1;
+        }
 
         /* Compute both results before any write. */
         if (mac) {
@@ -310,8 +333,9 @@ int vsh_to_hlsl(const DWORD *program, const DWORD *decl, char *hlsl, size_t cap)
              "    float2 ndc = float2(opos.x * c[192].x - 1, opos.y * c[192].y + 1);\n"
              "%s",
          g_reads_viewport ? "" : "    ndc.x *= c[197].x; // 2D program: squeezed around the centre\n");
-    emit(&o, 
-             "    o.pos = float4(ndc * w, opos.z * w, w);\n"
+    emit(&o, g_clip_saved ? "    o.pos = float4(ndc * w, clip.z * c[58].z + c[59].z * w, w); // XDK depth, one divide\n"
+                          : "    o.pos = float4(ndc * w, opos.z * w, w);\n");
+    emit(&o,
              "    o.d0 = saturate(od0); o.d1 = saturate(od1); o.fog = ofog.x; o.pts = opts.x;\n"
              "%s"
              "    o.t0 = ot0 * c[193]; o.t1 = ot1 * c[194]; o.t2 = ot2 * c[195]; o.t3 = ot3 * c[196];\n"
