@@ -119,6 +119,10 @@ Release gate and setup:
 8. ~~Test fresh default settings~~ (done in alpha 6 as unit tests: `recommended_for_machines`, `recommended_on_first_start`).
 9. ~~Extract the game to a shared folder~~ (done in 0.5.0) (%LOCALAPPDATA%\rejet\Game, beside the saves) so new versions skip setup.
 
+Found while fixing issue 3 (user, 2026-12-07):
+10. A full bug walk through the Garage's graffiti area, the "create your own graffiti" editor above all: every size (SS to XL; the canvas is invisible below L, docs/KNOWN_BUGS.md), every tool, saving, and using the result in play.
+11. Camera clipping: find where the camera clips through scenery and fix it or explain it (check against the original first).
+
 Split screen for the ReJet HUD comes after all of the single-player items.
 
 ## Alpha 5 plan (user, 2026-10-30): a good long play
