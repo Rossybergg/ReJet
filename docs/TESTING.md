@@ -49,6 +49,7 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 4. **Play for 10 minutes** with `REJET_PERFLOG=1`: the Garage, a street stage, a cutscene, the map, spraying graffiti. Nothing looks wrong (the known bugs aside), and `python tools/perf_report.py` shows no new stutters.
 5. **Sound:** music, effects and voices play; the menu's volume works.
 6. **The build string** in the menu (bottom right) matches the release.
+7. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it (tests/README.md, "The README badges").
 
 ## Switches for scripted runs (developers)
 
