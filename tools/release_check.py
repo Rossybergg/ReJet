@@ -1,4 +1,4 @@
-"""The release gate (docs/ALPHA2_PLAN.md, tests/README.md): run before any build goes to testers.
+"""The release gate (docs/ROADMAP.md, tests/README.md): run before any build goes to testers.
 
     python tools/release_check.py [--game <folder>] [--no-build] [--update-baseline]
                                   [--setup | --no-setup] [--iso <disc image>]

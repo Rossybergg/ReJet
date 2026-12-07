@@ -109,11 +109,12 @@ The same frame of the intro fly-through, rendered by ReJet with the original loo
 - **The rest of the ReJet HUD**: the yellow sign's other states, races with laps and positions, then split screen.
 - **Right-stick camera control** and **button remapping**.
 - **Your own music**: the Xbox let Jet Set Radio Future play songs from its hard drive, and ReJet could map that to a folder on your PC.
-- **Skipping the intro logos**, and controller rumble on/off.
+- **Fixes from play:** the graffiti editor's small canvases, camera clipping, and the last Garage icon that flickers on the Steam Deck.
+- Controller rumble on/off.
 - **The US and Japanese releases** of the game.
 - Further out: HD texture packs, and an experimental smooth-motion mode for high-refresh monitors. The game's logic runs at exactly 60 updates a second, so going above 60 fps means generating in-between frames; [here's why](docs/HIGH_FRAME_RATE.md).
 
-The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md).
+The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the plan for the next alpha in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Known issues
 

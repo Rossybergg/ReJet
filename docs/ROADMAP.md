@@ -1,0 +1,57 @@
+# Roadmap
+
+What's being worked on now, what comes after, and what each alpha delivered. The day-by-day detail is in [PROGRESS.md](PROGRESS.md), open problems in [KNOWN_BUGS.md](KNOWN_BUGS.md), and enhancement ideas in [ENHANCEMENTS.md](ENHANCEMENTS.md).
+
+## Alpha 7 (now: 0.7.0-dev on `feat/alpha7`)
+
+Single player first: finish the ReJet HUD and the bugs found in play, before any split-screen work. Any HUD piece ReJet doesn't redraw yet shows the game's own, so the game stays fully playable meanwhile.
+
+**Housekeeping first (user, 2026-12-07)**
+1. **Refactor**, with no change in behaviour (the unit tests and the release gate pass before and after):
+   - one shared helper for reading `REJET_*` switches (the same few lines are copied about 41 times across 15 files);
+   - the bug-capture code moved out of `d3d/d3d.c` (about 3,600 lines) into its own file.
+
+**Found while fixing issue 3 (user, 2026-12-07)**
+
+2. **Graffiti area walk-through:** a full bug pass over the Garage's graffiti area, the "create your own graffiti" editor above all: every size from SS to XL (the canvas is invisible below L), every tool, saving, and using the result in play.
+3. **Camera clipping:** find where the camera clips through scenery, and fix it or explain it (compare with the original first).
+4. **Precise depth:** a reversed float depth buffer (or equivalent), so layers a model puts less than 2 depth steps apart keep their order on every graphics chip. Test case: the middle icon on the Garage's Graffiti page on a Steam Deck (0.6.1 fixed it on PC). It changes every 3D draw's depth test, so check stages, cutscenes and shadows too.
+
+**Single-player ReJet HUD** (docs/HUD.md)
+
+5. **Unknown HUD nodes** 0x101BC0 (seen with can pickups), 0x1017A0 and 0x105A90 (drawn in 3D): identify each, then redraw it or keep the game's.
+6. **The yellow tile's other states:** find what the alert, bombs, skull, bolt, ball and runner pictograms stand for in the game, and show them (the artwork is in).
+7. **Races:** the finish-screen time, and races with laps or positions (the LAP and ST / ND / RD / TH words are ready).
+8. **Map screen and story scenes:** check that the right pieces hide and show.
+9. **The game's soul text** that sometimes shows beside ReJet's "GET No. N" (a known bug): catch it with `REJET_HUDLOG=1`.
+
+**Release gate**
+
+10. The gate's scripted route only reaches the title's attract demo. Give it its own save and HDD folder (not the user's) that loads straight into a stage, then re-baseline.
+
+## After alpha 7
+
+- **Split screen for the ReJet HUD:** the per-viewport HUD walkers (0x11680, 0x11450, 0x118B0, 0x11AE0), the HUD values per player, and a way to test local multiplayer.
+- **More release-gate checks:**
+  - screenshot comparison (first make the scripted run repeatable);
+  - known-answer tests of the shader translators on programs recorded from the game. These are game data, so they stay in a git-ignored `tests/data/`.
+- **Supersampling** (deferred 2026-10-29). Rendering above the display already works, but Present shrinks it with the driver's bilinear filter. Doing it properly means separating the game's render surface from the swap chain (the boost trails need the back buffer kept), plus a box-filter downscale pass.
+- The ideas in [ENHANCEMENTS.md](ENHANCEMENTS.md): right-stick camera, button remapping, custom soundtracks, and more.
+
+## Released
+
+| Version | Date | Alpha | What it delivered |
+|---|---|---|---|
+| 0.2.1 | 2026-10-28 | 1 | The first public alpha: playable from your own disc, any resolution, widescreen, first-run setup, the ReJet menu. |
+| 0.3.0 | 2026-10-29 | 3 | The alpha 2 plan: a performance baseline and the release gate (`tools/release_check.py`), MSAA, frame pacing locked to the display, borderless full screen and Alt+Enter, the Garage-style ReJet menu (design notes in [MENU_DESIGN.md](MENU_DESIGN.md)). |
+| 0.4.2 | 2026-10-30 | 4 | The ReJet HUD (health, cans, boost, speed, score, tricks, tags, race timer, soul pickups) and menu polish. |
+| 0.5.0 | 2026-10-30 | 5 | A good long play: front-end screens shown stretched in widescreen, boost trails as an option, character select and camera fixes, the game shared between versions in `%LOCALAPPDATA%\rejet\Game`. |
+| 0.5.1 | 2026-11-01 | 5 | Fix: first-time setup said "not enough space" on a fresh PC. |
+| 0.6.0 | 2026-12-06 | 6 | The Steam Deck (issues 1 and 2): no cutscene freeze or music crackle under Proton, 60 fps with the Deck's own settings, clean quit, recommended settings on a first start for every machine. |
+| 0.6.1 | 2026-12-07 | 6 | Issue 3: the Garage's Graffiti and System pages fill the screen, and their icons keep their picture (one Deck icon remains, alpha 7 item 4). |
+
+Decisions that still shape the work:
+- **Single player before split screen** (user, 2026-10-30).
+- **Settings:** the original is always one switch away. A first start uses the recommended settings for the machine (user, 2026-12-06).
+- **Left out on purpose:** post-process AA (FXAA/SMAA) blurs the flat cel-shaded colours and the 2D art, which MSAA handles better. HDR and sharpening filters don't suit the art style.
+- **The game's own HUD isn't moved to the screen edges:** tried in alpha 2 and dropped for ReJet's own HUD (ENHANCEMENTS.md).

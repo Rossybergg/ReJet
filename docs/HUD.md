@@ -1,8 +1,8 @@
-# The HUD: research for a ReJet HUD
+# The HUD: how the game draws it, and the ReJet HUD
 
-Goal (alpha 4): a menu setting **HUD: Classic / ReJet**. Classic is the game's own HUD, unchanged, in HD. ReJet draws our own HUD in the Garage style (the "Garage HUD" design board), close to the original's look (cel-shaded, not comic-like), with small improvements such as how many tags are left in the stage. It has to work in single player first, then in split screen.
+The menu setting **HUD: Classic / ReJet** (since 0.4.2, alpha 4). Classic is the game's own HUD, unchanged, in HD. ReJet draws our own HUD in the Garage style (the "Garage HUD" design board), close to the original's look (cel-shaded, not comic-like), with small improvements such as how many tags are left in the stage. It works in single player; split screen comes later ([ROADMAP.md](ROADMAP.md)).
 
-That needs two things: a way to leave out the original HUD, and the values it shows.
+It rests on two things: a way to leave out the original HUD, and the values it shows.
 
 ## How the game draws its HUD (found 2026-10-29)
 

@@ -20,20 +20,25 @@ What ReJet adds to the original game, done and planned. Every enhancement is a s
 | Always 60 Hz | The PAL disc runs as PAL60; 50 Hz is gone. |
 | Anti-aliasing (MSAA 2x, 4x, 8x) | Smooth edges on outlines and geometry; Display page, live, off by default. The game draws into a multisampled colour and depth surface, resolved into the back buffer at Swap and before screen copies (d3d.c, `msaa_*`); render-to-texture targets stay single-sampled. |
 | Recommended settings | A first start (no display settings in `rejet.ini`) sets ReJet up for the machine: full screen at the display's resolution and closest shape, ReJet HUD, 16x filtering, 4x MSAA, the game in Windows' language (`settings_recommended`). Display > Use recommended / Use original settings (the Xbox's look, keeping the resolution). Players' saved settings are never replaced. |
+| Quicker start-up | The graffiti warning can be skipped with Start or A, like the game's logos (ReJet recognises its picture and stops waiting for vblanks until it's gone). |
+| ReJet HUD | HUD: Classic / ReJet. ReJet redraws the health bar, cans, boost sign, speed meter, score, trick combos, tags done / total, the race timer and graffiti soul pickups, sharp at any resolution and at the screen's edges, in a modern cel-shaded style. Shown only when the game would show its own (docs/HUD.md). |
+| Boost trails | Off by default (the user's choice 10-30): while boosting the game alternates its scene between a 512x512 and a 128x128 target, so its picture moved at 30 fps and smeared. Off draws it every frame without the ghosting; on is as the game does it (d3d.c, `boost_big_target`, `boost_composite`). |
 | Steam Deck (through Proton) | Detected (`platform.c`); its own settings (1280x800 full screen, no MSAA, 2x filtering) hold 60 fps, with a "Steam Deck detected" message. Under Proton CRI ADX's priority lock is replaced by a real one (`audio/adx_lock.c`): no cutscene freeze, no music crackle. Clean quit, no stutter after sleep. README: Playing on a Steam Deck; `tools/art/make_steam_art.ps1` for library artwork. |
 
-## Next (Phase 4)
+## Next
+
+The current alpha's plan is in [ROADMAP.md](ROADMAP.md); these are the candidates after it.
 
 | Idea | Why | What it needs |
 |---|---|---|
-| Boost trails (off by default, the user's choice 10-30) | While boosting the game draws the scene into a 512x512 and a 128x128 target on alternate frames, always shows the 512x512 at half opacity over the last frame, and lays a blur from the 128x128 over that: the picture moves at 30 fps and smears (it looked like half-speed animation). Off: the 128x128 frames are drawn through the 512x512 target and shrunk into the small one, the composite is opaque and the blur overlay is skipped. On: as the game does it. | Done (d3d.c, `boost_big_target`, `boost_composite`). |
-| ReJet's own HUD (proof of concept, later) | The game's HUD is 640x480 2D art: soft at high resolutions and laid out for 4:3. Drawn by ReJet, like its menu, it could be sharp at any resolution and laid out for any aspect (the user's idea, 10-29). | The game values it shows (health, can count, tag counter, boost), found in memory (`REJET_MEMDUMP`, `tools/memdiff.py`); the original HUD hidden (its draws are recognisable by the HUD layer at 0x1367B); a design to match JSRF's style. |
-| HUD anchored to the screen edges in widescreen (dropped) | The HUD sits in the middle 4:3 area. | Tried: HUD draws are recognised by the game code above them (the HUD layer at 0x1367B on the stack) and squeezed around the right edge, with 3D pieces shifted. The game draws its HUD several ways (screen-space quads, orthographic and perspective 3D, vertex programs, and the trick display partly through the sprite list cutscenes share), and each needed its own fix; centre pieces stretched. Dropped in favour of ReJet's own HUD (next row); the code was removed in 0.4.0. |
 | Right-stick camera | The original camera only recentres (L trigger); a right-stick orbit is standard now. | Hook the camera update (docs/SUBSYSTEMS.md); ReWhacked's orbit camera is the model. |
 | Button remapping | Players expect it on PC; keyboard layout is fixed now. | A Controls page that edits bindings, saved to `rejet.ini`. |
 | Custom soundtrack | The Xbox let JSRF play music ripped to the hard disk. | Map a Windows folder of music to the Xbox soundtrack API (XAPI soundtracks, DSound/WMA decode); check the game's use first. |
-| Skip intro logos | Faster start-up. | Find the boot sequence's logo states. |
 | Controller prompts, rumble switch | Xbox 360/One button names match; rumble on/off. | Small: XInput vibration is already passed through. |
+
+## Tried and dropped
+
+- **The game's own HUD moved to the screen edges in widescreen** (alpha 2). HUD draws were recognised by the game code above them (the HUD layer at 0x1367B on the stack) and squeezed towards the edges. But the game draws its HUD several ways (screen-space quads, orthographic and perspective 3D, vertex programs, and the trick display partly through the sprite list cutscenes share); each needed its own fix, and centre pieces stretched. ReJet's own HUD replaced it; the code was removed in 0.4.0.
 
 ## Later / ideas
 

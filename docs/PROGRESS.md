@@ -237,7 +237,7 @@
 
 ### 2026-10-29 — Alpha 2, phase 1: performance baseline and fixes
 
-Plan for the next alpha in `docs/ALPHA2_PLAN.md` (baseline and release gate, then anti-aliasing and presentation, then the menu).
+Plan for the next alpha in `docs/ROADMAP.md` (baseline and release gate, then anti-aliasing and presentation, then the menu).
 
 - **Recording tools:** `REJET_PERFLOG=1` (a CSV row per frame, plus per-thread CPU in slow frames and a fixed-work probe of the core's speed), `tools/perf_report.py`, and `REJET_PROFILE=1` (`loader/core/profile.c`, a sampling profiler of the game thread). rejet.dll now has a PDB (`/PDBALTPATH:%_PDB%`: only the file name is embedded, no build path).
 - **Baseline (the user's 9-minute session, 2560x1440 full screen, 240 Hz display):** 19 stutters a minute (frames on screen for two vblanks or more) and 3 loading stalls of 0.2-0.45 s.
@@ -259,7 +259,7 @@ Plan for the next alpha in `docs/ALPHA2_PLAN.md` (baseline and release gate, the
 - **`tools/release_check.py`** (run by `make_release.py`, which refuses to package if it fails): builds, runs the unit tests, then a 175 s scripted route (logos, title, new game, opening cutscene, Garage) with fixed settings, and fails on a crash or fatal fault, a hang, not reaching 3D gameplay, an unimplemented D3D function or render state not listed in `tests/baseline_unimplemented.txt`, or performance worse than this machine's baseline (`tests/local/perf_baseline.json`, git-ignored; `--update-baseline`).
 - **Unit tests** (`rejet_tests.exe`, `tests/`): texture conversion, pixel shader constants, widescreen maths, disc images, settings; each pinned to a real or costly bug (tests/README.md). Synthetic inputs only. Pure code was moved out to make it testable: `d3d/texconv.c` (from tex.c), `widescreen.c` (from d3d.c), `iso.c` (from ui/setup.c).
 - **Verified that the checks bite:** reintroducing the widescreen compounding bug failed 3 checks; breaking the constant mapping failed 21; 3 ms of extra work per frame failed the performance check (median 6.7 ms against a limit of 6.1).
-- **Limits:** run-to-run noise is large (median work 3.8 to 4.9 ms on the same build, Balanced power plan), so the tolerances are 25-30% and small regressions pass. Screenshot comparison and shader-translator tests are not done yet (ALPHA2_PLAN.md).
+- **Limits:** run-to-run noise is large (median work 3.8 to 4.9 ms on the same build, Balanced power plan), so the tolerances are 25-30% and small regressions pass. Screenshot comparison and shader-translator tests are not done yet (ROADMAP.md).
 - **Manual checklist** for what automation can't judge: docs/TESTING.md.
 
 ### 2026-10-29 — Alpha 2, phase 2: anti-aliasing (MSAA)
@@ -286,6 +286,18 @@ Plan for the next alpha in `docs/ALPHA2_PLAN.md` (baseline and release gate, the
 - **Debugging tools:** captures list each draw's game callers, texture name and, for 2D and HUD draws, the widescreen squeeze; `REJET_MEMDUMP` and `tools/memdiff.py` find game values from how they change between F10 markers (the can count: 0 -> 7 -> 6 matched; its address moves between sessions, so the cheat needs a pointer path, not done).
 
 
+## 2026-10-29 to 10-30 — Alphas 3 to 5 (0.3.0, 0.4.2, 0.5.0)
+
+Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); the HUD work is written up in docs/HUD.md.
+
+- **0.3.0 (alpha 3):** the alpha 2 plan as released: performance baseline and release gate, MSAA, frame pacing, Alt+Enter, and the Garage-style ReJet menu (design notes in docs/MENU_DESIGN.md), with first-run setup, the start-up hint, the icon, real controls and the pointer hidden in play.
+- **0.4.2 (alpha 4):** the ReJet HUD (menu: HUD Classic / ReJet): health, cans and the boost sign, speed meter, score, trick combos, "N TRICKS", tags done / total, the race timer, and one centred "GET No. N" for a graffiti soul in place of the game's 3D title (0xFBD40) and popup (0x1054D0). The spray / tag gauge (0x107300) stays the game's: it's drawn in the 3D scene and scales cleanly (user).
+- **0.5.0 (alpha 5, "a good long play"):**
+  - Screens that didn't fit widescreen (the loading screen, character select, the pause menu with the map) are 3D sets built for 4:3. Their frames are now the original 4:3 picture stretched to fill (the user's choice), recognised by their code on the stack when they set the camera (the menu block 0x110000-0x11FFFF; Now Loading's FUN_00066D10). The start-up intro fly-through comes from the same code and is stretched too.
+  - Boosting looked slow: not a cost (every frame on time). The boost picture changed only every other frame (the scene alternates between two render targets) and ghosted over the last one. Fixed behind Display > Boost trails, off by default (docs/ENHANCEMENTS.md).
+  - Also fixed: character select's scenery floating (fixed-function draws ignored a partial viewport), and camera jerks in gameplay (the menu check matched stale stack values).
+  - The game is extracted once to `%LOCALAPPDATA%\rejet\Game`, beside the saves, so new versions skip setup.
+
 ## 2026-11-01 — 0.5.1: first-time setup on a fresh PC
 
 - **Reported** (a tester's first install of 0.5.0): choosing the disc image said there wasn't enough space with about 100 GB free; extracting by hand and choosing the folder worked.
@@ -300,7 +312,7 @@ Plan for the next alpha in `docs/ALPHA2_PLAN.md` (baseline and release gate, the
 - **Frame rate:** measured on the Deck over the same scripted route: 0.5.1 42.0 fps (777 stutters a minute); this build with 0.5.1's 1280x960 window 42.3; with the Deck's own 1280x800 full screen 59.8 (1.1 a minute). A window taller than the screen was the whole cost; keeping host threads off the Xbox core by hard affinity under Wine made no difference (kept, cheap).
 - **Freeze:** CRI ADX's lock is made of thread priorities (`audio/adx_lock.c`), which Linux doesn't enforce. Three Deck freeze dumps, three causes: two threads inside at once (the original; the game thread looped in 0x144260 "unlock while my priority is 15"); a first real lock that ignored other threads' unlocks (ruled out by the next dump); and a holder waiting (the vblank thread asleep for a vblank holding it). Under Wine the lock is now real, keeps the original's count, and is released around every Xbox thread wait, which is how the priority lock behaved. Its spinner never runs, which ended the crackle (it took the shared core from the music decoder). Verified on the Deck through the whole DJ K cutscene. Windows keeps the original (`REJET_ADXLOCK=1` tries it).
 - **Recommended settings on a first start** (`settings_recommended`): full screen at the display's resolution and shape, ReJet HUD, 16x filtering, 4x MSAA, Windows' language; a Deck gets 1280x800, no MSAA, 2x filtering and a "Steam Deck detected" message. Display > Use recommended / original settings; a "native" resolution entry.
-- **Released as 0.6.0 (alpha 6: Steam Deck compatibility).** The HUD and release-check backlog moved to alpha 7 (docs/ALPHA2_PLAN.md).
+- **Released as 0.6.0 (alpha 6: Steam Deck compatibility).** The HUD and release-check backlog moved to alpha 7 (docs/ROADMAP.md).
 
 ## 2026-12-07 — Issue 3: the Garage's Graffiti and System pages
 

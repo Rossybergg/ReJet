@@ -1,6 +1,6 @@
 # Subsystem map
 
-Findings from Phase 1. Addresses are VAs in `orig/Default.xbe` (PAL, SHA-1 in `config/xbe.sha1`). Decompiles come from `python tools/ghidra/export.py --decompile <list>` (output in `build/`, not committed).
+How the game is put together, mapped while bringing it up (2026-10-27) and corrected since where play-testing settled an open question. Addresses are VAs in `orig/Default.xbe` (PAL, SHA-1 in `config/xbe.sha1`). Decompiles come from `python tools/ghidra/export.py --decompile <list>` (output in `build/`, not committed).
 
 ## Layers
 
@@ -51,14 +51,14 @@ Game code (0x11000–0x13B010) never calls Direct3D and calls DirectSound only t
   - screen-space globals at 0x26B7A8–0x26B7B4 (focal length, centre x, -aspect × focal, centre y) for the engine's own transforms;
   - then `0x1544F0` and the matrix builder `0x154920`.
 - `0x154920` builds the projection at 0x234F58 and calls `SetTransform(PROJECTION)`. m11 (0x234F6C) = width / (height × aspect factor +0x60). m00 isn't written here (probably by `0x1544F0`, which slot 31 calls just before; to confirm). m22 = +0x58 × +0x54, m23 = +0x54, m32 = +0x4C - m22 × near.
-- **Consequence:** the horizontal field of view is fixed and the vertical one follows the viewport shape, so a wider viewport gives **Vert-** (less visible above and below). Hor+ widescreen = hook slot 31 (or the scale +0x54) so the vertical view stays at its 4:3 value and the horizontal one widens. +0x60 (aspect factor, 1.0) is a second knob to check.
+- **Consequence:** the horizontal field of view is fixed and the vertical one follows the viewport shape, so a wider viewport gives **Vert-** (less visible above and below). Hor+ widescreen = hook slot 31 (or the scale +0x54) so the vertical view stays at its 4:3 value and the horizontal one widens. **As built:** ReJet divides the perspective projection's x scale when the game sets it (`D3DDevice_SetTransform`), and hooks slot 31 to widen the engine's view-frustum culling planes to match, so nothing pops in at the old edges (`loader/core/widescreen.c`, d3d.c).
 
 ## Frame loop and timing
 
 - `0x123B0` is the game's per-frame function (update and draw, chosen by mode flags at +0x40..+0x4C). It reads `QueryPerformanceCounter` at start and end only to feed a profiler (`0x6F160`, totals at +0x87B8/+0x87C0). The other game QPC users (`0x25820`, `0x25910`, `0x262E0`) time async file loads (timeout 15,000,000 counts, 20 ms on the Xbox 733 MHz clock).
 - `KeTickCount` is read only by XAPI (0x1481FD, GetTickCount).
 - The renderer's FPS counter (`0x155690`) averages over 120 frames (+0x4 frames per second, +0x8 a second rate).
-- **No game-side delta timer has been found.** Like many console games of the time, logic probably advances one step per presented frame (vsync, interval ONE). That makes a higher frame rate a real project; confirm at runtime first. On PAL at 50 Hz the game would run at 5/6 speed unless it uses PAL60 or the loader presents at 60.
+- **No game-side delta timer.** Logic advances one step per presented frame (vsync, interval ONE); confirmed in play, so a higher frame rate means interpolating frames ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)). At 50 Hz the game would run at 5/6 speed, so ReJet always reports PAL60 and runs at 60.
 - The XAPI `QueryPerformanceCounter` at 0x145FF0 must still be HLE'd on a 733.33 MHz clock (ReWhacked lesson): the file-load timeouts and profiler depend on it.
 - **ADX vblank thread:** `0x13BC70` / `0x13BCE0` loop on `D3DDevice_BlockUntilVerticalBlank`, count vblanks (0x26586C), run the ADX server (`0x142900`) and a callback (0x265878). The thread is started by `0x13BDE0` with raised priority. The loader's vblank must tick steadily, or music and streams will stutter.
 - `D3DDevice_SetVerticalBlankCallback` is called through `0x160480` (from the game manager constructor `0x121E0`, which clears it).
@@ -93,8 +93,8 @@ XAPI wrappers around `ExQueryNonVolatileSetting`, named from their setting IDs:
 | 0x147DB8 | XGetVideoStandard | 0x103 (AV region >> 8: 1 NTSC-M, 2 NTSC-J, 3 PAL) |
 | 0x147DB0 | XGetAVPack | `HalBootSMCVideoMode` (kernel data export; 1 = HDTV) |
 
-- **Language:** the static initialiser `0x18B950` sets the game language at **0x258818** from the table at 0x1CD6E0, indexed by XGetLanguage. Game index: 0 Japanese, 1 English (also used for "not set"), 2 French, 3 German, 4 Spanish, 5 Italian, matching the `Jpn/Eng/Frn/Ger/Spa/Ita` file suffixes (for example `0x28010` picks `A:\Media\Ending\tex_<lang>.dat`). About 90 game functions read 0x258818. **A launcher language option only needs the loader to answer setting 7.**
-- **50/60 Hz:** the same initialiser writes a display mode at 0x25881C (0 = 60 Hz/HDTV, 1 = PAL60, 2 = PAL 50 Hz), but nothing else reads it. Device creation (`0x157510`) decides the refresh: **50 Hz when the video standard is PAL and the PAL60 flag is off, otherwise 60 Hz.** So the loader picks the mode through what it reports for settings 8 and 0x103: report PAL with PAL60 (or NTSC) for 60 Hz. Whether game speed or ADX timing then changes has to be checked at runtime.
+- **Language:** the static initialiser `0x18B950` sets the game language at **0x258818** from the table at 0x1CD6E0, indexed by XGetLanguage. Game index: 0 Japanese, 1 English (also used for "not set"), 2 French, 3 German, 4 Spanish, 5 Italian, matching the `Jpn/Eng/Frn/Ger/Spa/Ita` file suffixes (for example `0x28010` picks `A:\Media\Ending\tex_<lang>.dat`). About 90 game functions read 0x258818. **A language option only needs the loader to answer setting 7.** ReJet's Game > Language does this (hal.c).
+- **50/60 Hz:** the same initialiser writes a display mode at 0x25881C (0 = 60 Hz/HDTV, 1 = PAL60, 2 = PAL 50 Hz), but nothing else reads it. Device creation (`0x157510`) decides the refresh: **50 Hz when the video standard is PAL and the PAL60 flag is off, otherwise 60 Hz.** So the loader picks the mode through what it reports for settings 8 and 0x103: ReJet reports PAL with PAL60, so the game runs at 60 Hz at the right speed, with ADX timing unaffected.
 
 ## Z: cache (copy-on-read and background install)
 
