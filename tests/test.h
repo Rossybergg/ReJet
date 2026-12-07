@@ -3,10 +3,11 @@
 #pragma once
 #include <stdio.h>
 
-extern int g_test_failures;
+extern int g_test_failures, g_test_checks;
 
 #define CHECK(cond)                                                                      \
     do {                                                                                 \
+        g_test_checks++;                                                                 \
         if (!(cond)) {                                                                   \
             printf("  FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                     \
             g_test_failures++;                                                           \
@@ -16,6 +17,7 @@ extern int g_test_failures;
 /* CHECK with the values printed (integers). */
 #define CHECK_EQ(a, b)                                                                   \
     do {                                                                                 \
+        g_test_checks++;                                                                 \
         long long a_ = (long long)(a), b_ = (long long)(b);                              \
         if (a_ != b_) {                                                                  \
             printf("  FAIL %s:%d: %s == %s (%lld vs %lld)\n", __FILE__, __LINE__, #a, #b, a_, b_); \
@@ -26,6 +28,7 @@ extern int g_test_failures;
 /* CHECK for floats, within eps. */
 #define CHECK_NEAR(a, b, eps)                                                            \
     do {                                                                                 \
+        g_test_checks++;                                                                 \
         double a_ = (double)(a), b_ = (double)(b);                                       \
         if (a_ - b_ > (eps) || b_ - a_ > (eps)) {                                        \
             printf("  FAIL %s:%d: %s ~ %s (%g vs %g)\n", __FILE__, __LINE__, #a, #b, a_, b_); \

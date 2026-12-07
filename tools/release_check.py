@@ -35,6 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "build", "loader")
 LOCAL = os.path.join(ROOT, "tests", "local")
 BASELINE = os.path.join(LOCAL, "perf_baseline.json")
+BADGES = os.path.join(ROOT, "docs", "badges")
 UNIMPLEMENTED = os.path.join(ROOT, "tests", "baseline_unimplemented.txt")
 RUN_SECONDS = 175
 FRAME = 1000.0 / 60.0
@@ -184,6 +185,26 @@ def unimplemented(log_text):
     return names
 
 
+def write_badges(unit_line):
+    """README badges (shields.io endpoint badges, read from main on GitHub): the unit-test count
+    and the release check, written only when a release version passes the whole check, and
+    committed with the release (tests/README.md). Development versions leave them alone, so
+    they never make a -dev build "-dirty"."""
+    with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as f:
+        version = f.read().strip()
+    m = re.match(r"all tests passed: (\d+) checks", unit_line)
+    if "-" in version or not m:
+        return
+    os.makedirs(BADGES, exist_ok=True)
+    for name, label, message in (("tests", "unit tests", f"{m.group(1)} passing"),
+                                 ("release-check", "release check", f"passed for {version}")):
+        badge = {"schemaVersion": 1, "label": label, "message": message, "color": "brightgreen"}
+        with open(os.path.join(BADGES, f"{name}.json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(badge, f, indent=1)
+            f.write("\n")
+    step("badges", True, f"{os.path.relpath(BADGES, ROOT)}: commit them with the release")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--game", help="folder with the game's default.xbe")
@@ -203,7 +224,8 @@ def main():
             print(r.stdout[-3000:], r.stderr[-2000:])
             return 1
     r = subprocess.run([os.path.join(BUILD, "rejet_tests.exe")], capture_output=True, text=True)
-    ok &= step("unit tests", r.returncode == 0, r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "no output")
+    unit_line = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "no output"
+    ok &= step("unit tests", r.returncode == 0, unit_line)
     if r.returncode:
         print(r.stdout)
 
@@ -261,6 +283,8 @@ def main():
     else:
         step("first-run setup", True, "skipped: setup code unchanged since the last release")
     print("RELEASE CHECK PASSED" if ok else "RELEASE CHECK FAILED")
+    if ok:
+        write_badges(unit_line)
     return 0 if ok else 1
 
 
