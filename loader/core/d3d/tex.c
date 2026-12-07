@@ -413,7 +413,7 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
     }
     if (!volume && faces == 1) {
         /* REJET_DUMPHOST=<min width>: write level 0 as converted for the host (texdump\h<hash>_<w>x<h>_f<host
-         * format>.bin), for upscaling experiments; tools/texdump.py turns these into PNGs. */
+         * format>.bin), for upscaling experiments. */
         char env[16] = "";
         /* REJET_DUMPMOVIE=1: movie frames (X8R8G8B8, 640x480 and up) in order, as
          * movie\f<tex frame>_<w>x<h>.bin, for video upscaling tests. */

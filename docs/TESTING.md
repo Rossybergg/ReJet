@@ -22,7 +22,7 @@ The window title lists them. Each shows a short confirmation in the top left cor
 | Key | What it does | Where it goes |
 |---|---|---|
 | **F12** | Screenshot of what's on screen: the game, ReJet's HUD and messages, or the ReJet menu | `Screenshots\jsrf_<date>_<time>.bmp` |
-| **F11** | **Bug capture** of the next frame: screenshot, every draw call with its state (and the raw vertices of small draws), screen clears, materials and lights, each off-screen render texture as an image, and a summary with the Xbox render-state array | `captures\capture_NNN_<date>_<time>\` (`screen.bmp`, `draws.txt`, `rendertarget*.bmp`, `info.txt`) |
+| **F11** | **Bug capture** of the next frame: screenshot, every draw call with its state (the vertex-program constants that changed since the last draw, the model-space z range drawn, and the raw vertices of small draws), screen clears, materials and lights, each off-screen render texture as an image, and a summary with the Xbox render-state array | `captures\capture_NNN_<date>_<time>\` (`screen.bmp`, `draws.txt`, `rendertarget*.bmp`, `info.txt`) |
 | **F9** | **Screenshot burst**: every 4th frame for 4 seconds (60 images), to study an animation, ReJet's overlay included (works in menus too) | `Screenshots\burst_<date>_<time>\frame_NNN.bmp` |
 | **F10** | Marker: writes `MARK 1`, `MARK 2`, ... with the frame number into the log | `loader.log` |
 
@@ -77,4 +77,13 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_XDKDEPTH=0` | Vertex programs' depth the old way (divided in the shader, then multiplied back); for comparing the issue 3 icon fix |
 | `REJET_ADXLOCK=1` | CRI ADX's real lock on Windows too (it's on by itself under Proton; `=0` turns it off there) |
 | `REJET_HOSTLAYOUT=1` | Keep host threads off the Xbox core by hard affinity, as under Proton |
+| `REJET_AUTOPRESS=1` or `=2`, `REJET_AUTOPRESS_UNTIL=<s>` | Keep pressing buttons to get through menus unattended (1: Start then A; 2: A only), stopping after s seconds |
+| `REJET_NOXINPUT=1` | Ignore controllers (keyboard only) |
+| `REJET_RUNSECONDS=<s>` | Quit after s seconds (the release gate's setup run) |
+| `REJET_GAMEDIR=<folder>` | Extract the game there instead of `%LOCALAPPDATA%\rejet\Game` (the release gate's fresh install) |
+| `REJET_FULLBRIGHT=1` | Vertex colours forced to white (rules vertex lighting in or out) |
+| `REJET_PSOUT=<hlsl>` | Combiner output replaced by an expression, e.g. `v0`, `t0`, `r1` |
+| `REJET_DUMPTEX=<width>`, `REJET_DUMPHOST=<width>` | Level 0 of textures at least that wide to `texdump\`, as the Xbox stored it or as converted for the PC |
+| `REJET_DUMPMOVIE=1` | Movie frames (640x480 and up) to `movie\` in order |
+| `REJET_WATCH=<hex address>` | A hardware write watchpoint on 4 bytes of game memory; each write is logged with the writer |
 | `SteamDeck=1` | With Wine, makes ReJet treat the machine as a Steam Deck (Steam sets it on a Deck) |
