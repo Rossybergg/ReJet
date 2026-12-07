@@ -42,6 +42,7 @@ static const struct {
     {"settings", test_settings},
     {"platform", test_platform},
     {"CRI ADX lock", test_adx_lock},
+    {"vertex programs", test_vsh},
 };
 
 int main(void)
