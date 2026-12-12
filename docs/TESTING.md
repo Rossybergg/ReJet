@@ -76,7 +76,7 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_DUMPVS=1` | Vertex programs and declarations to `vsh\` |
 | `REJET_INI=<file>` | Another settings file instead of `rejet.ini` |
 | `REJET_XDKDEPTH=0` | Vertex programs' depth the old way (divided in the shader, then multiplied back); for comparing the issue 3 icon fix |
-| `REJET_ADXLOCK=1` | CRI ADX's real lock on Windows too (it's on by itself under Proton; `=0` turns it off there) |
+| `REJET_ADXLOCK=0` | CRI ADX's original lock instead of ReJet's real one (the default everywhere since 0.6.2, issue 4). Wins over `[Audio] AudioLock` in `rejet.ini`, the players' way back; the log says which is in use (`hle: CRI ADX ...`) |
 | `REJET_HOSTLAYOUT=1` | Keep host threads off the Xbox core by hard affinity, as under Proton |
 | `REJET_AUTOPRESS=1` or `=2`, `REJET_AUTOPRESS_UNTIL=<s>` | Keep pressing buttons to get through menus unattended (1: Start then A; 2: A only), stopping after s seconds |
 | `REJET_NOXINPUT=1` | Ignore controllers (keyboard only) |

@@ -18,7 +18,10 @@
  * And like the original it only excludes while its holder runs: every wait an Xbox thread makes
  * releases it and takes it back after (adx_wait_begin / adx_wait_end). A second version without
  * that froze with the vblank thread waiting for a vblank while holding it.
- * Only under Wine: Windows keeps the original (REJET_ADXLOCK=1 tries this one there). */
+ * Windows too since 0.6.2 (issue 4: a PC froze the same way, the game thread at priority 15 in
+ * 0x144260 with the spinner running): Windows' strict priorities mostly hold, but it briefly
+ * boosts a starved thread, which can let a second thread in. To go back to the original:
+ * [Audio] AudioLock=0 in rejet.ini, or REJET_ADXLOCK=0 (adx_lock_choose). */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <intrin.h>
@@ -27,6 +30,7 @@
 #include "adx_lock.h"
 #include "kernel.h"
 #include "platform.h"
+#include "settings.h"
 
 #define CROSS_LOGS 8 /* unlocks by another thread logged per session */
 
@@ -128,12 +132,20 @@ void adx_lock_log(void)
     LeaveCriticalSection(&g_state);
 }
 
+int adx_lock_choose(const char *env, int ini)
+{
+    if (env)
+        return atoi(env) != 0;
+    if (ini >= 0)
+        return ini != 0;
+    return 1;
+}
+
 int adx_lock_wanted(void)
 {
     char env[8] = "";
-    if (GetEnvironmentVariableA("REJET_ADXLOCK", env, sizeof env))
-        return atoi(env) != 0;
-    return platform_get()->wine[0] != 0;
+    int has_env = GetEnvironmentVariableA("REJET_ADXLOCK", env, sizeof env) != 0;
+    return adx_lock_choose(has_env ? env : NULL, settings_audio_lock());
 }
 
 const HlePatch g_adx_lock_patches[] = {

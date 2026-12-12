@@ -73,3 +73,7 @@ void settings_save(void);
 /* [Game] Folder: where the game's files are (the folder with default.xbe), or "" if not set up. */
 void settings_game_folder(WCHAR *out, unsigned cap);
 void settings_set_game_folder(const WCHAR *folder);
+
+/* [Audio] AudioLock: 0 keeps CRI ADX's original lock, 1 ReJet's (audio/adx_lock.c); -1 if not
+ * in rejet.ini. Read only, never written: it's there to turn the 0.6.2 freeze fix off. */
+int settings_audio_lock(void);

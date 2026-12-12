@@ -1,4 +1,4 @@
-/* CRI ADX's lock, made a real lock under Wine / Proton (adx_lock.c). */
+/* CRI ADX's lock, made a real lock (adx_lock.c). */
 #pragma once
 
 /* The library's lock and unlock (0x13BB50, 0x13BB90, reached through its callback pointers) and
@@ -22,8 +22,10 @@ void adx_wait_end(int count);
  * thread. Nothing if the lock isn't in use. */
 void adx_lock_log(void);
 
-/* 1 to replace the library's priority lock: under Wine (Proton), or REJET_ADXLOCK=1 to test it
- * on Windows (=0 keeps the original under Wine). */
+/* 1 to replace the library's priority lock: the default everywhere (Wine since 0.6.0, Windows
+ * since 0.6.2). REJET_ADXLOCK (env, NULL if unset) wins, then [Audio] AudioLock in rejet.ini
+ * (ini, -1 if unset); 0 in either keeps the game's original lock. */
+int adx_lock_choose(const char *env, int ini);
 int adx_lock_wanted(void);
 
 /* The patches hle_apply makes when adx_lock_wanted(). */

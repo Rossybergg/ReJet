@@ -131,6 +131,7 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 
 ## Known issues
 
+- The game could occasionally freeze while the music kept playing. 0.6.2 should fix it; if you still get freezes, please report them. If 0.6.2 makes the sound worse for you, open `rejet.ini` next to `ReJet.exe` and add `AudioLock=0` under `[Audio]` to go back to how 0.6.1 handled it (and please tell us).
 - The player's shadow on the ground is missing (shadows on the environment are fine).
 - A few flickering dark patches on grind rails in the intro fly-through.
 - Mostly tested in the first part of the game; later levels, local multiplayer and custom soundtracks haven't been tried yet.

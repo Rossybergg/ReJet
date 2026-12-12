@@ -20,7 +20,7 @@ python tools/release_check.py
 | disc images | setup failing on trimmed or full disc images (synthetic images at each partition offset, nested directories); non-images half-read |
 | settings | hand-edited or old `rejet.ini` values out of range; settings not loading back as saved; the first start's recommended settings for each kind of machine (4K at 150%, ultrawide, 4:3, a Steam Deck docked or not, a language the game lacks), and players' saved settings never replaced |
 | platform | the Steam Deck rule: Wine plus Steam's marker or the Deck's screen, never Windows |
-| CRI ADX lock | the Steam Deck freezes (issue 2): the lock nests, "unlock all" frees it for others, any thread's unlock counts, it's released while its holder waits, and two threads are never inside at once |
+| CRI ADX lock | the Steam Deck freezes (issue 2): the lock nests, "unlock all" frees it for others, any thread's unlock counts, it's released while its holder waits, and two threads are never inside at once. The Windows freeze (issue 4): ReJet's lock is the default everywhere, `AudioLock=0` in rejet.ini or `REJET_ADXLOCK=0` goes back, and the environment wins over the ini |
 | vertex programs | Garage icons losing their picture or tile (issue 3): programs with the XDK screen-space ending hand their depth to the GPU undivided, so it is rounded once |
 
 2. **A scripted run** of about three minutes: the logos, the title, a new game, the opening cutscene, then skating in the Garage. It uses fixed settings (1080p 16:9 in a window) and fails on:

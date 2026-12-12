@@ -164,6 +164,11 @@ void settings_game_folder(WCHAR *out, unsigned cap)
         GetPrivateProfileStringW(L"Game", L"Folder", L"", out, cap, g_path);
 }
 
+int settings_audio_lock(void)
+{
+    return g_path[0] ? (int)GetPrivateProfileIntW(L"Audio", L"AudioLock", -1, g_path) : -1;
+}
+
 void settings_set_game_folder(const WCHAR *folder)
 {
     if (g_path[0])
