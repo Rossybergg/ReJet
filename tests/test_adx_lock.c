@@ -115,8 +115,23 @@ static void excludes_other_threads(void)
     CHECK_EQ(g_total, 4 * 20000);
 }
 
+/* Issue 4: a Windows PC froze like issue 2 (game thread at priority 15 in 0x144260, the spinner
+ * running), so since 0.6.2 the real lock is the default on Windows too, not only under Wine.
+ * It must stay one switch away: [Audio] AudioLock=0 in rejet.ini, or REJET_ADXLOCK=0, which
+ * wins over the ini so a tester can try either without editing it. */
+static void on_by_default_with_a_way_back(void)
+{
+    CHECK_EQ(adx_lock_choose(NULL, -1), 1); /* nothing set: ReJet's lock, on Windows too */
+    CHECK_EQ(adx_lock_choose(NULL, 0), 0);  /* AudioLock=0: the game's original */
+    CHECK_EQ(adx_lock_choose(NULL, 1), 1);
+    CHECK_EQ(adx_lock_choose("0", -1), 0); /* REJET_ADXLOCK=0 */
+    CHECK_EQ(adx_lock_choose("0", 1), 0);  /* the environment wins over the ini */
+    CHECK_EQ(adx_lock_choose("1", 0), 1);
+}
+
 void test_adx_lock(void)
 {
+    on_by_default_with_a_way_back();
     nesting_and_unlock_all();
     unlock_from_another_thread();
     released_while_waiting();

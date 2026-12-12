@@ -4,6 +4,7 @@ Seen but parked until the main features work. Newest first; move an entry to `PR
 
 | Seen | Where | What | Notes |
 |---|---|---|---|
+| 2026-12-10 | Windows PC, Shibuya Terminal | The game froze after about half an hour, music still playing (issue 4) | The freeze dump matches issue 2: the game thread at priority 15 looping in 0x144260, CRI ADX's spinner running. 0.6.2 uses ReJet's real lock on Windows too; testers are asked to confirm. If it isn't the fix, `[Audio] AudioLock=0` (or `git revert` of the commit) goes back. Move to PROGRESS once confirmed. |
 | 2026-12-07 | Garage Graffiti page, Steam Deck | The middle icon loses its picture while hovered (back when you move off); fine on PC | Issue 3 remainder. The icon's picture is under 2 depth steps in front of its tile, within 32-bit rounding; 0.6.1's one-divide depth fixed PC and the other icons. Needs precise depth (a reversed float depth buffer): alpha 7. |
 | 2026-12-07 | Garage, Graffiti > create your own graffiti | The canvas is invisible for sizes below L (SS, S and M); L and XL show it | User report while checking issue 3. Not yet captured: press F11 on the editor with a small size picked. Part of alpha 7's walk through the graffiti editor (docs/ALPHA2_PLAN.md). |
 | 2026-12-06 | Steam Deck, bug report note | The on-screen keyboard doesn't open by itself; Steam + X opens it | `steam://open/keyboard` from a Proton game doesn't reach Steam; Steam's own API would need the game to be a Steam app. The note's help says Steam + X. |

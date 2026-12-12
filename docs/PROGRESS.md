@@ -310,3 +310,10 @@ Plan for the next alpha in `docs/ALPHA2_PLAN.md` (baseline and release gate, the
 - **Found on the way:** the graffiti editor's canvas is invisible below size L (docs/KNOWN_BUGS.md); alpha 7 gets a full walk through the graffiti area and a look at camera clipping.
 - **Steam Deck:** checked on the user's Deck: the page size is right and two of the three Graffiti icons hold, but the middle one still loses its picture while hovered (Proton/DXVK rounds differently). Released anyway (user): the proper fix, precise depth, is in alpha 7.
 - **Released as 0.6.1** (a patch to alpha 6), from `hotfix/0.6.1` off main.
+
+## 2026-12-12 — Issue 4: a freeze on Windows
+
+- **Reported** (issue 4, a Windows 11 PC with an AMD card): the game froze in Shibuya Terminal after about 33 minutes, the music still playing, the ReJet menu unreachable.
+- **Freeze dump:** the same as issue 2 on the Deck: the game thread at priority 15 looping in 0x144260 ("unlock while my priority is 15"), called from an ADX path at 0x141230, and CRI ADX's priority-2 spinner (0x13BC30) running, which it does only while its lock counts as held. Windows mostly enforces the priorities that lock relies on, but it briefly boosts threads that have been starved for a few seconds, which can let a second thread in; the count and saved priority then mix up as on Linux.
+- **Fix:** ReJet's real lock (`audio/adx_lock.c`, used under Proton since 0.6.0) is now the default on Windows too. It can be turned off without a new build: `[Audio] AudioLock=0` in `rejet.ini` (read, never written), or `REJET_ADXLOCK=0`, which wins over the ini (`adx_lock_choose`, test `on_by_default_with_a_way_back`). The log says which lock is in use, and with the real lock the freeze dump now names its holder on Windows too.
+- **Kept if testers confirm** (user): if the freezes continue, revert the commit or ship `AudioLock=0` as the default.
