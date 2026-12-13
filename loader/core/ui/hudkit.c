@@ -293,6 +293,11 @@ int hudkit_banner_in_file(const unsigned char *banner, const unsigned char *file
     return 0;
 }
 
+int hudkit_tag_popup_is_area(int popup_total, int area_total)
+{
+    return area_total > 0 && popup_total == area_total;
+}
+
 int hudkit_mission_text_file(const char *path)
 {
     size_t n;

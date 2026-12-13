@@ -59,6 +59,10 @@ static int player_stat(int index, int id)
  * the object behind handle 9 fills a summary whose first two fields are the tags in the stage
  * and the ones done. */
 typedef void(__fastcall *SummaryFn)(void *self, void *edx_unused, DWORD *out);
+/* The area's tag total from the last walk of its tag spots (stage_tags): the "N/M" popup also counts other
+ * things sprayed, such as the police in a fight, and those numbers aren't the area's. */
+static int g_area_tags_total;
+
 static void stage_tags(int *done, int *total)
 {
     const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)0x236580;
@@ -359,8 +363,10 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                         g_values.trick_mult = player_stat(index, 0xE);
                         g_values.trick_total = player_stat(index, 0xF);
                         g_values.tricks = player_stat(index, 0xA);
-                        if (d3d_frame() % 30 == 0) /* walks the stage's tag spots: twice a second is plenty */
+                        if (d3d_frame() % 30 == 0) { /* walks the stage's tag spots: twice a second is plenty */
                             stage_tags(&g_values.tags_done, &g_values.tags_total);
+                            g_area_tags_total = g_values.tags_total;
+                        }
                     }
                 }
             }
@@ -383,8 +389,10 @@ static void __fastcall hud_draw_tree(unsigned char *node)
             }
             else if (draw == 0x104AD0) { /* a tag done ("5/16"): fade +0x134 */
                 g_values.tag_fade = *(const float *)(node + 0x134);
-                g_values.tags_done = *(const int *)(node + 0x48); /* its numbers: the counter updates at once */
-                g_values.tags_total = *(const int *)(node + 0x4C);
+                if (hudkit_tag_popup_is_area(*(const int *)(node + 0x4C), g_area_tags_total)) {
+                    g_values.tags_done = *(const int *)(node + 0x48); /* its numbers: the counter updates at once */
+                    g_values.tags_total = *(const int *)(node + 0x4C);
+                }
                 g_tag_frame = d3d_frame();
             }
             else if (draw == 0x1054D0) { /* a graffiti soul picked up: its number (+0x11C, its own player's stat
