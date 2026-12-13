@@ -164,7 +164,7 @@ You'll need Visual Studio (2026 is what's tested) with **Desktop development wit
 tools\loader\build.bat
 ```
 
-That puts `ReJet.exe` and `rejet.dll` in `build\loader`. Developers can also pass the game directly (`ReJet.exe <path to default.xbe> [seconds]`); the testing switches (scripted input, screenshots, captures) are in [docs/TESTING.md](docs/TESTING.md). How the pieces fit together is in [docs/SUBSYSTEMS.md](docs/SUBSYSTEMS.md), and the day-by-day story is in [docs/PROGRESS.md](docs/PROGRESS.md).
+That puts `ReJet.exe` and `rejet.dll` in `build\loader`. Developers can also pass the game directly (`ReJet.exe <path to default.xbe> [seconds]`); the testing switches (scripted input, screenshots, captures) and the hidden debug menu (jump to any area; saving is off for that session) are in [docs/TESTING.md](docs/TESTING.md). How the pieces fit together is in [docs/SUBSYSTEMS.md](docs/SUBSYSTEMS.md), and the day-by-day story is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 Versions follow [semantic versioning](https://semver.org/) (the `VERSION` file); release zips are made with `python tools/make_release.py` from a committed tree.
 

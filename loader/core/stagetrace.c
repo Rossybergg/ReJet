@@ -6,10 +6,7 @@
  * manager, the stage or mission, the frame and the game code up the stack) and then call the game's own method.
  * Research for the debug menu's area jump: who asks for an area, and with what. Off, the vtable is untouched.
  *
- * The game-flow object that calls them runs one handler per state (+0x5C, 119 states) from tables in .data (0x1FF578,
- * 0x1FF938, 0x1FFB18: the same object's update in different modes; state 0 loads the mission at +0x58, 9 the stage,
- * 11 the switch). With the switch on, each handler is wrapped to log the state changes, so a run that crosses areas
- * shows which state starts a change. */
+ * The game-flow object that calls them has its state changes logged too (flow.c). */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <intrin.h>
@@ -17,6 +14,7 @@
 #include "d3d/d3d.h"
 #include "env.h"
 #include "kernel.h"
+#include "flow.h"
 #include "stagetrace.h"
 
 #define VTABLE 0x1F1D08u
@@ -27,38 +25,6 @@ typedef int(__fastcall *Method1)(void *self, void *edx_unused, DWORD arg);
 
 static Method1 g_orig[5];
 
-#define STATES 119
-typedef void(__fastcall *Handler)(void *self, void *edx_unused);
-static const DWORD g_tables[3] = {0x1FF578u, 0x1FF938u, 0x1FFB18u};
-static Handler g_handler[3][STATES];
-
-/* After each handler: a change of state, or a state changed since the last handler ran (by other code), is logged. */
-static void after(int table, void *self, DWORD before)
-{
-    static DWORD last = (DWORD)-1;
-    const unsigned char *o = self;
-    DWORD now = *(const DWORD *)(o + 0x5C);
-    if (before != last && last != (DWORD)-1)
-        log_printf("stage: flow %p state %lu -> %lu outside its handlers (mission %lu), frame %lu\n", self, last, before,
-                   *(const DWORD *)(o + 0x58), d3d_frame());
-    if (now != before)
-        log_printf("stage: flow %p state %lu -> %lu in table %d's handler (mission %lu), frame %lu\n", self, before, now,
-                   table, *(const DWORD *)(o + 0x58), d3d_frame());
-    last = now;
-}
-
-#define WRAP(t)                                                                                                        \
-    static void __fastcall wrap##t(void *self, void *edx)                                                              \
-    {                                                                                                                  \
-        DWORD before = *(const DWORD *)((const unsigned char *)self + 0x5C);                                           \
-        if (before < STATES && g_handler[t][before])                                                                   \
-            g_handler[t][before](self, edx);                                                                           \
-        after(t, self, before);                                                                                        \
-    }
-WRAP(0)
-WRAP(1)
-WRAP(2)
-static const Handler g_wraps[3] = {wrap0, wrap1, wrap2};
 
 /* The game code that called, and the next few game-code addresses further up the stack (callers of callers, or
  * stray values: research only). */
@@ -115,14 +81,7 @@ int stagetrace_install(void)
     slot[0] = (DWORD)(UINT_PTR)load_mission;
     slot[3] = (DWORD)(UINT_PTR)load_stage;
     slot[4] = (DWORD)(UINT_PTR)switch_stage;
-    for (int t = 0; t < 3; t++) {
-        DWORD *e = (DWORD *)(UINT_PTR)g_tables[t];
-        for (int i = 0; i < STATES; i++)
-            if (e[i] >= GAME_CODE_START && e[i] < GAME_CODE_END) {
-                g_handler[t][i] = (Handler)(UINT_PTR)e[i];
-                e[i] = (DWORD)(UINT_PTR)g_wraps[t];
-            }
-    }
+    flow_install(); /* the flow's states: flow.c, which logs them for this switch */
     log_printf("stage: logging the world manager's stage and mission loads and the flow's states (REJET_STAGELOG)\n");
     return 3;
 }

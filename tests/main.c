@@ -47,6 +47,7 @@ static const struct {
     {"REJET_* switches", test_env},
     {"boost targets", test_boost},
     {"font metrics", test_fontmetrics},
+    {"debug menu", test_debugkit},
     {"texture-stage state", test_xstate},
 };
 

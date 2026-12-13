@@ -29,6 +29,8 @@
 #include "ui/hudkit.h"
 #include "ui/menu.h"
 #include "ui/fontmetrics.h"
+#include "ui/debugkit.h"
+#include "flow.h"
 #include "version.gen.h"
 
 static MenuHost g_host;
@@ -1143,6 +1145,7 @@ static void draw_fps(void)
 /* ------------------------------------------------------------------ input */
 
 enum { IN_NONE, IN_UP, IN_DOWN, IN_LEFT, IN_RIGHT, IN_OK, IN_BACK, IN_CLOSE, IN_CHAR, IN_ERASE };
+static void debug_input(int code); /* the debug menu's unlock (below) */
 
 #define MAX_EVENTS 64
 static CRITICAL_SECTION g_event_lock;
@@ -1194,6 +1197,8 @@ int menu_window_message(UINT msg, WPARAM wp)
     if (msg == WM_CHAR) {
         if (g_text_focus && wp >= 32 && wp < 127)
             push_event(IN_CHAR, (char)wp);
+        else if (!g_text_focus && wp < 128)
+            debug_input((int)wp);
         return 1;
     }
     return msg == WM_KEYUP || msg == WM_SYSKEYDOWN;
@@ -1255,6 +1260,12 @@ static void poll_pads(void)
             push_event(IN_BACK, 0);
         if (pressed & XINPUT_GAMEPAD_START)
             push_event(IN_CLOSE, 0);
+        if (pressed & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_Y |
+                       XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_X))
+            debug_input(pressed & XINPUT_GAMEPAD_LEFT_SHOULDER    ? DK_LB
+                        : pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER ? DK_RB
+                        : pressed & XINPUT_GAMEPAD_Y              ? DK_Y
+                                                                  : DK_OTHER);
         if (dir != IN_NONE && (dir != g_pad_dir_prev[p] || now >= g_repeat_at[p])) {
             push_event(dir, 0);
             g_repeat_at[p] = now + (dir != g_pad_dir_prev[p] ? 400 : 110);
@@ -1292,7 +1303,7 @@ int menu_filter_pad(unsigned port, unsigned short *buttons)
 
 /* ------------------------------------------------------------------ pages */
 
-enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_COUNT };
+enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_COUNT };
 enum { IT_ACTION, IT_CHOICE, IT_TOGGLE, IT_SLIDER, IT_TEXT, IT_INFO };
 
 typedef struct Item {
@@ -1479,7 +1490,7 @@ static void quit_now(void);
 #define PAD(label, b1, b2, keys) {IT_INFO, label, NULL, NULL, 0, 0, -1, NULL, keys, {(b1) + 1, (b2) + 1}}
 
 static const char *const PAGE_TITLE[PAGE_COUNT] = {"PAUSED", "DISPLAY", "AUDIO", "GAME", "CONTROLS", "REPORT A BUG",
-                                                   "QUIT"};
+                                                   "QUIT", "DEBUG"};
 
 static Item g_main[] = {
     ACTION("Resume", -1, NULL, "Back to the game."),
@@ -1490,6 +1501,218 @@ static Item g_main[] = {
     ACTION("Controls", PAGE_CONTROLS, NULL, "Controller and keyboard layout."),
     ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game. Save in the game first."),
 };
+/* The same with Debug before Quit, once the debug menu is unlocked (this session only). */
+static Item g_main_debug[sizeof g_main / sizeof g_main[0] + 1];
+
+/* ------------------------------------------------------------------ debug menu */
+/* Unlocked by LB RB LB RB Y (or typing "rejet") with the ReJet menu open; nothing about it is saved, so every start
+ * is locked again. Its tools are for testing: an area jump, the area's details on screen. Once a tool that changes the
+ * game is used (the jump), saving is blocked until ReJet closes (io_block_saves; kept in memory only, so the next
+ * start saves as usual), and a DEBUG tag shows. */
+#define DBG_MAX 400
+static int g_debug_unlocked, g_debug_used, g_dbg_i, g_dbg_info;
+static DebugUnlock g_unlock;
+static char g_dbg_name_buf[DBG_MAX][32];
+static const char *g_dbg_names[DBG_MAX];
+static unsigned long g_dbg_packed[DBG_MAX];
+static int g_dbg_count;
+/* The areas (debugkit_areas): one choice per group of missions sharing an area's data. */
+#define DBG_AREAS 48
+static int g_dbg_area_i, g_dbg_area_count;
+static DebugArea g_dbg_area[DBG_AREAS];
+static char g_dbg_area_buf[DBG_AREAS][48];
+static const char *g_dbg_area_names[DBG_AREAS];
+
+static int cmp_int(const void *a, const void *b)
+{
+    return *(const int *)a - *(const int *)b;
+}
+
+/* The mission list: every mission file on the disc, by number; one the game has loaded this session takes the packed
+ * number the game used (its hidden flag), the others the usual one (debugkit_mission_packed). */
+static void debug_missions(void)
+{
+    static int files[DBG_MAX];
+    unsigned long seen[64];
+    int nseen = flow_missions(seen, 64), nfiles = 0, keep = g_dbg_count ? debugkit_mission_file(g_dbg_packed[g_dbg_i]) : -1;
+    WCHAR pattern[MAX_PATH];
+    WIN32_FIND_DATAW fd;
+    HANDLE h;
+    FlowStatus st;
+    swprintf(pattern, MAX_PATH, L"%ls\\Media\\Mission\\mssn*.bin", io_disc_dir());
+    h = FindFirstFileW(pattern, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            const WCHAR *d = fd.cFileName + 4;
+            if (nfiles < DBG_MAX && iswdigit(d[0]) && iswdigit(d[1]) && iswdigit(d[2]) && iswdigit(d[3]) && d[4] == L'.')
+                files[nfiles++] = (d[0] - L'0') * 1000 + (d[1] - L'0') * 100 + (d[2] - L'0') * 10 + (d[3] - L'0');
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    qsort(files, (size_t)nfiles, sizeof *files, cmp_int);
+    flow_status(&st);
+    if (keep < 0 && st.known)
+        keep = debugkit_mission_file(st.mission);
+    g_dbg_count = 0;
+    g_dbg_i = 0;
+    for (int i = 0; i < nfiles; i++) {
+        unsigned long packed = debugkit_mission_packed(files[i]);
+        int was_seen = 0;
+        for (int k = 0; k < nseen; k++)
+            if (debugkit_mission_file(seen[k]) == files[i]) {
+                packed = seen[k];
+                was_seen = 1;
+            }
+        snprintf(g_dbg_name_buf[g_dbg_count], sizeof g_dbg_name_buf[0], "%04d%s", files[i], was_seen ? "  (seen)" : "");
+        g_dbg_names[g_dbg_count] = g_dbg_name_buf[g_dbg_count];
+        g_dbg_packed[g_dbg_count] = packed;
+        if (files[i] == keep)
+            g_dbg_i = g_dbg_count;
+        g_dbg_count++;
+    }
+    if (!g_dbg_count) { /* no files found: say so rather than show an empty choice */
+        g_dbg_names[0] = "(no mission files)";
+        g_dbg_count = 0;
+    }
+    { /* the areas, from the .dat files' sizes */
+        static int dat_files[DBG_MAX];
+        static unsigned long dat_sizes[DBG_MAX];
+        int nd = 0, keep_first = g_dbg_area_count ? g_dbg_area[g_dbg_area_i].first : -1;
+        swprintf(pattern, MAX_PATH, L"%ls\\Media\\Mission\\mssn*.dat", io_disc_dir());
+        h = FindFirstFileW(pattern, &fd);
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                const WCHAR *d = fd.cFileName + 4;
+                if (nd < DBG_MAX && iswdigit(d[0]) && iswdigit(d[1]) && iswdigit(d[2]) && iswdigit(d[3]) && d[4] == L'.') {
+                    dat_files[nd] = (d[0] - L'0') * 1000 + (d[1] - L'0') * 100 + (d[2] - L'0') * 10 + (d[3] - L'0');
+                    dat_sizes[nd++] = fd.nFileSizeLow;
+                }
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+        g_dbg_area_count = debugkit_areas(dat_files, dat_sizes, nd, g_dbg_area, DBG_AREAS);
+        g_dbg_area_i = 0;
+        for (int i = 0; i < g_dbg_area_count; i++) {
+            int stage = debugkit_known_stage(g_dbg_area[i].first);
+            const char *name = stage >= 0 ? hudkit_area_name(stage) : NULL;
+            if (name)
+                snprintf(g_dbg_area_buf[i], sizeof g_dbg_area_buf[0], "%s", name);
+            else
+                snprintf(g_dbg_area_buf[i], sizeof g_dbg_area_buf[0], "Unnamed (%04d, %d missions)", g_dbg_area[i].first,
+                         g_dbg_area[i].count);
+            g_dbg_area_names[i] = g_dbg_area_buf[i];
+            if (g_dbg_area[i].first == keep_first)
+                g_dbg_area_i = i;
+        }
+        if (!g_dbg_area_count)
+            g_dbg_area_names[0] = "(no areas found)";
+    }
+}
+
+/* The packed number to jump to for mission file `file`: the game's own if it loaded it this session. */
+static unsigned long debug_packed_for(int file)
+{
+    for (int i = 0; i < g_dbg_count; i++)
+        if (debugkit_mission_file(g_dbg_packed[i]) == file)
+            return g_dbg_packed[i];
+    return debugkit_mission_packed(file);
+}
+
+static void debug_area_jump(void)
+{
+    if (!g_dbg_area_count)
+        return;
+    g_debug_used = 1;
+    io_block_saves();
+    flow_request_jump(debug_packed_for(g_dbg_area[g_dbg_area_i].first));
+}
+
+static void debug_jump(void)
+{
+    if (!g_dbg_count)
+        return;
+    g_debug_used = 1;
+    io_block_saves();
+    flow_request_jump(g_dbg_packed[g_dbg_i]);
+}
+
+static Item g_debug[] = {
+    {IT_CHOICE, "Area", &g_dbg_area_i, g_dbg_area_names, 1, 0, -1, NULL,
+     "The city's areas, from the mission files. Unnamed ones: jump there and tell us the name."},
+    ACTION("Go to area", -1, debug_area_jump,
+           "The area's first mission. Leaves this area the way an exit does; saving is then blocked until ReJet closes."),
+    {IT_CHOICE, "Mission", &g_dbg_i, g_dbg_names, 1, 0, -1, NULL,
+     "The mission files on the disc; each takes you to its area. (seen): loaded by the game this session."},
+    ACTION("Jump there", -1, debug_jump,
+           "Leaves this area the way an exit does. Saving is then blocked until ReJet closes."),
+    ACTION("Cancel jump", -2, flow_cancel_jump, "Drops a jump that's still waiting."),
+    TOGGLE("Area info", g_dbg_info, 0, NULL, "The stage, mission, state and tags, on screen; why a jump is waiting."),
+    INFO("Saving", "Allowed until a tool is used, then blocked until ReJet closes"),
+};
+
+static void debug_unlock(void)
+{
+    int n = (int)(sizeof g_main / sizeof g_main[0]);
+    if (g_debug_unlocked)
+        return;
+    g_debug_unlocked = 1;
+    for (int i = 0, j = 0; i < n; i++) {
+        if (g_main[i].target == PAGE_QUIT)
+            g_main_debug[j++] = (Item)ACTION("Debug", PAGE_DEBUG, NULL, "Testing tools: jump to any area, area details.");
+        g_main_debug[j++] = g_main[i];
+    }
+    flow_install();
+    debug_missions();
+    g_debug[0].nchoices = g_dbg_area_count ? g_dbg_area_count : 1;
+    g_debug[2].nchoices = g_dbg_count ? g_dbg_count : 1;
+    log_printf("debug: menu unlocked, %d mission files, %d areas\n", g_dbg_count, g_dbg_area_count);
+}
+
+/* The DEBUG tag once a debug tool was used (saving is blocked), and the area info panel when it's on: top centre. */
+static void draw_debug(void)
+{
+    char line[160];
+    float cx = (canvas_left() + canvas_right()) / 2, y = 18, w;
+    if (g_debug_used) {
+        const char *tag = "DEBUG  -  saving is off until ReJet closes";
+        w = text_width(FONT_SMALL, tag) + 32;
+        box(cx - w / 2, y, cx + w / 2, y + 38, 8, C_INK);
+        text(FONT_SMALL, cx, y + 6, 1, C_ORANGE, tag);
+        y += 46;
+    }
+    if (g_dbg_info) {
+        HudValues v;
+        FlowStatus st;
+        const char *area;
+        hud_values(&v);
+        flow_status(&st);
+        area = v.stage >= 0 ? hudkit_area_name(v.stage) : NULL;
+        snprintf(line, sizeof line, "stage %02d %s  |  mission %04d  state %lu  |  tags %d/%d", v.stage,
+                 area ? area : "(not named yet)", st.known ? debugkit_mission_file(st.mission) : -1, st.state,
+                 v.tags_done, v.tags_total);
+        w = text_width(FONT_SMALL, line) + 32;
+        box(cx - w / 2, y, cx + w / 2, y + 38, 8, C_INK);
+        text(FONT_SMALL, cx, y + 6, 1, C_CYAN, line);
+        if (st.jump_pending) { /* why a jump hasn't gone yet */
+            y += 46;
+            if (st.last_run > 60)
+                snprintf(line, sizeof line, "jump waiting: the game isn't running its area update (%.0f s)",
+                         st.last_run / 60.0);
+            else
+                snprintf(line, sizeof line, "jump waiting: %s", *st.waiting ? st.waiting : "about to go");
+            w = text_width(FONT_SMALL, line) + 32;
+            box(cx - w / 2, y, cx + w / 2, y + 38, 8, C_INK);
+            text(FONT_SMALL, cx, y + 6, 1, C_ORANGE, line);
+        }
+    }
+}
+
+/* One input towards the unlock, while the menu is open. */
+static void debug_input(int code)
+{
+    if (!g_debug_unlocked && debugkit_unlock(&g_unlock, code))
+        debug_unlock();
+}
 static Item g_display[] = {
     ACTION(NULL, -2, use_recommended, /* label: display_items_update */
            "Full screen at your screen's own resolution, with all of ReJet's improvements."),
@@ -1558,7 +1781,12 @@ static Item *page_items(int page, int *n)
 {
     switch (page) {
 #define P(arr) *n = (int)(sizeof arr / sizeof arr[0]); return arr
-    case PAGE_MAIN: P(g_main);
+    case PAGE_MAIN:
+        if (g_debug_unlocked) {
+            P(g_main_debug);
+        }
+        P(g_main);
+    case PAGE_DEBUG: P(g_debug);
     case PAGE_DISPLAY: P(g_display);
     case PAGE_AUDIO: P(g_audio);
     case PAGE_GAME: P(g_game);
@@ -1581,6 +1809,11 @@ static void start_close(const char *why)
 
 static void open_page(int page, int dir)
 {
+    if (page == PAGE_DEBUG) { /* the game may have loaded more missions since */
+        debug_missions();
+        g_debug[0].nchoices = g_dbg_area_count ? g_dbg_area_count : 1;
+        g_debug[2].nchoices = g_dbg_count ? g_dbg_count : 1;
+    }
     g_page = page;
     g_page_dir = dir;
     g_t_page = g_t_sel = now_ms();
@@ -1821,6 +2054,7 @@ static void icon(int page, int target, float x, float y, DWORD bg)
              : target == PAGE_AUDIO   ? SPR_MENU_AUDIO
              : target == PAGE_GAME    ? SPR_MENU_GAME
              : target == PAGE_CONTROLS ? SPR_MENU_CONTROLS
+             : target == PAGE_DEBUG    ? SPR_MENU_REPORT
                                        : SPR_MENU_QUIT; /* quit: a door and an arrow out */
     sprite(id, x, y, 64, C_INK);
     (void)page;
@@ -2637,12 +2871,13 @@ static void draw_velocity_hud(HudValues v)
      * shows (0.2 s) and back after (the user, 2026-12-13) */
     g_vel.away += (v.talking ? 1 : -1) * dt / 0.2f;
     g_vel.away = clamp01(g_vel.away);
-    away = DW(320) * ease_out(g_vel.away);
+    away = ease_out(g_vel.away); /* 0..1; each strip goes by its own width (hudkit_slide_away) */
     if (v.show_cans && v.objective[0]) { /* bottom left, under the area name: the mission's objective, in the game's
                                           * own words (its centre banner, left out), on a thin strip with a yellow tab */
         float in = ease_out(clamp01(v.objective_age / 0.2f)), h = VS(20);
-        float y = B - VS(38) - VS(10) - h, x0 = L - (1 - in) * DW(200) - away, tab = h * 0.45f;
-        float tw = text_width(FONT_SMALL, v.objective);
+        float tw = text_width(FONT_SMALL, v.objective), tab = h * 0.45f;
+        float y = B - VS(38) - VS(10) - h;
+        float x0 = L - (1 - in) * DW(200) - hudkit_slide_away(L, canvas_left(), tab + VS(10) + tw + VS(14), VS(24), away);
         pgram(x0, y, x0 + tab + VS(10) + tw + VS(14), y + h, 0.25f, C_INK);
         pgram(x0, y, x0 + tab, y + h, 0.25f, V_YELLOW);
         g_italic = 0.18f;
@@ -2658,10 +2893,13 @@ static void draw_velocity_hud(HudValues v)
         const char *name = hudkit_area_name(v.stage);
         float big = v.stage_age < 2.0f ? 1 : v.stage_age < 2.25f ? 1 - ease_out((v.stage_age - 2.0f) / 0.25f) : 0;
         float in = ease_out(clamp01(v.stage_age / 0.15f)), h = VS(24) + VS(14) * big;
-        float y = above_tags - h, x0 = L - (1 - in) * DW(200) - away;
+        float y = above_tags - h, x0;
         int font = big > 0.5f ? FONT_ITEM : FONT_SMALL;
         float x, tw;
+        if (font == FONT_SMALL) /* the strip that stays: the short name (the full one was in the intro) */
+            name = hudkit_area_short_name(v.stage);
         tw = text_width(font, name);
+        x0 = L - (1 - in) * DW(200) - hudkit_slide_away(L, canvas_left(), VS(62) + tw + VS(10), VS(24), away);
         x = vstrip(x0, y, x0 + VS(62) + tw + VS(10), h);
         g_italic = 0.18f;
         text(font, x, y + (h - g_font_px[font] / g_scale) / 2, 0, V_IVORY, name);
@@ -2884,6 +3122,7 @@ void menu_frame(unsigned long frame_draws)
     }
     draw_rejet_hud();
     draw_fps();
+    draw_debug();
     draw_toasts();
     flush();
 }

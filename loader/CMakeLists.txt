@@ -51,9 +51,11 @@ add_library(rejet SHARED
   core/audio/adx_lock.c
   core/ui/menu.c
   core/ui/hud.c
+  core/ui/debugkit.c
   core/ui/fontmetrics.c
   core/ui/gametext.c
   core/stagetrace.c
+  core/flow.c
   core/ui/hudkit.c
   core/ui/setup.c
   res/rejet.rc)
@@ -93,6 +95,8 @@ add_executable(rejet_tests
   core/d3d/boost.c
   ../tests/test_xstate.c
   ../tests/test_fontmetrics.c
+  ../tests/test_debugkit.c
+  core/ui/debugkit.c
   core/ui/fontmetrics.c
   core/d3d/xstate.c
   core/env.c

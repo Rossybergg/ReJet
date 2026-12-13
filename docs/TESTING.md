@@ -15,6 +15,18 @@ Press **F1**, or **Back + Start** on any controller, to pause the game and open 
 
 **Report a bug** in the menu is the easiest way to report a problem: pick what went wrong, optionally type a note, and save. It makes a bug capture (below) of the game screen with your note in `note.txt`.
 
+## The debug menu
+
+With the ReJet menu open, press **LB, RB, LB, RB, Y** on a controller (or type `rejet` on the keyboard) to add **Debug** to the menu, for this session only. Its tools:
+
+- **Area / Go to area:** the city's areas, found from the mission files (every mission of an area carries the area's data, so its `.dat` files share a size); named where confirmed, otherwise "Unnamed" with its first mission. Going there loads the area's first mission (the chapter's first visit). For an unnamed one, turn on Area info, jump, and the stage number shows: add the name in `hudkit.c` (and its first mission in `debugkit_known_stage`).
+- **Mission / Jump there:** every mission file on the disc, by number; each belongs to an area, so jumping to a mission takes you there. The jump waits until you're in play, then leaves the area the way an exit does (fade, the next mission's area). Missions marked *(seen)* were loaded by the game this session and use the game's own number for them; the others use the usual one for a move within the story.
+- **Area info:** the stage, area name, mission, flow state and tags, top centre.
+
+Not every mission can be jumped to from anywhere: mission 0252 (a later one in 99th Street) crashed loading after a jump from the Garage (a stale object read at 0x11B6E4, 2026-12-13), probably a story event that needs an earlier step. Go to an area (its first mission) is the safe way.
+
+Once a tool that changes the game is used (the jump), **saving is blocked until ReJet closes**: writing a save is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
+
 ## Keys for testing
 
 The window title lists them. Each shows a short confirmation in the top left corner.

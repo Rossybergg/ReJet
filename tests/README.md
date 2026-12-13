@@ -25,6 +25,7 @@ python tools/release_check.py
 | texture-stage state | Xbox texture-stage values mapped wrongly for Direct3D 9; texture transforms off for fixed-function draws (the graffiti stamp preview stuck on the first stamp) |
 | boost targets | Boost trails off taking other 128x128 render targets for the boost's (the graffiti editor's canvas below size L went invisible) |
 | font metrics | HUD words scaled by GDI's capital height, which is wrong (half the em for every face: BOOST READY overflowed its plate) |
+| debug menu | the unlock sequence missed or taken by accident; a mission number turned into the wrong file; saving allowed after a debug tool was used, or a save read refused; an area jump started outside play |
 | REJET_* switches | a debugging switch read wrongly: unset taken for set, a value too long for its buffer taken as set, `=0` taken as on, a number's fallback used when it is set |
 | vertex programs | Garage icons losing their picture or tile (issue 3): programs with the XDK screen-space ending hand their depth to the GPU undivided, so it is rounded once |
 
