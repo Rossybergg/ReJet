@@ -41,6 +41,7 @@ Alpha 7 shipped without these; pick what goes into alpha 8.
 - **Soul text:** the game's soul text that sometimes shows beside ReJet's "GET No. N" (a known bug): catch it with `REJET_HUDLOG=1`.
 - **Release gate save:** the gate's scripted route only reaches the title's attract demo. Give it its own save and HDD folder (not the user's) that loads straight into a stage, then re-baseline.
 - **More debug tools** (the approved plan, 2026-12-13): player tools (full cans and health, no damage), a HUD test page, live log switches.
+- **The ReJet HUD in OBS's Game Capture:** with anti-aliasing on, the HUD is missing from Game Capture recordings, though it shows on screen, in F12 screenshots and in Window Capture. The HUD is drawn on the window's back buffer, then the anti-aliased surface is bound again, so at present time render target 0 is the copy without the HUD. OBS's Direct3D 9 hook reads render target 0. Fix: bind the back buffer just before PresentEx and the game's surface again just after. That is two state changes a frame, with no measurable cost. Watch for: SetRenderTarget resets the viewport, so restore it after switching back. Check with the release gate's frame times, Game Capture with anti-aliasing off and at 2x/4x/8x, F9–F12 captures, boost trails and the Steam Deck. Until then: Window Capture, or anti-aliasing off.
 - **The game's own link from stage to area name** (optional): it would name every area in the player's language without play-testing each (what's known and where it stopped: docs/HUD.md).
 
 ## After alpha 7
