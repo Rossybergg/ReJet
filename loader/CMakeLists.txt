@@ -53,6 +53,7 @@ add_library(rejet SHARED
   core/ui/hud.c
   core/ui/fontmetrics.c
   core/ui/gametext.c
+  core/stagetrace.c
   core/ui/hudkit.c
   core/ui/setup.c
   res/rejet.rc)

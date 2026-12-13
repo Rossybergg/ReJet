@@ -137,3 +137,10 @@ XAPI wrappers around `ExQueryNonVolatileSetting`, named from their setting IDs:
   - +0x74 is where Hor+ widescreen and FOV options can act per camera (or globally on slot 31).
   - Modern camera control means changing eye/target before the LookAt in these apply methods.
   - Which class is the gameplay camera is still unknown. Check at runtime, for example by logging which apply methods run in a stage.
+
+## Areas, stages and missions (2026-12-13, `REJET_STAGELOG`)
+
+- Each area of the city is a **stage**, numbered as two digits packed in a DWORD (high word, low word): Stg12 is 0x00010002. Stage files are `Media\Stage\Stg%1d%1d_%s` (0x368E0 builds the name; a high digit of 4 or a low digit of 6 and up is a custom stage, from `A:\Media\Stage\Custom\`).
+- Each area's story step is a **mission** (`Media\Mission\mssn%1d%1d%1d%1d.bin` / `.dat`; the `.bin` holds its text), packed the same way: mission 110 is 0x0001006E. The mission decides the stage: seen in play 110 (and 111 to 113) Dogenzaka Hill (stage 12), 120 Shibuya Terminal (10), 100 and 197 the Garage (00), 90 the title.
+- The **world manager** (one object, vtable 0x1F1D08, 33 methods; 0x03B12370 in one run) loads them: slot 0 (0x30B20) starts loading mission N (+0x1A8), slot 3 (0x36720) stage N if not already in its loaded list (+0x1C4; current at +0x1D4), slot 4 (0x367E0) makes a loaded stage current. 0x25BB0(slot, arg) is the cdecl helper that calls slot `slot` (0x25B90 says whether the manager is still busy).
+- A **game-flow object** steps a state machine at +0x5C and calls them in order on every area change: the mission at +0x58 (0x4B330: slot 0), then the stage from the mission's data (+0x1040, its first DWORD; 0x4B410: slot 3), then the switch (0x4B440: slot 4); its update is called from 0x527B9. A debug-menu area jump would ask this object for a mission, the way leaving an area does.
