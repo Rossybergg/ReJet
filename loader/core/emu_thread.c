@@ -4,6 +4,7 @@
 #include <string.h>
 #include <tlhelp32.h>
 
+#include "env.h"
 #include "emu_thread.h"
 #include "kernel.h"
 
@@ -47,8 +48,8 @@ void emu_arm_watchpoint(void)
     static UINT_PTR addr = (UINT_PTR)-1;
     CONTEXT c;
     if (addr == (UINT_PTR)-1) {
-        char env[32] = "";
-        addr = GetEnvironmentVariableA("REJET_WATCH", env, sizeof env) ? (UINT_PTR)strtoul(env, NULL, 16) : 0;
+        char env[32];
+        addr = env_get("REJET_WATCH", env, sizeof env) ? (UINT_PTR)strtoul(env, NULL, 16) : 0;
         if (addr)
             log_printf("watch: hardware write watchpoint on %08X\n", (unsigned)addr);
     }
@@ -107,10 +108,10 @@ static DWORD_PTR xbox_cpu_mask(void)
     static DWORD_PTR mask = (DWORD_PTR)-1;
     if (mask == (DWORD_PTR)-1) {
         DWORD_PTR proc = 0, sys = 0;
-        char env[8] = "";
+        char env[8];
         mask = 0;
         GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
-        if (GetEnvironmentVariableA("REJET_XBOXCPU", env, sizeof env) && !_stricmp(env, "all")) {
+        if (env_get("REJET_XBOXCPU", env, sizeof env) && !_stricmp(env, "all")) {
             log_printf("emu: Xbox threads on all cores (REJET_XBOXCPU=all)\n");
         }
         else if (env[0] && (proc & ((DWORD_PTR)1 << (atoi(env) & 31)))) {

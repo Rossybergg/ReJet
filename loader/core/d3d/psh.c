@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "env.h"
 #include "kernel.h"
 #include "psh.h"
 #include "shadercache.h"
@@ -239,8 +240,8 @@ int psh_to_hlsl(const DWORD *def, unsigned bound, char *hlsl, size_t cap)
     }
     {
         /* Debugging: REJET_PSOUT=<hlsl expression> replaces the output (e.g. v0, t0, r1). */
-        char dbg[256] = "";
-        if ((bound & PSH_DEBUG) && GetEnvironmentVariableA("REJET_PSOUT", dbg, sizeof dbg) < sizeof dbg && dbg[0]) {
+        char dbg[256];
+        if ((bound & PSH_DEBUG) && env_get("REJET_PSOUT", dbg, sizeof dbg) && dbg[0]) {
             if (!strcmp(dbg, "id")) { /* colour-code by shader index (low 3 bits as r, g, b) */
                 unsigned id = (bound >> 9) & 0xFF;
                 emit(&o, "    return float4(0.25 + 0.75 * float3(%u, %u, %u), 1);\n}\n", id & 1, (id >> 1) & 1,

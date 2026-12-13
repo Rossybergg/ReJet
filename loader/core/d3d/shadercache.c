@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "env.h"
 #include "kernel.h"
 #include "shadercache.h"
 
@@ -104,7 +105,7 @@ void shader_dump(const char *kind, unsigned index, const char *src)
     char path[64];
     FILE *fp;
     if (on < 0)
-        on = GetEnvironmentVariableA("REJET_DUMPHLSL", NULL, 0) > 0;
+        on = env_set("REJET_DUMPHLSL");
     if (!on)
         return;
     CreateDirectoryA("hlsl", NULL);

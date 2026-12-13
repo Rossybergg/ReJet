@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "env.h"
 #include "kernel.h"
 #include "platform.h"
 #include "settings.h"
@@ -901,7 +902,7 @@ static int pad_connected(void)
     static int connected, forced = -1;
     ULONGLONG now = GetTickCount64();
     if (forced < 0) /* REJET_PAD_ICONS=1: as if a controller were connected (tests) */
-        forced = GetEnvironmentVariableA("REJET_PAD_ICONS", NULL, 0) > 0;
+        forced = env_set("REJET_PAD_ICONS");
     if (forced)
         return 1;
     if (now - checked > 1500) {

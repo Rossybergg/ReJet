@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "env.h"
 #include "hdtex.h"
 #include "kernel.h"
 #include "perf.h"
@@ -361,8 +362,7 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
     }
     {
         /* Debugging: REJET_DUMPTEX=<min width> writes level 0 of wide textures as raw files. */
-        char env[16] = "";
-        if (GetEnvironmentVariableA("REJET_DUMPTEX", env, sizeof env) && w >= (unsigned)atoi(env)) {
+        if (env_set("REJET_DUMPTEX") && w >= (unsigned)env_long("REJET_DUMPTEX", 0)) {
             char name[96];
             FILE *fp;
             snprintf(name, sizeof name, "tex_%08X_%ux%u_fmt%02X.bin", x->Resource.Data, w, h, xf);
@@ -414,11 +414,10 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
     if (!volume && faces == 1) {
         /* REJET_DUMPHOST=<min width>: write level 0 as converted for the host (texdump\h<hash>_<w>x<h>_f<host
          * format>.bin), for upscaling experiments. */
-        char env[16] = "";
         /* REJET_DUMPMOVIE=1: movie frames (X8R8G8B8, 640x480 and up) in order, as
          * movie\f<tex frame>_<w>x<h>.bin, for video upscaling tests. */
         if (fi.host == D3DFMT_X8R8G8B8 && w >= 640 && h >= 480 &&
-            GetEnvironmentVariableA("REJET_DUMPMOVIE", env, sizeof env)) {
+            env_set("REJET_DUMPMOVIE")) {
             D3DLOCKED_RECT lr;
             char name[96];
             FILE *fp;
@@ -433,8 +432,7 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
                 IDirect3DTexture9_UnlockRect((IDirect3DTexture9 *)e->stage, 0);
             }
         }
-        env[0] = 0;
-        if (GetEnvironmentVariableA("REJET_DUMPHOST", env, sizeof env) && w >= (unsigned)atoi(env)) {
+        if (env_set("REJET_DUMPHOST") && w >= (unsigned)env_long("REJET_DUMPHOST", 0)) {
             D3DLOCKED_RECT lr;
             unsigned row = level_bytes(&fi, w, 1), rows = level_bytes(&fi, w, h) / row;
             char name[96];

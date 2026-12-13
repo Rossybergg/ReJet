@@ -27,6 +27,7 @@
 #include <intrin.h>
 #include <stdlib.h>
 
+#include "env.h"
 #include "adx_lock.h"
 #include "kernel.h"
 #include "platform.h"
@@ -143,8 +144,8 @@ int adx_lock_choose(const char *env, int ini)
 
 int adx_lock_wanted(void)
 {
-    char env[8] = "";
-    int has_env = GetEnvironmentVariableA("REJET_ADXLOCK", env, sizeof env) != 0;
+    char env[8];
+    int has_env = env_get("REJET_ADXLOCK", env, sizeof env);
     return adx_lock_choose(has_env ? env : NULL, settings_audio_lock());
 }
 

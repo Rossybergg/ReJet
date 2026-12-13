@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "env.h"
 #include "tex.h"
 #include "texconv.h"
 
@@ -227,7 +228,7 @@ unsigned long long quick_hash(const unsigned char *p, unsigned bytes)
     static int full = -1; /* REJET_TEXFULL=1: every word of every texture (testing missed changes) */
     unsigned a = 2166136261u, b = 0x9E3779B9u, step;
     if (full < 0)
-        full = GetEnvironmentVariableA("REJET_TEXFULL", NULL, 0) > 0;
+        full = env_set("REJET_TEXFULL");
     step = bytes > 65536 && !full ? 61 : 1;
     for (unsigned i = 0; i + 4 <= bytes; i += 4 * step) {
         unsigned v = *(const unsigned *)(p + i);

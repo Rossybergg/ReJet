@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "env.h"
 #include "hle.h"
 #include "kernel.h"
 #include "ui/menu.h"
@@ -96,18 +97,17 @@ static int autopress(XB_GAMEPAD *g)
     static int enabled = -1;
     ULONGLONG t;
     if (enabled < 0) { /* 1 = Start then A, 2 = A only */
-        char env[4] = "";
-        enabled = GetEnvironmentVariableA("REJET_AUTOPRESS", env, sizeof env) ? env[0] - '0' : 0;
+        int ch = env_char("REJET_AUTOPRESS");
+        enabled = ch ? ch - '0' : 0;
     }
     if (enabled <= 0)
         return 0;
     { /* REJET_AUTOPRESS_UNTIL=<seconds>: stop pressing after that long */
         static ULONGLONG start, until = (ULONGLONG)-1;
         if (!start) {
-            char env[16] = "";
             start = GetTickCount64();
-            if (GetEnvironmentVariableA("REJET_AUTOPRESS_UNTIL", env, sizeof env))
-                until = (ULONGLONG)atoi(env) * 1000;
+            if (env_set("REJET_AUTOPRESS_UNTIL"))
+                until = (ULONGLONG)env_long("REJET_AUTOPRESS_UNTIL", 0) * 1000;
         }
         if (GetTickCount64() - start > until)
             return 0;
@@ -140,7 +140,7 @@ static void script_load(void)
 {
     char env[4096], *tok, *ctx = NULL;
     g_script_n = 0;
-    if (!GetEnvironmentVariableA("REJET_INPUT", env, sizeof env))
+    if (!env_get("REJET_INPUT", env, sizeof env))
         return;
     for (tok = strtok_s(env, ",", &ctx); tok && g_script_n < SCRIPT_MAX; tok = strtok_s(NULL, ",", &ctx)) {
         ScriptPress *p = &g_script[g_script_n];
@@ -211,7 +211,7 @@ static int read_port(DWORD port, XB_GAMEPAD *g)
     XINPUT_STATE s;
     static int no_xinput = -1; /* REJET_NOXINPUT=1: ignore controllers (keyboard only) */
     if (no_xinput < 0)
-        no_xinput = GetEnvironmentVariableA("REJET_NOXINPUT", NULL, 0) > 0;
+        no_xinput = env_set("REJET_NOXINPUT");
     if (g_script_n < 0)
         script_load();
     if (port == 0 && (no_xinput || XInputGetState(0, &s) != ERROR_SUCCESS)) {

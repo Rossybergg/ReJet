@@ -26,6 +26,7 @@
 #include <string.h>
 #include <Xinput.h>
 
+#include "env.h"
 #include "audio/adx_lock.h"
 #include "hle.h"
 #include "kernel.h"
@@ -691,8 +692,7 @@ static void pacing_sync(void)
     static ULONG calls;
     LARGE_INTEGER now;
     if (forced < 0) {
-        char env[8] = "";
-        forced = GetEnvironmentVariableA("REJET_PACING", env, sizeof env) && atoi(env) == 60;
+        forced = env_long("REJET_PACING", 0) == 60;
         if (forced)
             log_printf("pacing: fixed 60 Hz (REJET_PACING=60)\n");
     }
@@ -771,7 +771,7 @@ static int warning_skip(void)
         return 0;
     static int automatic = -1; /* REJET_SKIPWARNING=1: always, without a press (debugging) */
     if (automatic < 0)
-        automatic = GetEnvironmentVariableA("REJET_SKIPWARNING", NULL, 0) > 0;
+        automatic = env_set("REJET_SKIPWARNING");
     if (g_warning_state == 0 && showing && (automatic || skip_pressed())) {
         g_warning_state = 1;
         log_printf("d3d: skipping the graffiti warning\n");
@@ -916,8 +916,7 @@ static void testing_hotkeys(void)
         return;
     }
     if (capture_at == -2) {
-        char env[16] = "";
-        capture_at = GetEnvironmentVariableA("REJET_CAPTURE_AT", env, sizeof env) ? atol(env) : -1;
+        capture_at = env_long("REJET_CAPTURE_AT", -1);
     }
     if ((InterlockedExchange(&g_capture_request, 0) || (capture_at >= 0 && g_frame + 1 == (ULONG)capture_at)) &&
         !g_capture_log) {
@@ -1015,8 +1014,7 @@ static void maybe_screenshot(void)
     if (!g_dev)
         return;
     if (every < 0) {
-        char env[8] = "";
-        every = GetEnvironmentVariableA("REJET_SHOTS", env, sizeof env) ? atoi(env) : 0;
+        every = env_long("REJET_SHOTS", 0);
         if (every == 1)
             every = 300;
     }
@@ -1043,8 +1041,7 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
     {
         static int overlay = -1; /* REJET_SHOTSOVERLAY=1: screenshots include ReJet's overlay (HUD, messages) */
         if (overlay < 0) {
-            char env[4] = "";
-            overlay = GetEnvironmentVariableA("REJET_SHOTSOVERLAY", env, sizeof env) && env[0] == '1';
+            overlay = env_flag("REJET_SHOTSOVERLAY");
         }
         if (!overlay)
             maybe_screenshot();
@@ -1461,8 +1458,7 @@ static HRESULT XBAPI hle_D3DDevice_CreateVertexShader(const DWORD *pDeclaration,
         return E_OUTOFMEMORY;
     {
         /* REJET_DUMPVS=1: write each program (header + microcode) and its declaration. */
-        char env[4] = "";
-        if (pFunction && GetEnvironmentVariableA("REJET_DUMPVS", env, sizeof env) && env[0] == '1') {
+        if (pFunction && env_flag("REJET_DUMPVS")) {
             char path[64];
             FILE *fp;
             unsigned n = 0;
@@ -2528,8 +2524,7 @@ static void draw_log(void)
     char line[512];
     int capture = g_capture_log && g_frame == g_capture_frame;
     if (at == -2) {
-        char env[16] = "";
-        at = GetEnvironmentVariableA("REJET_DRAWLOG", env, sizeof env) ? atol(env) : -1;
+        at = env_long("REJET_DRAWLOG", -1);
     }
     if (!capture && (at < 0 || g_frame != (ULONG)at))
         return;
@@ -2738,7 +2733,7 @@ static int prepare_draw(void)
                 unsigned long long name = tex_name(g_textures[s]);
                 unsigned k = 0;
                 if (on < 0)
-                    on = GetEnvironmentVariableA("REJET_HUDTEX", NULL, 0) > 0;
+                    on = env_set("REJET_HUDTEX");
                 while (on && k < ndone && done[k] != name)
                     k++;
                 if (on && k == ndone && ndone < 64) {
@@ -3219,8 +3214,8 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
        * without the stencil test; =2 keeps the stencil test but makes it red */
         static int dbg = -1;
         if (dbg < 0) {
-            char env[4] = "";
-            dbg = GetEnvironmentVariableA("REJET_SHADOWDEBUG", env, sizeof env) ? env[0] - '0' : 0;
+            int ch = env_char("REJET_SHADOWDEBUG");
+            dbg = ch ? ch - '0' : 0;
         }
         if (dbg == 3 && g_cur_vs == 0x42 && g_rs[D3DRS_STENCILENABLE]) { /* =3: show the volumes */
             IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_STENCILENABLE, FALSE);

@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "env.h"
 #include "kernel.h"
 #include "memdump.h"
 
@@ -20,7 +21,7 @@ static int g_on = -1;
 static int enabled(void)
 {
     if (g_on < 0)
-        g_on = GetEnvironmentVariableA("REJET_MEMDUMP", NULL, 0) > 0;
+        g_on = env_set("REJET_MEMDUMP");
     return g_on;
 }
 

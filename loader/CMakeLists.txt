@@ -17,6 +17,7 @@ add_library(rejet SHARED
   core/loader.c
   core/emu_thread.c
   core/hle.c
+  core/env.c
   core/perf.c
   core/profile.c
   core/settings.c
@@ -81,6 +82,8 @@ add_executable(rejet_tests
   ../tests/test_adx_lock.c
   ../tests/test_vsh.c
   ../tests/test_hudkit.c
+  ../tests/test_env.c
+  core/env.c
   core/d3d/texconv.c
   core/d3d/psh.c
   core/widescreen.c

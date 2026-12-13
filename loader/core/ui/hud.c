@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "env.h"
 #include "hle.h"
 #include "kernel.h"
 #include "settings.h"
@@ -77,8 +78,7 @@ static void log_stats(int index)
     static int on = -1, last[17];
     int now[17];
     if (on < 0) {
-        char env[4] = "";
-        on = GetEnvironmentVariableA("REJET_HUDLOG", env, sizeof env) && env[0] == '1';
+        on = env_flag("REJET_HUDLOG");
         memset(last, 0x7F, sizeof last);
     }
     if (!on)
@@ -162,8 +162,7 @@ static void log_values(DWORD draw, const unsigned char *node)
         {0x10DEA0, "speed", {0x1D0, 0x1D4, 0xA8, 0xC0}},
     };
     if (on < 0) {
-        char env[4] = "";
-        on = GetEnvironmentVariableA("REJET_HUDLOG", env, sizeof env) && env[0] == '1';
+        on = env_flag("REJET_HUDLOG");
     }
     if (!on)
         return;
@@ -190,8 +189,7 @@ static void log_active(DWORD draw)
     static DWORD now[16], prev[16];
     static unsigned nnow, nprev;
     if (on < 0) {
-        char env[4] = "";
-        on = GetEnvironmentVariableA("REJET_HUDLOG", env, sizeof env) && env[0] == '1';
+        on = env_flag("REJET_HUDLOG");
     }
     if (!on || draw < HUD_CODE_START || draw >= HUD_CODE_END)
         return;
@@ -231,8 +229,7 @@ static void log_soul_nodes(DWORD draw, const unsigned char *node)
     static unsigned n;
     int alive = 0;
     if (on < 0) {
-        char env[4] = "";
-        on = GetEnvironmentVariableA("REJET_HUDLOG", env, sizeof env) && env[0] == '1';
+        on = env_flag("REJET_HUDLOG");
     }
     if (!on)
         return;
@@ -251,8 +248,8 @@ static void log_soul_nodes(DWORD draw, const unsigned char *node)
 static void __fastcall hud_draw_tree(unsigned char *node)
 {
     if (g_hide < 0) {
-        char env[16] = "";
-        g_hide = !GetEnvironmentVariableA("REJET_HUDHIDE", env, sizeof env) ? 0 : env[0] == 'c' ? 2 : env[0] == '1';
+        int ch = env_char("REJET_HUDHIDE");
+        g_hide = ch == 'c' ? 2 : ch == '1';
     }
     for (; node; node = *(unsigned char **)(node + 0x30)) {
         if (!(*(DWORD *)(node + 4) & 0x40000)) {

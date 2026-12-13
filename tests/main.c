@@ -44,6 +44,7 @@ static const struct {
     {"CRI ADX lock", test_adx_lock},
     {"vertex programs", test_vsh},
     {"HUD (Velocity)", test_hudkit},
+    {"REJET_* switches", test_env},
 };
 
 int main(void)
