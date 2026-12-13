@@ -2,7 +2,7 @@
 
 What's being worked on now, what comes after, and what each alpha delivered. The day-by-day detail is in [PROGRESS.md](PROGRESS.md), open problems in [KNOWN_BUGS.md](KNOWN_BUGS.md), and enhancement ideas in [ENHANCEMENTS.md](ENHANCEMENTS.md).
 
-## Alpha 7 (0.7.0, being released)
+## Alpha 7 (released as 0.7.0, 2026-12-13)
 
 Single player first: finish the ReJet HUD and the bugs found in play, before any split-screen work. Any HUD piece ReJet doesn't redraw yet shows the game's own, so the game stays fully playable meanwhile.
 
@@ -63,6 +63,7 @@ Alpha 7 shipped without these; pick what goes into alpha 8.
 | 0.5.1 | 2026-11-01 | 5 | Fix: first-time setup said "not enough space" on a fresh PC. |
 | 0.6.0 | 2026-12-06 | 6 | The Steam Deck (issues 1 and 2): no cutscene freeze or music crackle under Proton, 60 fps with the Deck's own settings, clean quit, recommended settings on a first start for every machine. |
 | 0.6.1 | 2026-12-07 | 6 | Issue 3: the Garage's Graffiti and System pages fill the screen, and their icons keep their picture (one Deck icon remains, alpha 7 item 4). |
+| 0.7.0 | 2026-12-13 | 7 | The new ReJet HUD as the default (every area named, the goal on screen, out of the way of calls), the graffiti editor's small canvases and stamp preview fixed, a hidden debug menu for testers (jump to any area; saving off for that session). |
 | 0.6.2 | 2026-12-12 | 6 | Issue 4: an occasional freeze on Windows (music still playing). ReJet's CRI ADX lock, used on the Deck since 0.6.0, is now on for Windows too; `[Audio] AudioLock=0` goes back. Kept if testers confirm. |
 
 Decisions that still shape the work:
