@@ -137,6 +137,37 @@ static void stages(void)
     CHECK(hudkit_area_name(0) != NULL);
     CHECK(hudkit_area_name(10) != NULL);
     CHECK(hudkit_area_name(12) != NULL);
+    CHECK(hudkit_area_name(11) != NULL); /* confirmed with the debug menu's area jump (2026-12-13) */
+    CHECK(hudkit_area_name(20) != NULL);
+    CHECK(hudkit_area_name(30) != NULL);
+    CHECK(hudkit_area_name(8) == NULL); /* a cutscene's set, not an area */
+    { /* every area the debug menu's Area list finds is named (2026-12-13) */
+        static const int stages[] = {0, 10, 11, 12, 13, 20, 21, 22, 23, 24, 30, 31, 32, 33, 34, 50, 51, 52};
+        for (unsigned i = 0; i < sizeof stages / sizeof *stages; i++)
+            CHECK(hudkit_area_name(stages[i]) != NULL);
+        for (unsigned i = 0; i < sizeof stages / sizeof *stages; i++) /* the strip that stays: no longer than Fortified Residential Zone (26 letters, a quarter of a 16:9 screen) */
+            CHECK(hudkit_area_short_name(stages[i]) && strlen(hudkit_area_short_name(stages[i])) <= 26);
+    }
+    CHECK(strcmp(hudkit_area_short_name(34), hudkit_area_name(34)) != 0); /* a long one: shortened */
+    CHECK(strcmp(hudkit_area_short_name(12), hudkit_area_name(12)) == 0); /* a short one: the same */
+    CHECK(hudkit_area_short_name(99) == NULL);
+    { /* strips slide fully off screen for a talk box, however long (a long objective peeked out, 2026-12-13) */
+        static const float widths[] = {120, 400, 900, 1600};
+        static const float edges[] = {0, -213, -400}; /* the screen's left edge: 4:3, 16:9 and wider (2026-12-13) */
+        for (unsigned e = 0; e < sizeof edges / sizeof *edges; e++)
+            for (unsigned i = 0; i < sizeof widths / sizeof *widths; i++) {
+                float left = edges[e] + 40, x0 = left - hudkit_slide_away(left, edges[e], widths[i], 24, 1);
+                CHECK(x0 + widths[i] + 24 <= edges[e] + 0.001f);
+            }
+        CHECK(hudkit_talk_box_showing(0, 1)); /* a new line starting: still on screen (the strips came back) */
+        CHECK(hudkit_talk_box_showing(0, 2));
+        CHECK(hudkit_talk_box_showing(0, 7)); /* closing: still on screen */
+        CHECK(!hudkit_talk_box_showing(0, 8)); /* gone */
+        CHECK(!hudkit_talk_box_showing(0, 0));
+        CHECK(!hudkit_talk_box_showing(0x40000000ul, 4)); /* a banner, not a talk box */
+        CHECK(hudkit_slide_away(40, 0, 900, 24, 0) == 0);
+        CHECK(hudkit_slide_away(40, 0, 900, 24, 0.5f) > 0);
+    }
     CHECK(hudkit_area_name(99) == NULL); /* not confirmed in play: the HUD shows no area */
 }
 

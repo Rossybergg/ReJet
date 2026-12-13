@@ -106,8 +106,23 @@ int hudkit_mission_from_path(const char *path)
 static const struct { int stage; const char *name; } AREAS[] = {
     {0, "GARAGE"},
     {10, "SHIBUYA TERMINAL"},
+    {11, "CHUO STREET"},
     {12, "DOGENZAKA HILL"},
-};
+    {13, "HIKAGE STREET"},
+    {20, "ROKKAKU-DAI HEIGHTS"},
+    {21, "TOKYO UNDERGROUND SEWAGE FACILITY"},
+    {22, "KIBOGAOKA HILL"},
+    {23, "BOTTOM OF THE SEWAGE FACILITY"},
+    {24, "FORTIFIED RESIDENTIAL ZONE"},
+    {30, "99TH STREET"},
+    {31, "SKY DINOSAURIAN SQUARE"},
+    {32, "FUTURE SITE OF ROKKAKU EXPO STADIUM"},
+    {33, "HIGHWAY ZERO"},
+    {34, "SKYSCRAPER DISTRICT AND PHARAOH PARK"},
+    {50, "SHOWA PARK"},
+    {51, "RADEN PARK"},
+    {52, "TSUZURA PARK"},
+}; /* not named: 08, a set used only for a cutscene (the DJ's) */
 
 const char *hudkit_area_name(int stage)
 {
@@ -254,4 +269,33 @@ int hudkit_mission_text_file(const char *path)
     n = strlen(path);
     return n > 4 && path[n - 4] == '.' && (path[n - 3] | 0x20) == 'b' && (path[n - 2] | 0x20) == 'i' &&
            (path[n - 1] | 0x20) == 'n';
+}
+
+const char *hudkit_area_short_name(int stage)
+{
+    /* only the names that ran to a third of the screen (the user, 2026-12-13) */
+    static const struct { int stage; const char *name; } SHORT[] = {
+        {21, "SEWAGE FACILITY"},
+        {23, "SEWAGE FACILITY DEPTHS"},
+        {32, "EXPO STADIUM SITE"},
+        {34, "PHARAOH PARK"},
+    };
+    for (unsigned i = 0; i < sizeof SHORT / sizeof *SHORT; i++)
+        if (SHORT[i].stage == stage)
+            return SHORT[i].name;
+    return hudkit_area_name(stage);
+}
+
+float hudkit_slide_away(float left, float screen_left, float width, float margin, float t)
+{
+    if (t <= 0)
+        return 0;
+    if (t > 1)
+        t = 1;
+    return t * (left - screen_left + width + margin);
+}
+
+int hudkit_talk_box_showing(unsigned long flags, unsigned long state)
+{
+    return !(flags & 0x40000000ul) && state >= 1 && state <= 7;
 }

@@ -331,8 +331,8 @@ static void __fastcall hud_draw_tree(unsigned char *node)
             log_values(draw, node);
             log_active(draw);
             log_message(draw, node);
-            if (draw == 0xF8A40 && !(*(const DWORD *)(node + 0x48) & 0x40000000u) &&
-                *(const DWORD *)(node + 0x170) >= 2 && *(const DWORD *)(node + 0x170) <= 7)
+            if (draw == 0xF8A40 &&
+                hudkit_talk_box_showing(*(const DWORD *)(node + 0x48), *(const DWORD *)(node + 0x170)))
                 g_talk_frame = d3d_frame(); /* the DJ's call and other talk boxes: bottom left, where ReJet's area is */
             log_soul_nodes(draw, node);
             int skip = g_hide == 1 && draw >= HUD_CODE_START && draw < HUD_CODE_END;

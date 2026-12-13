@@ -54,6 +54,9 @@ int hudkit_mission_text_file(const char *path);
 
 /* The area's name for the HUD, from ReJet's own table of areas confirmed in play, or NULL (the HUD then shows none). */
 const char *hudkit_area_name(int stage);
+/* The name for the small strip that stays on screen: a shorter one for the long names (the full one shows in the
+ * big intro on entering), otherwise the same as hudkit_area_name. */
+const char *hudkit_area_short_name(int stage);
 
 /* n with its thousands grouped for readability, as the language writes them: "11,520" in English and Japanese,
  * "11.520" in German, Spanish and Italian, "11 520" in French (language: the game's index, 0 Japanese .. 5 Italian). */
@@ -62,3 +65,14 @@ void hudkit_group_digits(long n, int language, char *out, int cap);
 /* Clip the convex polygon (x[i], y[i]), n points, to x <= xmax; writes up to n + 1 points to ox/oy
  * and returns how many (0 when all of it is past xmax). For the arrows that fill left to right. */
 int hudkit_clip_x(const float *x, const float *y, int n, float xmax, float *ox, float *oy);
+
+/* How far left to move a bottom-left strip (starting at x `left`, `width` wide) so that, at `t` = 1, all of it, plus
+ * `margin` for its slanted end, is past the screen's left edge `screen_left` (all in canvas units: on a screen wider
+ * than the canvas the edge is at a negative x); 0 at t = 0. The distance follows the strip's own width and the
+ * screen's edge, so a long objective or area name leaves any screen (a fixed distance didn't, nor one to x = 0). */
+float hudkit_slide_away(float left, float screen_left, float width, float margin, float t);
+
+/* Whether a message window (the game's 0xF8A40 node: `flags` its +0x48, `state` its +0x170) is a talk box on screen:
+ * not a banner (flag 0x40000000), and in any state from 1 (a new line starting) through 7 (closing), 8 being gone.
+ * Seen in play (2026-12-13): 1 a line starting, 2 typing, 3-4 shown, 7 closing (the box still on screen). */
+int hudkit_talk_box_showing(unsigned long flags, unsigned long state);
