@@ -46,6 +46,61 @@ int hudkit_stage_from_path(const char *path)
     return (name[3] - '0') * 10 + (name[4] - '0');
 }
 
+int hudkit_message_text(const unsigned char *s, char *out, int cap)
+{
+    int n = 0, space = 0;
+    if (!s || !out || cap < 1)
+        return 0;
+    out[0] = 0;
+    while (*s) {
+        unsigned char c = *s++;
+        if (c == '$' && *s) {
+            unsigned char code = *s++;
+            if (code == 'x' || code == 'y')
+                while (*s >= '0' && *s <= '9')
+                    s++;
+            else if (code == 'c' && *s >= '0' && *s <= '9')
+                s++;
+            if (code == 'n')
+                space = 1;
+            continue;
+        }
+        if (c >= 0x7F && c < 0xA0)
+            return out[0] = 0, 0;
+        if (c < 0x20 || c == ' ') {
+            space = 1;
+            continue;
+        }
+        if (n + (space && n > 0) + 1 >= cap)
+            return out[0] = 0, 0;
+        if (space && n > 0)
+            out[n++] = ' ';
+        space = 0;
+        out[n++] = (char)c;
+    }
+    out[n] = 0;
+    return n > 0;
+}
+
+int hudkit_mission_from_path(const char *path)
+{
+    const char *name = path, *p;
+    int n = 0;
+    if (!path)
+        return -1;
+    for (p = path; *p; p++)
+        if (*p == '\\' || *p == '/')
+            name = p + 1;
+    if ((name[0] | 0x20) != 'm' || (name[1] | 0x20) != 's' || (name[2] | 0x20) != 's' || (name[3] | 0x20) != 'n')
+        return -1;
+    for (p = name + 4; p < name + 8; p++) {
+        if (*p < '0' || *p > '9')
+            return -1;
+        n = n * 10 + (*p - '0');
+    }
+    return *p == '.' ? n : -1;
+}
+
 /* Stage numbers to area names, confirmed in play (docs/HUD.md). */
 static const struct { int stage; const char *name; } AREAS[] = {
     {0, "GARAGE"},

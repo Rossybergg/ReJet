@@ -7,6 +7,12 @@
  * draws the name itself. */
 int hudkit_trick_ascii(const unsigned char *s, char *out, int cap);
 
+/* A line from the game's message window as one line of plain text: its markup ($xNNN position, $n line break,
+ * $cN colour, $r $e $a and other one-letter codes) dropped, a line break a space, spaces collapsed and trimmed.
+ * The European languages are ASCII and Latin-1; a Shift-JIS byte (0x80-0x9F, the Japanese text) refuses the line.
+ * Returns 1 if there is text left; 0 otherwise, or if it does not fit (never cut). */
+int hudkit_message_text(const unsigned char *s, char *out, int cap);
+
 /* Boost costs 10 cans whoever you play, and caps run from 20 to 35 cans: one arrow per boost the
  * cap allows (at least one), each filling as its 10 cans come in (0..1). */
 int hudkit_boost_arrows(int cap);
@@ -29,6 +35,10 @@ int hudkit_speed_lit(float speed, int segments, float *partial);
 /* The stage a file belongs to: "...\Media\Stage\Stg12_03.dat" is stage 12 (each area of the city is a stage, loaded
  * as you cross into it); -1 for any other file. */
 int hudkit_stage_from_path(const char *path);
+
+/* The mission a file belongs to: "...\Media\Mission\mssn0120.bin" is mission 120 (loaded with each area, its
+ * objectives with it); -1 for any other file. */
+int hudkit_mission_from_path(const char *path);
 
 /* The area's name for the HUD, from ReJet's own table of areas confirmed in play, or NULL (the HUD then shows none). */
 const char *hudkit_area_name(int stage);

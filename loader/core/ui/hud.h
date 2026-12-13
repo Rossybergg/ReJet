@@ -32,6 +32,8 @@ typedef struct HudValues {
     float trick_fade, trick_slide;                   /* its fade and slide-in (0..1) */
     int stage;                                       /* the area's stage number (-1: none yet) */
     float stage_age;                                 /* seconds since it changed */
+    char objective[128];                             /* the mission's objective, from the game's banner ("": none) */
+    float objective_age;                             /* seconds since it appeared */
 } HudValues;
 
 /* The file layer (kernel/io.c) calls this when the game opens a stage's file: the area you're in. */

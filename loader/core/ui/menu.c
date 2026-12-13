@@ -96,7 +96,8 @@ static float ease_back(float t) /* overshoots a little, then settles */
 enum { FONT_TITLE, FONT_ITEM, FONT_SMALL, FONT_COUNT };
 #define ATLAS 2048
 #define FIRST_CHAR 32
-#define LAST_CHAR 126
+#define LAST_CHAR 255 /* Latin-1 (the game's European text) in the small font; ASCII to 126 in the others */
+#define LAST_ASCII 126
 
 typedef struct Glyph {
     float u0, v0, u1, v1; /* atlas texture coordinates */
@@ -489,12 +490,14 @@ static int build_atlas(UINT bw, UINT bh)
         int pad = (fonts[f].italic ? px / 3 : px / 8) + 3; /* margin both sides: overhangs and filtering */
         GetTextMetricsW(dc, &tm);
         g_font_px[f] = (float)tm.tmHeight;
-        for (int c = FIRST_CHAR; c <= LAST_CHAR; c++) {
-            WCHAR wc = (WCHAR)c;
+        for (int c = FIRST_CHAR; c <= (f == FONT_SMALL ? LAST_CHAR : LAST_ASCII); c++) {
+            WCHAR wc = (WCHAR)c; /* Latin-1 is Unicode's first 256 */
             SIZE sz;
             int cw;
             Glyph *g = &g_glyph[f][c - FIRST_CHAR];
             memset(g, 0, sizeof *g);
+            if (c > LAST_ASCII && c < 0xA1)
+                continue;
             if (f == FONT_TITLE && !strchr("ReJt", c)) /* the title font only writes "ReJet" (no logo) */
                 continue;
             GetTextExtentPoint32W(dc, &wc, 1, &sz);
@@ -504,8 +507,10 @@ static int build_atlas(UINT bw, UINT bh)
                 y += row + 6;
                 row = 0;
             }
-            if (y + tm.tmHeight > logo_top - 4)
+            if (y + tm.tmHeight > logo_top - 4) {
+                log_printf("menu: font atlas full at font %d, character %d\n", f, c);
                 break;
+            }
             TextOutW(dc, x + pad, y, &wc, 1);
             g->u0 = (float)x / ATLAS;
             g->v0 = (float)y / ATLAS;
@@ -831,7 +836,7 @@ static void text(int font, float x, float y, int align, DWORD c, const char *s)
             if (ch < FIRST_CHAR || ch > LAST_CHAR)
                 continue;
             g = &g_glyph[font][ch - FIRST_CHAR];
-            if (ch != ' ')
+            if (ch != ' ' && g->w > 0)
                 quad_px(px + off - g->left, py + off, px + off - g->left + g->w, py + off + g->h, g_italic * g->h, col,
                         g->u0, g->v0, g->u1, g->v1);
             px += g->adv;
@@ -2613,13 +2618,28 @@ static void draw_velocity_hud(HudValues v)
         }
     }
 
-    if (v.show_cans && v.stage >= 0 && hudkit_area_name(v.stage)) { /* bottom left, above the tags: the area, on the
-                                        * black strip; large for two seconds on entering it, then small. Only areas
-                                        * confirmed in play are named (hudkit.c); the others show nothing */
+    float above_tags = B - VS(38) - VS(14);
+    if (v.show_cans && v.objective[0]) { /* bottom left, under the area name: the mission's objective, in the game's
+                                          * own words (its centre banner, left out), on a thin strip with a yellow tab */
+        float in = ease_out(clamp01(v.objective_age / 0.2f)), h = VS(20);
+        float y = B - VS(38) - VS(10) - h, x0 = L - (1 - in) * DW(200), tab = h * 0.45f;
+        float tw = text_width(FONT_SMALL, v.objective);
+        pgram(x0, y, x0 + tab + VS(10) + tw + VS(14), y + h, 0.25f, C_INK);
+        pgram(x0, y, x0 + tab, y + h, 0.25f, V_YELLOW);
+        g_italic = 0.18f;
+        text(FONT_SMALL, x0 + tab + VS(10), y + (h - g_font_px[FONT_SMALL] / g_scale) / 2, 0, V_IVORY, v.objective);
+        g_italic = 0;
+        above_tags = y - VS(4);
+    }
+
+    if (v.show_cans && v.stage >= 0 && hudkit_area_name(v.stage)) { /* bottom left, above the tags (and the objective):
+                                        * the area, on the black strip; large for two seconds on entering it, then
+                                        * small. Only areas confirmed in play are named (hudkit.c); the others show
+                                        * nothing */
         const char *name = hudkit_area_name(v.stage);
         float big = v.stage_age < 2.0f ? 1 : v.stage_age < 2.25f ? 1 - ease_out((v.stage_age - 2.0f) / 0.25f) : 0;
         float in = ease_out(clamp01(v.stage_age / 0.15f)), h = VS(24) + VS(14) * big;
-        float y = B - VS(38) - VS(14) - h, x0 = L - (1 - in) * DW(200);
+        float y = above_tags - h, x0 = L - (1 - in) * DW(200);
         int font = big > 0.5f ? FONT_ITEM : FONT_SMALL;
         float x, tw;
         tw = text_width(font, name);

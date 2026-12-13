@@ -105,6 +105,11 @@ static void stages(void)
     CHECK_EQ(hudkit_stage_from_path("\\??\\Z:\\Media\\StgObj\\StgObj11.bin"), -1);
     CHECK_EQ(hudkit_stage_from_path("\\??\\Z:\\Media\\Stage\\Stg1_.bin"), -1);
     CHECK_EQ(hudkit_stage_from_path(NULL), -1);
+    CHECK_EQ(hudkit_mission_from_path("\\??\\Z:\\Media\\Mission\\mssn0120.bin"), 120);
+    CHECK_EQ(hudkit_mission_from_path("D:/Media/Mission/MSSN3412.dat"), 3412);
+    CHECK_EQ(hudkit_mission_from_path("\\??\\Z:\\Media\\Mission\\"), -1);
+    CHECK_EQ(hudkit_mission_from_path("\\??\\Z:\\Media\\Mission\\mssn012.bin"), -1);
+    CHECK_EQ(hudkit_mission_from_path(NULL), -1);
     CHECK(hudkit_area_name(0) != NULL);
     CHECK(hudkit_area_name(10) != NULL);
     CHECK(hudkit_area_name(12) != NULL);
@@ -133,8 +138,32 @@ static void grouping(void)
     CHECK_EQ((long long)strlen(s), 5);
 }
 
+/* The objective banner's lines, as the message window holds them while it types them out: markup goes, line breaks
+ * become spaces, Latin-1 accents stay, and Shift-JIS (the Japanese text) is refused so the game shows its own
+ * banner (2026-12-13). */
+static void messages(void)
+{
+    char out[64];
+    static const unsigned char accents[] = {0xA1, 'H', 'o', 'l', 0xE1, '!', 0};
+    static const unsigned char sjis[] = {'$', 'x', '9', 0x83, 0x43, 0};
+    CHECK(hudkit_message_text((const unsigned char *)"$x138Go grind the rail!", out, sizeof out));
+    CHECK(!strcmp(out, "Go grind the rail!"));
+    CHECK(hudkit_message_text((const unsigned char *)"Spray $c5the wall$c1 now!$r$e$r", out, sizeof out));
+    CHECK(!strcmp(out, "Spray the wall now!"));
+    CHECK(hudkit_message_text((const unsigned char *)"Two$nlines,  one  line ", out, sizeof out));
+    CHECK(!strcmp(out, "Two lines, one line"));
+    CHECK(hudkit_message_text(accents, out, sizeof out));
+    CHECK(!strcmp(out, (const char *)accents));
+    CHECK(!hudkit_message_text(sjis, out, sizeof out));
+    CHECK(!hudkit_message_text((const unsigned char *)"$x120", out, sizeof out)); /* nothing typed yet */
+    CHECK(!hudkit_message_text((const unsigned char *)"A long line", out, 6)); /* refused, never cut */
+    CHECK(!out[0]);
+    CHECK(!hudkit_message_text(NULL, out, sizeof out));
+}
+
 void test_hudkit(void)
 {
+    messages();
     grouping();
     stages();
     trick_names();

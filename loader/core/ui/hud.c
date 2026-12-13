@@ -142,6 +142,12 @@ static const unsigned char *trick_string(const unsigned char *node)
 
 static volatile LONG g_stage = -1; /* the area's stage, from the file layer (hud_stage_opened) */
 static volatile LONG g_stage_frame;
+/* The objective: the game's centre banner (message window 0xF8A40 with flag 0x40000000 at +0x48, showing while its
+ * state +0x170 is 2..7, typing its line into +0x54). ReJet keeps the line under the area name until the next mission
+ * file loads; a line that only grows is the same line being typed out. */
+static char g_objective[128];
+static ULONG g_objective_frame;
+static volatile LONG g_objective_clear;
 
 static DWORD g_seen[256];
 static unsigned g_nseen;
@@ -346,6 +352,18 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 g_values.race_mode = mode;
                 g_race_frame = d3d_frame();
             }
+            else if (draw == 0xF8A40 && g_settings.hud_style == 2 && (*(const DWORD *)(node + 0x48) & 0x40000000u)) {
+                DWORD state = *(const DWORD *)(node + 0x170);
+                char line[sizeof g_objective];
+                if (state >= 2 && state <= 7 && hudkit_message_text(node + 0x54, line, sizeof line)) {
+                    if (InterlockedExchange(&g_objective_clear, 0) ||
+                        strncmp(line, g_objective, strlen(g_objective))) /* not this line typed further */
+                        g_objective_frame = d3d_frame();
+                    if (strcmp(line, g_objective))
+                        memcpy(g_objective, line, sizeof line);
+                    skip = 1;
+                }
+            }
             else if (draw == 0x104FF0 && g_settings.hud_style == 2) { /* a trick's name: Velocity draws it in its own
                                                                        * lettering when it converts to ASCII */
                 const unsigned char *player = *(const unsigned char *const *)(node + 0x24);
@@ -410,6 +428,8 @@ static void __fastcall hud_draw_tree(unsigned char *node)
 void hud_stage_opened(const char *xbox_path)
 {
     int stage = hudkit_stage_from_path(xbox_path);
+    if (hudkit_mission_from_path(xbox_path) >= 0)
+        InterlockedExchange(&g_objective_clear, 1);
     if (stage >= 0 && InterlockedExchange(&g_stage, stage) != stage) {
         InterlockedExchange(&g_stage_frame, (LONG)d3d_frame());
         log_printf("hud: area: stage %02d (%s)\n", stage, xbox_path);
@@ -462,6 +482,11 @@ int hud_values(HudValues *out)
     }
     out->stage = (int)g_stage;
     out->stage_age = (float)(f - (ULONG)g_stage_frame) / 60.0f;
+    if (g_objective_clear)
+        out->objective[0] = 0;
+    else
+        memcpy(out->objective, g_objective, sizeof out->objective);
+    out->objective_age = (float)(f - g_objective_frame) / 60.0f;
     return f - g_values_frame <= 2;
 }
 
