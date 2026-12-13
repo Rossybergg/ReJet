@@ -64,6 +64,7 @@ Alpha 7 shipped without these; pick what goes into alpha 8.
 | 0.6.0 | 2026-12-06 | 6 | The Steam Deck (issues 1 and 2): no cutscene freeze or music crackle under Proton, 60 fps with the Deck's own settings, clean quit, recommended settings on a first start for every machine. |
 | 0.6.1 | 2026-12-07 | 6 | Issue 3: the Garage's Graffiti and System pages fill the screen, and their icons keep their picture (one Deck icon remains, alpha 7 item 4). |
 | 0.7.0 | 2026-12-13 | 7 | The new ReJet HUD as the default (every area named, the goal on screen, out of the way of calls), the graffiti editor's small canvases and stamp preview fixed, a hidden debug menu for testers (jump to any area; saving off for that session). |
+| 0.7.1 | 2026-12-13 | 7 | Hotfix: a long objective shows in full on ReJet's strip (it stopped at the game's line wrap), and the tags counter no longer switches to the police count in a fight. |
 | 0.6.2 | 2026-12-12 | 6 | Issue 4: an occasional freeze on Windows (music still playing). ReJet's CRI ADX lock, used on the Deck since 0.6.0, is now on for Windows too; `[Audio] AudioLock=0` goes back. Kept if testers confirm. |
 
 Decisions that still shape the work:

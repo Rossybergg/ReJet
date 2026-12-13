@@ -132,7 +132,31 @@ static void stages(void)
         CHECK_EQ(BANNER("$x150tail", 1), 1);            /* up to the very end */
         CHECK_EQ(BANNER("$x150tails", 1), 0);
         CHECK_EQ(hudkit_banner_in_file((const unsigned char *)"Paint", NULL, 0, 1), 0);
+        /* a long line: the game wraps it where it reaches the banner's width, typing "$n" and the next line's
+         * position over the file's space (seen 2026-12-13: the objective stopped at the wrap and the game's own
+         * banner took over) */
+        CHECK_EQ(BANNER("$x150Paint the $c5Old$n$x168Pier$c1 red!", 1), 1);
+        CHECK_EQ(BANNER("$x150Paint the $c5Old$n$x168P", 0), 1);
+        CHECK_EQ(BANNER("$x150Paint the $c5Old$n$x16", 0), 1); /* still typing the position */
+        CHECK_EQ(BANNER("$x150Paint the $c5Old$n", 0), 1);
+        CHECK_EQ(BANNER("$x150Paint the $c5Old$", 0), 1);
+        CHECK_EQ(BANNER("$x150Paint the$n$x160$c5Old Pier$c1 red!", 1), 1);
+        CHECK_EQ(BANNER("$x150Paint the $c5Old$n$x168Dock", 1), 0); /* the wrap matches a space, not anything */
+        CHECK_EQ(BANNER("$x150Paint$n$x160the$n$x170$c5Old Pier$c1 red!", 1), 1); /* three lines */
+        CHECK_EQ(BANNER("$x150Paint the$n", 0), 1);
+        CHECK_EQ(BANNER("$x150Paint the$nOld", 0), 0); /* the wrap stands for the space, so "$c5" must follow */
+        CHECK_EQ(BANNER("$x150Peins le quai", 1), 1);
+        CHECK_EQ(BANNER("$x150Peins le$n$x170quai", 1), 1);
 #undef BANNER
+    }
+    CHECK_EQ(hudkit_tag_popup_is_area(16, 16), 1); /* a wall in an area of 16 tags */
+    CHECK_EQ(hudkit_tag_popup_is_area(9, 16), 0);  /* the police in a fight, counted on their own */
+    CHECK_EQ(hudkit_tag_popup_is_area(9, 0), 0);   /* the area's total not known yet */
+    CHECK_EQ(hudkit_tag_popup_is_area(0, 0), 0);
+    { /* a line break the file already has: the game types it as it is */
+        static const unsigned char file[] = "\0Ride the$nlong rail\0";
+        CHECK_EQ(hudkit_banner_in_file((const unsigned char *)"$x150Ride the$n$x160long rail", file, sizeof file - 1, 1), 1);
+        CHECK_EQ(hudkit_banner_in_file((const unsigned char *)"$x150Ride the long rail", file, sizeof file - 1, 1), 0);
     }
     CHECK(hudkit_area_name(0) != NULL);
     CHECK(hudkit_area_name(10) != NULL);

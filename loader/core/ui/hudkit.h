@@ -13,10 +13,17 @@ int hudkit_trick_ascii(const unsigned char *s, char *out, int cap);
  * Returns 1 if there is text left; 0 otherwise, or if it does not fit (never cut). */
 int hudkit_message_text(const unsigned char *s, char *out, int cap);
 
+/* Whether a tag popup's numbers ("N/M" when something is sprayed) are the area's tags, so the counter can take
+ * them at once: its total must be the area's (`area_total`, from walking the area's tag spots). Spraying the
+ * police in a fight shows a popup counting them instead (seen 2026-12-13: the counter flicked between 35/35 and
+ * 6/21). */
+int hudkit_tag_popup_is_area(int popup_total, int area_total);
+
 /* Whether the game's centre banner shows an objective: objectives are lines of the mission file (mssnNNNN.bin), while
  * the same banner also announces other things ("X has joined you!", from the talk-event files), which the game should
  * draw as usual. `banner` is the raw text it is typing (markup included); its leading position code ($xNNN) is
- * skipped and the rest looked for at the start of one of the file's strings (each follows a zero byte; a match in
+ * skipped and the rest looked for at the start of one of the file's strings (where the game wrapped a long line, its
+ * "$n" and the next line's position stand for the file's space) (each follows a zero byte; a match in
  * the middle of other bytes is chance). A few letters could still match by chance, so until 5 are typed (or `complete`,
  * the line typed out) it answers -1, not yet known, as it does with nothing typed. Returns 1 if found, 0 if not. */
 int hudkit_banner_in_file(const unsigned char *banner, const unsigned char *file, unsigned long len, int complete);
