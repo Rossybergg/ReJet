@@ -27,6 +27,7 @@
 #include <Xinput.h>
 
 #include "env.h"
+#include "boost.h"
 #include "capture.h"
 #include "d3d.h"
 #include "audio/adx_lock.h"
@@ -1676,6 +1677,16 @@ static void apply_texture_stages(void)
  * Kept for GetTransform (the engine reads non-projection states back, 0x154D00) and passed to
  * the host for fixed-function draws. */
 static D3DMATRIX g_xform[10];
+
+static D3DMATRIX mat_mul(const D3DMATRIX *a, const D3DMATRIX *b)
+{
+    D3DMATRIX out;
+    for (int r = 0; r < 4; r++)
+        for (int col = 0; col < 4; col++)
+            out.m[r][col] = a->m[r][0] * b->m[0][col] + a->m[r][1] * b->m[1][col] + a->m[r][2] * b->m[2][col] +
+                            a->m[r][3] * b->m[3][col];
+    return out;
+}
 static WORD g_xform_set; /* bit per state: put back after a device reset */
 
 static D3DTRANSFORMSTATETYPE host_transform(DWORD s)
@@ -2006,7 +2017,7 @@ static const RenderTarget *g_rt_shrink_to; /* the small target being drawn throu
 
 static const RenderTarget *boost_big_target(const RenderTarget *r)
 {
-    if (g_settings.boost_trails || r->w != 128 || r->h != 128)
+    if (!boost_small_target(g_settings.boost_trails, d3d_boosting(), r->w, r->h))
         return NULL;
     for (unsigned i = 0; i < g_rt_count; i++)
         if (g_rt[i].w == 512 && g_rt[i].h == 512 && g_rt[i].format == r->format)
@@ -2377,6 +2388,20 @@ static void draw_log(void)
             }
             capture_printf("      z range %.7g .. %.7g%s\n", z0, z1, g_dl_idx ? " (indexed)" : "");
         }
+        if (g_dl_verts && !(g_cur_vs & 1) && (g_cur_vs & D3DFVF_POSITION_MASK) == D3DFVF_XYZ &&
+            (g_xform_set & 3) == 3) { /* where 3D vertices land: screen x, y in game pixels and depth 0..1 */
+            D3DMATRIX wv = mat_mul(&g_xform[6], &g_xform[0]), wvp = mat_mul(&wv, &g_xform[1]);
+            for (DWORD v = 0; v < g_dl_count && v < 4; v++) {
+                const float *q = (const float *)(g_dl_verts + v * g_dl_stride);
+                float x = q[0] * wvp._11 + q[1] * wvp._21 + q[2] * wvp._31 + wvp._41;
+                float y = q[0] * wvp._12 + q[1] * wvp._22 + q[2] * wvp._32 + wvp._42;
+                float z = q[0] * wvp._13 + q[1] * wvp._23 + q[2] * wvp._33 + wvp._43;
+                float w = q[0] * wvp._14 + q[1] * wvp._24 + q[2] * wvp._34 + wvp._44;
+                if (w != 0.0f)
+                    capture_printf("      v%lu on screen: %.1f, %.1f depth %.7f\n", v, (x / w + 1.0f) * 0.5f * g_xw,
+                                   (1.0f - y / w) * 0.5f * g_xh, z / w);
+            }
+        }
         if (g_dl_verts) /* raw vertices: all of small draws, the first 8 of others */
             for (DWORD v = 0; v < g_dl_count && v < 8; v++) {
                 const DWORD *d = (const DWORD *)(g_dl_verts + v * g_dl_stride);
@@ -2729,16 +2754,8 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
         sq = 1.0f;
         if (k > 1.01f && !g_cur_rt && verts && p._34 == 0.0f && p._44 != 0.0f) {
             /* clip-space x extent through world, view and projection */
-            D3DMATRIX wv;
-            for (int r = 0; r < 4; r++)
-                for (int col = 0; col < 4; col++) {
-                    wv.m[r][col] = w->m[r][0] * vw->m[0][col] + w->m[r][1] * vw->m[1][col] +
-                                   w->m[r][2] * vw->m[2][col] + w->m[r][3] * vw->m[3][col];
-                }
-            for (int r = 0; r < 4; r++)
-                for (int col = 0; col < 4; col++)
-                    wvp.m[r][col] = wv.m[r][0] * p.m[0][col] + wv.m[r][1] * p.m[1][col] +
-                                    wv.m[r][2] * p.m[2][col] + wv.m[r][3] * p.m[3][col];
+            D3DMATRIX wv = mat_mul(w, vw);
+            wvp = mat_mul(&wv, &p);
             for (UINT v = first; v <= last; v++) {
                 const float *q = (const float *)(verts + (SIZE_T)v * stride);
                 float cx = q[0] * wvp._11 + q[1] * wvp._21 + q[2] * wvp._31 + wvp._41;

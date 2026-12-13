@@ -22,6 +22,7 @@ python tools/release_check.py
 | platform | the Steam Deck rule: Wine plus Steam's marker or the Deck's screen, never Windows |
 | CRI ADX lock | the Steam Deck freezes (issue 2): the lock nests, "unlock all" frees it for others, any thread's unlock counts, it's released while its holder waits, and two threads are never inside at once. The Windows freeze (issue 4): ReJet's lock is the default everywhere, `AudioLock=0` in rejet.ini or `REJET_ADXLOCK=0` goes back, and the environment wins over the ini |
 | HUD (Velocity) | trick names drawn as garbage (only ASCII and full-width letters convert; anything else is left to the game); boost arrows assuming 30 cans (caps run 20 to 35); the damage trail draining below the health or trailing a heal; speed segments past full; the score without thousands grouped; area names from other files than a stage's |
+| boost targets | Boost trails off taking other 128x128 render targets for the boost's (the graffiti editor's canvas below size L went invisible) |
 | REJET_* switches | a debugging switch read wrongly: unset taken for set, a value too long for its buffer taken as set, `=0` taken as on, a number's fallback used when it is set |
 | vertex programs | Garage icons losing their picture or tile (issue 3): programs with the XDK screen-space ending hand their depth to the GPU undivided, so it is rounded once |
 

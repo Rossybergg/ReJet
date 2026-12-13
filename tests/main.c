@@ -45,6 +45,7 @@ static const struct {
     {"vertex programs", test_vsh},
     {"HUD (Velocity)", test_hudkit},
     {"REJET_* switches", test_env},
+    {"boost targets", test_boost},
 };
 
 int main(void)

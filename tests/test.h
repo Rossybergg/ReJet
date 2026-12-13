@@ -46,3 +46,4 @@ void test_adx_lock(void);
 void test_vsh(void);
 void test_hudkit(void);
 void test_env(void);
+void test_boost(void);
