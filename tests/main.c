@@ -46,6 +46,7 @@ static const struct {
     {"HUD (Velocity)", test_hudkit},
     {"REJET_* switches", test_env},
     {"boost targets", test_boost},
+    {"font metrics", test_fontmetrics},
     {"texture-stage state", test_xstate},
 };
 

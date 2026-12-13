@@ -51,6 +51,7 @@ add_library(rejet SHARED
   core/audio/adx_lock.c
   core/ui/menu.c
   core/ui/hud.c
+  core/ui/fontmetrics.c
   core/ui/gametext.c
   core/ui/hudkit.c
   core/ui/setup.c
@@ -90,6 +91,8 @@ add_executable(rejet_tests
   ../tests/test_boost.c
   core/d3d/boost.c
   ../tests/test_xstate.c
+  ../tests/test_fontmetrics.c
+  core/ui/fontmetrics.c
   core/d3d/xstate.c
   core/env.c
   core/d3d/texconv.c
