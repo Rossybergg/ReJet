@@ -361,8 +361,11 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
         }
     }
     {
-        /* Debugging: REJET_DUMPTEX=<min width> writes level 0 of wide textures as raw files. */
-        if (env_set("REJET_DUMPTEX") && w >= (unsigned)env_long("REJET_DUMPTEX", 0)) {
+        /* REJET_DUMPTEX=<min width>: level 0 of wide textures as raw files */
+        static long dump_min = -2;
+        if (dump_min == -2)
+            dump_min = env_long("REJET_DUMPTEX", -1);
+        if (dump_min >= 0 && w >= (unsigned)dump_min) {
             char name[96];
             FILE *fp;
             snprintf(name, sizeof name, "tex_%08X_%ux%u_fmt%02X.bin", x->Resource.Data, w, h, xf);
@@ -416,8 +419,12 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
          * format>.bin), for upscaling experiments. */
         /* REJET_DUMPMOVIE=1: movie frames (X8R8G8B8, 640x480 and up) in order, as
          * movie\f<tex frame>_<w>x<h>.bin, for video upscaling tests. */
-        if (fi.host == D3DFMT_X8R8G8B8 && w >= 640 && h >= 480 &&
-            env_set("REJET_DUMPMOVIE")) {
+        static int dump_movie = -1, dump_host_min = -2;
+        if (dump_movie < 0) {
+            dump_movie = env_present("REJET_DUMPMOVIE");
+            dump_host_min = env_long("REJET_DUMPHOST", -1);
+        }
+        if (dump_movie && fi.host == D3DFMT_X8R8G8B8 && w >= 640 && h >= 480) {
             D3DLOCKED_RECT lr;
             char name[96];
             FILE *fp;
@@ -432,7 +439,7 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
                 IDirect3DTexture9_UnlockRect((IDirect3DTexture9 *)e->stage, 0);
             }
         }
-        if (env_set("REJET_DUMPHOST") && w >= (unsigned)env_long("REJET_DUMPHOST", 0)) {
+        if (dump_host_min >= 0 && w >= (unsigned)dump_host_min) {
             D3DLOCKED_RECT lr;
             unsigned row = level_bytes(&fi, w, 1), rows = level_bytes(&fi, w, h) / row;
             char name[96];

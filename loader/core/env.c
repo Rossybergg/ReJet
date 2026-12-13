@@ -1,4 +1,3 @@
-/* ReJet's REJET_* switches (env.h). */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdlib.h>
@@ -7,7 +6,7 @@
 int env_get(const char *name, char *buf, unsigned cap)
 {
     DWORD n = GetEnvironmentVariableA(name, buf, cap);
-    if (n == 0 || n >= cap) { /* unset, or too long (n is then the size it needs) */
+    if (n == 0 || n >= cap) { /* unset, or too long: n is then the size it needs */
         if (cap)
             buf[0] = 0;
         return 0;
@@ -15,7 +14,7 @@ int env_get(const char *name, char *buf, unsigned cap)
     return 1;
 }
 
-int env_set(const char *name)
+int env_present(const char *name)
 {
     return GetEnvironmentVariableA(name, NULL, 0) > 0;
 }

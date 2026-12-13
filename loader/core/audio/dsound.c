@@ -190,7 +190,8 @@ static float master_volume(void)
     static float env_m = -2.0f;
     float m;
     if (env_m == -2.0f) {
-        env_m = env_set("REJET_VOLUME") ? (float)env_long("REJET_VOLUME", 0) / 100.0f : -1.0f;
+        long percent = env_long("REJET_VOLUME", -1);
+        env_m = percent >= 0 ? (float)percent / 100.0f : -1.0f;
     }
     m = env_m >= 0.0f ? env_m : (float)g_settings.volume / 100.0f;
     if (menu_is_open())

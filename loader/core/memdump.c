@@ -21,7 +21,7 @@ static int g_on = -1;
 static int enabled(void)
 {
     if (g_on < 0)
-        g_on = env_set("REJET_MEMDUMP");
+        g_on = env_present("REJET_MEMDUMP");
     return g_on;
 }
 

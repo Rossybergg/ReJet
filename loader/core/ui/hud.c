@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "d3d/d3d.h"
 #include "env.h"
 #include "hle.h"
 #include "kernel.h"
@@ -24,7 +25,6 @@
 typedef void(__fastcall *NodeDraw)(void *self, void *edx_unused, int arg); /* thiscall, 1 argument */
 typedef void (*MatrixFn)(void);
 
-ULONG d3d_frame(void); /* d3d.c */
 
 static int g_hide = -1; /* REJET_HUDHIDE=1: leave out the original HUD; =cycle: one method at a time */
 static const DWORD HUD_METHODS[] = {0x1080A0, 0x10DEA0, 0x106AD0, 0x105A90, 0x10E680, 0x10A590};
@@ -71,18 +71,26 @@ static void stage_tags(int *done, int *total)
     *done = (int)summary[1];
 }
 
+static int hud_logging(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = env_flag("REJET_HUDLOG");
+    return on;
+}
+
 /* REJET_HUDLOG=1: log the player's stats (0..0x10) whenever one changes, to name them from play
  * (which one counts the stage's tags, the score, ...). */
 static void log_stats(int index)
 {
-    static int on = -1, last[17];
+    static int last[17], primed;
     int now[17];
-    if (on < 0) {
-        on = env_flag("REJET_HUDLOG");
-        memset(last, 0x7F, sizeof last);
-    }
-    if (!on)
+    if (!hud_logging())
         return;
+    if (!primed) {
+        memset(last, 0x7F, sizeof last);
+        primed = 1;
+    }
     for (int i = 0; i < 17; i++)
         now[i] = player_stat(index, i);
     if (memcmp(now, last, sizeof now)) {
@@ -154,17 +162,13 @@ static void note(DWORD draw, const unsigned char *node)
  * them from a real play session (docs/HUD.md): health segments, cans, boost geometry. */
 static void log_values(DWORD draw, const unsigned char *node)
 {
-    static int on = -1;
     static DWORD last[3][4];
     static const struct { DWORD draw; const char *name; unsigned off[4]; } fields[] = {
         {0x106AD0, "health", {0x60, 0xC0, 0x108, 0x120}},
         {0x10E680, "cans", {0xB8, 0xD8, 0xD0, 0xD4}},
         {0x10DEA0, "speed", {0x1D0, 0x1D4, 0xA8, 0xC0}},
     };
-    if (on < 0) {
-        on = env_flag("REJET_HUDLOG");
-    }
-    if (!on)
+    if (!hud_logging())
         return;
     for (int i = 0; i < 3; i++) {
         DWORD v[4];
@@ -184,14 +188,10 @@ static void log_values(DWORD draw, const unsigned char *node)
  * frame to the next (to find state-dependent pieces, such as the boost icon from 10 cans). */
 static void log_active(DWORD draw)
 {
-    static int on = -1;
     static ULONG frame;
     static DWORD now[16], prev[16];
     static unsigned nnow, nprev;
-    if (on < 0) {
-        on = env_flag("REJET_HUDLOG");
-    }
-    if (!on || draw < HUD_CODE_START || draw >= HUD_CODE_END)
+    if (!hud_logging() || draw < HUD_CODE_START || draw >= HUD_CODE_END)
         return;
     if (d3d_frame() != frame) { /* a new frame: compare the last one with the one before */
         int same = nnow == nprev;
@@ -224,14 +224,10 @@ static void log_active(DWORD draw)
  * it draws, to find what else a pickup shows. */
 static void log_soul_nodes(DWORD draw, const unsigned char *node)
 {
-    static int on = -1;
     static const void *seen[64];
     static unsigned n;
     int alive = 0;
-    if (on < 0) {
-        on = env_flag("REJET_HUDLOG");
-    }
-    if (!on)
+    if (!hud_logging())
         return;
     for (int k = 0; k < 4; k++)
         alive |= g_souls[k].node && d3d_frame() - g_souls[k].last < 600;

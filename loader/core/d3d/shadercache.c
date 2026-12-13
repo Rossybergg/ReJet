@@ -18,7 +18,6 @@
 
 #define CACHE_VERSION "rejet-shadercache-1"
 
-void d3d_note_shader_compile(void); /* d3d/d3d.c */
 
 static unsigned long long fnv64(unsigned long long h, const char *s)
 {
@@ -70,7 +69,6 @@ void *shader_compile(const char *src, const char *name, const char *profile, cha
         if (out)
             return out;
     }
-    d3d_note_shader_compile(); /* first-run progress screen (d3d.c) */
     if (FAILED(D3DCompile(src, strlen(src), name, NULL, NULL, "main", profile, D3DCOMPILE_OPTIMIZATION_LEVEL1, 0,
                           &code, &errors))) {
         if (err && errcap)
@@ -105,7 +103,7 @@ void shader_dump(const char *kind, unsigned index, const char *src)
     char path[64];
     FILE *fp;
     if (on < 0)
-        on = env_set("REJET_DUMPHLSL");
+        on = env_present("REJET_DUMPHLSL");
     if (!on)
         return;
     CreateDirectoryA("hlsl", NULL);

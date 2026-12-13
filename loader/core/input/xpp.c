@@ -97,8 +97,7 @@ static int autopress(XB_GAMEPAD *g)
     static int enabled = -1;
     ULONGLONG t;
     if (enabled < 0) { /* 1 = Start then A, 2 = A only */
-        int ch = env_char("REJET_AUTOPRESS");
-        enabled = ch ? ch - '0' : 0;
+        enabled = env_long("REJET_AUTOPRESS", 0);
     }
     if (enabled <= 0)
         return 0;
@@ -106,8 +105,9 @@ static int autopress(XB_GAMEPAD *g)
         static ULONGLONG start, until = (ULONGLONG)-1;
         if (!start) {
             start = GetTickCount64();
-            if (env_set("REJET_AUTOPRESS_UNTIL"))
-                until = (ULONGLONG)env_long("REJET_AUTOPRESS_UNTIL", 0) * 1000;
+            long seconds = env_long("REJET_AUTOPRESS_UNTIL", -1);
+            if (seconds >= 0)
+                until = (ULONGLONG)seconds * 1000;
         }
         if (GetTickCount64() - start > until)
             return 0;
@@ -211,7 +211,7 @@ static int read_port(DWORD port, XB_GAMEPAD *g)
     XINPUT_STATE s;
     static int no_xinput = -1; /* REJET_NOXINPUT=1: ignore controllers (keyboard only) */
     if (no_xinput < 0)
-        no_xinput = env_set("REJET_NOXINPUT");
+        no_xinput = env_present("REJET_NOXINPUT");
     if (g_script_n < 0)
         script_load();
     if (port == 0 && (no_xinput || XInputGetState(0, &s) != ERROR_SUCCESS)) {

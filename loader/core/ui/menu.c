@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "d3d/d3d.h"
 #include "env.h"
 #include "kernel.h"
 #include "platform.h"
@@ -902,7 +903,7 @@ static int pad_connected(void)
     static int connected, forced = -1;
     ULONGLONG now = GetTickCount64();
     if (forced < 0) /* REJET_PAD_ICONS=1: as if a controller were connected (tests) */
-        forced = env_set("REJET_PAD_ICONS");
+        forced = env_present("REJET_PAD_ICONS");
     if (forced)
         return 1;
     if (now - checked > 1500) {
@@ -2373,7 +2374,6 @@ static float draw_race_timer(float t, DWORD colour, float cx, float y)
  * job: yellow is the player's (health, paint, boost), cyan is movement and progress (speed, tags), red only danger,
  * pink only while boosting. Things move only when something changes. Placed on the 1280x720 board: DX for anchors,
  * VS for sizes (even on both axes). */
-int d3d_boosting(void); /* d3d.c */
 #define VS(v) ((v) * (4.0f / 3.0f))
 #define V_IVORY 0xFFFFFDF3u
 #define V_YELLOW 0xFFFFC21Au

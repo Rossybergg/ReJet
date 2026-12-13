@@ -8,8 +8,8 @@ Single player first: finish the ReJet HUD and the bugs found in play, before any
 
 **Housekeeping first (user, 2026-12-07)**
 1. **Refactor**, with no change in behaviour (the unit tests and the release gate pass before and after):
-   - one shared helper for reading `REJET_*` switches (the same few lines are copied about 41 times across 15 files);
-   - the bug-capture code moved out of `d3d/d3d.c` (about 3,600 lines) into its own file.
+   - done (2026-12-13): one shared helper for reading `REJET_*` switches (`env.c`; it replaced 41 copies across 16 files);
+   - done (2026-12-13): the screenshots, log markers and bug captures moved out of `d3d/d3d.c` (3,585 lines, now 3,366) into `d3d/capture.c`. Only what reads the renderer's own state stays in d3d.c: each captured draw's details and the render-target pictures.
 
 **Found while fixing issue 3 (user, 2026-12-07)**
 

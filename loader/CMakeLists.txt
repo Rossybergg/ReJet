@@ -38,6 +38,7 @@ add_library(rejet SHARED
   core/kernel/sync.c
   core/kernel/xc.c
   core/d3d/d3d.c
+  core/d3d/capture.c
   core/d3d/psh.c
   core/d3d/shadercache.c
   core/d3d/tex.c
