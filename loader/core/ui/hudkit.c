@@ -239,6 +239,38 @@ int hudkit_clip_x(const float *x, const float *y, int n, float xmax, float *ox, 
     return m >= 3 ? m : 0;
 }
 
+/* Whether the typed banner is the start of the file's string at `s` (up to `left` bytes). The game wraps a long
+ * line where it reaches the banner's width: it types "$n" and the next line's position ($xNNN) where the file has a
+ * space, so "$n" matches one space and position codes are skipped. A code still being typed at the end matches. */
+static int banner_matches(const unsigned char *b, const unsigned char *s, unsigned long left)
+{
+    while (*b) {
+        if (b[0] == '$' && (b[1] == 'x' || b[1] == 'y')) {
+            b += 2;
+            while (*b >= '0' && *b <= '9')
+                b++;
+            continue;
+        }
+        if (b[0] == '$' && b[1] == 'n') {
+            unsigned long step = left >= 2 && s[0] == '$' && s[1] == 'n' ? 2 : left && *s == ' ' ? 1 : 0;
+            if (!step) /* the file's own line break, or the space the game wrapped at */
+                return 0;
+            b += 2;
+            s += step;
+            left -= step;
+            continue;
+        }
+        if (b[0] == '$' && !b[1]) /* a code still being typed */
+            return 1;
+        if (!left || *s != *b)
+            return 0;
+        b++;
+        s++;
+        left--;
+    }
+    return 1;
+}
+
 int hudkit_banner_in_file(const unsigned char *banner, const unsigned char *file, unsigned long len, int complete)
 {
     unsigned long n = 0, i;
@@ -253,10 +285,10 @@ int hudkit_banner_in_file(const unsigned char *banner, const unsigned char *file
         n++;
     if (!n || (n < 5 && !complete))
         return -1;
-    if (!file || len < n)
+    if (!file)
         return 0;
-    for (i = 0; i + n <= len; i++)
-        if (file[i] == banner[0] && (i == 0 || file[i - 1] == 0) && !memcmp(file + i, banner, n))
+    for (i = 0; i < len; i++)
+        if (file[i] == banner[0] && (i == 0 || file[i - 1] == 0) && banner_matches(banner, file + i, len - i))
             return 1;
     return 0;
 }
