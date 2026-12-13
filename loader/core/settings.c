@@ -53,7 +53,7 @@ void settings_recommended(Settings *s, const Machine *m)
         if (SETTINGS_WINDOW_H[i] <= m->scaled_h * 4 / 5)
             s->window_height = SETTINGS_WINDOW_H[i];
     s->fullscreen = 1;
-    s->hud_style = 1;
+    s->hud_style = 2; /* the ReJet HUD (the user, 2026-12-13) */
     s->boost_trails = 0;
     s->anisotropy = 16;
     s->antialiasing = 4;

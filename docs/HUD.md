@@ -43,9 +43,9 @@ The walker sees every HUD node, so the ReJet HUD can read what the original woul
 
 Confirmed in a real play session with `REJET_HUDLOG=1` (2026-10-30): the can count follows collecting and spending cans, and the speed meter reaches exactly 1.0 while boosting.
 
-## The ReJet HUD
+## The Refined HUD (the ReJet HUD until 2026-12-13)
 
-Menu: Game > **HUD: Classic / ReJet / Velocity** (`rejet.ini` [Display] `Hud=0/1/2`, default Classic). With ReJet, hud.c skips the original health bar (0x106AD0), cans (0x10E680) and speed meter (0x10DEA0), and `draw_rejet_hud` (menu.c) redraws them at the screen's edges, close to the game's shapes but cleaner: flat cel-shaded colour with a light top and shaded bottom, thin dark outlines and soft shadows (the user: modern, not comic-like). The can is red with no cans and yellow with some, as the game's. Each piece shows only when the game would show its own: the draw methods check the player's HUD flags at player + 0x16AC (player = *(manager + 0x98 + index * 4), manager at 0x236580, index in the node: health + 0x2B4, cans + 0x100, speed + 0x1D8), bit 31 for health, 0x4000000 for cans, 0x2000000 for speed. So the ReJet HUD is hidden in story scenes, on the map and in cutscenes, as the original. `REJET_SHOTSOVERLAY=1` makes `REJET_SHOTS` screenshots include ReJet's overlay.
+Menu: Game > **HUD: Classic / Refined / ReJet** (`rejet.ini` [Display] `Hud=0/1/2`; the recommended settings pick ReJet, a bare rejet.ini Classic). Refined is the HUD this section describes, called ReJet until 2026-12-13; the ReJet HUD is now the Velocity design below. With ReJet, hud.c skips the original health bar (0x106AD0), cans (0x10E680) and speed meter (0x10DEA0), and `draw_rejet_hud` (menu.c) redraws them at the screen's edges, close to the game's shapes but cleaner: flat cel-shaded colour with a light top and shaded bottom, thin dark outlines and soft shadows (the user: modern, not comic-like). The can is red with no cans and yellow with some, as the game's. Each piece shows only when the game would show its own: the draw methods check the player's HUD flags at player + 0x16AC (player = *(manager + 0x98 + index * 4), manager at 0x236580, index in the node: health + 0x2B4, cans + 0x100, speed + 0x1D8), bit 31 for health, 0x4000000 for cans, 0x2000000 for speed. So the ReJet HUD is hidden in story scenes, on the map and in cutscenes, as the original. `REJET_SHOTSOVERLAY=1` makes `REJET_SHOTS` screenshots include ReJet's overlay.
 
 ## Score, tricks and tags (found 2026-10-30)
 
@@ -63,9 +63,9 @@ Menu: Game > **HUD: Classic / ReJet / Velocity** (`rejet.ini` [Display] `Hud=0/1
 
 - Split screen: the per-viewport walkers (0x11680 etc.) need the same treatment.
 
-## The Velocity HUD (a prototype, 2026-12-13)
+## The ReJet HUD (the "Velocity" design, 2026-12-13)
 
-`Hud=2`. The merged direction of the HUD vision board: the "Velocity" layout and colour rules drawn with the game's own kit (black strips with bar marks, the keylined digits, tiles, Bahnschrift). Drawn by `draw_velocity_hud` (menu.c); its pure parts are in `ui/hudkit.c`, tested in `tests/test_hudkit.c`.
+`Hud=2`, the default in the recommended settings (the user, 2026-12-13); the earlier ReJet HUD is now *Refined* (`Hud=1`), saved settings keep their number. The merged direction of the HUD vision board: the "Velocity" layout and colour rules drawn with the game's own kit (black strips with bar marks, the keylined digits, tiles, Bahnschrift). Drawn by `draw_velocity_hud` (menu.c); its pure parts are in `ui/hudkit.c`, tested in `tests/test_hudkit.c`.
 
 - **Layout:** score top left with the combo strip under it (points x multiplier, then the total) and "N TRICKS / trick name" in slanted lettering; health top right, then the paint row (can tile, cans / cap, boost arrows) and BOOST READY; the area and the tags bottom left; speed segments bottom right; "GET No. N" on a yellow plate in the middle; races: a RACE strip and the timer top centre.
 - **Colour has a job:** yellow is the player's (health, paint, boost ready), cyan is movement and progress (speed, tags), red only danger (health under a quarter), pink only while boosting (the speed segments and their sweep; the user: BOOST READY and the arrows stay yellow).

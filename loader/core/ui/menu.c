@@ -1327,7 +1327,7 @@ static const int ANISO[] = {1, 2, 4, 8, 16};
 static const char *const ANISO_NAMES[] = {"Original", "2x", "4x", "8x", "16x"};
 static const int AA[] = {1, 2, 4, 8};
 static const char *const AA_NAMES[] = {"Off (original)", "2x MSAA", "4x MSAA", "8x MSAA"};
-static const char *const HUD_NAMES[] = {"Classic", "ReJet", "Velocity"};
+static const char *const HUD_NAMES[] = {"Classic", "Refined", "ReJet"}; /* rejet.ini Hud=0/1/2 */
 static const char *const LANG_NAMES[] = {"Japanese", "English", "French", "German", "Spanish", "Italian"};
 static const char *const REPORT_KINDS[] = {"Graphics", "Audio", "Controls", "Gameplay", "Crash or freeze",
                                            "Slow or stutter", "Other"};
@@ -1512,7 +1512,7 @@ static Item g_audio[] = {
 static void setup_again(void);
 static Item g_game[] = {
     CHOICE("HUD", g_settings.hud_style, HUD_NAMES, 0, changed_save,
-           "Classic: the game's own HUD. ReJet: our updated HUD. Velocity: the new HUD, a prototype."),
+           "Classic: the game's own HUD. Refined: the game's HUD, redrawn sharp and clean. ReJet: our own HUD."),
     CHOICE("Language", g_settings.language, LANG_NAMES, 1, changed_save, "Text and voice language."),
     {IT_INFO, "Game files", NULL, NULL, 0, 0, -1, NULL, g_folder_text},
     ACTION("Choose other game files", -2, setup_again,
@@ -2365,7 +2365,7 @@ static float draw_race_timer(float t, DWORD colour, float cx, float y)
     return w;
 }
 
-/* ------------------------------------------------------------------ the Velocity HUD (HUD: Velocity, a prototype)
+/* ------------------------------------------------------------------ the ReJet HUD (HUD: ReJet; the "Velocity" design)
  *
  * The merged direction of the HUD vision board (docs/HUD.md): the game's own kit (black strips with bar marks,
  * keylined digits, tiles, Bahnschrift) in a layout where everything leans into the direction of travel. Colour has a
@@ -2686,7 +2686,8 @@ static void draw_velocity_hud(HudValues v)
     }
 }
 
-/* The ReJet HUD (HUD: ReJet; the Garage HUD board, docs/HUD.md): the original's health bar, can
+/* The Refined HUD (HUD: Refined, the ReJet HUD before 2026-12-13; the Garage HUD board, docs/HUD.md), and the ReJet
+ * HUD (draw_velocity_hud). Refined: the original's health bar, can
  * count and speed meter, redrawn cleanly at the screen's edges. Flat cel-shaded colour with a
  * light top and shaded bottom, thin dark outlines and soft shadows, close to the game's own
  * shapes. Only while the game draws its gameplay HUD. */
