@@ -1,0 +1,42 @@
+/* The pure parts of the Velocity HUD (hudkit.c): no Direct3D, so the unit tests can run them. */
+#pragma once
+
+/* A trick name from the game's string tables as plain ASCII: the European tables are ASCII with a
+ * few Shift-JIS full-width letters, digits and spaces (the trick "Farside X" uses a full-width X).
+ * Returns 1 if all of it converted; 0 for anything else (the Japanese tables), and then the game
+ * draws the name itself. */
+int hudkit_trick_ascii(const unsigned char *s, char *out, int cap);
+
+/* Boost costs 10 cans whoever you play, and caps run from 20 to 35 cans: one arrow per boost the
+ * cap allows (at least one), each filling as its 10 cans come in (0..1). */
+int hudkit_boost_arrows(int cap);
+float hudkit_arrow_fill(int cans, int arrow);
+
+/* The health bar's damage trail: after a hit, the lost part stays white for a moment, then drains
+ * down to the new health; healing moves it up at once. flash is 1 on a hit and fades out. */
+typedef struct HudTrail {
+    float trail;  /* where the trail ends (0..1 of the bar) */
+    float last;   /* the health last seen (-1: none yet) */
+    float hold;   /* seconds left before it drains */
+    float flash;  /* 1 on a hit, fading to 0 */
+} HudTrail;
+void hudkit_trail_init(HudTrail *t);
+void hudkit_trail_update(HudTrail *t, float health, float dt);
+
+/* How many of `segments` speed segments are fully lit, and how lit the next one is (0..1). */
+int hudkit_speed_lit(float speed, int segments, float *partial);
+
+/* The stage a file belongs to: "...\Media\Stage\Stg12_03.dat" is stage 12 (each area of the city is a stage, loaded
+ * as you cross into it); -1 for any other file. */
+int hudkit_stage_from_path(const char *path);
+
+/* The area's name for the HUD, from ReJet's own table of areas confirmed in play, or NULL (the HUD then shows none). */
+const char *hudkit_area_name(int stage);
+
+/* n with its thousands grouped for readability, as the language writes them: "11,520" in English and Japanese,
+ * "11.520" in German, Spanish and Italian, "11 520" in French (language: the game's index, 0 Japanese .. 5 Italian). */
+void hudkit_group_digits(long n, int language, char *out, int cap);
+
+/* Clip the convex polygon (x[i], y[i]), n points, to x <= xmax; writes up to n + 1 points to ox/oy
+ * and returns how many (0 when all of it is past xmax). For the arrows that fill left to right. */
+int hudkit_clip_x(const float *x, const float *y, int n, float xmax, float *ox, float *oy);

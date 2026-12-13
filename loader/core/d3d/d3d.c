@@ -55,6 +55,10 @@ static ULONG g_frame;
 
 /* The frame number, for research switches elsewhere (hud.c). */
 ULONG d3d_frame(void) { return g_frame; }
+/* The last frame the game drew its boost composite (boost_composite): it only does while a boost is on, whatever
+ * the Boost trails setting. The Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
+static ULONG g_boost_frame = (ULONG)-10;
+int d3d_boosting(void) { return g_frame - g_boost_frame <= 2; }
 
 /* Render resolution: the game draws for g_xw x g_xh (640x480); the host back buffer is
  * g_hw x g_hh (settings). Clear rectangles are given in game pixels and scaled. */
@@ -3244,7 +3248,10 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
             if (r && boost_big_target(r))
                 return;
         }
-    boost_trails_off = !g_settings.boost_trails && boost_composite(verts, count, stride, idx);
+    boost_trails_off = boost_composite(verts, count, stride, idx);
+    if (boost_trails_off)
+        g_boost_frame = g_frame;
+    boost_trails_off = boost_trails_off && !g_settings.boost_trails;
     if (boost_trails_off)
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, FALSE);
     if (quads) {

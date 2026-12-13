@@ -100,7 +100,7 @@ Press **F1**, or **Back and Start together** on a controller, at any time. The g
 - **Volume control**, mute while you're in another window, an FPS counter, VSync.
 - **Smooth frame pacing**: on 60, 120 and 240 Hz displays every frame lines up with the screen's refresh, so motion stays even.
 - **Always 60 Hz**: the European disc's 50 Hz mode is gone, so the game always runs at full speed.
-- **A choice of HUD** (Game > HUD): *Classic* is the game's own, *ReJet* redraws it in a cleaner cel-shaded style at the screen's edges, with new artwork that stays sharp at any resolution: health, cans and the boost sign, the speed meter, the score, trick combos, graffiti soul pickups, a crisp race timer, and **how many of the stage's tags are done** (single player for now).
+- **A choice of HUD** (Game > HUD): *Classic* is the game's own, *ReJet* redraws it in a cleaner cel-shaded style at the screen's edges, with new artwork that stays sharp at any resolution: health, cans and the boost sign, the speed meter, the score, trick combos, graffiti soul pickups, a crisp race timer, and **how many of the stage's tags are done** (single player for now). *Velocity* is a prototype of the next HUD: everything leans into the direction of travel, trick names in ReJet's own lettering, one boost arrow per 10 cans your character can carry, a health bar that shows each hit, a speed meter that lights up while you boost, scores with thousands separated, and the area's name as you enter it (the areas confirmed so far).
 - **Skip the graffiti warning** at start-up with Start or A, like the logo movies.
 - **First-time setup** that finds and checks your game for you.
 - **Built-in bug reporting**: one menu option saves everything needed to look into a problem.

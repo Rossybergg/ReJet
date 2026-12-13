@@ -14,6 +14,7 @@
 
 #include "kernel.h"
 #include "perf.h"
+#include "ui/hud.h"
 #include "xboxkrnl_impl.h"
 #include <winioctl.h>
 
@@ -386,8 +387,10 @@ static NTSTATUS xbox_open(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, PXOBJEC
         log_printf("io: %ls not found by NtCreateFile; GetFileAttributes %08lX (error %lu), %u characters\n", host,
                    attrs, attrs == INVALID_FILE_ATTRIBUTES ? err : 0, (unsigned)wcslen(host));
     }
-    if (st >= 0)
+    if (st >= 0) {
         remember_handle(*FileHandle, dev, partition);
+        hud_stage_opened(xpath); /* a stage's file: the area you're in (the HUD's area name) */
+    }
     return st;
 }
 

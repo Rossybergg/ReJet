@@ -24,6 +24,7 @@
 #include "platform.h"
 #include "settings.h"
 #include "ui/hud.h"
+#include "ui/hudkit.h"
 #include "ui/menu.h"
 #include "version.gen.h"
 
@@ -263,7 +264,7 @@ static void scale_logo(DWORD *dst, UINT w, UINT h, UINT pitch)
 /* ---- HUD sprites (loader/res/hud: the ReJet HUD's artwork), in their own small texture */
 
 enum {
-    SPR_CAN_FULL, SPR_CAN_EMPTY, SPR_TILE, SPR_DIGITS,
+    SPR_CAN_FULL, SPR_CAN_EMPTY, SPR_TILE, SPR_TILE_WHITE, SPR_DIGITS,
     /* pictograms for the tile (black, drawn over SPR_TILE) */
     SPR_PICT_BOOST, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3, SPR_PICT_SKULL,
     SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL,
@@ -279,7 +280,7 @@ static struct {
     DWORD *px;      /* premultiplied BGRA, original size */
     UINT w, h, aw, ah, ax, ay; /* original size; size and place in the sprite texture */
 } g_spr[SPR_COUNT] = {
-    {L"HUD_CAN_FULL", 64}, {L"HUD_CAN_EMPTY", 64}, {L"HUD_TILE", 60}, {L"HUD_DIGITS", 44},
+    {L"HUD_CAN_FULL", 64}, {L"HUD_CAN_EMPTY", 64}, {L"HUD_TILE", 60}, {L"HUD_TILE_WHITE", 60}, {L"HUD_DIGITS", 44},
     {L"HUD_PICT_BOOST", 60}, {L"HUD_PICT_ALERT", 60}, {L"HUD_PICT_BOLT", 60}, {L"HUD_PICT_BOMB1", 60},
     {L"HUD_PICT_BOMB2", 60}, {L"HUD_PICT_BOMB3", 60}, {L"HUD_PICT_SKULL", 60}, {L"HUD_PICT_SPRAY", 60},
     {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60},
@@ -589,6 +590,7 @@ static Vertex g_v[MAX_VERTS];
 static int g_nv;
 static IDirect3DStateBlock9 *g_state;
 static float g_fade = 1.0f; /* opacity for what is drawn next (animations) */
+static float g_italic;      /* slant for text drawn next: the top of each glyph shifts right by this much of its height */
 
 static float X(float x) { return g_ox + x * g_scale; }
 /* The screen's edges on the canvas (beyond 0..1280 on wide screens). */
@@ -667,6 +669,9 @@ static void glyph_bounds(void)
     g_glyphs = 1;
 }
 
+static void box(float x0, float y0, float x1, float y1, float skew, DWORD c);
+static void tri(float ax, float ay, float bx, float by, float cx, float cy, DWORD c);
+
 /* A number in the HUD's digits (sprite strip: 0-9 then x), h tall, glyphs a little apart; returns
  * the width. With draw 0 it only measures. */
 static float hud_number_at(const char *s, float x, float y, float h, DWORD c, int draw)
@@ -679,6 +684,19 @@ static float hud_number_at(const char *s, float x, float y, float h, DWORD c, in
             float w = sprite_width(SPR_DIGITS, h) * (g_glyph_r[k] - g_glyph_l[k]);
             if (draw)
                 sprite_part(SPR_DIGITS, x, y, h, g_glyph_l[k], g_glyph_r[k], c);
+            x += w + gap;
+        }
+        else if (*s == ',' || *s == '.') { /* a separator in the digits' style: an outlined square on their baseline
+                                            * (the ink is rows 0.34..0.95), a comma with a short tail */
+            float d = h * 0.125f, o = h * 0.073f, w = d + 2 * o, by = y + h * 0.95f;
+            if (draw) {
+                box(x, by - d - 2 * o, x + w, by, 0, 0xFF1A1A1Au);
+                if (*s == ',')
+                    tri(x + o * 0.5f, by - o, x + w, by - o, x - o * 0.5f, by + h * 0.12f, 0xFF1A1A1Au);
+                box(x + o, by - d - o, x + o + d, by - o, 0, c);
+                if (*s == ',')
+                    tri(x + o, by - o * 1.2f, x + o + d, by - o * 1.2f, x + o * 0.2f, by + h * 0.12f - o * 1.6f, c);
+            }
             x += w + gap;
         }
         else
@@ -812,8 +830,8 @@ static void text(int font, float x, float y, int align, DWORD c, const char *s)
                 continue;
             g = &g_glyph[font][ch - FIRST_CHAR];
             if (ch != ' ')
-                quad_px(px + off - g->left, py + off, px + off - g->left + g->w, py + off + g->h, 0, col, g->u0, g->v0,
-                        g->u1, g->v1);
+                quad_px(px + off - g->left, py + off, px + off - g->left + g->w, py + off + g->h, g_italic * g->h, col,
+                        g->u0, g->v0, g->u1, g->v1);
             px += g->adv;
         }
     }
@@ -1309,7 +1327,7 @@ static const int ANISO[] = {1, 2, 4, 8, 16};
 static const char *const ANISO_NAMES[] = {"Original", "2x", "4x", "8x", "16x"};
 static const int AA[] = {1, 2, 4, 8};
 static const char *const AA_NAMES[] = {"Off (original)", "2x MSAA", "4x MSAA", "8x MSAA"};
-static const char *const HUD_NAMES[] = {"Classic", "ReJet"};
+static const char *const HUD_NAMES[] = {"Classic", "ReJet", "Velocity"};
 static const char *const LANG_NAMES[] = {"Japanese", "English", "French", "German", "Spanish", "Italian"};
 static const char *const REPORT_KINDS[] = {"Graphics", "Audio", "Controls", "Gameplay", "Crash or freeze",
                                            "Slow or stutter", "Other"};
@@ -1494,7 +1512,7 @@ static Item g_audio[] = {
 static void setup_again(void);
 static Item g_game[] = {
     CHOICE("HUD", g_settings.hud_style, HUD_NAMES, 0, changed_save,
-           "Classic: the game's own HUD. ReJet: our updated HUD (health and cans so far)."),
+           "Classic: the game's own HUD. ReJet: our updated HUD. Velocity: the new HUD, a prototype."),
     CHOICE("Language", g_settings.language, LANG_NAMES, 1, changed_save, "Text and voice language."),
     {IT_INFO, "Game files", NULL, NULL, 0, 0, -1, NULL, g_folder_text},
     ACTION("Choose other game files", -2, setup_again,
@@ -2326,6 +2344,348 @@ static float hud_colon(float x, float y, float h, DWORD c)
     return hud_colon_width(h);
 }
 
+/* The race timer: minutes and seconds large, hundredths small and raised as the game's, centred on cx, fixed-width
+ * digits so the ticking hundredths don't shift it. Returns its width. */
+static float draw_race_timer(float t, DWORD colour, float cx, float y)
+{
+    char mm[8], ss[8], hh[8];
+    float bh = 52, sh = 32, w, x, ys = y + 0.34f * (bh - sh); /* small: top-aligned */
+    unsigned whole = (unsigned)t, hund = (unsigned)((t - (float)whole) * 100.0f);
+    snprintf(mm, sizeof mm, "%02u", whole / 60 % 100);
+    snprintf(ss, sizeof ss, "%02u", whole % 60);
+    snprintf(hh, sizeof hh, "%02u", hund % 100);
+    w = hud_number_fixed(mm, 0, 0, bh, 0, 0) + hud_number_fixed(ss, 0, 0, bh, 0, 0) + hud_number_fixed(hh, 0, 0, sh, 0, 0) +
+        2 * bh * 0.06f + hud_colon_width(bh) + hud_colon_width(sh);
+    x = cx - w / 2;
+    x += hud_number_fixed(mm, x, y, bh, colour, 1) + bh * 0.06f;
+    x += hud_colon(x, y, bh, colour);
+    x += hud_number_fixed(ss, x, y, bh, colour, 1) + bh * 0.06f;
+    x += hud_colon(x, ys, sh, colour);
+    hud_number_fixed(hh, x, ys, sh, colour, 1); /* raised to the big digits' top, as the game's */
+    return w;
+}
+
+/* ------------------------------------------------------------------ the Velocity HUD (HUD: Velocity, a prototype)
+ *
+ * The merged direction of the HUD vision board (docs/HUD.md): the game's own kit (black strips with bar marks,
+ * keylined digits, tiles, Bahnschrift) in a layout where everything leans into the direction of travel. Colour has a
+ * job: yellow is the player's (health, paint, boost), cyan is movement and progress (speed, tags), red only danger,
+ * pink only while boosting. Things move only when something changes. Placed on the 1280x720 board: DX for anchors,
+ * VS for sizes (even on both axes). */
+int d3d_boosting(void); /* d3d.c */
+#define VS(v) ((v) * (4.0f / 3.0f))
+#define V_IVORY 0xFFFFFDF3u
+#define V_YELLOW 0xFFFFC21Au
+#define V_YELLOW_HI 0xFFFFD34Du
+#define V_CYAN 0xFF32D5D9u
+#define V_RED 0xFFF34B45u
+#define V_RED_HI 0xFFFF7A72u
+#define V_PINK 0xFFFF2D8Au
+#define V_TRACK 0xFF3A3D40u
+#define V_SLOPE 0.6f /* the lean: a parallelogram's top shifts right by this much of its height */
+
+/* A parallelogram whose bottom edge runs x0..x1 at y1, leaning right by `slope` of its height. */
+static void pgram(float x0, float y0, float x1, float y1, float slope, DWORD c)
+{
+    box(x0, y0, x1, y1, (y1 - y0) * slope, c);
+}
+
+/* The same with an ink frame `p` thick around it (the frame's bottom shifts left to stay even). */
+static void pgram_framed(float x0, float y0, float x1, float y1, float slope, float p, DWORD c)
+{
+    pgram(x0 - p - p * slope, y0 - p, x1 + p - p * slope, y1 + p, slope, C_INK);
+    pgram(x0, y0, x1, y1, slope, c);
+}
+
+/* The black strip of the Garage and the ReJet menu, with its bar marks at the left; returns where its content starts. */
+static float vstrip(float x0, float y0, float x1, float h)
+{
+    float m = h * 0.22f, bw = h * 0.09f;
+    pgram(x0, y0, x1, y0 + h, 0.25f, C_INK);
+    for (int i = 0; i < 3; i++) {
+        float bx = x0 + h * 0.3f + i * bw * 2.2f;
+        pgram(bx, y0 + m, bx + bw, y0 + h - m, 0.25f, V_IVORY);
+    }
+    return x0 + h * 0.3f + 3 * bw * 2.2f + h * 0.2f;
+}
+
+/* A slash between two numbers in the digits' style, for a number h tall at y; returns its width. */
+static float vslash(float x, float y, float h, DWORD c)
+{
+    float w = h * 0.5f;
+    stroke(x + w * 0.8f, y + h * 0.37f, x + w * 0.2f, y + h * 0.92f, h * 0.22f, 0xFF1A1A1Au);
+    stroke(x + w * 0.8f, y + h * 0.37f, x + w * 0.2f, y + h * 0.92f, h * 0.1f, c);
+    return w;
+}
+
+/* One boost arrow (a chevron) at x, y, w x h: ink outline, a dark body, the fill (0..1) from the left. */
+static void varrow(float x, float y, float w, float h, float fill)
+{
+    /* the chevron as two convex halves: top (0,0) (.55,0) (1,.5) (.45,.5), bottom (.45,.5) (1,.5) (.55,1) (0,1) */
+    static const float hx[2][4] = {{0, 0.55f, 1, 0.45f}, {0.45f, 1, 0.55f, 0}};
+    static const float hy[2][4] = {{0, 0, 0.5f, 0.5f}, {0.5f, 0.5f, 1, 1}};
+    float o = VS(2.2f);
+    int full = fill >= 1;
+    /* full: bright yellow with a light top half, so a ready boost reads at a glance; filling: a dull ochre */
+    DWORD lit = full ? V_YELLOW : 0xFF9A7622u, top = full ? 0xFFFFE680u : lit;
+    for (int pass = 0; pass < 3; pass++) {
+        for (int half = 0; half < 2; half++) {
+            float px[4], py[4], cx[5], cy[5];
+            int n;
+            for (int i = 0; i < 4; i++) {
+                if (pass == 0) { /* the outline: the shape grown by o */
+                    px[i] = x - o + hx[half][i] * (w + 2 * o);
+                    py[i] = y - o + hy[half][i] * (h + 2 * o);
+                }
+                else {
+                    px[i] = x + hx[half][i] * w;
+                    py[i] = y + hy[half][i] * h;
+                }
+            }
+            if (pass == 2) {
+                if (fill <= 0)
+                    continue;
+                n = hudkit_clip_x(px, py, 4, x + w * fill, cx, cy);
+            }
+            else {
+                memcpy(cx, px, sizeof px);
+                memcpy(cy, py, sizeof py);
+                n = 4;
+            }
+            for (int i = 1; i + 1 < n; i++)
+                tri(cx[0], cy[0], cx[i], cy[i], cx[i + 1], cy[i + 1],
+                    pass == 0 ? C_INK : pass == 1 ? 0xFF555B5Eu : half == 0 ? top : lit);
+        }
+    }
+}
+
+static struct {
+    HudTrail trail;
+    double last_ms, boost_ms, ready_ms, mult_ms;
+    int boosting, ready, mult;
+} g_vel = {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0};
+
+static void draw_velocity_hud(HudValues v)
+{
+    double now = now_ms();
+    float dt = g_vel.last_ms > 0 ? (float)((now - g_vel.last_ms) / 1000.0) : 0;
+    float L = DX(32), R = DX(1280 - 32), T = DY(26), B = DY(720 - 30);
+    int boosting = v.show_speed && d3d_boosting(); /* the game is drawing its boost effect: really boosting, not just fast */
+    g_vel.last_ms = now;
+    if (dt > 0.1f)
+        dt = 0.1f;
+    if (boosting && !g_vel.boosting) {
+        g_vel.boost_ms = now;
+        log_printf("hud: velocity: boost (cans %d of %d)\n", v.cans, v.cans_max);
+    }
+    g_vel.boosting = boosting;
+    g_fade = 1;
+    g_italic = 0;
+
+    if (v.show_health && v.score >= 0) { /* the score: ivory keylined digits, yellow PTS */
+        char s[16];
+        float x = L, h = VS(40);
+        hudkit_group_digits(v.score, g_settings.language, s, sizeof s);
+        x += hud_number(s, x, T, h, V_IVORY) + VS(5);
+        sprite(SPR_WORD_PTS, x, T + h * 0.42f, h * 0.55f, V_YELLOW);
+    }
+
+    { /* the combo strip: points x multiplier (the multiplier as big as the points), then the combo's total; it slides
+       * in from the left on the game's own timing. Under it, "N TRICKS / name" in the menu's slanted lettering. */
+        float y = T + VS(50), h = VS(34), dh = VS(28);
+        if (v.trick_mult != g_vel.mult) {
+            if (v.trick_mult > g_vel.mult && v.trick_mult > 1)
+                g_vel.mult_ms = now;
+            g_vel.mult = v.trick_mult;
+        }
+        if (v.combo_fade > 0) {
+            char p[16], m[16], t[16];
+            float slide = DW(420) * (1 - v.combo_slide), x0 = L - slide, cx, wp, wm, wt, w, ty = y + h / 2 - dh * 0.645f;
+            float accent = 1 + 0.25f * (1 - ease_out(progress(g_vel.mult_ms, 160))); /* a new multiplier: a short kick */
+            float tf = v.combo_total_fade > 0 && v.trick_total > 0 ? v.combo_total_fade : 0;
+            hudkit_group_digits(v.trick_points, g_settings.language, p, sizeof p);
+            snprintf(m, sizeof m, "x%d", v.trick_mult);
+            hudkit_group_digits(v.trick_total, g_settings.language, t, sizeof t);
+            wp = hud_number_width(p, dh);
+            wm = hud_number_width(m, dh);
+            wt = hud_number_width(t, dh) + VS(6) + sprite_width(SPR_WORD_PTS, dh * 0.55f);
+            w = wp + VS(10) + wm;
+            if (tf > 0 && wt > w)
+                w = wt;
+            g_fade = v.combo_fade;
+            cx = vstrip(x0, y, x0 + VS(62) + w + VS(18), h);
+            if (tf < 1) {
+                g_fade = v.combo_fade * (1 - tf);
+                hud_number(p, cx, ty, dh, V_IVORY);
+                hud_number(m, cx + wp + VS(10) - wm * (accent - 1) * 0.5f, ty - dh * (accent - 1) * 0.5f, dh * accent,
+                           V_YELLOW);
+            }
+            if (tf > 0) {
+                float x = cx;
+                g_fade = v.combo_fade * tf;
+                x += hud_number(t, x, ty, dh, V_YELLOW) + VS(6);
+                sprite(SPR_WORD_PTS, x, ty + dh * 0.42f, dh * 0.55f, V_YELLOW);
+            }
+            g_fade = 1;
+        }
+        { /* the line under it */
+            char line[96] = "";
+            float fade = 0, slide = 1;
+            if (v.tricks_fade > 0 && v.tricks > 0) {
+                snprintf(line, sizeof line, "%d TRICKS", v.tricks);
+                fade = v.tricks_fade;
+                slide = v.tricks_slide;
+            }
+            if (v.trick[0] && v.trick_fade > 0) {
+                size_t n = strlen(line);
+                snprintf(line + n, sizeof line - n, "%s%s", n ? "  /  " : "", v.trick);
+                if (v.trick_fade > fade)
+                    fade = v.trick_fade;
+                slide = v.trick_slide > slide ? slide : v.trick_slide;
+            }
+            if (line[0] && fade > 0) {
+                g_fade = fade;
+                g_italic = 0.18f;
+                outlined_text(FONT_ITEM, L + VS(6) - DW(160) * (1 - slide), y + h + VS(6), 0, V_IVORY, line);
+                g_italic = 0;
+                g_fade = 1;
+            }
+        }
+    }
+
+    if (v.show_health) { /* health: a slanted bar in an ink frame, as long as this character's maximum, in tenths; a hit
+                          * flashes it and leaves a white trail that drains; under a quarter it turns red */
+        float hm = v.health_max < 0.3f ? 0.3f : v.health_max > 1 ? 1 : v.health_max;
+        float hf = v.health / hm, h = VS(17), y0 = T + VS(4), y1 = y0 + h;
+        float x1 = R - h * V_SLOPE, x0 = x1 - VS(330) * hm, w = x1 - x0, xf, xt;
+        int low = hf < 0.25f;
+        hf = hf < 0 ? 0 : hf > 1 ? 1 : hf;
+        hudkit_trail_update(&g_vel.trail, hf, dt);
+        xf = x0 + w * hf;
+        xt = x0 + w * (g_vel.trail.trail > 1 ? 1 : g_vel.trail.trail);
+        pgram_framed(x0, y0, x1, y1, V_SLOPE, VS(3), V_TRACK);
+        if (xt > xf)
+            pgram(xf, y0, xt, y1, V_SLOPE, with_alpha(0xFFFFFFFFu, 0.85f));
+        if (hf > 0) {
+            DWORD base = low ? V_RED : V_YELLOW, hi = low ? V_RED_HI : V_YELLOW_HI;
+            float fl = g_vel.trail.flash;
+            pgram(x0, y0, xf, y1, V_SLOPE, mix(base, 0xFFFFFFFFu, fl));
+            pgram(x0 + h * 0.6f * V_SLOPE, y0, xf + h * 0.6f * V_SLOPE, y0 + h * 0.4f, V_SLOPE, mix(hi, 0xFFFFFFFFu, fl));
+        }
+        for (int i = 1; i < 10; i++) { /* tenths */
+            float tx = x0 + w * (float)i / 10;
+            pgram(tx - VS(1), y0, tx + VS(1), y1, V_SLOPE, 0x66000000u);
+        }
+    }
+
+    if (v.show_cans) { /* paint: the can tile, the count over this character's cap, one arrow per boost the cap allows
+                        * (a boost costs 10 cans), each filling as its cans come in; BOOST READY from 10 cans */
+        char c[16], m[16];
+        int n = hudkit_boost_arrows(v.cans_max), ready = v.cans >= 10;
+        float y = T + VS(34), tile = VS(40), dh = VS(36), sh = VS(20), aw = VS(15), ah = VS(26), gap = VS(4);
+        float wa = n * aw + (n - 1) * gap, wc, wm, x;
+        snprintf(c, sizeof c, "%d", v.cans);
+        snprintf(m, sizeof m, "%d", v.cans_max);
+        wc = hud_number_width(c, dh);
+        wm = sh * 0.5f + hud_number_width(m, sh);
+        x = R - wa - VS(12) - wm - VS(4) - wc - VS(8) - tile;
+        sprite(SPR_TILE, x, y, tile, C_WHITE);
+        sprite(SPR_PICT_SPRAY, x, y, tile, C_WHITE);
+        x += tile + VS(8);
+        x += hud_number(c, x, y + tile / 2 - dh * 0.645f, dh, v.cans > 0 ? V_IVORY : V_RED) + VS(4);
+        x += vslash(x, y + tile / 2 - sh * 0.1f - sh * 0.645f + sh * 0.3f, sh, V_IVORY);
+        x += hud_number(m, x, y + tile / 2 - sh * 0.1f - sh * 0.645f + sh * 0.3f, sh, V_IVORY) + VS(12);
+        for (int i = 0; i < n; i++)
+            varrow(x + i * (aw + gap), y + (tile - ah) / 2, aw, ah, hudkit_arrow_fill(v.cans, i));
+        if (ready && !g_vel.ready)
+            g_vel.ready_ms = now;
+        g_vel.ready = ready;
+        if (ready) { /* the plate under the row */
+            const char *word = "BOOST READY";
+            float in = ease_back(progress(g_vel.ready_ms, 150)), ph = VS(22);
+            float pw = text_width(FONT_SMALL, word) + VS(22), px1 = R - VS(4), py = y + tile + VS(8);
+            float px0 = px1 - pw + (1 - in) * VS(30);
+            g_fade = clamp01(in);
+            pgram_framed(px0, py, px1 - ph * 0.25f, py + ph, 0.25f, VS(2), V_YELLOW);
+            text(FONT_SMALL, (px0 + px1) / 2, py + (ph - g_font_px[FONT_SMALL] / g_scale) / 2, 1, C_INK, word);
+            g_fade = 1;
+        }
+    }
+
+    if (v.show_cans && v.stage >= 0 && hudkit_area_name(v.stage)) { /* bottom left, above the tags: the area, on the
+                                        * black strip; large for two seconds on entering it, then small. Only areas
+                                        * confirmed in play are named (hudkit.c); the others show nothing */
+        const char *name = hudkit_area_name(v.stage);
+        float big = v.stage_age < 2.0f ? 1 : v.stage_age < 2.25f ? 1 - ease_out((v.stage_age - 2.0f) / 0.25f) : 0;
+        float in = ease_out(clamp01(v.stage_age / 0.15f)), h = VS(24) + VS(14) * big;
+        float y = B - VS(38) - VS(14) - h, x0 = L - (1 - in) * DW(200);
+        int font = big > 0.5f ? FONT_ITEM : FONT_SMALL;
+        float x, tw;
+        tw = text_width(font, name);
+        x = vstrip(x0, y, x0 + VS(62) + tw + VS(10), h);
+        g_italic = 0.18f;
+        text(font, x, y + (h - g_font_px[font] / g_scale) / 2, 0, V_IVORY, name);
+        g_italic = 0;
+    }
+
+    if (v.show_cans && v.tags_total > 0) { /* bottom left: the stage's tags, done (cyan) of total, on a cyan tile; it
+                                            * kicks when a tag is done */
+        char d[12], t[12];
+        float pop = 1 + 0.25f * v.tag_fade, tile = VS(38) * pop, dh = VS(34) * pop, sh = VS(20), y = B - tile, x = L;
+        snprintf(d, sizeof d, "%d", v.tags_done);
+        snprintf(t, sizeof t, "%d", v.tags_total);
+        sprite(SPR_TILE_WHITE, x, y, tile, v.tags_done >= v.tags_total ? V_YELLOW : V_CYAN); /* the paint tile's shape */
+        sprite(SPR_PICT_SPRAY, x, y, tile, C_WHITE);
+        x += tile + VS(10);
+        x += hud_number(d, x, y + tile / 2 - dh * 0.645f, dh, V_CYAN) + VS(3);
+        x += vslash(x, y + tile / 2 - sh * 0.645f + sh * 0.2f, sh, V_IVORY);
+        x += hud_number(t, x, y + tile / 2 - sh * 0.645f + sh * 0.2f, sh, V_IVORY) + VS(8);
+        g_italic = 0.18f;
+        outlined_text(FONT_SMALL, x, y + tile / 2 - VS(10), 0, V_IVORY, "TAGS");
+        g_italic = 0;
+    }
+
+    if (v.show_speed) { /* bottom right: segments that grow taller like the game's wedge, cyan, pink with one bright sweep
+                         * through them when a boost starts */
+        enum { SEGS = 11 };
+        float part, sw = VS(13), gap = VS(4), hmin = VS(10), hmax = VS(36);
+        float sweep = boosting ? (float)fmod((now - g_vel.boost_ms) / 420.0, 1.0) : 1; /* loops while boosting */
+        int lit = hudkit_speed_lit(v.speed, SEGS, &part);
+        float x = R - SEGS * (sw + gap) + gap - hmax * 0.35f;
+        for (int i = 0; i < SEGS; i++) {
+            float h = hmin + (hmax - hmin) * (float)i / (SEGS - 1), x0 = x + i * (sw + gap);
+            DWORD on = boosting ? V_PINK : V_CYAN, c = i < lit ? on : i == lit ? mix(V_TRACK, on, part) : V_TRACK;
+            if (sweep < 1 && i < lit) { /* the sweep: a white band passing left to right */
+                float d = fabsf((float)i / (SEGS - 1) - sweep * 1.3f + 0.15f) * 4;
+                if (d < 1)
+                    c = mix(c, 0xFFFFFFFFu, 1 - d);
+            }
+            pgram_framed(x0, B - h, x0 + sw, B, 0.35f, VS(2.5f), c);
+        }
+    }
+
+    if (v.soul_fade > 0 && v.soul > 0) { /* a graffiti soul: "GET No. 07" on a yellow plate in the middle */
+        char s[24];
+        float ph = VS(40), pw;
+        float cx = (DX(0) + DX(1280)) / 2, y = DY(250);
+        snprintf(s, sizeof s, "GET No. %02d", v.soul);
+        pw = text_width(FONT_ITEM, s) + VS(40);
+        g_fade = v.soul_fade;
+        pgram_framed(cx - pw / 2, y, cx + pw / 2 - ph * 0.25f, y + ph, 0.25f, VS(3), V_YELLOW);
+        g_italic = 0.18f;
+        text(FONT_ITEM, cx, y + (ph - g_font_px[FONT_ITEM] / g_scale) / 2, 1, C_INK, s);
+        g_italic = 0;
+        g_fade = 1;
+    }
+
+    if (v.race_time >= 0) { /* races only: a small RACE strip and the time, top centre */
+        float cx = (DX(0) + DX(1280)) / 2, w = draw_race_timer(v.race_time, V_IVORY, cx + VS(44), T - VS(6));
+        float sx1 = cx + VS(44) - w / 2 - VS(10), h = VS(24), y = T - VS(6) + VS(14);
+        float tx = vstrip(sx1 - VS(84), y, sx1, h);
+        text(FONT_SMALL, tx, y + (h - g_font_px[FONT_SMALL] / g_scale) / 2, 0, V_IVORY, "RACE");
+    }
+}
+
 /* The ReJet HUD (HUD: ReJet; the Garage HUD board, docs/HUD.md): the original's health bar, can
  * count and speed meter, redrawn cleanly at the screen's edges. Flat cel-shaded colour with a
  * light top and shaded bottom, thin dark outlines and soft shadows, close to the game's own
@@ -2334,7 +2694,7 @@ static void draw_rejet_hud(void)
 {
     HudValues v;
     float saved = g_fade;
-    if (g_settings.hud_style != 1)
+    if (g_settings.hud_style != 1 && g_settings.hud_style != 2)
         return;
     if (!hud_values(&v)) { /* the gameplay HUD is off (as in a soul pickup's camera spin): only the popups the
                             * game still draws, such as the soul's, may show */
@@ -2342,6 +2702,11 @@ static void draw_rejet_hud(void)
         v.combo_fade = v.tricks_fade = v.tag_fade = 0;
         if (v.soul_fade <= 0)
             return;
+    }
+    if (g_settings.hud_style == 2) {
+        draw_velocity_hud(v);
+        g_fade = saved;
+        return;
     }
     g_fade = 1;
     if (v.show_health) { /* health: a gold bar */
@@ -2442,25 +2807,8 @@ static void draw_rejet_hud(void)
         hud_number(s, x, y, dh, 0xFFE6C800u);
         g_fade = 1;
     }
-    if (v.race_time >= 0) { /* the race timer: minutes and seconds large, hundredths small and raised, in the
-                             * game's blue, top centre (the game's is a low-resolution sprite) */
-        char mm[8], ss[8], hh[8];
-        const DWORD blue = 0xFF6496FFu; /* the game's timer blue */
-        float t = v.race_time, bh = 52, sh = 32, w, x, y = DY(20), ys = y + 0.34f * (bh - sh); /* small: top-aligned */
-        unsigned whole = (unsigned)t, hund = (unsigned)((t - (float)whole) * 100.0f);
-        snprintf(mm, sizeof mm, "%02u", whole / 60 % 100);
-        snprintf(ss, sizeof ss, "%02u", whole % 60);
-        snprintf(hh, sizeof hh, "%02u", hund % 100);
-        /* fixed-width digits, so the ticking hundredths don't shift the centred time */
-        w = hud_number_fixed(mm, 0, 0, bh, 0, 0) + hud_number_fixed(ss, 0, 0, bh, 0, 0) +
-            hud_number_fixed(hh, 0, 0, sh, 0, 0) + 2 * bh * 0.06f + hud_colon_width(bh) + hud_colon_width(sh);
-        x = (DX(0) + DX(1280)) / 2 - w / 2;
-        x += hud_number_fixed(mm, x, y, bh, blue, 1) + bh * 0.06f;
-        x += hud_colon(x, y, bh, blue);
-        x += hud_number_fixed(ss, x, y, bh, blue, 1) + bh * 0.06f;
-        x += hud_colon(x, ys, sh, blue);
-        hud_number_fixed(hh, x, ys, sh, blue, 1); /* raised to the big digits' top, as the game's */
-    }
+    if (v.race_time >= 0) /* the race timer, in the game's blue, top centre (the game's is a low-resolution sprite) */
+        draw_race_timer(v.race_time, 0xFF6496FFu, (DX(0) + DX(1280)) / 2, DY(20));
     if (v.show_speed) { /* speed: the game's wedge at the bottom right; the fill is a gradient along it, purple at
        * the slow end to red at the fast end, as the game's, with a thin dark outline */
         const DWORD slow = 0xFF5A3CD2u, fast = 0xFFFF3B3Bu;

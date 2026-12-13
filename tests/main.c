@@ -43,6 +43,7 @@ static const struct {
     {"platform", test_platform},
     {"CRI ADX lock", test_adx_lock},
     {"vertex programs", test_vsh},
+    {"HUD (Velocity)", test_hudkit},
 };
 
 int main(void)

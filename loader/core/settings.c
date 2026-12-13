@@ -119,7 +119,7 @@ void settings_load(void)
     GET("Display", "Anisotropy", anisotropy, 1, 16);
     GET("Display", "ShowFPS", show_fps, 0, 1);
     GET("Display", "Antialiasing", antialiasing, 1, 8);
-    GET("Display", "Hud", hud_style, 0, 1);
+    GET("Display", "Hud", hud_style, 0, 2);
     GET("Display", "BoostTrails", boost_trails, 0, 1);
     GET("Audio", "Volume", volume, 0, 100);
     GET("Audio", "MuteInBackground", mute_in_background, 0, 1);

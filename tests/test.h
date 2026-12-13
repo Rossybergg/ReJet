@@ -44,3 +44,4 @@ void test_settings(void);
 void test_platform(void);
 void test_adx_lock(void);
 void test_vsh(void);
+void test_hudkit(void);

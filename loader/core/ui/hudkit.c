@@ -1,0 +1,169 @@
+/* The pure parts of the Velocity HUD (see hudkit.h; drawn by menu.c, docs/HUD.md). */
+#include "ui/hudkit.h"
+
+int hudkit_trick_ascii(const unsigned char *s, char *out, int cap)
+{
+    int n = 0;
+    if (!s || !out || cap < 1)
+        return 0;
+    while (*s) {
+        char c;
+        if (*s >= 0x20 && *s < 0x7F) /* plain ASCII */
+            c = (char)*s++;
+        else if (s[0] == 0x82 && s[1] >= 0x60 && s[1] <= 0x79) /* full-width A..Z */
+            c = (char)('A' + s[1] - 0x60), s += 2;
+        else if (s[0] == 0x82 && s[1] >= 0x81 && s[1] <= 0x9A) /* full-width a..z */
+            c = (char)('a' + s[1] - 0x81), s += 2;
+        else if (s[0] == 0x82 && s[1] >= 0x4F && s[1] <= 0x58) /* full-width 0..9 */
+            c = (char)('0' + s[1] - 0x4F), s += 2;
+        else if (s[0] == 0x81 && s[1] == 0x40) /* full-width space */
+            c = ' ', s += 2;
+        else {
+            out[0] = 0;
+            return 0;
+        }
+        if (n + 1 >= cap) {
+            out[0] = 0;
+            return 0;
+        }
+        out[n++] = c;
+    }
+    out[n] = 0;
+    return n > 0;
+}
+
+int hudkit_stage_from_path(const char *path)
+{
+    const char *name = path, *p;
+    if (!path)
+        return -1;
+    for (p = path; *p; p++)
+        if (*p == '\\' || *p == '/')
+            name = p + 1;
+    if ((name[0] | 0x20) != 's' || (name[1] | 0x20) != 't' || (name[2] | 0x20) != 'g' || name[3] < '0' ||
+        name[3] > '9' || name[4] < '0' || name[4] > '9' || name[5] != '_')
+        return -1;
+    return (name[3] - '0') * 10 + (name[4] - '0');
+}
+
+/* Stage numbers to area names, confirmed in play (docs/HUD.md). */
+static const struct { int stage; const char *name; } AREAS[] = {
+    {0, "GARAGE"},
+    {10, "SHIBUYA TERMINAL"},
+    {12, "DOGENZAKA HILL"},
+};
+
+const char *hudkit_area_name(int stage)
+{
+    for (unsigned i = 0; i < sizeof AREAS / sizeof AREAS[0]; i++)
+        if (AREAS[i].stage == stage)
+            return AREAS[i].name;
+    return 0;
+}
+
+void hudkit_group_digits(long n, int language, char *out, int cap)
+{
+    char digits[24], sep = language == 2 ? ' ' : language >= 3 && language <= 5 ? '.' : ',';
+    int nd = 0, o = 0;
+    unsigned long u = n < 0 ? 0UL - (unsigned long)n : (unsigned long)n;
+    if (!out || cap < 1)
+        return;
+    do {
+        digits[nd++] = (char)('0' + u % 10);
+        u /= 10;
+    } while (u && nd < (int)sizeof digits);
+    if (n < 0 && o + 1 < cap)
+        out[o++] = '-';
+    for (int i = nd - 1; i >= 0; i--) {
+        if (o + 1 >= cap)
+            break;
+        out[o++] = digits[i];
+        if (i > 0 && i % 3 == 0 && o + 1 < cap)
+            out[o++] = sep;
+    }
+    out[o] = 0;
+}
+
+int hudkit_boost_arrows(int cap)
+{
+    int n = cap / 10;
+    return n < 1 ? 1 : n > 6 ? 6 : n;
+}
+
+float hudkit_arrow_fill(int cans, int arrow)
+{
+    float f = (float)(cans - 10 * arrow) / 10.0f;
+    return f < 0 ? 0 : f > 1 ? 1 : f;
+}
+
+void hudkit_trail_init(HudTrail *t)
+{
+    t->trail = 0;
+    t->last = -1;
+    t->hold = 0;
+    t->flash = 0;
+}
+
+#define TRAIL_HOLD 0.35f  /* seconds the lost part stays before it drains */
+#define TRAIL_DRAIN 0.9f  /* of the bar per second */
+#define FLASH_TIME 0.2f
+
+void hudkit_trail_update(HudTrail *t, float health, float dt)
+{
+    if (dt < 0)
+        dt = 0;
+    if (t->last < 0) { /* the first value: nothing to trail */
+        t->trail = t->last = health;
+        return;
+    }
+    if (health < t->last - 0.0005f) { /* a hit: the trail starts from the old health, or stays further out */
+        if (t->trail < t->last)
+            t->trail = t->last;
+        t->hold = TRAIL_HOLD;
+        t->flash = 1;
+    }
+    else if (health > t->trail)
+        t->trail = health; /* healing: no trail */
+    t->last = health;
+    t->flash -= dt / FLASH_TIME;
+    if (t->flash < 0)
+        t->flash = 0;
+    if (t->hold > 0)
+        t->hold -= dt;
+    else if (t->trail > health) {
+        t->trail -= TRAIL_DRAIN * dt;
+        if (t->trail < health)
+            t->trail = health;
+    }
+}
+
+int hudkit_speed_lit(float speed, int segments, float *partial)
+{
+    float s = (speed < 0 ? 0 : speed > 1 ? 1 : speed) * (float)segments;
+    int lit = (int)s;
+    if (lit >= segments) {
+        lit = segments;
+        s = (float)segments;
+    }
+    if (partial)
+        *partial = s - (float)lit;
+    return lit;
+}
+
+int hudkit_clip_x(const float *x, const float *y, int n, float xmax, float *ox, float *oy)
+{
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+        int j = (i + 1) % n, in_i = x[i] <= xmax, in_j = x[j] <= xmax;
+        if (in_i) {
+            ox[m] = x[i];
+            oy[m++] = y[i];
+        }
+        if (in_i != in_j) { /* the edge crosses the line */
+            float t = (xmax - x[i]) / (x[j] - x[i]);
+            ox[m] = xmax;
+            oy[m++] = y[i] + (y[j] - y[i]) * t;
+        }
+    }
+    return m >= 3 ? m : 0;
+}

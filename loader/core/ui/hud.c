@@ -15,6 +15,7 @@
 #include "kernel.h"
 #include "settings.h"
 #include "ui/hud.h"
+#include "ui/hudkit.h"
 
 #define HUD_CODE_START 0x100000u /* the HUD module's draw methods */
 #define HUD_CODE_END 0x10F000u
@@ -101,6 +102,39 @@ static ULONG g_race_frame = (ULONG)-10;
  * first paused by its spin), and ReJet shows only the newest. state is +0x128: 3 holding (paused
  * while not drawn), 5 fading, 6 done. */
 static struct { const void *node; ULONG first, last; int soul, state, retired; } g_souls[4];
+/* Trick names (0x104FF0), one node per name on screen (the game stacks up to three): ReJet shows the
+ * newest. first: when the node started showing; name: its text, converted (hudkit_trick_ascii). */
+static struct { const void *node; ULONG first, last; float fade, slide; char name[64]; } g_tricks[4];
+
+/* The name a trick-name node shows, as its draw method (0x104FF0) looks it up: the language
+ * (*(int *)0x258818), the trick (+0x44) and its kind (+0x4C): 3 a wall trick (table 0x2233C4), below 0
+ * an air trick (0x222CBC), else a grind (0x223364, 0x17 per kind). Each table holds, per language, a
+ * list of string pointers. NULL if anything is out of range. */
+static const unsigned char *trick_string(const unsigned char *node)
+{
+    int lang = *(const int *)(UINT_PTR)0x258818, id = *(const int *)(node + 0x44), kind = *(const int *)(node + 0x4C);
+    DWORD table, list, str;
+    int index = id;
+    if (lang < 0 || lang > 5 || id < 0)
+        return NULL;
+    if (kind == 3)
+        table = 0x2233C4, index = id < 3 ? id : -1;
+    else if (kind < 0)
+        table = 0x222CBC, index = id < 0x4C ? id : -1;
+    else
+        table = 0x223364, index = kind * 0x17 + id < 0x46 ? kind * 0x17 + id : -1;
+    if (index < 0)
+        return NULL;
+    list = *(const DWORD *)(UINT_PTR)(table + (DWORD)lang * 4);
+    if (list < 0x10000 || list > 0x300000)
+        return NULL;
+    str = *(const DWORD *)(UINT_PTR)(list + (DWORD)index * 4);
+    return str >= 0x10000 && str < 0x300000 ? (const unsigned char *)(UINT_PTR)str : NULL;
+}
+
+static volatile LONG g_stage = -1; /* the area's stage, from the file layer (hud_stage_opened) */
+static volatile LONG g_stage_frame;
+
 static DWORD g_seen[256];
 static unsigned g_nseen;
 
@@ -245,7 +279,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 {
                     int index = *(const int *)(node + 0x2B4);
                     log_stats(index);
-                    if (g_settings.hud_style == 1) { /* only the ReJet HUD uses these */
+                    if (g_settings.hud_style >= 1) { /* only ReJet's HUDs use these */
                         g_values.score = player_stat(index, 6);
                         g_values.trick_points = player_stat(index, 0xD);
                         g_values.trick_mult = player_stat(index, 0xE);
@@ -319,10 +353,40 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 g_values.race_mode = mode;
                 g_race_frame = d3d_frame();
             }
+            else if (draw == 0x104FF0 && g_settings.hud_style == 2) { /* a trick's name: Velocity draws it in its own
+                                                                       * lettering when it converts to ASCII */
+                const unsigned char *player = *(const unsigned char *const *)(node + 0x24);
+                float fade = *(const float *)(node + 0x60);
+                const unsigned char *str = trick_string(node);
+                char name[64];
+                if (player && (*(const DWORD *)(player + 0x16AC) & 0x10000000u) && fade != 0 && str &&
+                    hudkit_trick_ascii(str, name, sizeof name)) {
+                    ULONG f = d3d_frame();
+                    unsigned k = 0, oldest = 0;
+                    while (k < 4 && !(g_tricks[k].node == node && f - g_tricks[k].last <= 2))
+                        k++;
+                    if (k == 4) { /* a new name (or a node back after a gap) */
+                        for (k = 0; k < 4; k++)
+                            if (g_tricks[k].last < g_tricks[oldest].last)
+                                oldest = k;
+                        k = oldest;
+                        g_tricks[k].node = node;
+                        g_tricks[k].first = f;
+                    }
+                    if (strcmp(g_tricks[k].name, name)) { /* the node now shows another trick: it is the newest */
+                        memcpy(g_tricks[k].name, name, sizeof name);
+                        g_tricks[k].first = f;
+                    }
+                    g_tricks[k].last = f;
+                    g_tricks[k].fade = fade < 0 ? 0 : fade > 1 ? 1 : fade;
+                    g_tricks[k].slide = *(const float *)(node + 0x64);
+                    skip = 1;
+                }
+            }
             /* HUD: ReJet draws its own health, cans and speed meter (menu.c) */
             /* 0x10A590: the boost icon shown from 10 cans (seen in play-test bursts), redrawn by ReJet */
             /* 0x1009F0, 0x102940, 0x104AD0, 0x1054D0: the combo, tricks, tag and soul popups, redrawn by ReJet */
-            if (g_settings.hud_style == 1 &&
+            if (g_settings.hud_style >= 1 &&
                 (draw == 0x106AD0 || draw == 0x10E680 || draw == 0x10DEA0 || draw == 0x10A590 || draw == 0x1009F0 ||
                  draw == 0x102940 || draw == 0x104AD0 || draw == 0x1054D0 || draw == 0x10F640 ||
                  draw == 0xFBD40)) /* 0xFBD40: the soul pickup's 3D title, replaced by ReJet's "GET No. N" */
@@ -346,6 +410,16 @@ static void __fastcall hud_draw_tree(unsigned char *node)
         }
         if (*(unsigned char **)(node + 0x28))
             hud_draw_tree(*(unsigned char **)(node + 0x28));
+    }
+}
+
+
+void hud_stage_opened(const char *xbox_path)
+{
+    int stage = hudkit_stage_from_path(xbox_path);
+    if (stage >= 0 && InterlockedExchange(&g_stage, stage) != stage) {
+        InterlockedExchange(&g_stage_frame, (LONG)d3d_frame());
+        log_printf("hud: area: stage %02d (%s)\n", stage, xbox_path);
     }
 }
 
@@ -380,6 +454,21 @@ int hud_values(HudValues *out)
             }
         }
     }
+    { /* the newest trick name still showing */
+        int best = -1;
+        out->trick[0] = 0;
+        out->trick_fade = out->trick_slide = 0;
+        for (int k = 0; k < 4; k++)
+            if (g_tricks[k].node && f - g_tricks[k].last <= 2 && (best < 0 || g_tricks[k].first > g_tricks[best].first))
+                best = k;
+        if (best >= 0) {
+            memcpy(out->trick, g_tricks[best].name, sizeof out->trick);
+            out->trick_fade = g_tricks[best].fade;
+            out->trick_slide = g_tricks[best].slide;
+        }
+    }
+    out->stage = (int)g_stage;
+    out->stage_age = (float)(f - (ULONG)g_stage_frame) / 60.0f;
     return f - g_values_frame <= 2;
 }
 
