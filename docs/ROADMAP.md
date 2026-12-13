@@ -28,6 +28,12 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 
 
+## Alpha 8 (in progress, 0.8.0-dev)
+
+Chosen so far (user, 2026-12-13); more may come from the list below.
+
+1. **Versus mode:** its menus are badly broken (user, 2026-12-13). Walk through every versus screen, list what's wrong next to the original, then fix each, with tests. Begins 2026-12-14.
+
 ## To choose: alpha 8 or later (open from alpha 7, 2026-12-13)
 
 Alpha 7 shipped without these; pick what goes into alpha 8.
