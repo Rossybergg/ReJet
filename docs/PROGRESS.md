@@ -348,5 +348,6 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 ## 2026-12-13 — Alpha 8: two HUD bugs from the alpha 7 video
 
 - **A long objective cut off at its wrap:** the game wraps a long banner line by typing `$n` and the next line's position where the mission file has a space, so the typed text stopped matching the file, the ReJet strip froze at the wrap and the game's own banner finished the line. The match now treats the wrap as that space. Tests: 14 new checks in the HUD group (invented text), which fail without the fix. The odd English ("Trace Combo as the same way as he did without falling down.") is the PAL disc's own text, byte for byte.
-- Still to be play-checked: the combo challenge in Shibuya Terminal.
+- **Tag counter flicking in the police fight:** spraying the police shows the game's "N/M" tag popup counting them, and ReJet took its numbers for the area's, so the counter flicked between the area's 35/35 and the fight's 6/21. The popup now updates the counter only when its total is the area's (`hudkit_tag_popup_is_area`). Tests: 4 new checks, 3 of which fail with the old behaviour.
+- Both still to be play-checked: the combo challenge and the police fight in Shibuya Terminal.
 

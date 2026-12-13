@@ -149,6 +149,10 @@ static void stages(void)
         CHECK_EQ(BANNER("$x150Peins le$n$x170quai", 1), 1);
 #undef BANNER
     }
+    CHECK_EQ(hudkit_tag_popup_is_area(16, 16), 1); /* a wall in an area of 16 tags */
+    CHECK_EQ(hudkit_tag_popup_is_area(9, 16), 0);  /* the police in a fight, counted on their own */
+    CHECK_EQ(hudkit_tag_popup_is_area(9, 0), 0);   /* the area's total not known yet */
+    CHECK_EQ(hudkit_tag_popup_is_area(0, 0), 0);
     { /* a line break the file already has: the game types it as it is */
         static const unsigned char file[] = "\0Ride the$nlong rail\0";
         CHECK_EQ(hudkit_banner_in_file((const unsigned char *)"$x150Ride the$n$x160long rail", file, sizeof file - 1, 1), 1);

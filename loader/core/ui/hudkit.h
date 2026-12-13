@@ -13,6 +13,12 @@ int hudkit_trick_ascii(const unsigned char *s, char *out, int cap);
  * Returns 1 if there is text left; 0 otherwise, or if it does not fit (never cut). */
 int hudkit_message_text(const unsigned char *s, char *out, int cap);
 
+/* Whether a tag popup's numbers ("N/M" when something is sprayed) are the area's tags, so the counter can take
+ * them at once: its total must be the area's (`area_total`, from walking the area's tag spots). Spraying the
+ * police in a fight shows a popup counting them instead (seen 2026-12-13: the counter flicked between 35/35 and
+ * 6/21). */
+int hudkit_tag_popup_is_area(int popup_total, int area_total);
+
 /* Whether the game's centre banner shows an objective: objectives are lines of the mission file (mssnNNNN.bin), while
  * the same banner also announces other things ("X has joined you!", from the talk-event files), which the game should
  * draw as usual. `banner` is the raw text it is typing (markup included); its leading position code ($xNNN) is
