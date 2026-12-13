@@ -28,7 +28,17 @@ typedef struct HudValues {
     int soul;                                        /* its number, as the game shows it */
     float race_time;                                 /* 0x10F640: the race timer, in seconds (-1: not shown) */
     int race_mode;                                   /* its mode (+0x160) */
+    char trick[64];                                  /* 0x104FF0: the newest trick's name (ASCII), "" if none */
+    float trick_fade, trick_slide;                   /* its fade and slide-in (0..1) */
+    int stage;                                       /* the area's stage number (-1: none yet) */
+    float stage_age;                                 /* seconds since it changed */
+    char objective[128];                             /* the mission's objective, from the game's banner ("": none) */
+    float objective_age;                             /* seconds since it appeared */
+    int talking;                                     /* a talk box (the DJ's call) is up, bottom left */
 } HudValues;
+
+/* The file layer (kernel/io.c) calls this when the game opens a stage's file: the area you're in. */
+void hud_stage_opened(const char *xbox_path, const wchar_t *host_path);
 
 /* The values, and 1 while the game is drawing its gameplay HUD (not on the map or in cutscenes). */
 int hud_values(HudValues *out);

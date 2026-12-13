@@ -17,6 +17,7 @@ add_library(rejet SHARED
   core/loader.c
   core/emu_thread.c
   core/hle.c
+  core/env.c
   core/perf.c
   core/profile.c
   core/settings.c
@@ -37,6 +38,9 @@ add_library(rejet SHARED
   core/kernel/sync.c
   core/kernel/xc.c
   core/d3d/d3d.c
+  core/d3d/capture.c
+  core/d3d/boost.c
+  core/d3d/xstate.c
   core/d3d/psh.c
   core/d3d/shadercache.c
   core/d3d/tex.c
@@ -47,6 +51,12 @@ add_library(rejet SHARED
   core/audio/adx_lock.c
   core/ui/menu.c
   core/ui/hud.c
+  core/ui/debugkit.c
+  core/ui/fontmetrics.c
+  core/ui/gametext.c
+  core/stagetrace.c
+  core/flow.c
+  core/ui/hudkit.c
   core/ui/setup.c
   res/rejet.rc)
 target_include_directories(rejet PRIVATE core ${CMAKE_CURRENT_SOURCE_DIR}/../include)
@@ -79,6 +89,17 @@ add_executable(rejet_tests
   ../tests/test_platform.c
   ../tests/test_adx_lock.c
   ../tests/test_vsh.c
+  ../tests/test_hudkit.c
+  ../tests/test_env.c
+  ../tests/test_boost.c
+  core/d3d/boost.c
+  ../tests/test_xstate.c
+  ../tests/test_fontmetrics.c
+  ../tests/test_debugkit.c
+  core/ui/debugkit.c
+  core/ui/fontmetrics.c
+  core/d3d/xstate.c
+  core/env.c
   core/d3d/texconv.c
   core/d3d/psh.c
   core/widescreen.c
@@ -86,6 +107,7 @@ add_executable(rejet_tests
   core/settings.c
   core/platform.c
   core/audio/adx_lock.c
-  core/d3d/vsh.c)
+  core/d3d/vsh.c
+  core/ui/hudkit.c)
 target_include_directories(rejet_tests PRIVATE core ../tests ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 target_compile_options(rejet_tests PRIVATE /W4 /arch:IA32)

@@ -15,6 +15,7 @@
 #include <string.h>
 #include <wchar.h>
 
+#include "env.h"
 #include "emu_thread.h"
 #include "hle.h"
 #include "kernel.h"
@@ -274,11 +275,10 @@ static DWORD WINAPI freeze_watchdog(void *arg)
     LONG last = 0;
     unsigned still = 0, dumps = 0, moved_logs = 0;
     int frozen = 0;
-    char env[8] = "";
     /* Under Wine (Proton), keep host threads off the Xbox core by hand: its CPU sets do nothing
      * (emu_thread.c). REJET_HOSTLAYOUT=1 does the same on Windows, for testing. */
     int host_layout = platform_get()->wine[0] ||
-                      (GetEnvironmentVariableA("REJET_HOSTLAYOUT", env, sizeof env) && atoi(env) == 1);
+                      env_long("REJET_HOSTLAYOUT", 0) == 1;
     (void)arg;
     for (;;) {
         LONG now;
@@ -424,8 +424,7 @@ static int map_xbe(unsigned char *image, unsigned image_size, const unsigned cha
 
     /* Kernel thunks: 0x80000000 | ordinal, zero-terminated. */
     unsigned patched = 0, missing = 0;
-    char trace_env[8] = "";
-    int trace_all = GetEnvironmentVariableA("REJET_TRACE", trace_env, sizeof trace_env) && trace_env[0] == '1';
+    int trace_all = env_flag("REJET_TRACE");
     if (trace_all)
         log_printf("trace: logging every implemented kernel call (REJET_TRACE=1)\n");
     for (slot = (unsigned *)(UINT_PTR)thunk; *slot; slot++) {
@@ -549,9 +548,7 @@ static int run(void *image_base, unsigned image_size)
         strcat_s(xbe_path, MAX_PATH, "\\default.xbe");
         run_seconds = 0;
         { /* tests: REJET_RUNSECONDS=<n> stops the player route (setup, then the game) after n s */
-            char env[16] = "";
-            if (GetEnvironmentVariableA("REJET_RUNSECONDS", env, sizeof env))
-                run_seconds = (unsigned)atoi(env);
+            run_seconds = (unsigned)env_long("REJET_RUNSECONDS", 0);
         }
     }
     log_printf("xbe: %s\n", xbe_path);
@@ -572,9 +569,9 @@ static int run(void *image_base, unsigned image_size)
     xc_selftest();
 
     {
-        char env[16] = "";
-        if (GetEnvironmentVariableA("REJET_HANGDUMP", env, sizeof env) && atoi(env) > 0)
-            CloseHandle(CreateThread(NULL, 0, hangdump_thread, (void *)(UINT_PTR)atoi(env), 0, NULL));
+        long hang_s = env_long("REJET_HANGDUMP", 0);
+        if (hang_s > 0)
+            CloseHandle(CreateThread(NULL, 0, hangdump_thread, (void *)(UINT_PTR)hang_s, 0, NULL));
         CloseHandle(CreateThread(NULL, 0, freeze_watchdog, NULL, 0, NULL));
     }
     AddVectoredExceptionHandler(1, on_exception);

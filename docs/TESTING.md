@@ -15,6 +15,18 @@ Press **F1**, or **Back + Start** on any controller, to pause the game and open 
 
 **Report a bug** in the menu is the easiest way to report a problem: pick what went wrong, optionally type a note, and save. It makes a bug capture (below) of the game screen with your note in `note.txt`.
 
+## The debug menu
+
+With the ReJet menu open, press **LB, RB, LB, RB, Y** on a controller (or type `rejet` on the keyboard) to add **Debug** to the menu, for this session only. Its tools:
+
+- **Area / Go to area:** the city's areas, found from the mission files (every mission of an area carries the area's data, so its `.dat` files share a size); named where confirmed, otherwise "Unnamed" with its first mission. Going there loads the area's first mission (the chapter's first visit). For an unnamed one, turn on Area info, jump, and the stage number shows: add the name in `hudkit.c` (and its first mission in `debugkit_known_stage`).
+- **Mission / Jump there:** every mission file on the disc, by number; each belongs to an area, so jumping to a mission takes you there. The jump waits until you're in play, then leaves the area the way an exit does (fade, the next mission's area). Missions marked *(seen)* were loaded by the game this session and use the game's own number for them; the others use the usual one for a move within the story.
+- **Area info:** the stage, area name, mission, flow state and tags, top centre.
+
+Not every mission can be jumped to from anywhere: mission 0252 (a later one in 99th Street) crashed loading after a jump from the Garage (a stale object read at 0x11B6E4, 2026-12-13), probably a story event that needs an earlier step. Go to an area (its first mission) is the safe way.
+
+Once a tool that changes the game is used (the jump), **saving is blocked until ReJet closes**: writing a save is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
+
 ## Keys for testing
 
 The window title lists them. Each shows a short confirmation in the top left corner.
@@ -22,7 +34,7 @@ The window title lists them. Each shows a short confirmation in the top left cor
 | Key | What it does | Where it goes |
 |---|---|---|
 | **F12** | Screenshot of what's on screen: the game, ReJet's HUD and messages, or the ReJet menu | `Screenshots\jsrf_<date>_<time>.bmp` |
-| **F11** | **Bug capture** of the next frame: screenshot, every draw call with its state (and the raw vertices of small draws), screen clears, materials and lights, each off-screen render texture as an image, and a summary with the Xbox render-state array | `captures\capture_NNN_<date>_<time>\` (`screen.bmp`, `draws.txt`, `rendertarget*.bmp`, `info.txt`) |
+| **F11** | **Bug capture** of the next frame: screenshot, every draw call with its state (the vertex-program constants that changed since the last draw, the model-space z range drawn, and the raw vertices of small draws), screen clears, materials and lights, each off-screen render texture as an image, and a summary with the Xbox render-state array | `captures\capture_NNN_<date>_<time>\` (`screen.bmp`, `draws.txt`, `rendertarget*.bmp`, `info.txt`) |
 | **F9** | **Screenshot burst**: every 4th frame for 4 seconds (60 images), to study an animation, ReJet's overlay included (works in menus too) | `Screenshots\burst_<date>_<time>\frame_NNN.bmp` |
 | **F10** | Marker: writes `MARK 1`, `MARK 2`, ... with the frame number into the log | `loader.log` |
 
@@ -49,6 +61,7 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 4. **Play for 10 minutes** with `REJET_PERFLOG=1`: the Garage, a street stage, a cutscene, the map, spraying graffiti. Nothing looks wrong (the known bugs aside), and `python tools/perf_report.py` shows no new stutters.
 5. **Sound:** music, effects and voices play; the menu's volume works.
 6. **The build string** in the menu (bottom right) matches the release.
+7. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it (tests/README.md, "The README badges").
 
 ## Switches for scripted runs (developers)
 
@@ -61,6 +74,8 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_CAPTURE_AT=<frame>` | Bug capture of that frame (as F11) |
 | `REJET_DRAWLOG=<frame>` | That frame's draws in `loader.log` |
 | `REJET_TRACE=1` | Every kernel call in the log |
+| `REJET_TEXTLOG=1` | Each string the game prints through its 2D text functions (0x3DD60, 0x3DDA0), once per calling code, with position, scale and colour (`text:` lines; ui/gametext.c) |
+| `REJET_STAGELOG=1` | Each stage and mission load the world manager is asked for (vtable 0x1F1D08 slots 0, 3, 4), with the stage, the frame and the calling code (`stage:` lines; stagetrace.c): research for the debug menu's area jump |
 | `REJET_HANGDUMP=<s>` | Thread dump after s seconds (also written on timeout). A freeze (no frame for 5 s with the ReJet menu shut) writes one by itself, with CRI ADX's lock holder |
 | `REJET_PERF=<ms>` | Frames slower than ms, with a time breakdown |
 | `REJET_PERFLOG=1` | Every frame to `logs\perf_<time>.csv` (work and wait times, ReJet's hot paths, draws, F10 markers); `python tools/perf_report.py [csv]` summarises it (time on screen per frame, stutters and their causes) |
@@ -77,4 +92,13 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_XDKDEPTH=0` | Vertex programs' depth the old way (divided in the shader, then multiplied back); for comparing the issue 3 icon fix |
 | `REJET_ADXLOCK=0` | CRI ADX's original lock instead of ReJet's real one (the default everywhere since 0.6.2, issue 4). Wins over `[Audio] AudioLock` in `rejet.ini`, the players' way back; the log says which is in use (`hle: CRI ADX ...`) |
 | `REJET_HOSTLAYOUT=1` | Keep host threads off the Xbox core by hard affinity, as under Proton |
+| `REJET_AUTOPRESS=1` or `=2`, `REJET_AUTOPRESS_UNTIL=<s>` | Keep pressing buttons to get through menus unattended (1: Start then A; 2: A only), stopping after s seconds |
+| `REJET_NOXINPUT=1` | Ignore controllers (keyboard only) |
+| `REJET_RUNSECONDS=<s>` | Quit after s seconds (the release gate's setup run) |
+| `REJET_GAMEDIR=<folder>` | Extract the game there instead of `%LOCALAPPDATA%\rejet\Game` (the release gate's fresh install) |
+| `REJET_FULLBRIGHT=1` | Vertex colours forced to white (rules vertex lighting in or out) |
+| `REJET_PSOUT=<hlsl>` | Combiner output replaced by an expression, e.g. `v0`, `t0`, `r1` |
+| `REJET_DUMPTEX=<width>`, `REJET_DUMPHOST=<width>` | Level 0 of textures at least that wide to `texdump\`, as the Xbox stored it or as converted for the PC |
+| `REJET_DUMPMOVIE=1` | Movie frames (640x480 and up) to `movie\` in order |
+| `REJET_WATCH=<hex address>` | A hardware write watchpoint on 4 bytes of game memory; each write is logged with the writer |
 | `SteamDeck=1` | With Wine, makes ReJet treat the machine as a Steam Deck (Steam sets it on a Deck) |

@@ -53,7 +53,7 @@ void settings_recommended(Settings *s, const Machine *m)
         if (SETTINGS_WINDOW_H[i] <= m->scaled_h * 4 / 5)
             s->window_height = SETTINGS_WINDOW_H[i];
     s->fullscreen = 1;
-    s->hud_style = 1;
+    s->hud_style = 2; /* the ReJet HUD (the user, 2026-12-13) */
     s->boost_trails = 0;
     s->anisotropy = 16;
     s->antialiasing = 4;
@@ -119,7 +119,7 @@ void settings_load(void)
     GET("Display", "Anisotropy", anisotropy, 1, 16);
     GET("Display", "ShowFPS", show_fps, 0, 1);
     GET("Display", "Antialiasing", antialiasing, 1, 8);
-    GET("Display", "Hud", hud_style, 0, 1);
+    GET("Display", "Hud", hud_style, 0, 2);
     GET("Display", "BoostTrails", boost_trails, 0, 1);
     GET("Audio", "Volume", volume, 0, 100);
     GET("Audio", "MuteInBackground", mute_in_background, 0, 1);

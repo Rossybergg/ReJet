@@ -28,6 +28,7 @@
 #include <string.h>
 #include <xaudio2.h>
 
+#include "env.h"
 #include "hle.h"
 #include "kernel.h"
 #include "settings.h"
@@ -189,8 +190,8 @@ static float master_volume(void)
     static float env_m = -2.0f;
     float m;
     if (env_m == -2.0f) {
-        char env[16] = "";
-        env_m = GetEnvironmentVariableA("REJET_VOLUME", env, sizeof env) ? (float)atoi(env) / 100.0f : -1.0f;
+        long percent = env_long("REJET_VOLUME", -1);
+        env_m = percent >= 0 ? (float)percent / 100.0f : -1.0f;
     }
     m = env_m >= 0.0f ? env_m : (float)g_settings.volume / 100.0f;
     if (menu_is_open())
@@ -454,9 +455,8 @@ static void mix_chunk(short *out, unsigned frames)
         static FILE *rec;
         static int checked;
         if (!checked) {
-            char env[4] = "";
             checked = 1;
-            if (GetEnvironmentVariableA("REJET_AUDIODUMP", env, sizeof env) && env[0] == '1' &&
+            if (env_flag("REJET_AUDIODUMP") &&
                 (rec = fopen("mix.wav", "wb")) != NULL) {
                 static const unsigned char hdr[44] = {'R', 'I', 'F', 'F', 0xFF, 0xFF, 0xFF, 0x7F, 'W', 'A', 'V', 'E',
                                                       'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 2, 0,
@@ -481,10 +481,9 @@ static DWORD WINAPI mixer_thread(void *unused)
     IXAudio2MasteringVoice *master = NULL;
     IXAudio2SourceVoice *voice = NULL;
     unsigned slot = 0;
-    char env[4] = "";
     (void)unused;
 
-    if (!(GetEnvironmentVariableA("REJET_NOAUDIO", env, sizeof env) && env[0] == '1')) {
+    if (!env_flag("REJET_NOAUDIO")) {
         WAVEFORMATEX wf = {WAVE_FORMAT_PCM, 2, OUT_RATE, OUT_RATE * 4, 4, 16, 0};
         HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
         (void)hr;

@@ -1,5 +1,6 @@
 /* Kernel import table shared by the generated stubs and the loader. */
 #pragma once
+#include <wchar.h>
 
 #define KERNEL_DATA_BLOCK 0x1000
 
@@ -19,6 +20,13 @@ extern const unsigned g_kernel_import_count;
 __declspec(noreturn) void kernel_unimplemented(unsigned ordinal, void *caller, void *stack);
 
 void log_printf(const char *fmt, ...);
+
+/* Saving blocked for the rest of the session (the debug menu, once a tool is used): opens that would change the saves
+ * (ui/debugkit.c, debugkit_blocks_save) are refused as access denied. Reading saves still works. */
+void io_block_saves(void);
+int io_saves_blocked(void);
+/* The game's disc folder on the PC (D:). */
+const wchar_t *io_disc_dir(void);
 
 /* Ends the process at once, with the game's threads still running: the log is closed first and
  * no DLL is unloaded under them (ExitProcess did that under Proton, and the game thread then

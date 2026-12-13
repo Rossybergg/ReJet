@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <intrin.h>
 
+#include "env.h"
 #include "kernel.h"
 #include "perf.h"
 #include <tlhelp32.h>
@@ -25,11 +26,11 @@ static FILE *g_csv;
 
 static void csv_open(void)
 {
-    char env[8] = "", dir[MAX_PATH], path[MAX_PATH];
+    char dir[MAX_PATH], path[MAX_PATH];
     static char buf[1 << 18];
     SYSTEMTIME t;
     DEVMODEW dm = {.dmSize = sizeof dm};
-    if (!GetEnvironmentVariableA("REJET_PERFLOG", env, sizeof env) || atoi(env) == 0)
+    if (env_long("REJET_PERFLOG", 0) == 0)
         return;
     GetModuleFileNameA(NULL, dir, MAX_PATH);
     *strrchr(dir, '\\') = 0;
@@ -161,9 +162,8 @@ void perf_frame(unsigned long frame, unsigned long draws)
     InterlockedIncrement(&g_perf_frames);
 
     if (threshold_ms < 0) {
-        char env[16] = "";
         LARGE_INTEGER f;
-        threshold_ms = GetEnvironmentVariableA("REJET_PERF", env, sizeof env) ? atol(env) : 40;
+        threshold_ms = env_long("REJET_PERF", 40);
         QueryPerformanceFrequency(&f);
         freq = f.QuadPart;
         start = now;

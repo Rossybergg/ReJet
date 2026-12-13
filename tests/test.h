@@ -37,6 +37,8 @@ extern int g_test_failures, g_test_checks;
     } while (0)
 
 void test_texconv(void);
+void test_fontmetrics(void);
+void test_debugkit(void);
 void test_psh(void);
 void test_widescreen(void);
 void test_iso(void);
@@ -44,3 +46,7 @@ void test_settings(void);
 void test_platform(void);
 void test_adx_lock(void);
 void test_vsh(void);
+void test_hudkit(void);
+void test_env(void);
+void test_boost(void);
+void test_xstate(void);

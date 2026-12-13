@@ -1,0 +1,73 @@
+# Roadmap
+
+What's being worked on now, what comes after, and what each alpha delivered. The day-by-day detail is in [PROGRESS.md](PROGRESS.md), open problems in [KNOWN_BUGS.md](KNOWN_BUGS.md), and enhancement ideas in [ENHANCEMENTS.md](ENHANCEMENTS.md).
+
+## Alpha 7 (released as 0.7.0, 2026-12-13)
+
+Single player first: finish the ReJet HUD and the bugs found in play, before any split-screen work. Any HUD piece ReJet doesn't redraw yet shows the game's own, so the game stays fully playable meanwhile.
+
+**Housekeeping first (user, 2026-12-07)**
+1. **Refactor**, with no change in behaviour (the unit tests and the release gate pass before and after):
+   - done (2026-12-13): one shared helper for reading `REJET_*` switches (`env.c`; it replaced 41 copies across 16 files);
+   - done (2026-12-13): the screenshots, log markers and bug captures moved out of `d3d/d3d.c` (3,585 lines, now 3,366) into `d3d/capture.c`. Only what reads the renderer's own state stays in d3d.c: each captured draw's details and the render-target pictures.
+
+**Found while fixing issue 3 (user, 2026-12-07)**
+
+2. Done (2026-12-13): **Graffiti area walk-through:** a full bug pass over the Garage's graffiti area, the "create your own graffiti" editor above all: every size from SS to XL, every tool, saving, and using the result in play. Two bugs found and fixed (docs/PROGRESS.md).
+   - Done (2026-12-13): the editor's canvas was invisible for sizes SS, S and M: Boost trails off took their 128x128 render target for the boost's (docs/PROGRESS.md).
+
+**Single-player ReJet HUD** (docs/HUD.md)
+
+Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision board) is the default; the earlier one is now *Refined*. It draws trick names itself, boost arrows per character, a damage trail, a speed meter that lights while boosting, grouped scores, and the area's name. Items 5 to 9 apply to it.
+
+- Done (2026-12-13): **Area names:** every area the debug menu's Area list finds is named (stage: name in `hudkit.c`), confirmed with the area jump: Garage 00, Shibuya Terminal 10, Chuo Street 11, Dogenzaka Hill 12, Hikage Street 13, Rokkaku-dai Heights 20, Tokyo Underground Sewage Facility 21, Kibogaoka Hill 22, Bottom of the Sewage Facility 23, Fortified Residential Zone 24, 99th Street 30, Sky Dinosaurian Square 31, Future Site of Rokkaku Expo Stadium 32, Highway Zero 33, Skyscraper District and Pharaoh Park 34, Showa Park 50, Raden Park 51, Tsuzura Park 52; 08 is a cutscene's set (no name).
+- Done (2026-12-13), to check in play: **A tag icon of its own** (user): ReJet's own tag marker (a ring over a stepped arrow) on the cyan tile, picked from options; no word after the count.
+- Done (2026-12-13), one check left: **Area objectives as text** (user): the game's objective banner is text from the mission files, in every PAL language; the ReJet HUD shows it on a line under the area name instead (docs/HUD.md). To check with more play: an objective completed with no new one given at once should disappear, not stay on screen.
+- Done (2026-12-13), to check in play: **The tags counter when an area is done** (user): the tile stays cyan and the whole counter turns cyan, no badge.
+- Done (2026-12-13), area jump and save block play-checked: **A debug menu** (user, 2026-12-13; docs/TESTING.md): unlocked by a button sequence in the ReJet menu, with tools for testing without playing through: first, a jump to any area (find the game's own area loader and call it on demand), which also speeds up confirming area names and tags; other tools to be proposed.
+
+
+
+## To choose: alpha 8 or later (open from alpha 7, 2026-12-13)
+
+Alpha 7 shipped without these; pick what goes into alpha 8.
+
+- **Camera clipping:** find where the camera clips through scenery, and fix it or explain it (compare with the original first).
+- **Precise depth:** a reversed float depth buffer (or equivalent), so layers a model puts less than 2 depth steps apart keep their order on every graphics chip. Test case: the middle icon on the Garage's Graffiti page on a Steam Deck (0.6.1 fixed it on PC). It changes every 3D draw's depth test, so check stages, cutscenes and shadows too.
+- **Unknown HUD nodes** 0x101BC0 (seen with can pickups), 0x1017A0 and 0x105A90 (drawn in 3D): identify each, then redraw it or keep the game's.
+- **The yellow tile's other states:** find what the alert, bombs, skull, bolt, ball and runner pictograms stand for in the game, and show them (the artwork is in).
+- **Races:** the finish-screen time, and races with laps or positions (the LAP and ST / ND / RD / TH words are ready).
+- **Map screen and story scenes:** check that the right pieces hide and show.
+- **Soul text:** the game's soul text that sometimes shows beside ReJet's "GET No. N" (a known bug): catch it with `REJET_HUDLOG=1`.
+- **Release gate save:** the gate's scripted route only reaches the title's attract demo. Give it its own save and HDD folder (not the user's) that loads straight into a stage, then re-baseline.
+- **More debug tools** (the approved plan, 2026-12-13): player tools (full cans and health, no damage), a HUD test page, live log switches.
+- **The game's own link from stage to area name** (optional): it would name every area in the player's language without play-testing each (what's known and where it stopped: docs/HUD.md).
+
+## After alpha 7
+
+- **Split screen for the ReJet HUD:** the per-viewport HUD walkers (0x11680, 0x11450, 0x118B0, 0x11AE0), the HUD values per player, and a way to test local multiplayer.
+- **More release-gate checks:**
+  - screenshot comparison (first make the scripted run repeatable);
+  - known-answer tests of the shader translators on programs recorded from the game. These are game data, so they stay in a git-ignored `tests/data/`.
+- **Supersampling** (deferred 2026-10-29). Rendering above the display already works, but Present shrinks it with the driver's bilinear filter. Doing it properly means separating the game's render surface from the swap chain (the boost trails need the back buffer kept), plus a box-filter downscale pass.
+- The ideas in [ENHANCEMENTS.md](ENHANCEMENTS.md): right-stick camera, button remapping, custom soundtracks, and more.
+
+## Released
+
+| Version | Date | Alpha | What it delivered |
+|---|---|---|---|
+| 0.2.1 | 2026-10-28 | 1 | The first public alpha: playable from your own disc, any resolution, widescreen, first-run setup, the ReJet menu. |
+| 0.3.0 | 2026-10-29 | 3 | The alpha 2 plan: a performance baseline and the release gate (`tools/release_check.py`), MSAA, frame pacing locked to the display, borderless full screen and Alt+Enter, the Garage-style ReJet menu (design notes in [MENU_DESIGN.md](MENU_DESIGN.md)). |
+| 0.4.2 | 2026-10-30 | 4 | The ReJet HUD (health, cans, boost, speed, score, tricks, tags, race timer, soul pickups) and menu polish. |
+| 0.5.0 | 2026-10-30 | 5 | A good long play: front-end screens shown stretched in widescreen, boost trails as an option, character select and camera fixes, the game shared between versions in `%LOCALAPPDATA%\rejet\Game`. |
+| 0.5.1 | 2026-11-01 | 5 | Fix: first-time setup said "not enough space" on a fresh PC. |
+| 0.6.0 | 2026-12-06 | 6 | The Steam Deck (issues 1 and 2): no cutscene freeze or music crackle under Proton, 60 fps with the Deck's own settings, clean quit, recommended settings on a first start for every machine. |
+| 0.6.1 | 2026-12-07 | 6 | Issue 3: the Garage's Graffiti and System pages fill the screen, and their icons keep their picture (one Deck icon remains, alpha 7 item 4). |
+| 0.7.0 | 2026-12-13 | 7 | The new ReJet HUD as the default (every area named, the goal on screen, out of the way of calls), the graffiti editor's small canvases and stamp preview fixed, a hidden debug menu for testers (jump to any area; saving off for that session). |
+| 0.6.2 | 2026-12-12 | 6 | Issue 4: an occasional freeze on Windows (music still playing). ReJet's CRI ADX lock, used on the Deck since 0.6.0, is now on for Windows too; `[Audio] AudioLock=0` goes back. Kept if testers confirm. |
+
+Decisions that still shape the work:
+- **Single player before split screen** (user, 2026-10-30).
+- **Settings:** the original is always one switch away. A first start uses the recommended settings for the machine (user, 2026-12-06).
+- **Left out on purpose:** post-process AA (FXAA/SMAA) blurs the flat cel-shaded colours and the 2D art, which MSAA handles better. HDR and sharpening filters don't suit the art style.
+- **The game's own HUD isn't moved to the screen edges:** tried in alpha 2 and dropped for ReJet's own HUD (ENHANCEMENTS.md).

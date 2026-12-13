@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "env.h"
 #include "kernel.h"
 #include "shadercache.h"
 #include "vsh.h"
@@ -71,8 +72,7 @@ static int xdk_depth_wanted(void)
 {
     static int v = -1;
     if (v < 0) {
-        char env[4] = "";
-        v = !(GetEnvironmentVariableA("REJET_XDKDEPTH", env, sizeof env) && env[0] == '0');
+        v = env_char("REJET_XDKDEPTH") != '0';
     }
     return v;
 }
@@ -160,8 +160,7 @@ static int fullbright(void)
 {
     static int v = -1;
     if (v < 0) {
-        char env[4] = "";
-        v = GetEnvironmentVariableA("REJET_FULLBRIGHT", env, sizeof env) && env[0] == '1';
+        v = env_flag("REJET_FULLBRIGHT");
     }
     return v;
 }

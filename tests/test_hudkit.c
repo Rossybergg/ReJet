@@ -1,0 +1,229 @@
+/* The Velocity HUD's pure parts (loader/core/ui/hudkit.c). Synthetic strings and values only. */
+#include <string.h>
+
+#include "test.h"
+#include "ui/hudkit.h"
+
+/* Trick names come from the game's string tables: ASCII with Shift-JIS full-width letters (one trick's name ends in a
+ * full-width X). They must convert, and anything else (the Japanese tables) must be refused so the game draws its
+ * own name rather than ReJet showing garbage (2026-12-13). */
+static void trick_names(void)
+{
+    char out[64];
+    static const unsigned char plain[] = "Back Slide";
+    static const unsigned char wide_x[] = {'F', 'a', 'r', ' ', 0x82, 0x77, 0}; /* "Far " + full-width X */
+    static const unsigned char wide_mix[] = {0x82, 0x60, 0x81, 0x40, 0x82, 0x81, 0x82, 0x4F, 0x82, 0x58, 0};
+    static const unsigned char kana[] = {0x83, 0x43, 0x83, 0x93, 0}; /* katakana: not convertible */
+    static const unsigned char cut[] = {'A', 0x82, 0}; /* a lead byte with nothing after it */
+    CHECK(hudkit_trick_ascii(plain, out, sizeof out));
+    CHECK(!strcmp(out, "Back Slide"));
+    CHECK(hudkit_trick_ascii(wide_x, out, sizeof out));
+    CHECK(!strcmp(out, "Far X"));
+    CHECK(hudkit_trick_ascii(wide_mix, out, sizeof out));
+    CHECK(!strcmp(out, "A a09"));
+    CHECK(!hudkit_trick_ascii(kana, out, sizeof out));
+    CHECK_EQ(out[0], 0);
+    CHECK(!hudkit_trick_ascii(cut, out, sizeof out));
+    CHECK(!hudkit_trick_ascii((const unsigned char *)"", out, sizeof out));
+    CHECK(!hudkit_trick_ascii(plain, out, 4)); /* too long for the buffer: refused, never cut */
+    CHECK(!hudkit_trick_ascii(NULL, out, sizeof out));
+}
+
+/* Can caps differ by character (20 to 35) and a boost always costs 10 cans: the arrows must follow the cap, not
+ * assume 30 (the user, 2026-12-13). */
+static void boost_arrows(void)
+{
+    CHECK_EQ(hudkit_boost_arrows(20), 2);
+    CHECK_EQ(hudkit_boost_arrows(25), 2);
+    CHECK_EQ(hudkit_boost_arrows(30), 3);
+    CHECK_EQ(hudkit_boost_arrows(35), 3);
+    CHECK_EQ(hudkit_boost_arrows(0), 1); /* never none, even before the cap is read */
+    CHECK_NEAR(hudkit_arrow_fill(0, 0), 0, 1e-6);
+    CHECK_NEAR(hudkit_arrow_fill(5, 0), 0.5, 1e-6);
+    CHECK_NEAR(hudkit_arrow_fill(10, 0), 1, 1e-6); /* exactly enough for a boost: the first arrow is full */
+    CHECK_NEAR(hudkit_arrow_fill(18, 1), 0.8, 1e-6);
+    CHECK_NEAR(hudkit_arrow_fill(18, 2), 0, 1e-6);
+    CHECK_NEAR(hudkit_arrow_fill(35, 2), 1, 1e-6);
+}
+
+/* The damage trail: a hit leaves the lost part showing, holds, then drains to the new health; healing never trails. */
+static void health_trail(void)
+{
+    HudTrail t;
+    hudkit_trail_init(&t);
+    hudkit_trail_update(&t, 0.8f, 0.016f);
+    CHECK_NEAR(t.trail, 0.8, 1e-6); /* the first value: no trail */
+    CHECK_NEAR(t.flash, 0, 1e-6);
+    hudkit_trail_update(&t, 0.5f, 0.016f); /* a hit */
+    CHECK_NEAR(t.trail, 0.8, 1e-6);
+    CHECK(t.flash > 0.9f);
+    hudkit_trail_update(&t, 0.5f, 0.2f); /* still holding */
+    CHECK_NEAR(t.trail, 0.8, 1e-6);
+    for (int i = 0; i < 60; i++)
+        hudkit_trail_update(&t, 0.5f, 0.016f);
+    CHECK_NEAR(t.trail, 0.5, 1e-6); /* drained, and not below the health */
+    CHECK_NEAR(t.flash, 0, 1e-6);
+    hudkit_trail_update(&t, 0.9f, 0.016f); /* healed */
+    CHECK_NEAR(t.trail, 0.9, 1e-6);
+    hudkit_trail_update(&t, 0.7f, 0.016f); /* a hit while... */
+    hudkit_trail_update(&t, 0.6f, 0.016f); /* ...another lands: the trail keeps its furthest start */
+    CHECK_NEAR(t.trail, 0.9, 1e-6);
+}
+
+static void speed_segments(void)
+{
+    float part;
+    CHECK_EQ(hudkit_speed_lit(0, 11, &part), 0);
+    CHECK_NEAR(part, 0, 1e-6);
+    CHECK_EQ(hudkit_speed_lit(0.5f, 10, &part), 5);
+    CHECK_NEAR(part, 0, 1e-5);
+    CHECK_EQ(hudkit_speed_lit(0.55f, 10, &part), 5);
+    CHECK_NEAR(part, 0.5, 1e-5);
+    CHECK_EQ(hudkit_speed_lit(1.0f, 11, &part), 11); /* boosting: all of them */
+    CHECK_EQ(hudkit_speed_lit(2.3f, 11, &part), 11); /* the game's value past its maximum */
+    CHECK_EQ(hudkit_speed_lit(-1, 11, &part), 0);
+}
+
+/* The arrows fill from the left by clipping their shape. */
+static void clip(void)
+{
+    const float x[4] = {0, 1, 1, 0}, y[4] = {0, 0, 1, 1};
+    float ox[5], oy[5];
+    CHECK_EQ(hudkit_clip_x(x, y, 4, 2, ox, oy), 4); /* all inside */
+    CHECK_EQ(hudkit_clip_x(x, y, 4, 0.5f, ox, oy), 4); /* half: still a box */
+    CHECK_NEAR(ox[1], 0.5, 1e-6);
+    CHECK_EQ(hudkit_clip_x(x, y, 4, -1, ox, oy), 0); /* none of it */
+}
+
+/* The area comes from the stage file the game opens (2026-12-13): only "StgNN_" files under any folder count. */
+static void stages(void)
+{
+    CHECK_EQ(hudkit_stage_from_path("\\??\\Z:\\Media\\Stage\\Stg12_03.dat"), 12);
+    CHECK_EQ(hudkit_stage_from_path("\\??\\D:\\Media\\Stage\\Stg10_.bin"), 10);
+    CHECK_EQ(hudkit_stage_from_path("D:/Media/Stage/stg00_t.bin"), 0);
+    CHECK_EQ(hudkit_stage_from_path("\\??\\Z:\\Media\\Stage\\"), -1); /* the folder itself */
+    CHECK_EQ(hudkit_stage_from_path("\\??\\Z:\\Media\\StgObj\\StgObj11.bin"), -1);
+    CHECK_EQ(hudkit_stage_from_path("\\??\\Z:\\Media\\Stage\\Stg1_.bin"), -1);
+    CHECK_EQ(hudkit_stage_from_path(NULL), -1);
+    CHECK_EQ(hudkit_mission_from_path("\\??\\Z:\\Media\\Mission\\mssn0120.bin"), 120);
+    CHECK_EQ(hudkit_mission_from_path("D:/Media/Mission/MSSN3412.dat"), 3412);
+    CHECK_EQ(hudkit_mission_from_path("\\??\\Z:\\Media\\Mission\\"), -1);
+    CHECK_EQ(hudkit_mission_from_path("\\??\\Z:\\Media\\Mission\\mssn012.bin"), -1);
+    CHECK_EQ(hudkit_mission_from_path(NULL), -1);
+    CHECK_EQ(hudkit_mission_text_file("\\??\\Z:\\Media\\Mission\\mssn0110.bin"), 1); /* the objectives' file */
+    CHECK_EQ(hudkit_mission_text_file("D:/Media/Mission/MSSN0110.BIN"), 1);
+    CHECK_EQ(hudkit_mission_text_file("\\??\\Z:\\Media\\Mission\\mssn0110.dat"), 0); /* opened next: no text */
+    CHECK_EQ(hudkit_mission_text_file("\\??\\Z:\\Media\\Stage\\stg12.bin"), 0);
+    CHECK_EQ(hudkit_mission_text_file(NULL), 0);
+    { /* the banner: an objective only if it starts one of the mission file's strings (invented text, not the game's) */
+        static const unsigned char file[] = "\x01\x02\0Paint the $c5Old Pier$c1 red!\0Peins le quai\0Go!\0\x05" "Dexyz\0tail";
+        unsigned long len = sizeof file - 1;
+#define BANNER(text, complete) hudkit_banner_in_file((const unsigned char *)(text), file, len, complete)
+        CHECK_EQ(BANNER("$x150Paint the $c5Old Pier$c1 red!", 1), 1);
+        CHECK_EQ(BANNER("$x150Paint the $c", 0), 1); /* still typing */
+        CHECK_EQ(BANNER("$x150Paint", 0), 1);
+        CHECK_EQ(BANNER("$x150Pain", 0), -1); /* 4 letters: too few to tell */
+        CHECK_EQ(BANNER("$x190\"Zed\" has joined you!", 1), 0);
+        CHECK_EQ(BANNER("$x190", 0), -1); /* nothing typed yet */
+        CHECK_EQ(BANNER("$x150Go!", 1), 1); /* a short line, typed out */
+        CHECK_EQ(BANNER("$x150Go!", 0), -1);
+        CHECK_EQ(BANNER("$x150the $c5Old Pier", 0), 0); /* in a line, not at its start */
+        CHECK_EQ(BANNER("$x150Dexyz", 1), 0);           /* after other bytes, not a zero: chance */
+        CHECK_EQ(BANNER("$x150tail", 1), 1);            /* up to the very end */
+        CHECK_EQ(BANNER("$x150tails", 1), 0);
+        CHECK_EQ(hudkit_banner_in_file((const unsigned char *)"Paint", NULL, 0, 1), 0);
+#undef BANNER
+    }
+    CHECK(hudkit_area_name(0) != NULL);
+    CHECK(hudkit_area_name(10) != NULL);
+    CHECK(hudkit_area_name(12) != NULL);
+    CHECK(hudkit_area_name(11) != NULL); /* confirmed with the debug menu's area jump (2026-12-13) */
+    CHECK(hudkit_area_name(20) != NULL);
+    CHECK(hudkit_area_name(30) != NULL);
+    CHECK(hudkit_area_name(8) == NULL); /* a cutscene's set, not an area */
+    { /* every area the debug menu's Area list finds is named (2026-12-13) */
+        static const int stages[] = {0, 10, 11, 12, 13, 20, 21, 22, 23, 24, 30, 31, 32, 33, 34, 50, 51, 52};
+        for (unsigned i = 0; i < sizeof stages / sizeof *stages; i++)
+            CHECK(hudkit_area_name(stages[i]) != NULL);
+        for (unsigned i = 0; i < sizeof stages / sizeof *stages; i++) /* the strip that stays: no longer than Fortified Residential Zone (26 letters, a quarter of a 16:9 screen) */
+            CHECK(hudkit_area_short_name(stages[i]) && strlen(hudkit_area_short_name(stages[i])) <= 26);
+    }
+    CHECK(strcmp(hudkit_area_short_name(34), hudkit_area_name(34)) != 0); /* a long one: shortened */
+    CHECK(strcmp(hudkit_area_short_name(12), hudkit_area_name(12)) == 0); /* a short one: the same */
+    CHECK(hudkit_area_short_name(99) == NULL);
+    { /* strips slide fully off screen for a talk box, however long (a long objective peeked out, 2026-12-13) */
+        static const float widths[] = {120, 400, 900, 1600};
+        static const float edges[] = {0, -213, -400}; /* the screen's left edge: 4:3, 16:9 and wider (2026-12-13) */
+        for (unsigned e = 0; e < sizeof edges / sizeof *edges; e++)
+            for (unsigned i = 0; i < sizeof widths / sizeof *widths; i++) {
+                float left = edges[e] + 40, x0 = left - hudkit_slide_away(left, edges[e], widths[i], 24, 1);
+                CHECK(x0 + widths[i] + 24 <= edges[e] + 0.001f);
+            }
+        CHECK(hudkit_talk_box_showing(0, 1)); /* a new line starting: still on screen (the strips came back) */
+        CHECK(hudkit_talk_box_showing(0, 2));
+        CHECK(hudkit_talk_box_showing(0, 7)); /* closing: still on screen */
+        CHECK(!hudkit_talk_box_showing(0, 8)); /* gone */
+        CHECK(!hudkit_talk_box_showing(0, 0));
+        CHECK(!hudkit_talk_box_showing(0x40000000ul, 4)); /* a banner, not a talk box */
+        CHECK(hudkit_slide_away(40, 0, 900, 24, 0) == 0);
+        CHECK(hudkit_slide_away(40, 0, 900, 24, 0.5f) > 0);
+    }
+    CHECK(hudkit_area_name(99) == NULL); /* not confirmed in play: the HUD shows no area */
+}
+
+/* The score reads better grouped (the user, 2026-12-13: the design showed 11,520 but the build drew 11520). */
+static void grouping(void)
+{
+    char s[32];
+    hudkit_group_digits(11520, 1, s, sizeof s);
+    CHECK(!strcmp(s, "11,520"));
+    hudkit_group_digits(1234567, 3, s, sizeof s);
+    CHECK(!strcmp(s, "1.234.567"));
+    hudkit_group_digits(11520, 2, s, sizeof s);
+    CHECK(!strcmp(s, "11 520"));
+    hudkit_group_digits(999, 1, s, sizeof s);
+    CHECK(!strcmp(s, "999"));
+    hudkit_group_digits(1000, 0, s, sizeof s);
+    CHECK(!strcmp(s, "1,000"));
+    hudkit_group_digits(0, 1, s, sizeof s);
+    CHECK(!strcmp(s, "0"));
+    hudkit_group_digits(-2500, 1, s, sizeof s);
+    CHECK(!strcmp(s, "-2,500"));
+    hudkit_group_digits(1234567, 1, s, 6); /* too small: cut, never overrun */
+    CHECK_EQ((long long)strlen(s), 5);
+}
+
+/* The objective banner's lines, as the message window holds them while it types them out: markup goes, line breaks
+ * become spaces, Latin-1 accents stay, and Shift-JIS (the Japanese text) is refused so the game shows its own
+ * banner (2026-12-13). */
+static void messages(void)
+{
+    char out[64];
+    static const unsigned char accents[] = {0xA1, 'H', 'o', 'l', 0xE1, '!', 0};
+    static const unsigned char sjis[] = {'$', 'x', '9', 0x83, 0x43, 0};
+    CHECK(hudkit_message_text((const unsigned char *)"$x138Go grind the rail!", out, sizeof out));
+    CHECK(!strcmp(out, "Go grind the rail!"));
+    CHECK(hudkit_message_text((const unsigned char *)"Spray $c5the wall$c1 now!$r$e$r", out, sizeof out));
+    CHECK(!strcmp(out, "Spray the wall now!"));
+    CHECK(hudkit_message_text((const unsigned char *)"Two$nlines,  one  line ", out, sizeof out));
+    CHECK(!strcmp(out, "Two lines, one line"));
+    CHECK(hudkit_message_text(accents, out, sizeof out));
+    CHECK(!strcmp(out, (const char *)accents));
+    CHECK(!hudkit_message_text(sjis, out, sizeof out));
+    CHECK(!hudkit_message_text((const unsigned char *)"$x120", out, sizeof out)); /* nothing typed yet */
+    CHECK(!hudkit_message_text((const unsigned char *)"A long line", out, 6)); /* refused, never cut */
+    CHECK(!out[0]);
+    CHECK(!hudkit_message_text(NULL, out, sizeof out));
+}
+
+void test_hudkit(void)
+{
+    messages();
+    grouping();
+    stages();
+    trick_names();
+    boost_arrows();
+    health_trail();
+    speed_segments();
+    clip();
+}

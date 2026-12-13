@@ -43,6 +43,12 @@ static const struct {
     {"platform", test_platform},
     {"CRI ADX lock", test_adx_lock},
     {"vertex programs", test_vsh},
+    {"HUD (Velocity)", test_hudkit},
+    {"REJET_* switches", test_env},
+    {"boost targets", test_boost},
+    {"font metrics", test_fontmetrics},
+    {"debug menu", test_debugkit},
+    {"texture-stage state", test_xstate},
 };
 
 int main(void)

@@ -26,6 +26,10 @@
 #include <string.h>
 #include <Xinput.h>
 
+#include "env.h"
+#include "boost.h"
+#include "capture.h"
+#include "d3d.h"
 #include "audio/adx_lock.h"
 #include "hle.h"
 #include "kernel.h"
@@ -39,6 +43,7 @@
 #include "version.gen.h"
 #include "vsh.h"
 #include "widescreen.h"
+#include "xstate.h"
 #include "xbox/xbox_d3d.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
@@ -53,8 +58,12 @@ static unsigned char *g_xdevice; /* stand-in Xbox device object */
 static XD3DSurface g_backbuffer, g_depth;
 static ULONG g_frame;
 
-/* The frame number, for research switches elsewhere (hud.c). */
 ULONG d3d_frame(void) { return g_frame; }
+struct IDirect3DDevice9Ex *d3d_device(void) { return g_dev; }
+/* The last frame the game drew its boost composite (boost_composite): it only does while a boost is on, whatever
+ * the Boost trails setting. The Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
+static ULONG g_boost_frame = (ULONG)-10;
+int d3d_boosting(void) { return g_frame - g_boost_frame <= 2; }
 
 /* Render resolution: the game draws for g_xw x g_xh (640x480); the host back buffer is
  * g_hw x g_hh (settings). Clear rectangles are given in game pixels and scaled. */
@@ -77,26 +86,13 @@ static UINT g_base_vertex;
 static int g_in_scene;
 static ULONG g_draws, g_skipped, g_untextured; /* per-600-frame counters for the log */
 static ULONG g_frame_draws;                   /* this frame's draws (the start-up splash) */
-static volatile LONG g_shot_request;          /* F12 */
-static volatile LONG g_burst_request;         /* F9: a burst of screenshots, for studying animations */
-/* Manual-testing aids (docs/TESTING.md): F10 writes a numbered marker into the log; F11 captures
- * the next frame (screenshot, every draw with its state, the render-target textures) into
- * captures\capture_NNN_<time>\. REJET_CAPTURE_AT=<frame> does the same at a given frame. */
-static volatile LONG g_mark_request, g_capture_request;
-static ULONG g_capture_frame = 0xFFFFFFFF; /* frame being captured */
-static char g_capture_dir[MAX_PATH];
-static FILE *g_capture_log;
 static const struct RenderTarget *g_cur_rt; /* the current render target, NULL = the back buffer */
-static char g_capture_note[256];             /* bug report from the ReJet menu, for the next capture */
-static CRITICAL_SECTION g_capture_note_lock;
 
 static void present(void);
-static void f12_screenshot(void);
 static void change_display(void);
 static void apply_window(void);
 static void widescreen_install(void);
 static D3DPRESENT_PARAMETERS g_hp; /* the device's present parameters (for ResetEx) */
-static void request_capture(const char *note);
 
 /* Log the first call of each not-yet-implemented entry point. */
 #define TODO_ONCE(name)                                                     \
@@ -122,18 +118,8 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
         SetCursor(NULL);
         return TRUE;
     }
-    if ((m == WM_KEYDOWN || m == WM_SYSKEYDOWN) && wp == VK_F12) {
-        InterlockedExchange(&g_shot_request, 1);
+    if ((m == WM_KEYDOWN || m == WM_SYSKEYDOWN) && capture_key((unsigned)wp)) /* F9 to F12 (F10 is a system key) */
         return 0;
-    }
-    if ((m == WM_KEYDOWN || m == WM_SYSKEYDOWN) && wp == VK_F9) {
-        InterlockedExchange(&g_burst_request, 1);
-        return 0;
-    }
-    if ((m == WM_KEYDOWN || m == WM_SYSKEYDOWN) && wp == VK_F11) {
-        InterlockedExchange(&g_capture_request, 1);
-        return 0;
-    }
     if (m == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29))) { /* Alt+Enter: full screen on or off */
         if (!(lp & (1 << 30))) { /* not a key repeat */
             g_settings.fullscreen = !g_settings.fullscreen;
@@ -145,10 +131,6 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
     }
     if (m == WM_SYSCHAR && wp == VK_RETURN) /* no beep for Alt+Enter */
         return 0;
-    if ((m == WM_KEYDOWN || m == WM_SYSKEYDOWN) && wp == VK_F10) { /* F10 comes as a system key */
-        InterlockedIncrement(&g_mark_request);
-        return 0;
-    }
     if (menu_window_message(m, wp))
         return 0;
     return DefWindowProcW(w, m, wp, lp);
@@ -290,10 +272,6 @@ static void set_screen_constants(const D3DVIEWPORT9 *vp)
     offset[1] = (float)vp->Y + (float)vp->Height * 0.5f;
     offset[2] = vp->MinZ;
     offset[3] = 0.0f;
-}
-
-void d3d_note_shader_compile(void) /* shadercache.c, on a cache miss (no progress screen yet) */
-{
 }
 
 /* ------------------------------------------------------------------ anti-aliasing (MSAA) */
@@ -466,7 +444,7 @@ static HRESULT XBAPI hle_Direct3D_CreateDevice(UINT Adapter, DWORD DeviceType, H
     g_vconst[VSH_C_2D][1] = g_vconst[VSH_C_2D][2] = 0.0f;
     log_printf("d3d: Direct3D 9Ex device ready, window %p\n", (void *)g_wnd);
     {
-        MenuHost host = {(struct IDirect3DDevice9Ex *)g_dev, g_wnd, present, request_capture, apply_window, change_display};
+        MenuHost host = {(struct IDirect3DDevice9Ex *)g_dev, g_wnd, present, capture_request, apply_window, change_display};
         menu_init(&host);
     }
     apply_window(); /* full screen, or the window sized for the display scaling */
@@ -509,8 +487,8 @@ static HRESULT XBAPI hle_D3DDevice_Clear(DWORD Count, const D3DRECT *pRects, DWO
         log_printf("survey: Clear count %lu flags %02lX colour %08lX z %.3f (from %08X)\n", Count, Flags, Color,
                    (double)Z, (unsigned)(UINT_PTR)_ReturnAddress());
     }
-    if (g_capture_log && g_frame == g_capture_frame)
-        fprintf(g_capture_log, "clear: count %lu flags %02lX colour %08lX z %.3f%s\n", Count, Flags, Color, (double)Z,
+    if (capture_active())
+        capture_printf("clear: count %lu flags %02lX colour %08lX z %.3f%s\n", Count, Flags, Color, (double)Z,
                 g_cur_rt ? " -> rt" : "");
     if (!g_dev)
         return S_OK;
@@ -555,7 +533,7 @@ static BOOL CALLBACK vblank_init(PINIT_ONCE once, PVOID param, PVOID *ctx)
     (void)param;
     (void)ctx;
     InitializeCriticalSection(&g_vblank_lock);
-    InitializeCriticalSection(&g_capture_note_lock);
+    capture_init();
     {
         LARGE_INTEGER now;
         QueryPerformanceFrequency(&g_qpf);
@@ -687,8 +665,7 @@ static void pacing_sync(void)
     static ULONG calls;
     LARGE_INTEGER now;
     if (forced < 0) {
-        char env[8] = "";
-        forced = GetEnvironmentVariableA("REJET_PACING", env, sizeof env) && atoi(env) == 60;
+        forced = env_long("REJET_PACING", 0) == 60;
         if (forced)
             log_printf("pacing: fixed 60 Hz (REJET_PACING=60)\n");
     }
@@ -767,7 +744,7 @@ static int warning_skip(void)
         return 0;
     static int automatic = -1; /* REJET_SKIPWARNING=1: always, without a press (debugging) */
     if (automatic < 0)
-        automatic = GetEnvironmentVariableA("REJET_SKIPWARNING", NULL, 0) > 0;
+        automatic = env_present("REJET_SKIPWARNING");
     if (g_warning_state == 0 && showing && (automatic || skip_pressed())) {
         g_warning_state = 1;
         log_printf("d3d: skipping the graffiti warning\n");
@@ -816,7 +793,7 @@ static void present(void)
 {
     RECT c, d;
     if (menu_is_open())
-        f12_screenshot(); /* the menu presents here too, so F12 captures it */
+        capture_f12_screenshot(); /* the menu presents here too, so F12 captures it */
     LONG cw, ch, w, h;
     static LONG last_cw, last_ch;
     GetClientRect(g_wnd, &c);
@@ -846,182 +823,6 @@ static void present(void)
     IDirect3DDevice9Ex_PresentEx(g_dev, NULL, &d, NULL, NULL, 0);
 }
 
-/* Save a 32-bit render-target surface as a BMP (ReWhacked's back-buffer saver, generalised). */
-static void save_surface(IDirect3DSurface9 *bb, const char *name)
-{
-    IDirect3DSurface9 *sys = NULL;
-    D3DSURFACE_DESC desc;
-    D3DLOCKED_RECT lr;
-    FILE *f;
-
-    IDirect3DSurface9_GetDesc(bb, &desc);
-    if (SUCCEEDED(IDirect3DDevice9Ex_CreateOffscreenPlainSurface(g_dev, desc.Width, desc.Height, desc.Format,
-                                                                 D3DPOOL_SYSTEMMEM, &sys, NULL)) &&
-        SUCCEEDED(IDirect3DDevice9Ex_GetRenderTargetData(g_dev, bb, sys)) &&
-        SUCCEEDED(IDirect3DSurface9_LockRect(sys, &lr, NULL, D3DLOCK_READONLY))) {
-        if ((f = fopen(name, "wb")) != NULL) {
-            BITMAPFILEHEADER fh = {0};
-            BITMAPINFOHEADER ih = {0};
-            ih.biSize = sizeof ih;
-            ih.biWidth = (LONG)desc.Width;
-            ih.biHeight = -(LONG)desc.Height; /* top-down */
-            ih.biPlanes = 1;
-            ih.biBitCount = 32;
-            fh.bfType = 0x4D42;
-            fh.bfOffBits = sizeof fh + sizeof ih;
-            fh.bfSize = fh.bfOffBits + desc.Width * desc.Height * 4;
-            fwrite(&fh, sizeof fh, 1, f);
-            fwrite(&ih, sizeof ih, 1, f);
-            for (UINT y = 0; y < desc.Height; y++)
-                fwrite((BYTE *)lr.pBits + y * lr.Pitch, 4, desc.Width, f);
-            fclose(f);
-        }
-        IDirect3DSurface9_UnlockRect(sys);
-    }
-    if (sys)
-        IDirect3DSurface9_Release(sys);
-}
-
-static void save_backbuffer(const char *name)
-{
-    IDirect3DSurface9 *bb = NULL;
-    if (FAILED(IDirect3DDevice9Ex_GetBackBuffer(g_dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)))
-        return;
-    save_surface(bb, name);
-    IDirect3DSurface9_Release(bb);
-}
-
-static void capture_finish(void); /* render-target section */
-
-/* F10 / F11 / REJET_CAPTURE_AT, at the end of each frame (see g_capture_request). The capture
- * covers the frame after the request, so its draws are logged from the start. */
-static void testing_hotkeys(void)
-{
-    static LONG marks_done;
-    static long capture_at = -2;
-    LONG marks = g_mark_request;
-    while (marks_done < marks) {
-        marks_done++;
-        log_printf("==================== MARK %ld at frame %lu ====================\n", marks_done, g_frame);
-        menu_toast("Marker %ld written to the log", marks_done);
-        perf_mark(marks_done);
-        memdump_mark(marks_done);
-    }
-    if (g_capture_log && g_frame == g_capture_frame) { /* the captured frame just ended */
-        capture_finish();
-        return;
-    }
-    if (capture_at == -2) {
-        char env[16] = "";
-        capture_at = GetEnvironmentVariableA("REJET_CAPTURE_AT", env, sizeof env) ? atol(env) : -1;
-    }
-    if ((InterlockedExchange(&g_capture_request, 0) || (capture_at >= 0 && g_frame + 1 == (ULONG)capture_at)) &&
-        !g_capture_log) {
-        static int n;
-        SYSTEMTIME t;
-        char path[MAX_PATH];
-        GetLocalTime(&t);
-        CreateDirectoryA("captures", NULL);
-        snprintf(g_capture_dir, sizeof g_capture_dir, "captures\\capture_%03d_%04u%02u%02u_%02u%02u%02u", ++n, t.wYear,
-                 t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-        CreateDirectoryA(g_capture_dir, NULL);
-        snprintf(path, sizeof path, "%s\\draws.txt", g_capture_dir);
-        g_capture_log = fopen(path, "w");
-        g_capture_frame = g_frame + 1;
-        log_printf("==================== CAPTURE %s (frame %lu) ====================\n", g_capture_dir,
-                   g_capture_frame);
-        EnterCriticalSection(&g_capture_note_lock);
-        if (g_capture_note[0]) { /* a bug report from the ReJet menu */
-            FILE *f;
-            snprintf(path, sizeof path, "%s\\note.txt", g_capture_dir);
-            if ((f = fopen(path, "w")) != NULL) {
-                fprintf(f, "%s\nReJet %s, frame %lu, %04u-%02u-%02u %02u:%02u:%02u\n", g_capture_note, REJET_BUILD,
-                        g_capture_frame, t.wYear,
-                        t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-                fclose(f);
-            }
-            log_printf("note: %s\n", g_capture_note);
-            g_capture_note[0] = 0;
-        }
-        LeaveCriticalSection(&g_capture_note_lock);
-    }
-}
-
-/* ReJet menu: "Report a bug" captures the next frame with the player's note. */
-static void request_capture(const char *note)
-{
-    EnterCriticalSection(&g_capture_note_lock);
-    snprintf(g_capture_note, sizeof g_capture_note, "%s", note);
-    LeaveCriticalSection(&g_capture_note_lock);
-    InterlockedExchange(&g_capture_request, 1);
-}
-
-/* F12: Screenshots\jsrf_<date>_<time>.bmp next to the loader. REJET_SHOTS=<n> (debugging):
- * shot_NNNNN.bmp every n frames (1 = every 300). */
-/* F12: the back buffer as it is now (the game's frame, or the ReJet menu while it is open). */
-static void f12_screenshot(void)
-{
-    char name[MAX_PATH];
-    if (g_dev && InterlockedExchange(&g_shot_request, 0)) {
-        SYSTEMTIME t;
-        GetLocalTime(&t);
-        CreateDirectoryA("Screenshots", NULL);
-        snprintf(name, sizeof name, "Screenshots\\jsrf_%04u%02u%02u_%02u%02u%02u_%03u.bmp", t.wYear, t.wMonth, t.wDay,
-                 t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
-        save_backbuffer(name);
-        log_printf("d3d: screenshot %s\n", name);
-        menu_toast("Screenshot saved");
-    }
-}
-
-/* F12 and F9: what's on screen, ReJet's overlay (HUD, hint, messages) included. */
-static void user_screenshots(void)
-{
-    char name[MAX_PATH];
-    if (!g_dev)
-        return;
-    f12_screenshot();
-    { /* F9: every 4th frame for 4 s (60 shots) into Screenshots\burst_<time> */
-        static ULONG burst_end, burst_start;
-        static char dir[MAX_PATH];
-        if (InterlockedExchange(&g_burst_request, 0) && g_frame >= burst_end) {
-            SYSTEMTIME t;
-            GetLocalTime(&t);
-            CreateDirectoryA("Screenshots", NULL);
-            snprintf(dir, sizeof dir, "Screenshots\\burst_%04u%02u%02u_%02u%02u%02u", t.wYear, t.wMonth, t.wDay, t.wHour,
-                     t.wMinute, t.wSecond);
-            CreateDirectoryA(dir, NULL);
-            burst_start = g_frame;
-            burst_end = g_frame + 240;
-            log_printf("d3d: screenshot burst into %s\n", dir);
-            menu_toast("Recording 4 s of screenshots");
-        }
-        if (g_frame < burst_end && (g_frame - burst_start) % 4 == 0) {
-            snprintf(name, sizeof name, "%s\\frame_%03lu.bmp", dir, (g_frame - burst_start) / 4);
-            save_backbuffer(name);
-        }
-    }
-}
-
-/* REJET_SHOTS (debugging): before or after the overlay, as REJET_SHOTSOVERLAY says. */
-static void maybe_screenshot(void)
-{
-    static int every = -1;
-    char name[MAX_PATH];
-    if (!g_dev)
-        return;
-    if (every < 0) {
-        char env[8] = "";
-        every = GetEnvironmentVariableA("REJET_SHOTS", env, sizeof env) ? atoi(env) : 0;
-        if (every == 1)
-            every = 300;
-    }
-    if (every > 0 && g_frame % (ULONG)every == 0) {
-        snprintf(name, sizeof name, "shot_%05lu.bmp", g_frame);
-        save_backbuffer(name);
-    }
-}
-
 /* Swap(Flags): 0 = present at the next vblank. The engine also uses 2 (present and keep the
  * old front buffer readable, for its screenshot path 0x14DBC0) and 4 (0x14DB80). */
 static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
@@ -1036,21 +837,10 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
         g_in_scene = 0;
     }
     msaa_resolve(); /* everything below reads the device's back buffer */
-    {
-        static int overlay = -1; /* REJET_SHOTSOVERLAY=1: screenshots include ReJet's overlay (HUD, messages) */
-        if (overlay < 0) {
-            char env[4] = "";
-            overlay = GetEnvironmentVariableA("REJET_SHOTSOVERLAY", env, sizeof env) && env[0] == '1';
-        }
-        if (!overlay)
-            maybe_screenshot();
-        testing_hotkeys(); /* before Present: the back buffer still holds this frame */
-        if (g_dev) {
-            menu_frame(g_frame_draws); /* splash, messages, FPS; runs the menu (game paused) when opened */
-            user_screenshots();
-            if (overlay)
-                maybe_screenshot();
-        }
+    capture_before_overlay(); /* before Present: the back buffer still holds this frame */
+    if (g_dev) {
+        menu_frame(g_frame_draws); /* splash, messages, FPS; runs the menu (game paused) when opened */
+        capture_after_overlay();
     }
     if (g_dev) {
         g_frame_draws = 0;
@@ -1457,8 +1247,7 @@ static HRESULT XBAPI hle_D3DDevice_CreateVertexShader(const DWORD *pDeclaration,
         return E_OUTOFMEMORY;
     {
         /* REJET_DUMPVS=1: write each program (header + microcode) and its declaration. */
-        char env[4] = "";
-        if (pFunction && GetEnvironmentVariableA("REJET_DUMPVS", env, sizeof env) && env[0] == '1') {
+        if (pFunction && env_flag("REJET_DUMPVS")) {
             char path[64];
             FILE *fp;
             unsigned n = 0;
@@ -1575,12 +1364,12 @@ static HRESULT XBAPI hle_D3DDevice_SetPixelShaderConstant(DWORD Register, const 
             for (DWORD k = 0; k < Count; k++)
                 psh_set_constant(g_ps_def[g_cur_ps >> 1], Register + k, g_psconst[Register + k], g_ps_live);
     }
-    if (g_capture_log && g_frame == g_capture_frame) {
+    if (capture_active()) {
         const float *f = (const float *)pData;
-        fprintf(g_capture_log, "SetPixelShaderConstant(%lu, %lu):", Register, Count);
+        capture_printf("SetPixelShaderConstant(%lu, %lu):", Register, Count);
         for (DWORD k = 0; k < Count * 4 && k < 32; k++)
-            fprintf(g_capture_log, " %.3f", f[k]);
-        fprintf(g_capture_log, "\n");
+            capture_printf(" %.3f", f[k]);
+        capture_printf("\n");
     }
     return S_OK;
 }
@@ -1825,29 +1614,6 @@ static void XBAPI hle_D3DDevice_SetTextureState_BumpEnv(DWORD Stage, DWORD Type,
         XTEXTURE_STATE[Stage][Type] = Value;
 }
 
-/* Xbox D3DTOP numbering differs from PC from 13 on. */
-static DWORD xbox_top(DWORD op)
-{
-    static const BYTE map[27] = {
-        0, D3DTOP_DISABLE, D3DTOP_SELECTARG1, D3DTOP_SELECTARG2, D3DTOP_MODULATE, D3DTOP_MODULATE2X,
-        D3DTOP_MODULATE4X, D3DTOP_ADD, D3DTOP_ADDSIGNED, D3DTOP_ADDSIGNED2X, D3DTOP_SUBTRACT, D3DTOP_ADDSMOOTH,
-        D3DTOP_BLENDDIFFUSEALPHA, D3DTOP_BLENDCURRENTALPHA, D3DTOP_BLENDTEXTUREALPHA, D3DTOP_BLENDFACTORALPHA,
-        D3DTOP_BLENDTEXTUREALPHAPM, D3DTOP_PREMODULATE, D3DTOP_MODULATEALPHA_ADDCOLOR,
-        D3DTOP_MODULATECOLOR_ADDALPHA, D3DTOP_MODULATEINVALPHA_ADDCOLOR, D3DTOP_MODULATEINVCOLOR_ADDALPHA,
-        D3DTOP_DOTPRODUCT3, D3DTOP_MULTIPLYADD, D3DTOP_LERP, D3DTOP_BUMPENVMAP, D3DTOP_BUMPENVMAPLUMINANCE};
-    return op < 27 && map[op] ? map[op] : D3DTOP_DISABLE;
-}
-
-static DWORD xbox_address(DWORD a)
-{
-    return a == 5 ? D3DTADDRESS_CLAMP /* CLAMPTOEDGE */ : (a >= 1 && a <= 4) ? a : D3DTADDRESS_WRAP;
-}
-
-static DWORD xbox_filter(DWORD f)
-{
-    return f <= 3 ? f : D3DTEXF_LINEAR; /* quincunx / gaussian cubic -> linear */
-}
-
 static void apply_texture_stages(void)
 {
     for (DWORD s = 0; s < 4; s++) {
@@ -1877,8 +1643,8 @@ static void apply_texture_stages(void)
         IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAARG1, t[18]);
         IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAARG2, t[19]);
         IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_RESULTARG, t[20]);
-        /* Texture transforms are done by the vertex programs; texcoords arrive final. */
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_TEXTURETRANSFORMFLAGS,
+                                                xbox_texture_transform(t[21], g_cur_vs & 1));
         IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_TEXCOORDINDEX, s);
     }
 }
@@ -1889,6 +1655,16 @@ static void apply_texture_stages(void)
  * Kept for GetTransform (the engine reads non-projection states back, 0x154D00) and passed to
  * the host for fixed-function draws. */
 static D3DMATRIX g_xform[10];
+
+static D3DMATRIX mat_mul(const D3DMATRIX *a, const D3DMATRIX *b)
+{
+    D3DMATRIX out;
+    for (int r = 0; r < 4; r++)
+        for (int col = 0; col < 4; col++)
+            out.m[r][col] = a->m[r][0] * b->m[0][col] + a->m[r][1] * b->m[1][col] + a->m[r][2] * b->m[2][col] +
+                            a->m[r][3] * b->m[3][col];
+    return out;
+}
 static WORD g_xform_set; /* bit per state: put back after a device reset */
 
 static D3DTRANSFORMSTATETYPE host_transform(DWORD s)
@@ -2056,8 +1832,8 @@ static HRESULT XBAPI hle_D3DDevice_SetMaterial(const D3DMATERIAL9 *pMaterial)
 {
     if (pMaterial)
         g_material = *pMaterial;
-    if (pMaterial && g_capture_log && g_frame == g_capture_frame)
-        fprintf(g_capture_log, "material: diffuse %.2f %.2f %.2f %.2f ambient %.2f %.2f %.2f emissive %.2f %.2f %.2f\n",
+    if (pMaterial && capture_active())
+        capture_printf("material: diffuse %.2f %.2f %.2f %.2f ambient %.2f %.2f %.2f emissive %.2f %.2f %.2f\n",
                 pMaterial->Diffuse.r, pMaterial->Diffuse.g, pMaterial->Diffuse.b, pMaterial->Diffuse.a,
                 pMaterial->Ambient.r, pMaterial->Ambient.g, pMaterial->Ambient.b, pMaterial->Emissive.r,
                 pMaterial->Emissive.g, pMaterial->Emissive.b);
@@ -2068,8 +1844,8 @@ static HRESULT XBAPI hle_D3DDevice_SetMaterial(const D3DMATERIAL9 *pMaterial)
 
 static HRESULT XBAPI hle_D3DDevice_SetLight(DWORD Index, const D3DLIGHT9 *pLight)
 {
-    if (pLight && g_capture_log && g_frame == g_capture_frame)
-        fprintf(g_capture_log, "light %lu: type %d diffuse %.2f %.2f %.2f ambient %.2f %.2f %.2f dir %.2f %.2f %.2f\n",
+    if (pLight && capture_active())
+        capture_printf("light %lu: type %d diffuse %.2f %.2f %.2f ambient %.2f %.2f %.2f dir %.2f %.2f %.2f\n",
                 Index, (int)pLight->Type, pLight->Diffuse.r, pLight->Diffuse.g, pLight->Diffuse.b, pLight->Ambient.r,
                 pLight->Ambient.g, pLight->Ambient.b, pLight->Direction.x, pLight->Direction.y, pLight->Direction.z);
     if (pLight && Index < MAX_LIGHTS)
@@ -2219,7 +1995,7 @@ static const RenderTarget *g_rt_shrink_to; /* the small target being drawn throu
 
 static const RenderTarget *boost_big_target(const RenderTarget *r)
 {
-    if (g_settings.boost_trails || r->w != 128 || r->h != 128)
+    if (!boost_small_target(g_settings.boost_trails, d3d_boosting(), r->w, r->h))
         return NULL;
     for (unsigned i = 0; i < g_rt_count; i++)
         if (g_rt[i].w == 512 && g_rt[i].h == 512 && g_rt[i].format == r->format)
@@ -2249,8 +2025,8 @@ static HRESULT XBAPI hle_D3DDevice_SetRenderTarget(XD3DSurface *pRenderTarget, X
                    (void *)pNewZStencil, pNewZStencil == &g_depth ? " (depth)" : "",
                    (unsigned)(UINT_PTR)_ReturnAddress());
     }
-    if (pRenderTarget && g_capture_log && g_frame == g_capture_frame)
-        fprintf(g_capture_log, "target: %s, Xbox data %08X, depth %s (from %08X)\n",
+    if (pRenderTarget && capture_active())
+        capture_printf("target: %s, Xbox data %08X, depth %s (from %08X)\n",
                 pRenderTarget == &g_backbuffer ? "back buffer" : "texture", pRenderTarget->Container.Resource.Data,
                 pNewZStencil ? "yes" : "none", (unsigned)(UINT_PTR)_ReturnAddress());
     if (!g_dev || !pRenderTarget)
@@ -2356,39 +2132,26 @@ static void change_display(void)
     log_printf("d3d: display changed: rendering at %ux%u, vsync %s\n", g_hw, g_hh, g_settings.vsync ? "on" : "off");
 }
 
-/* End of a captured frame: the screenshot, each render-target texture as the game left it, and
- * a summary, next to the draw list. */
-static void capture_finish(void)
+void d3d_capture_details(const char *dir, FILE *f)
 {
     char path[MAX_PATH];
-    FILE *f;
-    snprintf(path, sizeof path, "%s\\screen.bmp", g_capture_dir);
-    save_backbuffer(path);
     for (unsigned i = 0; i < g_rt_count; i++) {
-        snprintf(path, sizeof path, "%s\\rendertarget%u_%ux%u.bmp", g_capture_dir, i, g_rt[i].w, g_rt[i].h);
-        save_surface(g_rt[i].surf, path);
+        snprintf(path, sizeof path, "%s\\rendertarget%u_%ux%u.bmp", dir, i, g_rt[i].w, g_rt[i].h);
+        capture_save_surface(g_rt[i].surf, path);
     }
-    fclose(g_capture_log);
-    g_capture_log = NULL;
-    snprintf(path, sizeof path, "%s\\info.txt", g_capture_dir);
-    if ((f = fopen(path, "w")) != NULL) {
-        fprintf(f, "ReJet %s\n", REJET_BUILD);
-        fprintf(f, "frame %lu, vblank %lu, %lu draws\nrender %ux%u, game %ux%u\nrender targets: %u\n", g_frame,
-                vblank_now(), g_draws, g_hw, g_hh, g_xw, g_xh, g_rt_count);
-        for (unsigned i = 0; i < g_rt_count; i++)
-            fprintf(f, "  #%u: %ux%u%s, Xbox data %08lX, host %ux%u\n", i, g_rt[i].w, g_rt[i].h,
-                    g_rt[i].linear ? " linear" : "", g_rt[i].data, g_rt[i].hw, g_rt[i].hh);
-        fprintf(f, "Xbox render-state array at 0x19EBA0 (index: values), at the end of the frame:\n");
-        for (unsigned i = 0; i < 0xC0; i += 8) {
-            const DWORD *x = (const DWORD *)(UINT_PTR)0x0019EBA0u + i;
-            fprintf(f, "  %3u: %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX\n", i, x[0], x[1], x[2], x[3], x[4],
-                    x[5], x[6], x[7]);
-        }
-        fclose(f);
+    if (!f)
+        return;
+    fprintf(f, "frame %lu, vblank %lu, %lu draws\nrender %ux%u, game %ux%u\nrender targets: %u\n", g_frame,
+            vblank_now(), g_draws, g_hw, g_hh, g_xw, g_xh, g_rt_count);
+    for (unsigned i = 0; i < g_rt_count; i++)
+        fprintf(f, "  #%u: %ux%u%s, Xbox data %08lX, host %ux%u\n", i, g_rt[i].w, g_rt[i].h,
+                g_rt[i].linear ? " linear" : "", g_rt[i].data, g_rt[i].hw, g_rt[i].hh);
+    fprintf(f, "Xbox render-state array at 0x19EBA0 (index: values), at the end of the frame:\n");
+    for (unsigned i = 0; i < 0xC0; i += 8) {
+        const DWORD *x = (const DWORD *)(UINT_PTR)0x0019EBA0u + i;
+        fprintf(f, "  %3u: %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX\n", i, x[0], x[1], x[2], x[3], x[4],
+                x[5], x[6], x[7]);
     }
-    log_printf("==================== CAPTURE done: %s ====================\n", g_capture_dir);
-    menu_toast("Bug capture saved: %s", strrchr(g_capture_dir, '\\') ? strrchr(g_capture_dir, '\\') + 1 : g_capture_dir);
-    g_capture_frame = 0xFFFFFFFF;
 }
 
 /* CopyRects(src, rects, count, dst, points): surface-to-surface copies on the GPU. JSRF's boost
@@ -2410,8 +2173,8 @@ static HRESULT XBAPI hle_D3DDevice_CopyRects(XD3DSurface *pSrc, const RECT *pSrc
                    pSrcRects ? pSrcRects->left : 0, pSrcRects ? pSrcRects->top : 0, pSrcRects ? pSrcRects->right : 0,
                    pSrcRects ? pSrcRects->bottom : 0, (unsigned)(UINT_PTR)_ReturnAddress());
     }
-    if (pSrc && pDst && g_capture_log && g_frame == g_capture_frame)
-        fprintf(g_capture_log, "copyrects: %08X%s -> %08X%s, %u rects (from %08X)\n", pSrc->Container.Resource.Data,
+    if (pSrc && pDst && capture_active())
+        capture_printf("copyrects: %08X%s -> %08X%s, %u rects (from %08X)\n", pSrc->Container.Resource.Data,
                 pSrc == &g_backbuffer ? " (back buffer)" : "", pDst->Container.Resource.Data,
                 pDst == &g_backbuffer ? " (back buffer)" : "", cRects, (unsigned)(UINT_PTR)_ReturnAddress());
     if (!g_dev || !pSrc || !pDst)
@@ -2514,6 +2277,7 @@ static HRESULT XBAPI hle_D3DDevice_SetStreamSource(UINT Stream, XD3DResource *pS
 static DWORD g_dl_prim, g_dl_count;
 static const BYTE *g_dl_verts; /* a small draw-up's vertices, dumped into captures */
 static UINT g_dl_stride;
+static const WORD *g_dl_idx; /* its indices, if indexed */
 static DWORD g_dl_callers[8]; /* the game functions behind this draw (find_game_callers) */
 
 static void draw_log(void)
@@ -2521,10 +2285,9 @@ static void draw_log(void)
     static long at = -2;
     const XD3DPixelContainer *t = g_textures[0];
     char line[512];
-    int capture = g_capture_log && g_frame == g_capture_frame;
+    int capture = capture_active();
     if (at == -2) {
-        char env[16] = "";
-        at = GetEnvironmentVariableA("REJET_DRAWLOG", env, sizeof env) ? atol(env) : -1;
+        at = env_long("REJET_DRAWLOG", -1);
     }
     if (!capture && (at < 0 || g_frame != (ULONG)at))
         return;
@@ -2541,17 +2304,17 @@ static void draw_log(void)
              g_rs[D3DRS_STENCILFUNC], g_rs[D3DRS_STENCILREF], g_rs[D3DRS_STENCILPASS], g_x_cull, g_x_front,
              g_cur_rt ? " -> rt" : "");
     if (capture) {
-        fprintf(g_capture_log, "%s\n", line + 8);
-        fprintf(g_capture_log,
-                "      stage0 colorop %lu args %lX %lX alphaop %lu args %lX %lX | viewport %ld,%ld-%ld,%ld%s | lighting %lu\n",
+        capture_printf("%s\n", line + 8);
+        capture_printf(
+                "      stage0 colorop %lu args %lX %lX alphaop %lu args %lX %lX transform %lX | viewport %ld,%ld-%ld,%ld%s | lighting %lu\n",
                 XTEXTURE_STATE[0][12], XTEXTURE_STATE[0][14], XTEXTURE_STATE[0][15], XTEXTURE_STATE[0][16],
-                XTEXTURE_STATE[0][18], XTEXTURE_STATE[0][19], g_vp_rect.left, g_vp_rect.top, g_vp_rect.right,
+                XTEXTURE_STATE[0][18], XTEXTURE_STATE[0][19], XTEXTURE_STATE[0][21], g_vp_rect.left, g_vp_rect.top, g_vp_rect.right,
                 g_vp_rect.bottom, g_vp_partial ? " (clipped)" : "", g_rs[D3DRS_LIGHTING]);
         for (int s = 1; s < 4; s++) { /* the other stages: multi-texture draws (decals, effects) */
             const XD3DPixelContainer *ts = g_textures[s];
             if (!ts && XTEXTURE_STATE[s][12] <= 1) /* empty and disabled */
                 continue;
-            fprintf(g_capture_log, "      stage%d t %02X %ux%u%s @%08X colorop %lu args %lX %lX alphaop %lu texcoord %lX\n",
+            capture_printf("      stage%d t %02X %ux%u%s @%08X colorop %lu args %lX %lX alphaop %lu texcoord %lX\n",
                     s, ts ? XFMT_FORMAT(ts->Format) : 0,
                     ts ? (ts->Size ? XSIZE_WIDTH(ts->Size) : 1u << XFMT_USIZE(ts->Format)) : 0,
                     ts ? (ts->Size ? XSIZE_HEIGHT(ts->Size) : 1u << XFMT_VSIZE(ts->Format)) : 0,
@@ -2559,9 +2322,11 @@ static void draw_log(void)
                     XTEXTURE_STATE[s][12], XTEXTURE_STATE[s][14], XTEXTURE_STATE[s][15], XTEXTURE_STATE[s][16],
                     XTEXTURE_STATE[s][28]);
         }
-        if (g_cur_vs & 1) { /* a vertex program: its declaration and constants c[96..135], once per program */
+        if (g_cur_vs & 1) { /* a vertex program: its declaration and constants c[96..135] once per program, then
+                             * the constants that changed since the last listing (an object's colour, position) */
             static unsigned char listed[MAX_SHADERS];
             static ULONG listed_frame;
+            static float last[136][4];
             unsigned i = g_cur_vs >> 1;
             if (listed_frame != g_frame) {
                 memset(listed, 0, sizeof listed);
@@ -2569,30 +2334,59 @@ static void draw_log(void)
             }
             if (i < MAX_SHADERS && !listed[i]) {
                 listed[i] = 1;
-                fprintf(g_capture_log, "      vs %u declaration:", i);
+                capture_printf("      vs %u declaration:", i);
                 for (unsigned k = 0; k < g_vs_decl_n[i]; k++)
-                    fprintf(g_capture_log, " %08lX", g_vs_decl[i][k]);
-                fprintf(g_capture_log, "\n");
+                    capture_printf(" %08lX", g_vs_decl[i][k]);
+                capture_printf("\n");
                 for (unsigned r = 96; r < 136; r++)
-                    fprintf(g_capture_log, "      c%u: %g %g %g %g\n", r, g_vconst[r][0], g_vconst[r][1],
+                    capture_printf("      c%u: %g %g %g %g\n", r, g_vconst[r][0], g_vconst[r][1],
                             g_vconst[r][2], g_vconst[r][3]);
             }
+            else
+                for (unsigned r = 96; r < 136; r++)
+                    if (memcmp(last[r], g_vconst[r], sizeof last[r]))
+                        capture_printf("      c%u: %g %g %g %g (changed)\n", r, g_vconst[r][0],
+                                g_vconst[r][1], g_vconst[r][2], g_vconst[r][3]);
+            memcpy(last[96], g_vconst[96], sizeof(float[4]) * 40);
         }
         if (g_textures[0] && tex_name(g_textures[0]))
-            fprintf(g_capture_log, "      t0 name %016llX\n", tex_name(g_textures[0]));
+            capture_printf("      t0 name %016llX\n", tex_name(g_textures[0]));
         if (g_dl_callers[0]) {
-            fprintf(g_capture_log, "      game callers:");
+            capture_printf("      game callers:");
             for (int k = 0; k < 8 && g_dl_callers[k]; k++)
-                fprintf(g_capture_log, " %08lX", g_dl_callers[k]);
-            fputc('\n', g_capture_log);
+                capture_printf(" %08lX", g_dl_callers[k]);
+            capture_printf("\n");
+        }
+        if (g_dl_verts && g_dl_stride >= 12 && g_dl_count) { /* the model-space z of the vertices drawn */
+            float z0 = 1e30f, z1 = -1e30f;
+            for (DWORD k = 0; k < g_dl_count; k++) {
+                const float *q = (const float *)(g_dl_verts + (SIZE_T)(g_dl_idx ? g_dl_idx[k] : k) * g_dl_stride);
+                z0 = q[2] < z0 ? q[2] : z0;
+                z1 = q[2] > z1 ? q[2] : z1;
+            }
+            capture_printf("      z range %.7g .. %.7g%s\n", z0, z1, g_dl_idx ? " (indexed)" : "");
+        }
+        if (g_dl_verts && !(g_cur_vs & 1) && (g_cur_vs & D3DFVF_POSITION_MASK) == D3DFVF_XYZ &&
+            (g_xform_set & 3) == 3) { /* where 3D vertices land: screen x, y in game pixels and depth 0..1 */
+            D3DMATRIX wv = mat_mul(&g_xform[6], &g_xform[0]), wvp = mat_mul(&wv, &g_xform[1]);
+            for (DWORD v = 0; v < g_dl_count && v < 4; v++) {
+                const float *q = (const float *)(g_dl_verts + v * g_dl_stride);
+                float x = q[0] * wvp._11 + q[1] * wvp._21 + q[2] * wvp._31 + wvp._41;
+                float y = q[0] * wvp._12 + q[1] * wvp._22 + q[2] * wvp._32 + wvp._42;
+                float z = q[0] * wvp._13 + q[1] * wvp._23 + q[2] * wvp._33 + wvp._43;
+                float w = q[0] * wvp._14 + q[1] * wvp._24 + q[2] * wvp._34 + wvp._44;
+                if (w != 0.0f)
+                    capture_printf("      v%lu on screen: %.1f, %.1f depth %.7f\n", v, (x / w + 1.0f) * 0.5f * g_xw,
+                                   (1.0f - y / w) * 0.5f * g_xh, z / w);
+            }
         }
         if (g_dl_verts) /* raw vertices: all of small draws, the first 8 of others */
             for (DWORD v = 0; v < g_dl_count && v < 8; v++) {
                 const DWORD *d = (const DWORD *)(g_dl_verts + v * g_dl_stride);
-                fprintf(g_capture_log, "      v%lu:", v);
+                capture_printf("      v%lu:", v);
                 for (UINT k = 0; k < g_dl_stride / 4; k++)
-                    fprintf(g_capture_log, " %08lX", d[k]);
-                fprintf(g_capture_log, "\n");
+                    capture_printf(" %08lX", d[k]);
+                capture_printf("\n");
             }
     }
     else {
@@ -2716,7 +2510,7 @@ static int prepare_draw(void)
                 unsigned long long name = tex_name(g_textures[s]);
                 unsigned k = 0;
                 if (on < 0)
-                    on = GetEnvironmentVariableA("REJET_HUDTEX", NULL, 0) > 0;
+                    on = env_present("REJET_HUDTEX");
                 while (on && k < ndone && done[k] != name)
                     k++;
                 if (on && k == ndone && ndone < 64) {
@@ -2775,14 +2569,14 @@ static int prepare_draw(void)
                 if (ps) {
                     float (*pc)[4] = g_ps_live;
                     IDirect3DDevice9Ex_SetPixelShaderConstantF(g_dev, 0, pc[0], 18);
-                    if (g_capture_log && g_frame == g_capture_frame) { /* captures: what each draw gets */
+                    if (capture_active()) { /* captures: what each draw gets */
                         const DWORD *def = g_ps_def[i];
-                        fprintf(g_capture_log, "      ps %u: count %08lX c0map %08lX c1map %08lX fcmap %08lX, constants:",
+                        capture_printf("      ps %u: count %08lX c0map %08lX c1map %08lX fcmap %08lX, constants:",
                                 i, def[53], def[57], def[58], def[59]);
                         for (unsigned k = 0; k < 18; k++)
-                            fprintf(g_capture_log, " c%u(%.2f %.2f %.2f %.2f)", k, pc[k][0], pc[k][1], pc[k][2],
+                            capture_printf(" c%u(%.2f %.2f %.2f %.2f)", k, pc[k][0], pc[k][1], pc[k][2],
                                     pc[k][3]);
-                        fprintf(g_capture_log, "\n");
+                        capture_printf("\n");
                     }
                 }
             }
@@ -2938,16 +2732,8 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
         sq = 1.0f;
         if (k > 1.01f && !g_cur_rt && verts && p._34 == 0.0f && p._44 != 0.0f) {
             /* clip-space x extent through world, view and projection */
-            D3DMATRIX wv;
-            for (int r = 0; r < 4; r++)
-                for (int col = 0; col < 4; col++) {
-                    wv.m[r][col] = w->m[r][0] * vw->m[0][col] + w->m[r][1] * vw->m[1][col] +
-                                   w->m[r][2] * vw->m[2][col] + w->m[r][3] * vw->m[3][col];
-                }
-            for (int r = 0; r < 4; r++)
-                for (int col = 0; col < 4; col++)
-                    wvp.m[r][col] = wv.m[r][0] * p.m[0][col] + wv.m[r][1] * p.m[1][col] +
-                                    wv.m[r][2] * p.m[2][col] + wv.m[r][3] * p.m[3][col];
+            D3DMATRIX wv = mat_mul(w, vw);
+            wvp = mat_mul(&wv, &p);
             for (UINT v = first; v <= last; v++) {
                 const float *q = (const float *)(verts + (SIZE_T)v * stride);
                 float cx = q[0] * wvp._11 + q[1] * wvp._21 + q[2] * wvp._31 + wvp._41;
@@ -2980,8 +2766,8 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
                            g_xvp.Width, g_xvp.Height, g_frame);
             }
         }
-        if (g_capture_log && g_frame == g_capture_frame && p._34 == 0.0f) /* where 2D lands */
-            fprintf(g_capture_log, "      squeeze: x %.3f..%.3f, scale %.3f, projection _31 %.3f\n", mn, mx, sq, p._31);
+        if (capture_active() && p._34 == 0.0f) /* where 2D lands */
+            capture_printf("      squeeze: x %.3f..%.3f, scale %.3f, projection _31 %.3f\n", mn, mx, sq, p._31);
         IDirect3DDevice9Ex_SetTransform(g_dev, D3DTS_PROJECTION, &p);
         return sq != 1.0f;
     }
@@ -3120,8 +2906,8 @@ static const BYTE *inset_quad_texcoords(const BYTE *verts, UINT first, UINT last
         }
         changed++;
     }
-    if (g_capture_log && g_frame == g_capture_frame)
-        fprintf(g_capture_log, "      inset: %u of %u quads, half texel %.4f,%.4f, texcoord offset %d\n", changed,
+    if (capture_active())
+        capture_printf("      inset: %u of %u quads, half texel %.4f,%.4f, texcoord offset %d\n", changed,
                 n / group, (double)du, (double)dv, off);
     return changed ? copy - (SIZE_T)first * stride : verts;
 }
@@ -3182,20 +2968,22 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
     g_dl_prim = xprim;
     g_dl_count = count;
     warning_check_draw();
-    if (g_capture_log && g_frame == g_capture_frame)
+    if (capture_active())
         find_game_callers(_AddressOfReturnAddress());
     if (stride <= 64) { /* captures list the first vertices (in buffer order) */
         g_dl_verts = verts;
         g_dl_stride = stride;
+        g_dl_idx = idx;
     }
+    else
+        g_dl_verts = NULL; /* not the last draw's vertices with this draw's count */
     if (!verts || !stride || !convert_prim(xprim, count, &pt, &prims, &quads) || !prepare_draw())
         return;
     { /* TEMPORARY shadow debugging: REJET_SHADOWDEBUG=1 draws the stencil-tested darkening quad red
        * without the stencil test; =2 keeps the stencil test but makes it red */
         static int dbg = -1;
         if (dbg < 0) {
-            char env[4] = "";
-            dbg = GetEnvironmentVariableA("REJET_SHADOWDEBUG", env, sizeof env) ? env[0] - '0' : 0;
+            dbg = env_long("REJET_SHADOWDEBUG", 0);
         }
         if (dbg == 3 && g_cur_vs == 0x42 && g_rs[D3DRS_STENCILENABLE]) { /* =3: show the volumes */
             IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_STENCILENABLE, FALSE);
@@ -3223,7 +3011,10 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
             if (r && boost_big_target(r))
                 return;
         }
-    boost_trails_off = !g_settings.boost_trails && boost_composite(verts, count, stride, idx);
+    boost_trails_off = boost_composite(verts, count, stride, idx);
+    if (boost_trails_off)
+        g_boost_frame = g_frame;
+    boost_trails_off = boost_trails_off && !g_settings.boost_trails;
     if (boost_trails_off)
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, FALSE);
     if (quads) {

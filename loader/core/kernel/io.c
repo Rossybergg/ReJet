@@ -13,7 +13,9 @@
 #include <wchar.h>
 
 #include "kernel.h"
+#include "ui/debugkit.h"
 #include "perf.h"
+#include "ui/hud.h"
 #include "xboxkrnl_impl.h"
 #include <winioctl.h>
 
@@ -72,6 +74,24 @@ static CRITICAL_SECTION g_io_lock;
 static WCHAR g_disc_dir[MAX_PATH];
 static WCHAR g_override_dir[MAX_PATH];
 static WCHAR g_hdd_dir[MAX_PATH];
+static WCHAR g_udata_dir[MAX_PATH]; /* the save folder, with a trailing backslash */
+static volatile LONG g_saves_blocked;
+
+void io_block_saves(void)
+{
+    if (!InterlockedExchange(&g_saves_blocked, 1))
+        log_printf("io: saving blocked for the rest of this session (a debug tool was used)\n");
+}
+
+const wchar_t *io_disc_dir(void)
+{
+    return g_disc_dir;
+}
+
+int io_saves_blocked(void)
+{
+    return g_saves_blocked != 0;
+}
 
 static void add_link(const char *name, const char *target)
 {
@@ -116,6 +136,7 @@ void io_init(const char *xbe_path)
     wcscat_s(local, MAX_PATH, L"\\rejet");
     CreateDirectoryW(local, NULL);
     swprintf(g_hdd_dir, MAX_PATH, L"%ls\\hdd", local);
+    swprintf(g_udata_dir, MAX_PATH, L"%ls\\Partition1\\UDATA\\", g_hdd_dir);
     CreateDirectoryW(g_hdd_dir, NULL);
 
     /* The kernel provides these before the title runs. */
@@ -377,6 +398,11 @@ static NTSTATUS xbox_open(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, PXOBJEC
                 wcscpy(host, ov);
         }
     }
+    if (g_saves_blocked &&
+        debugkit_blocks_save(host, g_udata_dir, DesiredAccess, CreateDisposition, CreateOptions)) {
+        log_printf("io: %s('%s') refused: saving is blocked this session (debug menu)\n", api, xpath);
+        return STATUS_ACCESS_DENIED_X;
+    }
     st = open_host(FileHandle, DesiredAccess, NULL, host, IoStatusBlock, AllocationSize, FileAttributes, ShareAccess,
                    CreateDisposition, CreateOptions);
     KTRACE("%s('%s' -> %ls, access %08lX, share %lu, disp %lu, opt %08lX) -> %08lX handle %p\n", api, xpath, host,
@@ -386,8 +412,10 @@ static NTSTATUS xbox_open(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, PXOBJEC
         log_printf("io: %ls not found by NtCreateFile; GetFileAttributes %08lX (error %lu), %u characters\n", host,
                    attrs, attrs == INVALID_FILE_ATTRIBUTES ? err : 0, (unsigned)wcslen(host));
     }
-    if (st >= 0)
+    if (st >= 0) {
         remember_handle(*FileHandle, dev, partition);
+        hud_stage_opened(xpath, host); /* a stage's file: the area you're in (the HUD's area name); a mission's */
+    }
     return st;
 }
 

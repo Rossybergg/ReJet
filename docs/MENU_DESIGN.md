@@ -1,6 +1,6 @@
 # The ReJet menu: research and design principles
 
-Phase 3 of the [Alpha 2 plan](ALPHA2_PLAN.md): make the ReJet menu polished, fast and recognisably Jet Set Radio Future. These are the findings it builds on. Mock-ups come next, for the user to choose a direction from.
+The research behind the ReJet menu's Garage style (built for 0.3.0, alpha 3; `loader/core/ui/menu.c`): what makes an in-game menu polished and fast, and what makes it recognisably Jet Set Radio Future. Keep to these principles when the menu changes.
 
 ## What great in-game menus do
 

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "env.h"
 #include "kernel.h"
 #include "perf.h"
 #include <dbghelp.h>
@@ -117,7 +118,7 @@ static DWORD WINAPI sampler(void *arg)
 void profile_start(void)
 {
     static LONG started;
-    if (InterlockedExchange(&started, 1) || !GetEnvironmentVariableA("REJET_PROFILE", NULL, 0))
+    if (InterlockedExchange(&started, 1) || !env_present("REJET_PROFILE"))
         return;
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_target,
                     THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, 0);

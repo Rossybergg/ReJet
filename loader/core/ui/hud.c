@@ -9,12 +9,16 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "d3d/d3d.h"
+#include "env.h"
 #include "hle.h"
 #include "kernel.h"
 #include "settings.h"
 #include "ui/hud.h"
+#include "ui/hudkit.h"
 
 #define HUD_CODE_START 0x100000u /* the HUD module's draw methods */
 #define HUD_CODE_END 0x10F000u
@@ -22,7 +26,6 @@
 typedef void(__fastcall *NodeDraw)(void *self, void *edx_unused, int arg); /* thiscall, 1 argument */
 typedef void (*MatrixFn)(void);
 
-ULONG d3d_frame(void); /* d3d.c */
 
 static int g_hide = -1; /* REJET_HUDHIDE=1: leave out the original HUD; =cycle: one method at a time */
 static const DWORD HUD_METHODS[] = {0x1080A0, 0x10DEA0, 0x106AD0, 0x105A90, 0x10E680, 0x10A590};
@@ -69,19 +72,26 @@ static void stage_tags(int *done, int *total)
     *done = (int)summary[1];
 }
 
+static int hud_logging(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = env_flag("REJET_HUDLOG");
+    return on;
+}
+
 /* REJET_HUDLOG=1: log the player's stats (0..0x10) whenever one changes, to name them from play
  * (which one counts the stage's tags, the score, ...). */
 static void log_stats(int index)
 {
-    static int on = -1, last[17];
+    static int last[17], primed;
     int now[17];
-    if (on < 0) {
-        char env[4] = "";
-        on = GetEnvironmentVariableA("REJET_HUDLOG", env, sizeof env) && env[0] == '1';
-        memset(last, 0x7F, sizeof last);
-    }
-    if (!on)
+    if (!hud_logging())
         return;
+    if (!primed) {
+        memset(last, 0x7F, sizeof last);
+        primed = 1;
+    }
     for (int i = 0; i < 17; i++)
         now[i] = player_stat(index, i);
     if (memcmp(now, last, sizeof now)) {
@@ -96,11 +106,98 @@ static void log_stats(int index)
 static ULONG g_values_frame = (ULONG)-10; /* when the health node last drew */
 static ULONG g_combo_frame = (ULONG)-10, g_tricks_frame = (ULONG)-10, g_tag_frame = (ULONG)-10; /* popups */
 static ULONG g_race_frame = (ULONG)-10;
+static ULONG g_talk_frame = (ULONG)-10; /* a talk box (the message window without its banner flag) last showing */
 #define SOUL_HOLD 0 /* the soul popup lasts as long as the game's, then fades over 20 frames */
 /* The game's soul popups seen lately, one per node: two pickups close together leave two alive (the
  * first paused by its spin), and ReJet shows only the newest. state is +0x128: 3 holding (paused
  * while not drawn), 5 fading, 6 done. */
 static struct { const void *node; ULONG first, last; int soul, state, retired; } g_souls[4];
+/* Trick names (0x104FF0), one node per name on screen (the game stacks up to three): ReJet shows the
+ * newest. first: when the node started showing; name: its text, converted (hudkit_trick_ascii). */
+static struct { const void *node; ULONG first, last; float fade, slide; char name[64]; } g_tricks[4];
+
+/* The name a trick-name node shows, as its draw method (0x104FF0) looks it up: the language
+ * (*(int *)0x258818), the trick (+0x44) and its kind (+0x4C): 3 a wall trick (table 0x2233C4), below 0
+ * an air trick (0x222CBC), else a grind (0x223364, 0x17 per kind). Each table holds, per language, a
+ * list of string pointers. NULL if anything is out of range. */
+static const unsigned char *trick_string(const unsigned char *node)
+{
+    int lang = *(const int *)(UINT_PTR)0x258818, id = *(const int *)(node + 0x44), kind = *(const int *)(node + 0x4C);
+    DWORD table, list, str;
+    int index = id;
+    if (lang < 0 || lang > 5 || id < 0)
+        return NULL;
+    if (kind == 3)
+        table = 0x2233C4, index = id < 3 ? id : -1;
+    else if (kind < 0)
+        table = 0x222CBC, index = id < 0x4C ? id : -1;
+    else
+        table = 0x223364, index = kind * 0x17 + id < 0x46 ? kind * 0x17 + id : -1;
+    if (index < 0)
+        return NULL;
+    list = *(const DWORD *)(UINT_PTR)(table + (DWORD)lang * 4);
+    if (list < 0x10000 || list > 0x300000)
+        return NULL;
+    str = *(const DWORD *)(UINT_PTR)(list + (DWORD)index * 4);
+    return str >= 0x10000 && str < 0x300000 ? (const unsigned char *)(UINT_PTR)str : NULL;
+}
+
+static volatile LONG g_stage = -1; /* the area's stage, from the file layer (hud_stage_opened) */
+static volatile LONG g_stage_frame;
+/* The objective: the game's centre banner (message window 0xF8A40 with flag 0x40000000 at +0x48, showing while its
+ * state +0x170 is 2..7, typing its line into +0x54). ReJet keeps the line under the area name until the next mission
+ * file loads; a line that only grows is the same line being typed out. */
+static char g_objective[128];
+static ULONG g_objective_frame;
+static volatile LONG g_objective_clear;
+/* The mission file last opened, whose lines are the objectives: the banner also announces other things ("X has joined
+ * you!") that are not, and those the game draws as usual. Its path is kept when it opens; it's read when a banner
+ * first needs it. */
+static SRWLOCK g_mission_lock = SRWLOCK_INIT;
+static WCHAR g_mission_path[MAX_PATH * 2];
+static LONG g_mission_gen, g_mission_read = -1;
+static unsigned char *g_mission_bytes;
+static unsigned long g_mission_len;
+
+/* Whether the banner's text is a line of the current mission file (hudkit_banner_in_file); 1 too when the file can't
+ * be read, as before this check. Remembers its last answer, as the banner is drawn every frame. */
+static int banner_is_objective(const unsigned char *raw, int complete)
+{
+    static unsigned char last[128];
+    static int last_answer, last_gen = -1, last_complete;
+    int r;
+    LONG gen;
+    AcquireSRWLockExclusive(&g_mission_lock);
+    gen = g_mission_gen;
+    if (g_mission_read != gen) {
+        HANDLE f = CreateFileW(g_mission_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0,
+                               NULL);
+        DWORD size = f != INVALID_HANDLE_VALUE ? GetFileSize(f, NULL) : 0, got = 0;
+        free(g_mission_bytes);
+        g_mission_bytes = NULL;
+        g_mission_len = 0;
+        if (size && size != INVALID_FILE_SIZE && size < (16u << 20) && (g_mission_bytes = malloc(size)) != NULL &&
+            ReadFile(f, g_mission_bytes, size, &got, NULL) && got == size)
+            g_mission_len = size;
+        if (f != INVALID_HANDLE_VALUE)
+            CloseHandle(f);
+        g_mission_read = gen;
+        if (hud_logging())
+            log_printf("hud: mission file %ls, %lu bytes\n", g_mission_path, g_mission_len);
+    }
+    if (last_gen == gen && last_complete == complete && !strncmp((const char *)last, (const char *)raw, sizeof last - 1))
+        r = last_answer;
+    else {
+        r = g_mission_len ? hudkit_banner_in_file(raw, g_mission_bytes, g_mission_len, complete) : 1;
+        strncpy((char *)last, (const char *)raw, sizeof last - 1);
+        last_answer = r;
+        last_gen = gen;
+        last_complete = complete;
+    }
+    ReleaseSRWLockExclusive(&g_mission_lock);
+    return r;
+}
+
 static DWORD g_seen[256];
 static unsigned g_nseen;
 
@@ -120,18 +217,13 @@ static void note(DWORD draw, const unsigned char *node)
  * them from a real play session (docs/HUD.md): health segments, cans, boost geometry. */
 static void log_values(DWORD draw, const unsigned char *node)
 {
-    static int on = -1;
     static DWORD last[3][4];
     static const struct { DWORD draw; const char *name; unsigned off[4]; } fields[] = {
         {0x106AD0, "health", {0x60, 0xC0, 0x108, 0x120}},
         {0x10E680, "cans", {0xB8, 0xD8, 0xD0, 0xD4}},
         {0x10DEA0, "speed", {0x1D0, 0x1D4, 0xA8, 0xC0}},
     };
-    if (on < 0) {
-        char env[4] = "";
-        on = GetEnvironmentVariableA("REJET_HUDLOG", env, sizeof env) && env[0] == '1';
-    }
-    if (!on)
+    if (!hud_logging())
         return;
     for (int i = 0; i < 3; i++) {
         DWORD v[4];
@@ -149,17 +241,34 @@ static void log_values(DWORD draw, const unsigned char *node)
 
 /* REJET_HUDLOG=1 also logs which HUD-module methods draw, whenever that set changes from one
  * frame to the next (to find state-dependent pieces, such as the boost icon from 10 cans). */
+/* The message window (0xF8A40): banner or talk box, state and line, when any of them changes. */
+static void log_message(DWORD draw, const unsigned char *node)
+{
+    static const unsigned char *last_node;
+    static DWORD last_flags, last_state;
+    static char last_text[64];
+    DWORD flags, state;
+    if (!hud_logging() || draw != 0xF8A40)
+        return;
+    flags = *(const DWORD *)(node + 0x48) & 0x40000000u;
+    state = *(const DWORD *)(node + 0x170);
+    if (node == last_node && flags == last_flags && state == last_state &&
+        !strncmp(last_text, (const char *)node + 0x54, sizeof last_text - 1))
+        return;
+    last_node = node;
+    last_flags = flags;
+    last_state = state;
+    strncpy(last_text, (const char *)node + 0x54, sizeof last_text - 1);
+    log_printf("hud: message %p %s state %lu, frame %lu: %.80s\n", (const void *)node, flags ? "banner" : "talk", state,
+               d3d_frame(), (const char *)node + 0x54);
+}
+
 static void log_active(DWORD draw)
 {
-    static int on = -1;
     static ULONG frame;
     static DWORD now[16], prev[16];
     static unsigned nnow, nprev;
-    if (on < 0) {
-        char env[4] = "";
-        on = GetEnvironmentVariableA("REJET_HUDLOG", env, sizeof env) && env[0] == '1';
-    }
-    if (!on || draw < HUD_CODE_START || draw >= HUD_CODE_END)
+    if (!hud_logging() || draw < HUD_CODE_START || draw >= HUD_CODE_END)
         return;
     if (d3d_frame() != frame) { /* a new frame: compare the last one with the one before */
         int same = nnow == nprev;
@@ -192,15 +301,10 @@ static void log_active(DWORD draw)
  * it draws, to find what else a pickup shows. */
 static void log_soul_nodes(DWORD draw, const unsigned char *node)
 {
-    static int on = -1;
     static const void *seen[64];
     static unsigned n;
     int alive = 0;
-    if (on < 0) {
-        char env[4] = "";
-        on = GetEnvironmentVariableA("REJET_HUDLOG", env, sizeof env) && env[0] == '1';
-    }
-    if (!on)
+    if (!hud_logging())
         return;
     for (int k = 0; k < 4; k++)
         alive |= g_souls[k].node && d3d_frame() - g_souls[k].last < 600;
@@ -217,8 +321,8 @@ static void log_soul_nodes(DWORD draw, const unsigned char *node)
 static void __fastcall hud_draw_tree(unsigned char *node)
 {
     if (g_hide < 0) {
-        char env[16] = "";
-        g_hide = !GetEnvironmentVariableA("REJET_HUDHIDE", env, sizeof env) ? 0 : env[0] == 'c' ? 2 : env[0] == '1';
+        int ch = env_char("REJET_HUDHIDE");
+        g_hide = ch == 'c' ? 2 : ch == '1';
     }
     for (; node; node = *(unsigned char **)(node + 0x30)) {
         if (!(*(DWORD *)(node + 4) & 0x40000)) {
@@ -226,6 +330,10 @@ static void __fastcall hud_draw_tree(unsigned char *node)
             note(draw, node);
             log_values(draw, node);
             log_active(draw);
+            log_message(draw, node);
+            if (draw == 0xF8A40 &&
+                hudkit_talk_box_showing(*(const DWORD *)(node + 0x48), *(const DWORD *)(node + 0x170)))
+                g_talk_frame = d3d_frame(); /* the DJ's call and other talk boxes: bottom left, where ReJet's area is */
             log_soul_nodes(draw, node);
             int skip = g_hide == 1 && draw >= HUD_CODE_START && draw < HUD_CODE_END;
             if (draw == 0x10DEA0) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
@@ -245,7 +353,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 {
                     int index = *(const int *)(node + 0x2B4);
                     log_stats(index);
-                    if (g_settings.hud_style == 1) { /* only the ReJet HUD uses these */
+                    if (g_settings.hud_style >= 1) { /* only ReJet's HUDs use these */
                         g_values.score = player_stat(index, 6);
                         g_values.trick_points = player_stat(index, 0xD);
                         g_values.trick_mult = player_stat(index, 0xE);
@@ -319,10 +427,55 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 g_values.race_mode = mode;
                 g_race_frame = d3d_frame();
             }
+            else if (draw == 0xF8A40 && g_settings.hud_style == 2 && (*(const DWORD *)(node + 0x48) & 0x40000000u)) {
+                DWORD state = *(const DWORD *)(node + 0x170);
+                char line[sizeof g_objective];
+                int objective = state >= 2 && state <= 7 ? banner_is_objective(node + 0x54, state >= 3) : 0;
+                if (objective < 0) /* nothing typed yet: which it is isn't known, and there's nothing to see */
+                    skip = 1;
+                else if (objective && hudkit_message_text(node + 0x54, line, sizeof line)) {
+                    if (InterlockedExchange(&g_objective_clear, 0) ||
+                        strncmp(line, g_objective, strlen(g_objective))) /* not this line typed further */
+                        g_objective_frame = d3d_frame();
+                    if (strcmp(line, g_objective))
+                        memcpy(g_objective, line, sizeof line);
+                    skip = 1;
+                }
+            }
+            else if (draw == 0x104FF0 && g_settings.hud_style == 2) { /* a trick's name: Velocity draws it in its own
+                                                                       * lettering when it converts to ASCII */
+                const unsigned char *player = *(const unsigned char *const *)(node + 0x24);
+                float fade = *(const float *)(node + 0x60);
+                const unsigned char *str = trick_string(node);
+                char name[64];
+                if (player && (*(const DWORD *)(player + 0x16AC) & 0x10000000u) && fade != 0 && str &&
+                    hudkit_trick_ascii(str, name, sizeof name)) {
+                    ULONG f = d3d_frame();
+                    unsigned k = 0, oldest = 0;
+                    while (k < 4 && !(g_tricks[k].node == node && f - g_tricks[k].last <= 2))
+                        k++;
+                    if (k == 4) { /* a new name (or a node back after a gap) */
+                        for (k = 0; k < 4; k++)
+                            if (g_tricks[k].last < g_tricks[oldest].last)
+                                oldest = k;
+                        k = oldest;
+                        g_tricks[k].node = node;
+                        g_tricks[k].first = f;
+                    }
+                    if (strcmp(g_tricks[k].name, name)) { /* the node now shows another trick: it is the newest */
+                        memcpy(g_tricks[k].name, name, sizeof name);
+                        g_tricks[k].first = f;
+                    }
+                    g_tricks[k].last = f;
+                    g_tricks[k].fade = fade < 0 ? 0 : fade > 1 ? 1 : fade;
+                    g_tricks[k].slide = *(const float *)(node + 0x64);
+                    skip = 1;
+                }
+            }
             /* HUD: ReJet draws its own health, cans and speed meter (menu.c) */
             /* 0x10A590: the boost icon shown from 10 cans (seen in play-test bursts), redrawn by ReJet */
             /* 0x1009F0, 0x102940, 0x104AD0, 0x1054D0: the combo, tricks, tag and soul popups, redrawn by ReJet */
-            if (g_settings.hud_style == 1 &&
+            if (g_settings.hud_style >= 1 &&
                 (draw == 0x106AD0 || draw == 0x10E680 || draw == 0x10DEA0 || draw == 0x10A590 || draw == 0x1009F0 ||
                  draw == 0x102940 || draw == 0x104AD0 || draw == 0x1054D0 || draw == 0x10F640 ||
                  draw == 0xFBD40)) /* 0xFBD40: the soul pickup's 3D title, replaced by ReJet's "GET No. N" */
@@ -346,6 +499,28 @@ static void __fastcall hud_draw_tree(unsigned char *node)
         }
         if (*(unsigned char **)(node + 0x28))
             hud_draw_tree(*(unsigned char **)(node + 0x28));
+    }
+}
+
+
+void hud_stage_opened(const char *xbox_path, const wchar_t *host_path)
+{
+    int stage = hudkit_stage_from_path(xbox_path);
+    int mission = hudkit_mission_from_path(xbox_path);
+    if (mission >= 0) {
+        InterlockedExchange(&g_objective_clear, 1);
+        AcquireSRWLockExclusive(&g_mission_lock);
+        if (host_path && hudkit_mission_text_file(xbox_path) && wcscmp(host_path, g_mission_path)) {
+            wcsncpy(g_mission_path, host_path, sizeof g_mission_path / sizeof *g_mission_path - 1);
+            g_mission_gen++;
+        }
+        ReleaseSRWLockExclusive(&g_mission_lock);
+        if (hud_logging())
+            log_printf("hud: mission %04d, frame %lu\n", mission, d3d_frame());
+    }
+    if (stage >= 0 && InterlockedExchange(&g_stage, stage) != stage) {
+        InterlockedExchange(&g_stage_frame, (LONG)d3d_frame());
+        log_printf("hud: area: stage %02d (%s)\n", stage, xbox_path);
     }
 }
 
@@ -380,6 +555,27 @@ int hud_values(HudValues *out)
             }
         }
     }
+    { /* the newest trick name still showing */
+        int best = -1;
+        out->trick[0] = 0;
+        out->trick_fade = out->trick_slide = 0;
+        for (int k = 0; k < 4; k++)
+            if (g_tricks[k].node && f - g_tricks[k].last <= 2 && (best < 0 || g_tricks[k].first > g_tricks[best].first))
+                best = k;
+        if (best >= 0) {
+            memcpy(out->trick, g_tricks[best].name, sizeof out->trick);
+            out->trick_fade = g_tricks[best].fade;
+            out->trick_slide = g_tricks[best].slide;
+        }
+    }
+    out->stage = (int)g_stage;
+    out->stage_age = (float)(f - (ULONG)g_stage_frame) / 60.0f;
+    if (g_objective_clear)
+        out->objective[0] = 0;
+    else
+        memcpy(out->objective, g_objective, sizeof out->objective);
+    out->objective_age = (float)(f - g_objective_frame) / 60.0f;
+    out->talking = f - g_talk_frame <= 2;
     return f - g_values_frame <= 2;
 }
 

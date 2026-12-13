@@ -1,0 +1,78 @@
+/* The pure parts of the Velocity HUD (hudkit.c): no Direct3D, so the unit tests can run them. */
+#pragma once
+
+/* A trick name from the game's string tables as plain ASCII: the European tables are ASCII with a
+ * few Shift-JIS full-width letters, digits and spaces (the trick "Farside X" uses a full-width X).
+ * Returns 1 if all of it converted; 0 for anything else (the Japanese tables), and then the game
+ * draws the name itself. */
+int hudkit_trick_ascii(const unsigned char *s, char *out, int cap);
+
+/* A line from the game's message window as one line of plain text: its markup ($xNNN position, $n line break,
+ * $cN colour, $r $e $a and other one-letter codes) dropped, a line break a space, spaces collapsed and trimmed.
+ * The European languages are ASCII and Latin-1; a Shift-JIS byte (0x80-0x9F, the Japanese text) refuses the line.
+ * Returns 1 if there is text left; 0 otherwise, or if it does not fit (never cut). */
+int hudkit_message_text(const unsigned char *s, char *out, int cap);
+
+/* Whether the game's centre banner shows an objective: objectives are lines of the mission file (mssnNNNN.bin), while
+ * the same banner also announces other things ("X has joined you!", from the talk-event files), which the game should
+ * draw as usual. `banner` is the raw text it is typing (markup included); its leading position code ($xNNN) is
+ * skipped and the rest looked for at the start of one of the file's strings (each follows a zero byte; a match in
+ * the middle of other bytes is chance). A few letters could still match by chance, so until 5 are typed (or `complete`,
+ * the line typed out) it answers -1, not yet known, as it does with nothing typed. Returns 1 if found, 0 if not. */
+int hudkit_banner_in_file(const unsigned char *banner, const unsigned char *file, unsigned long len, int complete);
+
+/* Boost costs 10 cans whoever you play, and caps run from 20 to 35 cans: one arrow per boost the
+ * cap allows (at least one), each filling as its 10 cans come in (0..1). */
+int hudkit_boost_arrows(int cap);
+float hudkit_arrow_fill(int cans, int arrow);
+
+/* The health bar's damage trail: after a hit, the lost part stays white for a moment, then drains
+ * down to the new health; healing moves it up at once. flash is 1 on a hit and fades out. */
+typedef struct HudTrail {
+    float trail;  /* where the trail ends (0..1 of the bar) */
+    float last;   /* the health last seen (-1: none yet) */
+    float hold;   /* seconds left before it drains */
+    float flash;  /* 1 on a hit, fading to 0 */
+} HudTrail;
+void hudkit_trail_init(HudTrail *t);
+void hudkit_trail_update(HudTrail *t, float health, float dt);
+
+/* How many of `segments` speed segments are fully lit, and how lit the next one is (0..1). */
+int hudkit_speed_lit(float speed, int segments, float *partial);
+
+/* The stage a file belongs to: "...\Media\Stage\Stg12_03.dat" is stage 12 (each area of the city is a stage, loaded
+ * as you cross into it); -1 for any other file. */
+int hudkit_stage_from_path(const char *path);
+
+/* The mission a file belongs to: "...\Media\Mission\mssn0120.bin" is mission 120 (loaded with each area, its
+ * objectives with it); -1 for any other file. */
+int hudkit_mission_from_path(const char *path);
+
+/* Whether a mission's file is the one with its text (the objectives): mssnNNNN.bin. The game opens the .bin and then
+ * the .dat, which has none of it. */
+int hudkit_mission_text_file(const char *path);
+
+/* The area's name for the HUD, from ReJet's own table of areas confirmed in play, or NULL (the HUD then shows none). */
+const char *hudkit_area_name(int stage);
+/* The name for the small strip that stays on screen: a shorter one for the long names (the full one shows in the
+ * big intro on entering), otherwise the same as hudkit_area_name. */
+const char *hudkit_area_short_name(int stage);
+
+/* n with its thousands grouped for readability, as the language writes them: "11,520" in English and Japanese,
+ * "11.520" in German, Spanish and Italian, "11 520" in French (language: the game's index, 0 Japanese .. 5 Italian). */
+void hudkit_group_digits(long n, int language, char *out, int cap);
+
+/* Clip the convex polygon (x[i], y[i]), n points, to x <= xmax; writes up to n + 1 points to ox/oy
+ * and returns how many (0 when all of it is past xmax). For the arrows that fill left to right. */
+int hudkit_clip_x(const float *x, const float *y, int n, float xmax, float *ox, float *oy);
+
+/* How far left to move a bottom-left strip (starting at x `left`, `width` wide) so that, at `t` = 1, all of it, plus
+ * `margin` for its slanted end, is past the screen's left edge `screen_left` (all in canvas units: on a screen wider
+ * than the canvas the edge is at a negative x); 0 at t = 0. The distance follows the strip's own width and the
+ * screen's edge, so a long objective or area name leaves any screen (a fixed distance didn't, nor one to x = 0). */
+float hudkit_slide_away(float left, float screen_left, float width, float margin, float t);
+
+/* Whether a message window (the game's 0xF8A40 node: `flags` its +0x48, `state` its +0x170) is a talk box on screen:
+ * not a banner (flag 0x40000000), and in any state from 1 (a new line starting) through 7 (closing), 8 being gone.
+ * Seen in play (2026-12-13): 1 a line starting, 2 typing, 3-4 shown, 7 closing (the box still on screen). */
+int hudkit_talk_box_showing(unsigned long flags, unsigned long state);
