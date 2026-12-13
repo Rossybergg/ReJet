@@ -13,7 +13,7 @@ Single player first: finish the ReJet HUD and the bugs found in play, before any
 
 **Found while fixing issue 3 (user, 2026-12-07)**
 
-2. **Graffiti area walk-through:** a full bug pass over the Garage's graffiti area, the "create your own graffiti" editor above all: every size from SS to XL, every tool, saving, and using the result in play.
+2. Done (2026-12-13): **Graffiti area walk-through:** a full bug pass over the Garage's graffiti area, the "create your own graffiti" editor above all: every size from SS to XL, every tool, saving, and using the result in play. Two bugs found and fixed (docs/PROGRESS.md).
    - Done (2026-12-13): the editor's canvas was invisible for sizes SS, S and M: Boost trails off took their 128x128 render target for the boost's (docs/PROGRESS.md).
 3. **Camera clipping:** find where the camera clips through scenery, and fix it or explain it (compare with the original first).
 4. **Precise depth:** a reversed float depth buffer (or equivalent), so layers a model puts less than 2 depth steps apart keep their order on every graphics chip. Test case: the middle icon on the Garage's Graffiti page on a Steam Deck (0.6.1 fixed it on PC). It changes every 3D draw's depth test, so check stages, cutscenes and shadows too.

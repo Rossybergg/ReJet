@@ -40,6 +40,7 @@ add_library(rejet SHARED
   core/d3d/d3d.c
   core/d3d/capture.c
   core/d3d/boost.c
+  core/d3d/xstate.c
   core/d3d/psh.c
   core/d3d/shadercache.c
   core/d3d/tex.c
@@ -87,6 +88,8 @@ add_executable(rejet_tests
   ../tests/test_env.c
   ../tests/test_boost.c
   core/d3d/boost.c
+  ../tests/test_xstate.c
+  core/d3d/xstate.c
   core/env.c
   core/d3d/texconv.c
   core/d3d/psh.c

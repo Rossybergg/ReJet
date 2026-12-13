@@ -43,6 +43,7 @@
 #include "version.gen.h"
 #include "vsh.h"
 #include "widescreen.h"
+#include "xstate.h"
 #include "xbox/xbox_d3d.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
@@ -1613,29 +1614,6 @@ static void XBAPI hle_D3DDevice_SetTextureState_BumpEnv(DWORD Stage, DWORD Type,
         XTEXTURE_STATE[Stage][Type] = Value;
 }
 
-/* Xbox D3DTOP numbering differs from PC from 13 on. */
-static DWORD xbox_top(DWORD op)
-{
-    static const BYTE map[27] = {
-        0, D3DTOP_DISABLE, D3DTOP_SELECTARG1, D3DTOP_SELECTARG2, D3DTOP_MODULATE, D3DTOP_MODULATE2X,
-        D3DTOP_MODULATE4X, D3DTOP_ADD, D3DTOP_ADDSIGNED, D3DTOP_ADDSIGNED2X, D3DTOP_SUBTRACT, D3DTOP_ADDSMOOTH,
-        D3DTOP_BLENDDIFFUSEALPHA, D3DTOP_BLENDCURRENTALPHA, D3DTOP_BLENDTEXTUREALPHA, D3DTOP_BLENDFACTORALPHA,
-        D3DTOP_BLENDTEXTUREALPHAPM, D3DTOP_PREMODULATE, D3DTOP_MODULATEALPHA_ADDCOLOR,
-        D3DTOP_MODULATECOLOR_ADDALPHA, D3DTOP_MODULATEINVALPHA_ADDCOLOR, D3DTOP_MODULATEINVCOLOR_ADDALPHA,
-        D3DTOP_DOTPRODUCT3, D3DTOP_MULTIPLYADD, D3DTOP_LERP, D3DTOP_BUMPENVMAP, D3DTOP_BUMPENVMAPLUMINANCE};
-    return op < 27 && map[op] ? map[op] : D3DTOP_DISABLE;
-}
-
-static DWORD xbox_address(DWORD a)
-{
-    return a == 5 ? D3DTADDRESS_CLAMP /* CLAMPTOEDGE */ : (a >= 1 && a <= 4) ? a : D3DTADDRESS_WRAP;
-}
-
-static DWORD xbox_filter(DWORD f)
-{
-    return f <= 3 ? f : D3DTEXF_LINEAR; /* quincunx / gaussian cubic -> linear */
-}
-
 static void apply_texture_stages(void)
 {
     for (DWORD s = 0; s < 4; s++) {
@@ -1665,8 +1643,8 @@ static void apply_texture_stages(void)
         IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAARG1, t[18]);
         IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAARG2, t[19]);
         IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_RESULTARG, t[20]);
-        /* Texture transforms are done by the vertex programs; texcoords arrive final. */
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_TEXTURETRANSFORMFLAGS,
+                                                xbox_texture_transform(t[21], g_cur_vs & 1));
         IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_TEXCOORDINDEX, s);
     }
 }
@@ -2328,9 +2306,9 @@ static void draw_log(void)
     if (capture) {
         capture_printf("%s\n", line + 8);
         capture_printf(
-                "      stage0 colorop %lu args %lX %lX alphaop %lu args %lX %lX | viewport %ld,%ld-%ld,%ld%s | lighting %lu\n",
+                "      stage0 colorop %lu args %lX %lX alphaop %lu args %lX %lX transform %lX | viewport %ld,%ld-%ld,%ld%s | lighting %lu\n",
                 XTEXTURE_STATE[0][12], XTEXTURE_STATE[0][14], XTEXTURE_STATE[0][15], XTEXTURE_STATE[0][16],
-                XTEXTURE_STATE[0][18], XTEXTURE_STATE[0][19], g_vp_rect.left, g_vp_rect.top, g_vp_rect.right,
+                XTEXTURE_STATE[0][18], XTEXTURE_STATE[0][19], XTEXTURE_STATE[0][21], g_vp_rect.left, g_vp_rect.top, g_vp_rect.right,
                 g_vp_rect.bottom, g_vp_partial ? " (clipped)" : "", g_rs[D3DRS_LIGHTING]);
         for (int s = 1; s < 4; s++) { /* the other stages: multi-texture draws (decals, effects) */
             const XD3DPixelContainer *ts = g_textures[s];
