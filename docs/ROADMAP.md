@@ -2,7 +2,7 @@
 
 What's being worked on now, what comes after, and what each alpha delivered. The day-by-day detail is in [PROGRESS.md](PROGRESS.md), open problems in [KNOWN_BUGS.md](KNOWN_BUGS.md), and enhancement ideas in [ENHANCEMENTS.md](ENHANCEMENTS.md).
 
-## Alpha 7 (now: 0.7.0-dev on `feat/alpha7`)
+## Alpha 7 (0.7.0, being released)
 
 Single player first: finish the ReJet HUD and the bugs found in play, before any split-screen work. Any HUD piece ReJet doesn't redraw yet shows the game's own, so the game stays fully playable meanwhile.
 
@@ -15,8 +15,6 @@ Single player first: finish the ReJet HUD and the bugs found in play, before any
 
 2. Done (2026-12-13): **Graffiti area walk-through:** a full bug pass over the Garage's graffiti area, the "create your own graffiti" editor above all: every size from SS to XL, every tool, saving, and using the result in play. Two bugs found and fixed (docs/PROGRESS.md).
    - Done (2026-12-13): the editor's canvas was invisible for sizes SS, S and M: Boost trails off took their 128x128 render target for the boost's (docs/PROGRESS.md).
-3. **Camera clipping:** find where the camera clips through scenery, and fix it or explain it (compare with the original first).
-4. **Precise depth:** a reversed float depth buffer (or equivalent), so layers a model puts less than 2 depth steps apart keep their order on every graphics chip. Test case: the middle icon on the Garage's Graffiti page on a Steam Deck (0.6.1 fixed it on PC). It changes every 3D draw's depth test, so check stages, cutscenes and shadows too.
 
 **Single-player ReJet HUD** (docs/HUD.md)
 
@@ -27,17 +25,23 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 - Done (2026-12-13), one check left: **Area objectives as text** (user): the game's objective banner is text from the mission files, in every PAL language; the ReJet HUD shows it on a line under the area name instead (docs/HUD.md). To check with more play: an objective completed with no new one given at once should disappear, not stay on screen.
 - Done (2026-12-13), to check in play: **The tags counter when an area is done** (user): the tile stays cyan and the whole counter turns cyan, no badge.
 - Done (2026-12-13), area jump and save block play-checked: **A debug menu** (user, 2026-12-13; docs/TESTING.md): unlocked by a button sequence in the ReJet menu, with tools for testing without playing through: first, a jump to any area (find the game's own area loader and call it on demand), which also speeds up confirming area names and tags; other tools to be proposed.
+
+
+
+## To choose: alpha 8 or later (open from alpha 7, 2026-12-13)
+
+Alpha 7 shipped without these; pick what goes into alpha 8.
+
+- **Camera clipping:** find where the camera clips through scenery, and fix it or explain it (compare with the original first).
+- **Precise depth:** a reversed float depth buffer (or equivalent), so layers a model puts less than 2 depth steps apart keep their order on every graphics chip. Test case: the middle icon on the Garage's Graffiti page on a Steam Deck (0.6.1 fixed it on PC). It changes every 3D draw's depth test, so check stages, cutscenes and shadows too.
+- **Unknown HUD nodes** 0x101BC0 (seen with can pickups), 0x1017A0 and 0x105A90 (drawn in 3D): identify each, then redraw it or keep the game's.
+- **The yellow tile's other states:** find what the alert, bombs, skull, bolt, ball and runner pictograms stand for in the game, and show them (the artwork is in).
+- **Races:** the finish-screen time, and races with laps or positions (the LAP and ST / ND / RD / TH words are ready).
+- **Map screen and story scenes:** check that the right pieces hide and show.
+- **Soul text:** the game's soul text that sometimes shows beside ReJet's "GET No. N" (a known bug): catch it with `REJET_HUDLOG=1`.
+- **Release gate save:** the gate's scripted route only reaches the title's attract demo. Give it its own save and HDD folder (not the user's) that loads straight into a stage, then re-baseline.
+- **More debug tools** (the approved plan, 2026-12-13): player tools (full cans and health, no damage), a HUD test page, live log switches.
 - **The game's own link from stage to area name** (optional): it would name every area in the player's language without play-testing each (what's known and where it stopped: docs/HUD.md).
-
-5. **Unknown HUD nodes** 0x101BC0 (seen with can pickups), 0x1017A0 and 0x105A90 (drawn in 3D): identify each, then redraw it or keep the game's.
-6. **The yellow tile's other states:** find what the alert, bombs, skull, bolt, ball and runner pictograms stand for in the game, and show them (the artwork is in).
-7. **Races:** the finish-screen time, and races with laps or positions (the LAP and ST / ND / RD / TH words are ready).
-8. **Map screen and story scenes:** check that the right pieces hide and show.
-9. **The game's soul text** that sometimes shows beside ReJet's "GET No. N" (a known bug): catch it with `REJET_HUDLOG=1`.
-
-**Release gate**
-
-10. The gate's scripted route only reaches the title's attract demo. Give it its own save and HDD folder (not the user's) that loads straight into a stage, then re-baseline.
 
 ## After alpha 7
 
