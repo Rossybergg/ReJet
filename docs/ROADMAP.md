@@ -23,6 +23,8 @@ Single player first: finish the ReJet HUD and the bugs found in play, before any
 Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision board) is the default; the earlier one is now *Refined*. It draws trick names itself, boost arrows per character, a damage trail, a speed meter that lights while boosting, grouped scores, and the area's name. Items 5 to 9 apply to it.
 
 - **Area names:** confirm each area's stage number in play as it's reached (`hud: area: stage NN` in the log) and add it to hudkit.c; confirmed so far: Garage (00), Shibuya Terminal (10), Dogenzaka Hill (12).
+- **A tag icon of its own** (user, 2026-12-13): the tag counter uses the same picture as the can counter. Design one suited to tags (our own artwork, as the rest of the HUD), shown first as options.
+- **Area objectives as text** (user, 2026-12-13): the objectives the game pops on screen in an area are pictures. Find the node that draws them (`REJET_HUDLOG`), and where the game picks which one: if it has text behind it (as the trick names do), draw it as a line under the area name; if they are only pictures, ReJet's own text for each (localised later).
 - **The game's own link from stage to area name** (optional): it would name every area in the player's language without play-testing each (what's known and where it stopped: docs/HUD.md).
 
 5. **Unknown HUD nodes** 0x101BC0 (seen with can pickups), 0x1017A0 and 0x105A90 (drawn in 3D): identify each, then redraw it or keep the game's.
