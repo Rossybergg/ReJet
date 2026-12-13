@@ -23,9 +23,10 @@ Single player first: finish the ReJet HUD and the bugs found in play, before any
 Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision board) is the default; the earlier one is now *Refined*. It draws trick names itself, boost arrows per character, a damage trail, a speed meter that lights while boosting, grouped scores, and the area's name. Items 5 to 9 apply to it.
 
 - **Area names:** confirm each area's stage number in play as it's reached (`hud: area: stage NN` in the log) and add it to hudkit.c; confirmed so far: Garage (00), Shibuya Terminal (10), Dogenzaka Hill (12).
-- **A tag icon of its own** (user, 2026-12-13): the tag counter uses the same picture as the can counter. Design one suited to tags (our own artwork, as the rest of the HUD), shown first as options.
+- Done (2026-12-13), to check in play: **A tag icon of its own** (user): ReJet's own tag marker (a ring over a stepped arrow) on the cyan tile, picked from options; no word after the count.
 - Done (2026-12-13), one check left: **Area objectives as text** (user): the game's objective banner is text from the mission files, in every PAL language; the ReJet HUD shows it on a line under the area name instead (docs/HUD.md). To check with more play: an objective completed with no new one given at once should disappear, not stay on screen.
-- **The tags tile when an area is done** (user, 2026-12-13): it turns yellow (by design so far: yellow when all are done); look at it again with the tag icon redesign.
+- Done (2026-12-13), to check in play: **The tags counter when an area is done** (user): the tile stays cyan and the whole counter turns cyan, no badge.
+- **A debug menu** (user, 2026-12-13): unlocked by a button sequence in the ReJet menu, with tools for testing without playing through: first, a jump to any area (find the game's own area loader and call it on demand), which also speeds up confirming area names and tags; other tools to be proposed.
 - **The game's own link from stage to area name** (optional): it would name every area in the player's language without play-testing each (what's known and where it stopped: docs/HUD.md).
 
 5. **Unknown HUD nodes** 0x101BC0 (seen with can pickups), 0x1017A0 and 0x105A90 (drawn in 3D): identify each, then redraw it or keep the game's.

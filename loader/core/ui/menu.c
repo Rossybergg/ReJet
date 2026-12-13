@@ -28,6 +28,7 @@
 #include "ui/hud.h"
 #include "ui/hudkit.h"
 #include "ui/menu.h"
+#include "ui/fontmetrics.h"
 #include "version.gen.h"
 
 static MenuHost g_host;
@@ -108,6 +109,8 @@ typedef struct Glyph {
 
 static Glyph g_glyph[FONT_COUNT][LAST_CHAR - FIRST_CHAR + 1];
 static float g_font_px[FONT_COUNT]; /* line height in back-buffer pixels */
+static float g_font_base[FONT_COUNT], g_font_cap[FONT_COUNT]; /* baseline below the cell top, capital height (pixels) */
+static float g_tscale = 1;         /* text() and text_width() draw this much larger */
 static float g_white_u, g_white_v;  /* a white texel, for solid shapes */
 
 /* Controller button shapes, drawn into the atlas at the menu's scale (sharp at any resolution,
@@ -270,7 +273,7 @@ enum {
     SPR_CAN_FULL, SPR_CAN_EMPTY, SPR_TILE, SPR_TILE_WHITE, SPR_DIGITS,
     /* pictograms for the tile (black, drawn over SPR_TILE) */
     SPR_PICT_BOOST, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3, SPR_PICT_SKULL,
-    SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL,
+    SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL, SPR_PICT_TAG,
     /* words, in the digits' style */
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
     /* the menu's tile icons (white, tinted when drawn) */
@@ -286,7 +289,7 @@ static struct {
     {L"HUD_CAN_FULL", 64}, {L"HUD_CAN_EMPTY", 64}, {L"HUD_TILE", 60}, {L"HUD_TILE_WHITE", 60}, {L"HUD_DIGITS", 44},
     {L"HUD_PICT_BOOST", 60}, {L"HUD_PICT_ALERT", 60}, {L"HUD_PICT_BOLT", 60}, {L"HUD_PICT_BOMB1", 60},
     {L"HUD_PICT_BOMB2", 60}, {L"HUD_PICT_BOMB3", 60}, {L"HUD_PICT_SKULL", 60}, {L"HUD_PICT_SPRAY", 60},
-    {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60},
+    {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60},
     {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
     {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_AUDIO", 64},
     {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64},
@@ -490,6 +493,8 @@ static int build_atlas(UINT bw, UINT bh)
         int pad = (fonts[f].italic ? px / 3 : px / 8) + 3; /* margin both sides: overhangs and filtering */
         GetTextMetricsW(dc, &tm);
         g_font_px[f] = (float)tm.tmHeight;
+        g_font_base[f] = (float)tm.tmAscent;
+        g_font_cap[f] = font_cap_height(dc, (float)px * 0.7f); /* GDI's own figure is wrong for Bahnschrift */
         for (int c = FIRST_CHAR; c <= (f == FONT_SMALL ? LAST_CHAR : LAST_ASCII); c++) {
             WCHAR wc = (WCHAR)c; /* Latin-1 is Unicode's first 256 */
             SIZE sz;
@@ -813,7 +818,7 @@ static float text_width(int font, const char *s)
     for (; *s; s++)
         if ((unsigned char)*s >= FIRST_CHAR && (unsigned char)*s <= LAST_CHAR)
             w += g_glyph[font][(unsigned char)*s - FIRST_CHAR].adv;
-    return w / g_scale; /* canvas units */
+    return w * g_tscale / g_scale; /* canvas units */
 }
 
 /* Text on the canvas at (x, y) = top left; align 0 left, 1 centre, 2 right. Light text gets a
@@ -837,9 +842,9 @@ static void text(int font, float x, float y, int align, DWORD c, const char *s)
                 continue;
             g = &g_glyph[font][ch - FIRST_CHAR];
             if (ch != ' ' && g->w > 0)
-                quad_px(px + off - g->left, py + off, px + off - g->left + g->w, py + off + g->h, g_italic * g->h, col,
-                        g->u0, g->v0, g->u1, g->v1);
-            px += g->adv;
+                quad_px(px + off - g->left * g_tscale, py + off, px + off + (g->w - g->left) * g_tscale,
+                        py + off + g->h * g_tscale, g_italic * g->h * g_tscale, col, g->u0, g->v0, g->u1, g->v1);
+            px += g->adv * g_tscale;
         }
     }
 }
@@ -2323,13 +2328,16 @@ static void draw_splash(unsigned long frame_draws)
     g_fade = saved;
 }
 
-/* Text with a thin dark outline and a soft offset shadow, like the game's HUD lettering. */
+/* Text with a thin dark outline and a soft offset shadow, like the game's HUD lettering. The outline is the text drawn
+ * in ink at 12 points around a circle: with only 4 (up, down, left, right) its diagonals came out notched. */
 static void outlined_text(int font, float x, float y, int align, DWORD c, const char *s)
 {
-    static const float d[][2] = {{-1.5f, 0}, {1.5f, 0}, {0, -1.5f}, {0, 1.5f}};
+    enum { N = 12 };
     text(font, x + 3, y + 3, align, 0x90000000u, s);
-    for (int i = 0; i < 4; i++)
-        text(font, x + d[i][0], y + d[i][1], align, C_INK, s);
+    for (int i = 0; i < N; i++) {
+        float a = 6.2831853f * (float)i / N;
+        text(font, x + 1.5f * cosf(a), y + 1.5f * sinf(a), align, C_INK, s);
+    }
     text(font, x, y, align, c, s);
 }
 
@@ -2469,7 +2477,8 @@ static struct {
     HudTrail trail;
     double last_ms, boost_ms, ready_ms, mult_ms;
     int boosting, ready, mult;
-} g_vel = {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0};
+    float away; /* 0..1: the area and objective strips slid out of the way of a talk box (the DJ's call) */
+} g_vel = {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0};
 
 static void draw_velocity_hud(HudValues v)
 {
@@ -2588,41 +2597,51 @@ static void draw_velocity_hud(HudValues v)
                         * (a boost costs 10 cans), each filling as its cans come in; BOOST READY from 10 cans */
         char c[16], m[16];
         int n = hudkit_boost_arrows(v.cans_max), ready = v.cans >= 10;
-        float y = T + VS(34), tile = VS(40), dh = VS(36), sh = VS(20), aw = VS(15), ah = VS(26), gap = VS(4);
+        /* 85% of the first design, hung just under the health bar (its bottom: T + VS(4) + VS(17), then its frame) */
+        float y = T + VS(28), tile = VS(34), dh = VS(31), sh = VS(17), aw = VS(13), ah = VS(22), gap = VS(3.5f);
         float wa = n * aw + (n - 1) * gap, wc, wm, x;
         snprintf(c, sizeof c, "%d", v.cans);
         snprintf(m, sizeof m, "%d", v.cans_max);
         wc = hud_number_width(c, dh);
         wm = sh * 0.5f + hud_number_width(m, sh);
-        x = R - wa - VS(12) - wm - VS(4) - wc - VS(8) - tile;
+        x = R - wa - VS(10) - wm - VS(3.5f) - wc - VS(7) - tile;
         sprite(SPR_TILE, x, y, tile, C_WHITE);
         sprite(SPR_PICT_SPRAY, x, y, tile, C_WHITE);
-        x += tile + VS(8);
-        x += hud_number(c, x, y + tile / 2 - dh * 0.645f, dh, v.cans > 0 ? V_IVORY : V_RED) + VS(4);
+        x += tile + VS(7);
+        x += hud_number(c, x, y + tile / 2 - dh * 0.645f, dh, v.cans > 0 ? V_IVORY : V_RED) + VS(3.5f);
         x += vslash(x, y + tile / 2 - sh * 0.1f - sh * 0.645f + sh * 0.3f, sh, V_IVORY);
-        x += hud_number(m, x, y + tile / 2 - sh * 0.1f - sh * 0.645f + sh * 0.3f, sh, V_IVORY) + VS(12);
+        x += hud_number(m, x, y + tile / 2 - sh * 0.1f - sh * 0.645f + sh * 0.3f, sh, V_IVORY) + VS(10);
         for (int i = 0; i < n; i++)
             varrow(x + i * (aw + gap), y + (tile - ah) / 2, aw, ah, hudkit_arrow_fill(v.cans, i));
         if (ready && !g_vel.ready)
             g_vel.ready_ms = now;
         g_vel.ready = ready;
-        if (ready) { /* the plate under the row */
+        if (ready) { /* a small plate under the arrows, only once a boost is ready (the user, 2026-12-13) */
             const char *word = "BOOST READY";
-            float in = ease_back(progress(g_vel.ready_ms, 150)), ph = VS(22);
-            float pw = text_width(FONT_SMALL, word) + VS(22), px1 = R - VS(4), py = y + tile + VS(8);
-            float px0 = px1 - pw + (1 - in) * VS(30);
+            float in = ease_back(progress(g_vel.ready_ms, 150)), ph = VS(15), cap = VS(10);
+            float tw, px1 = R - VS(2), py = y + tile + VS(5), px0;
+            g_tscale = g_font_cap[FONT_SMALL] > 0 ? cap * g_scale / g_font_cap[FONT_SMALL] : 1;
+            tw = text_width(FONT_SMALL, word);
+            px0 = px1 - tw - VS(14) + (1 - in) * VS(24);
             g_fade = clamp01(in);
-            pgram_framed(px0, py, px1 - ph * 0.25f, py + ph, 0.25f, VS(2), V_YELLOW);
-            text(FONT_SMALL, (px0 + px1) / 2, py + (ph - g_font_px[FONT_SMALL] / g_scale) / 2, 1, C_INK, word);
+            pgram_framed(px0, py, px1 - ph * 0.25f, py + ph, 0.25f, VS(1.6f), V_YELLOW);
+            text(FONT_SMALL, (px0 + px1 - ph * 0.25f) / 2 + ph * 0.12f,
+                 py + ph / 2 + cap / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 1, C_INK, word);
+            g_tscale = 1;
             g_fade = 1;
         }
     }
 
-    float above_tags = B - VS(38) - VS(14);
+    float above_tags = B - VS(38) - VS(14), away;
+    /* a talk box (the DJ's call, with his face) sits bottom left: the area and objective strips slide out left while it
+     * shows (0.2 s) and back after (the user, 2026-12-13) */
+    g_vel.away += (v.talking ? 1 : -1) * dt / 0.2f;
+    g_vel.away = clamp01(g_vel.away);
+    away = DW(320) * ease_out(g_vel.away);
     if (v.show_cans && v.objective[0]) { /* bottom left, under the area name: the mission's objective, in the game's
                                           * own words (its centre banner, left out), on a thin strip with a yellow tab */
         float in = ease_out(clamp01(v.objective_age / 0.2f)), h = VS(20);
-        float y = B - VS(38) - VS(10) - h, x0 = L - (1 - in) * DW(200), tab = h * 0.45f;
+        float y = B - VS(38) - VS(10) - h, x0 = L - (1 - in) * DW(200) - away, tab = h * 0.45f;
         float tw = text_width(FONT_SMALL, v.objective);
         pgram(x0, y, x0 + tab + VS(10) + tw + VS(14), y + h, 0.25f, C_INK);
         pgram(x0, y, x0 + tab, y + h, 0.25f, V_YELLOW);
@@ -2639,7 +2658,7 @@ static void draw_velocity_hud(HudValues v)
         const char *name = hudkit_area_name(v.stage);
         float big = v.stage_age < 2.0f ? 1 : v.stage_age < 2.25f ? 1 - ease_out((v.stage_age - 2.0f) / 0.25f) : 0;
         float in = ease_out(clamp01(v.stage_age / 0.15f)), h = VS(24) + VS(14) * big;
-        float y = above_tags - h, x0 = L - (1 - in) * DW(200);
+        float y = above_tags - h, x0 = L - (1 - in) * DW(200) - away;
         int font = big > 0.5f ? FONT_ITEM : FONT_SMALL;
         float x, tw;
         tw = text_width(font, name);
@@ -2649,21 +2668,21 @@ static void draw_velocity_hud(HudValues v)
         g_italic = 0;
     }
 
-    if (v.show_cans && v.tags_total > 0) { /* bottom left: the stage's tags, done (cyan) of total, on a cyan tile; it
-                                            * kicks when a tag is done */
+    if (v.show_cans && v.tags_total > 0) { /* bottom left: the stage's tags, done (cyan) of total, on a cyan tile with
+                                            * ReJet's tag marker (a ring over a stepped arrow); it kicks when a tag is
+                                            * done. All done: the total turns cyan too */
         char d[12], t[12];
         float pop = 1 + 0.25f * v.tag_fade, tile = VS(38) * pop, dh = VS(34) * pop, sh = VS(20), y = B - tile, x = L;
+        float ty = y + tile / 2 - sh * 0.645f + sh * 0.2f; /* the total's top */
+        DWORD rest = v.tags_done >= v.tags_total ? V_CYAN : V_IVORY;
         snprintf(d, sizeof d, "%d", v.tags_done);
         snprintf(t, sizeof t, "%d", v.tags_total);
-        sprite(SPR_TILE_WHITE, x, y, tile, v.tags_done >= v.tags_total ? V_YELLOW : V_CYAN); /* the paint tile's shape */
-        sprite(SPR_PICT_SPRAY, x, y, tile, C_WHITE);
+        sprite(SPR_TILE_WHITE, x, y, tile, V_CYAN); /* the paint tile's shape */
+        sprite(SPR_PICT_TAG, x, y, tile, C_WHITE);
         x += tile + VS(10);
         x += hud_number(d, x, y + tile / 2 - dh * 0.645f, dh, V_CYAN) + VS(3);
-        x += vslash(x, y + tile / 2 - sh * 0.645f + sh * 0.2f, sh, V_IVORY);
-        x += hud_number(t, x, y + tile / 2 - sh * 0.645f + sh * 0.2f, sh, V_IVORY) + VS(8);
-        g_italic = 0.18f;
-        outlined_text(FONT_SMALL, x, y + tile / 2 - VS(10), 0, V_IVORY, "TAGS");
-        g_italic = 0;
+        x += vslash(x, ty, sh, rest);
+        hud_number(t, x, ty, sh, rest); /* no word after it: the marker says what's counted (the user, 2026-12-13) */
     }
 
     if (v.show_speed) { /* bottom right: segments that grow taller like the game's wedge, cyan, pink with one bright sweep
