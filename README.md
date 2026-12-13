@@ -11,7 +11,7 @@
   <a href="tests/README.md"><img alt="Unit tests" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Ftests.json"></a>
   <a href="tests/README.md"><img alt="Release check" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Frelease-check.json"></a>
   <a href="https://github.com/Rossybergg/ReJet/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/Rossybergg/ReJet"></a>
-  <a href="https://github.com/Rossybergg/ReJet/commits/feat/alpha7"><img alt="Last commit on alpha 7" src="https://img.shields.io/github/last-commit/Rossybergg/ReJet/feat%2Falpha7?label=alpha%207%20last%20commit"></a>
+  <a href="https://github.com/Rossybergg/ReJet/commits/feat/alpha8"><img alt="Last commit on alpha 8" src="https://img.shields.io/github/last-commit/Rossybergg/ReJet/feat%2Falpha8?label=alpha%208%20last%20commit"></a>
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/Rossybergg/ReJet"></a>
 </p>
 
