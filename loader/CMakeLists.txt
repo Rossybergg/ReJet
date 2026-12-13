@@ -51,6 +51,7 @@ add_library(rejet SHARED
   core/audio/adx_lock.c
   core/ui/menu.c
   core/ui/hud.c
+  core/ui/gametext.c
   core/ui/hudkit.c
   core/ui/setup.c
   res/rejet.rc)
