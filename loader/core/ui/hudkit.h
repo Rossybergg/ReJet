@@ -13,6 +13,14 @@ int hudkit_trick_ascii(const unsigned char *s, char *out, int cap);
  * Returns 1 if there is text left; 0 otherwise, or if it does not fit (never cut). */
 int hudkit_message_text(const unsigned char *s, char *out, int cap);
 
+/* Whether the game's centre banner shows an objective: objectives are lines of the mission file (mssnNNNN.bin), while
+ * the same banner also announces other things ("X has joined you!", from the talk-event files), which the game should
+ * draw as usual. `banner` is the raw text it is typing (markup included); its leading position code ($xNNN) is
+ * skipped and the rest looked for at the start of one of the file's strings (each follows a zero byte; a match in
+ * the middle of other bytes is chance). A few letters could still match by chance, so until 5 are typed (or `complete`,
+ * the line typed out) it answers -1, not yet known, as it does with nothing typed. Returns 1 if found, 0 if not. */
+int hudkit_banner_in_file(const unsigned char *banner, const unsigned char *file, unsigned long len, int complete);
+
 /* Boost costs 10 cans whoever you play, and caps run from 20 to 35 cans: one arrow per boost the
  * cap allows (at least one), each filling as its 10 cans come in (0..1). */
 int hudkit_boost_arrows(int cap);
@@ -39,6 +47,10 @@ int hudkit_stage_from_path(const char *path);
 /* The mission a file belongs to: "...\Media\Mission\mssn0120.bin" is mission 120 (loaded with each area, its
  * objectives with it); -1 for any other file. */
 int hudkit_mission_from_path(const char *path);
+
+/* Whether a mission's file is the one with its text (the objectives): mssnNNNN.bin. The game opens the .bin and then
+ * the .dat, which has none of it. */
+int hudkit_mission_text_file(const char *path);
 
 /* The area's name for the HUD, from ReJet's own table of areas confirmed in play, or NULL (the HUD then shows none). */
 const char *hudkit_area_name(int stage);

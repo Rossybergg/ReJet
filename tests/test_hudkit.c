@@ -110,6 +110,30 @@ static void stages(void)
     CHECK_EQ(hudkit_mission_from_path("\\??\\Z:\\Media\\Mission\\"), -1);
     CHECK_EQ(hudkit_mission_from_path("\\??\\Z:\\Media\\Mission\\mssn012.bin"), -1);
     CHECK_EQ(hudkit_mission_from_path(NULL), -1);
+    CHECK_EQ(hudkit_mission_text_file("\\??\\Z:\\Media\\Mission\\mssn0110.bin"), 1); /* the objectives' file */
+    CHECK_EQ(hudkit_mission_text_file("D:/Media/Mission/MSSN0110.BIN"), 1);
+    CHECK_EQ(hudkit_mission_text_file("\\??\\Z:\\Media\\Mission\\mssn0110.dat"), 0); /* opened next: no text */
+    CHECK_EQ(hudkit_mission_text_file("\\??\\Z:\\Media\\Stage\\stg12.bin"), 0);
+    CHECK_EQ(hudkit_mission_text_file(NULL), 0);
+    { /* the banner: an objective only if it starts one of the mission file's strings (invented text, not the game's) */
+        static const unsigned char file[] = "\x01\x02\0Paint the $c5Old Pier$c1 red!\0Peins le quai\0Go!\0\x05" "Dexyz\0tail";
+        unsigned long len = sizeof file - 1;
+#define BANNER(text, complete) hudkit_banner_in_file((const unsigned char *)(text), file, len, complete)
+        CHECK_EQ(BANNER("$x150Paint the $c5Old Pier$c1 red!", 1), 1);
+        CHECK_EQ(BANNER("$x150Paint the $c", 0), 1); /* still typing */
+        CHECK_EQ(BANNER("$x150Paint", 0), 1);
+        CHECK_EQ(BANNER("$x150Pain", 0), -1); /* 4 letters: too few to tell */
+        CHECK_EQ(BANNER("$x190\"Zed\" has joined you!", 1), 0);
+        CHECK_EQ(BANNER("$x190", 0), -1); /* nothing typed yet */
+        CHECK_EQ(BANNER("$x150Go!", 1), 1); /* a short line, typed out */
+        CHECK_EQ(BANNER("$x150Go!", 0), -1);
+        CHECK_EQ(BANNER("$x150the $c5Old Pier", 0), 0); /* in a line, not at its start */
+        CHECK_EQ(BANNER("$x150Dexyz", 1), 0);           /* after other bytes, not a zero: chance */
+        CHECK_EQ(BANNER("$x150tail", 1), 1);            /* up to the very end */
+        CHECK_EQ(BANNER("$x150tails", 1), 0);
+        CHECK_EQ(hudkit_banner_in_file((const unsigned char *)"Paint", NULL, 0, 1), 0);
+#undef BANNER
+    }
     CHECK(hudkit_area_name(0) != NULL);
     CHECK(hudkit_area_name(10) != NULL);
     CHECK(hudkit_area_name(12) != NULL);

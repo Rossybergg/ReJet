@@ -34,10 +34,11 @@ typedef struct HudValues {
     float stage_age;                                 /* seconds since it changed */
     char objective[128];                             /* the mission's objective, from the game's banner ("": none) */
     float objective_age;                             /* seconds since it appeared */
+    int talking;                                     /* a talk box (the DJ's call) is up, bottom left */
 } HudValues;
 
 /* The file layer (kernel/io.c) calls this when the game opens a stage's file: the area you're in. */
-void hud_stage_opened(const char *xbox_path);
+void hud_stage_opened(const char *xbox_path, const wchar_t *host_path);
 
 /* The values, and 1 while the game is drawing its gameplay HUD (not on the map or in cutscenes). */
 int hud_values(HudValues *out);

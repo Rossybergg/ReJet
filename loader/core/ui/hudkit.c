@@ -1,3 +1,4 @@
+#include <string.h>
 /* The pure parts of the Velocity HUD (see hudkit.h; drawn by menu.c, docs/HUD.md). */
 #include "ui/hudkit.h"
 
@@ -221,4 +222,36 @@ int hudkit_clip_x(const float *x, const float *y, int n, float xmax, float *ox, 
         }
     }
     return m >= 3 ? m : 0;
+}
+
+int hudkit_banner_in_file(const unsigned char *banner, const unsigned char *file, unsigned long len, int complete)
+{
+    unsigned long n = 0, i;
+    if (!banner)
+        return -1;
+    while (banner[0] == '$' && (banner[1] == 'x' || banner[1] == 'y')) { /* its position: $x then digits */
+        banner += 2;
+        while (*banner >= '0' && *banner <= '9')
+            banner++;
+    }
+    while (banner[n])
+        n++;
+    if (!n || (n < 5 && !complete))
+        return -1;
+    if (!file || len < n)
+        return 0;
+    for (i = 0; i + n <= len; i++)
+        if (file[i] == banner[0] && (i == 0 || file[i - 1] == 0) && !memcmp(file + i, banner, n))
+            return 1;
+    return 0;
+}
+
+int hudkit_mission_text_file(const char *path)
+{
+    size_t n;
+    if (hudkit_mission_from_path(path) < 0)
+        return 0;
+    n = strlen(path);
+    return n > 4 && path[n - 4] == '.' && (path[n - 3] | 0x20) == 'b' && (path[n - 2] | 0x20) == 'i' &&
+           (path[n - 1] | 0x20) == 'n';
 }

@@ -389,7 +389,7 @@ static NTSTATUS xbox_open(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, PXOBJEC
     }
     if (st >= 0) {
         remember_handle(*FileHandle, dev, partition);
-        hud_stage_opened(xpath); /* a stage's file: the area you're in (the HUD's area name) */
+        hud_stage_opened(xpath, host); /* a stage's file: the area you're in (the HUD's area name); a mission's */
     }
     return st;
 }

@@ -9,6 +9,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "d3d/d3d.h"
@@ -105,6 +106,7 @@ static void log_stats(int index)
 static ULONG g_values_frame = (ULONG)-10; /* when the health node last drew */
 static ULONG g_combo_frame = (ULONG)-10, g_tricks_frame = (ULONG)-10, g_tag_frame = (ULONG)-10; /* popups */
 static ULONG g_race_frame = (ULONG)-10;
+static ULONG g_talk_frame = (ULONG)-10; /* a talk box (the message window without its banner flag) last showing */
 #define SOUL_HOLD 0 /* the soul popup lasts as long as the game's, then fades over 20 frames */
 /* The game's soul popups seen lately, one per node: two pickups close together leave two alive (the
  * first paused by its spin), and ReJet shows only the newest. state is +0x128: 3 holding (paused
@@ -148,6 +150,53 @@ static volatile LONG g_stage_frame;
 static char g_objective[128];
 static ULONG g_objective_frame;
 static volatile LONG g_objective_clear;
+/* The mission file last opened, whose lines are the objectives: the banner also announces other things ("X has joined
+ * you!") that are not, and those the game draws as usual. Its path is kept when it opens; it's read when a banner
+ * first needs it. */
+static SRWLOCK g_mission_lock = SRWLOCK_INIT;
+static WCHAR g_mission_path[MAX_PATH * 2];
+static LONG g_mission_gen, g_mission_read = -1;
+static unsigned char *g_mission_bytes;
+static unsigned long g_mission_len;
+
+/* Whether the banner's text is a line of the current mission file (hudkit_banner_in_file); 1 too when the file can't
+ * be read, as before this check. Remembers its last answer, as the banner is drawn every frame. */
+static int banner_is_objective(const unsigned char *raw, int complete)
+{
+    static unsigned char last[128];
+    static int last_answer, last_gen = -1, last_complete;
+    int r;
+    LONG gen;
+    AcquireSRWLockExclusive(&g_mission_lock);
+    gen = g_mission_gen;
+    if (g_mission_read != gen) {
+        HANDLE f = CreateFileW(g_mission_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0,
+                               NULL);
+        DWORD size = f != INVALID_HANDLE_VALUE ? GetFileSize(f, NULL) : 0, got = 0;
+        free(g_mission_bytes);
+        g_mission_bytes = NULL;
+        g_mission_len = 0;
+        if (size && size != INVALID_FILE_SIZE && size < (16u << 20) && (g_mission_bytes = malloc(size)) != NULL &&
+            ReadFile(f, g_mission_bytes, size, &got, NULL) && got == size)
+            g_mission_len = size;
+        if (f != INVALID_HANDLE_VALUE)
+            CloseHandle(f);
+        g_mission_read = gen;
+        if (hud_logging())
+            log_printf("hud: mission file %ls, %lu bytes\n", g_mission_path, g_mission_len);
+    }
+    if (last_gen == gen && last_complete == complete && !strncmp((const char *)last, (const char *)raw, sizeof last - 1))
+        r = last_answer;
+    else {
+        r = g_mission_len ? hudkit_banner_in_file(raw, g_mission_bytes, g_mission_len, complete) : 1;
+        strncpy((char *)last, (const char *)raw, sizeof last - 1);
+        last_answer = r;
+        last_gen = gen;
+        last_complete = complete;
+    }
+    ReleaseSRWLockExclusive(&g_mission_lock);
+    return r;
+}
 
 static DWORD g_seen[256];
 static unsigned g_nseen;
@@ -192,6 +241,28 @@ static void log_values(DWORD draw, const unsigned char *node)
 
 /* REJET_HUDLOG=1 also logs which HUD-module methods draw, whenever that set changes from one
  * frame to the next (to find state-dependent pieces, such as the boost icon from 10 cans). */
+/* The message window (0xF8A40): banner or talk box, state and line, when any of them changes. */
+static void log_message(DWORD draw, const unsigned char *node)
+{
+    static const unsigned char *last_node;
+    static DWORD last_flags, last_state;
+    static char last_text[64];
+    DWORD flags, state;
+    if (!hud_logging() || draw != 0xF8A40)
+        return;
+    flags = *(const DWORD *)(node + 0x48) & 0x40000000u;
+    state = *(const DWORD *)(node + 0x170);
+    if (node == last_node && flags == last_flags && state == last_state &&
+        !strncmp(last_text, (const char *)node + 0x54, sizeof last_text - 1))
+        return;
+    last_node = node;
+    last_flags = flags;
+    last_state = state;
+    strncpy(last_text, (const char *)node + 0x54, sizeof last_text - 1);
+    log_printf("hud: message %p %s state %lu, frame %lu: %.80s\n", (const void *)node, flags ? "banner" : "talk", state,
+               d3d_frame(), (const char *)node + 0x54);
+}
+
 static void log_active(DWORD draw)
 {
     static ULONG frame;
@@ -259,6 +330,10 @@ static void __fastcall hud_draw_tree(unsigned char *node)
             note(draw, node);
             log_values(draw, node);
             log_active(draw);
+            log_message(draw, node);
+            if (draw == 0xF8A40 && !(*(const DWORD *)(node + 0x48) & 0x40000000u) &&
+                *(const DWORD *)(node + 0x170) >= 2 && *(const DWORD *)(node + 0x170) <= 7)
+                g_talk_frame = d3d_frame(); /* the DJ's call and other talk boxes: bottom left, where ReJet's area is */
             log_soul_nodes(draw, node);
             int skip = g_hide == 1 && draw >= HUD_CODE_START && draw < HUD_CODE_END;
             if (draw == 0x10DEA0) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
@@ -355,7 +430,10 @@ static void __fastcall hud_draw_tree(unsigned char *node)
             else if (draw == 0xF8A40 && g_settings.hud_style == 2 && (*(const DWORD *)(node + 0x48) & 0x40000000u)) {
                 DWORD state = *(const DWORD *)(node + 0x170);
                 char line[sizeof g_objective];
-                if (state >= 2 && state <= 7 && hudkit_message_text(node + 0x54, line, sizeof line)) {
+                int objective = state >= 2 && state <= 7 ? banner_is_objective(node + 0x54, state >= 3) : 0;
+                if (objective < 0) /* nothing typed yet: which it is isn't known, and there's nothing to see */
+                    skip = 1;
+                else if (objective && hudkit_message_text(node + 0x54, line, sizeof line)) {
                     if (InterlockedExchange(&g_objective_clear, 0) ||
                         strncmp(line, g_objective, strlen(g_objective))) /* not this line typed further */
                         g_objective_frame = d3d_frame();
@@ -425,11 +503,21 @@ static void __fastcall hud_draw_tree(unsigned char *node)
 }
 
 
-void hud_stage_opened(const char *xbox_path)
+void hud_stage_opened(const char *xbox_path, const wchar_t *host_path)
 {
     int stage = hudkit_stage_from_path(xbox_path);
-    if (hudkit_mission_from_path(xbox_path) >= 0)
+    int mission = hudkit_mission_from_path(xbox_path);
+    if (mission >= 0) {
         InterlockedExchange(&g_objective_clear, 1);
+        AcquireSRWLockExclusive(&g_mission_lock);
+        if (host_path && hudkit_mission_text_file(xbox_path) && wcscmp(host_path, g_mission_path)) {
+            wcsncpy(g_mission_path, host_path, sizeof g_mission_path / sizeof *g_mission_path - 1);
+            g_mission_gen++;
+        }
+        ReleaseSRWLockExclusive(&g_mission_lock);
+        if (hud_logging())
+            log_printf("hud: mission %04d, frame %lu\n", mission, d3d_frame());
+    }
     if (stage >= 0 && InterlockedExchange(&g_stage, stage) != stage) {
         InterlockedExchange(&g_stage_frame, (LONG)d3d_frame());
         log_printf("hud: area: stage %02d (%s)\n", stage, xbox_path);
@@ -487,6 +575,7 @@ int hud_values(HudValues *out)
     else
         memcpy(out->objective, g_objective, sizeof out->objective);
     out->objective_age = (float)(f - g_objective_frame) / 60.0f;
+    out->talking = f - g_talk_frame <= 2;
     return f - g_values_frame <= 2;
 }
 
