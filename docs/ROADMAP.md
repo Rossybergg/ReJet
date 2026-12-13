@@ -53,6 +53,7 @@ Alpha 7 shipped without these; pick what goes into alpha 8.
 ## After alpha 7
 
 - **Split screen for the ReJet HUD:** the per-viewport HUD walkers (0x11680, 0x11450, 0x118B0, 0x11AE0), the HUD values per player, and a way to test local multiplayer.
+- **Online versus (idea, user 2026-12-13; research first):** play versus mode with friends over the internet. Unlike Whacked!, JSRF has no System Link to carry (no XNET in the XBE), so ReWhacked's approach (a virtual LAN under the game's own network code) doesn't fit as is. The likely route is netplay of local split-screen versus: each PC sends its pad inputs and every copy runs the same game in lockstep (or with rollback). That needs the game to run identically on every PC given the same inputs (check random seeds, timing and frame-locked logic), plus a way to hide the other players' split-screen views. Reusable from ReWhacked (`loader/core/net/tunnel.c`): the single-UDP-socket transport, UPnP port opening, host/join by IP, and the menu's Multiplayer page. First step: a determinism test (two local copies fed the same recorded inputs, compare state each frame). Comes after versus mode works locally.
 - **More release-gate checks:**
   - screenshot comparison (first make the scripted run repeatable);
   - known-answer tests of the shader translators on programs recorded from the game. These are game data, so they stay in a git-ignored `tests/data/`.
