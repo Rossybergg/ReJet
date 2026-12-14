@@ -142,7 +142,6 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 - On a Steam Deck, the middle icon on the Garage's Graffiti page can lose its picture while it's selected.
 - With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
 - The ReJet HUD is single player only for now. In local multiplayer (split screen), use the Classic HUD; ReJet's will come once the single-player HUD is finished.
-- On a Steam Deck, a 16:9 or 4:3 picture (one that doesn't fill the Deck's 16:10 screen) can run in slow motion in busy areas, and the bars above and below can keep leftovers of earlier screens. Use a 16:10 resolution, such as the recommended 1280x800 or 1152x720, until alpha 8 fixes it.
 
 ### The original game's own behaviour
 
