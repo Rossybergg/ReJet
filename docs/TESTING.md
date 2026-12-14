@@ -66,7 +66,7 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 2. **Controller and keyboard:** open the ReJet menu with Back and with F1 (and close it with Back); move through every page with each.
 3. **Display:** change the internal resolution, the aspect and full screen from the menu while playing. The picture is right after each change, with no stretching and the HUD in place.
 4. **Play for 10 minutes** with `REJET_PERFLOG=1`: the Garage, a street stage, a cutscene, the map, spraying graffiti. Nothing looks wrong (the known bugs aside), and `python tools/perf_report.py` shows no new stutters.
-5. **Achievements:** load a save with some progress; what it already has unlocks with one banner, the Achievements page shows each one's description and progress, and spraying a tag moves its area's count (`achievements:` lines in loader.log say what was read). docs/ACHIEVEMENTS.md.
+5. **Achievements:** load a save with some progress; what it already has unlocks with one banner and the DJ's "goal", the Achievements page (LB / RB through the groups) shows each one's description and progress, and spraying a tag moves its area's count (`achievements:` lines in loader.log say what was read). docs/ACHIEVEMENTS.md.
 6. **Sound:** music, effects and voices play; the menu's volume works.
 7. **The build string** in the menu (bottom right) matches the release.
 8. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it on `main` as well, since GitHub shows `main`'s README, then merge `main` into the new branch (tests/README.md, "The README badges").
@@ -86,6 +86,7 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_STAGELOG=1` | Each stage and mission load the world manager is asked for (vtable 0x1F1D08 slots 0, 3, 4), with the stage, the frame and the calling code (`stage:` lines; stagetrace.c): research for the debug menu's area jump |
 | `REJET_JUMP=<mission>` | The debug menu's area jump, asked for at start: it happens once the game is in play (for example `110` for Dogenzaka Hill, a stage-12 mission; the menu's Area list shows the others). Saving is blocked from the jump on (not before: the game writes its title files on the hard disk as it starts). Used by the release gate |
 | `REJET_PLAYERTOOLS=health,cans,nodamage` | The debug menu's player tools, asked for at start (any of the three, comma separated): done the first time the player's health is drawn, and logged (`debug: player tools: ...`). Saving is blocked. For scripted checks. |
+| `REJET_ACHTEST=1` | The achievement banner and sound every 15 s in play, to check them without earning anything (ui/achievements.c) |
 | `REJET_HUDTEST=<n>` | A HUD test state from the start (1 Boost ready, 2 Health, 3 Area name, 4 Objective, 5 Call, 6 Items, 7 Combo, 8 Soul, 9 Area done, 10 Race). `REJET_SHOTS` screenshots are taken before ReJet's HUD is drawn, so look at the window or use F12. |
 | `REJET_HANGDUMP=<s>` | Thread dump after s seconds (also written on timeout). A freeze (no frame for 5 s with the ReJet menu shut) writes one by itself, with CRI ADX's lock holder |
 | `REJET_PERF=<ms>` | Frames slower than ms, with a time breakdown |

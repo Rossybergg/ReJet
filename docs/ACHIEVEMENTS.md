@@ -1,8 +1,14 @@
 # Achievements
 
-ReJet's own achievements (alpha 8, the user's idea, 2026-12-14). They are earned from the game's progress as you play, counted from an existing save too, and kept per install: once earned, they stay, even after a new game. The ReJet menu's **Achievements** page lists them with how to earn each and your progress; a banner shows when one unlocks (Game > Achievement pop-ups; Use original settings turns the banner off, and they still count).
+ReJet's own achievements (alpha 8, the user's idea, 2026-12-14). They are earned from the game's progress as you play, counted from an existing save too, and kept per install: once earned, they stay, even after a new game. They change nothing in the game.
 
-Code: the list, its rules and the file are pure, in `loader/core/ui/achkit.c` (tests: "achievements"); `ui/achievements.c` reads the game; the page is in `ui/menu.c`.
+- **The page** (the ReJet menu's Achievements tile, with its trophy icon): a trophy wall, the layout the user picked. A tab per group (Tags, Souls, Crew, Story, Skill, each with its count; LB / RB or Page Up / Page Down), a grid of trophies (earned in cyan, the rest pale with a faint trophy and a bar when partly done), and a panel with the selected one's name, progress and how to earn it. The overall count sits top right, apart from the panel.
+- **The banner**: in play, on the right, in the style of the HUD's objective strip (black, ivory italic text) with a cyan "ACHIEVEMENT UNLOCKED" header and a trophy tab; 5.5 s, over any HUD style. Several at once: one banner with their number. Game > Achievement pop-ups.
+- **The sound**: the radio DJ's "goal" call, the game's own (sound 3 of `Media\Sounds\SE\se_djk.dat`, the user's pick), read from the player's game at start-up and never shipped. ReJet's mixer plays it on a voice of its own, not the game's buffers or CRI ADX, so the game's sound and the ADX lock are untouched. Game > Achievement sound.
+- Use original settings turns off the banner and the sound; achievements still count.
+- `REJET_ACHTEST=1` shows the banner and plays the sound every 15 s, to check them (docs/TESTING.md).
+
+Code: the list, its rules, the groups, the grid's moves and the file are pure, in `loader/core/ui/achkit.c` (tests: "achievements"); the sound banks' reader is `audio/sfxbank.c` (tests: "sound banks"); `ui/achievements.c` reads the game; the page and banner are in `ui/menu.c`.
 
 ## The list (66)
 
