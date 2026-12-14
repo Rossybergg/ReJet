@@ -31,8 +31,8 @@ It works a bit like a translator. Xbox games are 32-bit x86 programs, just like 
 | ![The title menu](docs/images/title.png) | ![The map screen](docs/images/map.png) |
 | ![2-player versus in split screen with the ReJet HUD](docs/images/versus-race.png) | ![Versus character select](docs/images/versus-select.png) |
 | ![An achievement banner in play](docs/images/achievement-banner.png) | ![The achievements wall](docs/images/achievements.png) |
-| ![The ReJet menu](docs/images/rejet-menu.png) | ![The ReJet menu's graphics settings](docs/images/rejet-graphics.png) |
-| ![First-time setup](docs/images/setup.png) | |
+| ![The ReJet menu](docs/images/rejet-menu.png) | ![The ReJet menu's display settings](docs/images/rejet-display.png) |
+| ![The ReJet menu's graphics settings](docs/images/rejet-graphics.png) | ![First-time setup](docs/images/setup.png) |
 
 ## What you need
 
