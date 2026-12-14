@@ -2250,6 +2250,14 @@ static void chevron(float x, float y, float h, int dir, float t, DWORD c)
     stroke(back, y + h / 2, x, y, t, c);
 }
 
+/* The same pointing down (dir 1) or up (-1): its tip at (x, y), `w` wide (a long page's more-rows marks). */
+static void chevron_v(float x, float y, float w, int dir, float t, DWORD c)
+{
+    float back = y - (float)dir * w * 0.45f;
+    stroke(x - w / 2, back, x, y, t, c);
+    stroke(x + w / 2, back, x, y, t, c);
+}
+
 /* The pause page: a row of cyan tiles with icons (the design's Main board); the selected tile
  * lifts onto white with a black drop shadow. */
 static void draw_tiles(const Item *items, int n, int sel, float slide)
@@ -2292,13 +2300,11 @@ static void draw_menu(void)
     int n;
     Item *items = page_items(g_page, &n);
     int sel = g_sel[g_page] < n ? g_sel[g_page] : 0, main_page = g_page == PAGE_MAIN;
-    /* sub-pages: the Display board's rows, 42 + 8 px apart, shrinking to fit long pages; pages of a few rows
-     * get bigger rows and text, so they don't sit small at the top of an empty field (the user, 2026-12-14) */
-    /* one row height on every page (the user, 2026-12-14: short pages had bigger rows, and on the Steam Deck the
+    /* sub-pages: the Display board's rows, 42 + 8 px apart. One row height on every page (the user, 2026-12-14: short pages had bigger rows, and on the Steam Deck the
      * values overflowed their tags); a page with more rows than fit scrolls */
     float y0 = DY(168), row = DY(50), rh = row - DY(8);
-    float fs = 1, LH = g_font_px[FONT_ITEM] / g_scale; /* text placed by the font's own measurements */
-    int IF = FONT_ITEM, vis = (int)(DY(424) / row), first;
+    float LH = g_font_px[FONT_ITEM] / g_scale; /* text placed by the font's own measurements */
+    int vis = (int)(DY(424) / row), first;
     float X0 = DX(64), X1 = DX(904);
     double t = now_ms();
     float o = openness(), slide = 1 - o;
@@ -2360,16 +2366,11 @@ static void draw_menu(void)
         list_end = y0 + row * (n < vis ? n : vis) + DY(24);
     first = g_first[g_page] = hudkit_list_first(sel, n, vis, g_first[g_page]);
     if (!main_page && n > vis) { /* more rows above or below: small chevrons at the list's right edge */
-        float cx = X1 + 22, h = 16;
-        if (first > 0) {
-            stroke(cx - h * 0.55f, y0 + 14, cx, y0 + 14 - h * 0.5f, 4, C_INK);
-            stroke(cx + h * 0.55f, y0 + 14, cx, y0 + 14 - h * 0.5f, 4, C_INK);
-        }
-        if (first + vis < n) {
-            float by = y0 + row * vis - DY(8) - 14;
-            stroke(cx - h * 0.55f, by, cx, by + h * 0.5f, 4, C_INK);
-            stroke(cx + h * 0.55f, by, cx, by + h * 0.5f, 4, C_INK);
-        }
+        float cx = X1 + 22;
+        if (first > 0)
+            chevron_v(cx, y0 + 6, 17.6f, -1, 4, C_INK);
+        if (first + vis < n)
+            chevron_v(cx, y0 + row * vis - DY(8) - 6, 17.6f, 1, 4, C_INK);
     }
     for (int i = first; i < n && i < first + vis && !main_page; i++) {
         const Item *it = &items[i];
@@ -2397,7 +2398,7 @@ static void draw_menu(void)
             box(X0 + rx, y, X0 + 8 + rx, y + rh, 0, C_INK);
         }
         upper(label, sizeof label, it->label);
-        text(IF, X0 + 26 + rx - (on ? 6 : 0), ty, 0, fg, label);
+        text(FONT_ITEM, X0 + 26 + rx - (on ? 6 : 0), ty, 0, fg, label);
         cy = ty + LH * 0.5f; /* the row's middle, for tags and arrows */
         switch (it->type) {
         case IT_CHOICE:
@@ -2406,10 +2407,10 @@ static void draw_menu(void)
             break;
         case IT_SLIDER: {
             float x0 = right - 300, x1 = right - 80, f = (float)*it->value / 100.0f;
-            outlined(x0, cy - 10 * fs, x1, cy + 10 * fs, 3, 0x66FFFFFFu);
-            box(x0 + 3, cy - 10 * fs + 3, x0 + 3 + (x1 - x0 - 6) * f, cy + 10 * fs - 3, 0, on ? C_CYAN : C_INK);
+            outlined(x0, cy - 10, x1, cy + 10, 3, 0x66FFFFFFu);
+            box(x0 + 3, cy - 7, x0 + 3 + (x1 - x0 - 6) * f, cy + 7, 0, on ? C_CYAN : C_INK);
             snprintf(val, sizeof val, "%d", *it->value);
-            text(IF, right, ty, 2, C_INK, val);
+            text(FONT_ITEM, right, ty, 2, C_INK, val);
             val[0] = 0;
             break;
         }
@@ -2422,7 +2423,7 @@ static void draw_menu(void)
             break;
         default:
             if (on) /* opens a page or acts: the pause page's arrow, small */
-                chevron(right + 2, cy, 18 * fs, 1, 4.5f * fs, C_INK);
+                chevron(right + 2, cy, 18, 1, 4.5f, C_INK);
             break;
         }
         if (it->type == IT_INFO && it->pad[0]) { /* controller icons left of the keys */
@@ -2438,8 +2439,9 @@ static void draw_menu(void)
             restart_note = 1;
         if (val[0]) {
             int tag = it->type == IT_CHOICE || it->type == IT_TOGGLE;
-            /* values in the small font: the row's own filled its tag to the edges, and past them on the Deck */
-            int font = it->type == IT_SLIDER ? IF : FONT_SMALL;
+            /* values in the small font: the row's own filled its tag to the edges, and past them on the Deck (sliders
+             * draw their number above, with the row's) */
+            int font = FONT_SMALL;
             float maxw = it->type == IT_TEXT ? 440.0f : 360.0f, w = text_width(font, val);
             float nudge = on ? 12.0f * (float)g_value_dir * (1 - ease_out(progress(g_t_value, 140))) : 0;
             const char *v = val;
@@ -2459,11 +2461,11 @@ static void draw_menu(void)
             if (tag) { /* the value in a tag: cyan when selected, with arrows */
                 float x1 = right - (on ? 34 : 0) + nudge, x0 = x1 - w - 28;
                 /* unselected: a solid pale tag (half-white over the ink outline read as muddy grey, 2026-12-14) */
-                outlined(x0, cy - 17 * fs, x1, cy + 17 * fs, 3, on ? C_CYAN : 0xFFFFF3D6u); /* even margins in the row */
+                outlined(x0, cy - 17, x1, cy + 17, 3, on ? C_CYAN : 0xFFFFF3D6u); /* even margins in the row */
                 text(font, x1 - 14, cy - g_font_px[font] / g_scale / 2, 2, C_INK, v);
                 if (on) { /* the pause page's chevrons, small, either side of the value */
-                    chevron(x0 - 12 - 10 * fs, cy, 18 * fs, -1, 4.5f * fs, C_INK);
-                    chevron(right + 2, cy, 18 * fs, 1, 4.5f * fs, C_INK);
+                    chevron(x0 - 22, cy, 18, -1, 4.5f, C_INK);
+                    chevron(right + 2, cy, 18, 1, 4.5f, C_INK);
                 }
             }
             else
@@ -2929,18 +2931,18 @@ static VelState *g_velp = &g_vels[0];
 #define g_vel (*g_velp)
 static int g_split_hud; /* drawing one player's HUD in split screen: compact, no area, objective or shared timer */
 
-/* The item slot's icons by the game's item number (0 boost, 1-8 the pickups), as ReJet's pictograms; -1 where ReJet has
- * no pictogram yet, and the game's own slot is drawn instead (hud.c, hud_item_drawn). Matched in play against the
- * Classic HUD (2026-12-14): 2 bolt, 3 skull, 4 one bomb, 5 two, 6 three, 7 the test tube, 8 a can with "x1". 0 is
+/* The item slot's icons by the game's item number (0 boost, 1-8 the pickups), as ReJet's pictograms: every one has
+ * its own, so the game's slot is never needed under the ReJet HUD (d3d.c, drawn_by_item_slot). Matched in play against
+ * the Classic HUD (2026-12-14): 2 bolt, 3 skull, 4 one bomb, 5 two, 6 three, 7 the test tube, 8 a can with "x1". 0 is
  * boost ready (the game's slot draws it in versus as a can with "x20"; the user, 2026-12-14): ReJet shows it with the
- * arrows and BOOST READY, so it gets no tile. 1 is still unseen:
- * ReJet's "!" stands in (the game's slot is never drawn under the ReJet HUD, d3d.c drawn_by_item_slot). The slot's constructor (FUN_0010A320) gives each its sprite: 0x41 0x3E 0x3F 0x40 0x42 0x43 0x44 0x3D 0x45. */
+ * arrows and BOOST READY, so it gets no tile outside the spin. 1 is still unseen: ReJet's "!" stands in. The slot's
+ * constructor (FUN_0010A320) gives each its sprite: 0x41 0x3E 0x3F 0x40 0x42 0x43 0x44 0x3D 0x45. */
 static const int ITEM_PICT[9] = {SPR_PICT_CANX20, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_SKULL, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3,
                                  SPR_PICT_TUBE, SPR_PICT_CANX1};
 
 int hud_item_drawn(int item)
 {
-    return item >= 0 && item <= 8 && ITEM_PICT[item] >= 0;
+    return item >= 0 && item <= 8; /* all of them (ITEM_PICT) */
 }
 
 /* ST, ND, RD and TH in their one sprite: each word's ink across it (0..1), found from the gaps between them. */
@@ -3164,9 +3166,7 @@ static void draw_velocity_hud(HudValues v)
             float kick = 1 + 0.2f * (1 - ease_out(progress(g_vel.item_ms, 180))), k = it * kick;
             g_fade = v.item_spinning ? 1 : clamp01(v.item_fade > 0 ? v.item_fade : 1);
             sprite(SPR_TILE, ix - (k - it) / 2, iy - (k - it) / 2, k, C_WHITE);
-            sprite(ITEM_PICT[v.item] >= 0 ? ITEM_PICT[v.item] : ITEM_PICT[(v.item + 1) % 9] >= 0 ? ITEM_PICT[(v.item + 1) % 9]
-                                                                                  : SPR_PICT_BOLT, /* the spin: a known one */
-                   ix - (k - it) / 2, iy - (k - it) / 2, k, C_WHITE);
+            sprite(ITEM_PICT[v.item], ix - (k - it) / 2, iy - (k - it) / 2, k, C_WHITE);
             g_fade = 1;
             right = ix - VS(8);
         }
