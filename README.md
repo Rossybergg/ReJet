@@ -143,7 +143,7 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 - Mostly tested in the first part of the game; later levels, local multiplayer and custom soundtracks haven't been tried yet.
 - 60 fps only, as on the Xbox.
 - On a Steam Deck, the middle icon on the Garage's Graffiti page can lose its picture while it's selected.
-- The ReJet HUD supports single player, practice and 2-player versus. 3- and 4-player versus are untested and probably not right yet; use the Classic HUD there. They will come once more important compatibility work is done.
+- The ReJet HUD supports single player, practice and 2-player versus. 3- and 4-player versus aren't supported yet, so ReJet shows the Classic HUD there by itself. They will come once more important compatibility work is done.
 - With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
 
 ### The original game's own behaviour

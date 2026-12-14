@@ -396,6 +396,15 @@ void test_hudkit(void)
         CHECK(strcmp(hudkit_test_name(HUDTEST_RACE), "Race") == 0);
         CHECK(strcmp(hudkit_test_name(99), "Off") == 0);
     }
+    /* the HUD in use: the ReJet HUD for one or two players, Classic for three or four (not made for them yet) */
+    CHECK_EQ(hudkit_style(2, 0, 1), 2);
+    CHECK_EQ(hudkit_style(2, 1, 2), 2);
+    CHECK_EQ(hudkit_style(2, 1, 3), 0);
+    CHECK_EQ(hudkit_style(2, 1, 4), 0);
+    CHECK_EQ(hudkit_style(1, 0, 1), 1); /* Refined: player 1 only */
+    CHECK_EQ(hudkit_style(1, 1, 2), 0);
+    CHECK_EQ(hudkit_style(0, 1, 4), 0);
+
     { /* a long menu page scrolls just enough to keep the selected row in view (hudkit_list_first) */
         CHECK_EQ(hudkit_list_first(5, 6, 8, 0), 0);   /* it all fits */
         CHECK_EQ(hudkit_list_first(7, 11, 8, 0), 0);  /* the last row shown: no scroll yet */

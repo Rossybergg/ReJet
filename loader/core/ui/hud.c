@@ -414,6 +414,11 @@ static void log_soul_nodes(DWORD draw, const unsigned char *node)
 
 static void __fastcall hud_draw_tree_walk(unsigned char *node);
 
+/* Players' trees walked this frame and the last: how many players there are, even where two viewports would share a
+ * slot (a three-player layout with a full-width half, hudkit_viewport_player). */
+static ULONG g_trees_frame;
+static int g_trees_now, g_trees_last;
+
 /* The game's HUD walker (0x11220): the tree is walked once per player per frame, in that player's viewport. */
 static void __fastcall hud_draw_tree(unsigned char *node)
 {
@@ -426,6 +431,13 @@ static void __fastcall hud_draw_tree(unsigned char *node)
         d3d_viewport(&x, &y, &w, &h, &sw, &sh);
         /* in split screen a tree also draws over the whole screen (the race's shared pieces): not player 1's */
         p = hudkit_hud_slot(d3d_split_screen(), x, y, w, h, sw, sh, HUD_PLAYERS);
+        if (d3d_frame() != g_trees_frame) {
+            g_trees_last = g_trees_now;
+            g_trees_now = 0;
+            g_trees_frame = d3d_frame();
+        }
+        if (p < HUD_PLAYERS)
+            g_trees_now++;
         g_pl = &g_players[p];
         if (!logged[p]) {
             logged[p] = 1;
@@ -687,8 +699,8 @@ static int hud_values_of(HudValues *out, ULONG f);
 
 int hud_style_now(void)
 {
-    /* Refined only knows player 1: Classic in split screen. ReJet draws each player in their own viewport. */
-    return d3d_split_screen() && g_settings.hud_style == 1 ? 0 : g_settings.hud_style;
+    /* Refined only knows player 1, the ReJet HUD players 1 and 2: Classic beyond (hudkit_style) */
+    return hudkit_style(g_settings.hud_style, d3d_split_screen(), hud_players());
 }
 
 int hud_players(void)
@@ -698,6 +710,10 @@ int hud_players(void)
     for (int p = 0; p < HUD_PLAYERS; p++)
         if (f - g_players[p].seen_frame <= 2)
             n = p + 1;
+    if (f - g_trees_frame <= 2) { /* more trees than slots seen: players sharing a slot */
+        int trees = g_trees_now > g_trees_last ? g_trees_now : g_trees_last;
+        n = trees > n ? trees : n;
+    }
     return n;
 }
 

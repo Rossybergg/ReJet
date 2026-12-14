@@ -59,7 +59,7 @@ void hud_player_viewport(int player, unsigned long *x, unsigned long *y, unsigne
 int hud_item_drawn(int item);
 
 /* The HUD style in use: the setting (0 Classic, 1 Refined, 2 ReJet), but Classic in split screen for Refined, which
- * only knows player 1. The ReJet HUD draws every player in their own viewport (2026-12-14). */
+ * only knows player 1, and for three or four players, which the ReJet HUD doesn't support yet (hudkit_style). */
 int hud_style_now(void);
 
 /* The debug menu's player tools, carried out on the game's thread the next time the player's health is drawn (with

@@ -165,3 +165,8 @@ void hudkit_test_state(struct HudValues *v, int test, float t);
  * selected row in view, from where it was (first), and never past its end. Every page has rows of one height (the
  * user, 2026-12-14), so a long page scrolls rather than squeezing its rows. */
 int hudkit_list_first(int sel, int n, int vis, int first);
+
+/* The HUD style in use for setting `style` (0 Classic, 1 Refined, 2 ReJet): Refined only knows player 1, so split
+ * screen gets Classic; the ReJet HUD is made and play-checked for one and two players only, so three or four get
+ * Classic until it's done for them (the user, 2026-12-14: no controllers here to test more; docs/KNOWN_BUGS.md). */
+int hudkit_style(int style, int split, int players);
