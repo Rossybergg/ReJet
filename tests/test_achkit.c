@@ -1,0 +1,295 @@
+/* Achievements (loader/core/ui/achkit.c): what unlocks them, and their file. Invented tables, not the game's. */
+#include "test.h"
+#include "../loader/core/ui/achkit.h"
+#include <string.h>
+
+static int find(const char *key)
+{
+    for (int i = 0; i < achkit_count(); i++)
+        if (!strcmp(achkit_def(i)->key, key))
+            return i;
+    return -1;
+}
+
+static int has(const int *out, int n, const char *key)
+{
+    for (int i = 0; i < n; i++)
+        if (out[i] == find(key))
+            return 1;
+    return 0;
+}
+
+void test_achkit(void)
+{
+    static int soul_area[ACH_SOULS_MAX];
+    AchState st;
+    AchSnapshot s;
+    int out[ACH_MAX], n, cur, goal;
+    char name[96], desc[128], file[4096];
+
+    /* keys are unique: they are what the file remembers */
+    for (int i = 0; i < achkit_count(); i++)
+        for (int j = i + 1; j < achkit_count(); j++)
+            CHECK(strcmp(achkit_def(i)->key, achkit_def(j)->key) != 0);
+
+    /* stages to the game's area numbers and back */
+    CHECK_EQ(achkit_area_of_stage(0), 1);
+    CHECK_EQ(achkit_area_of_stage(10), 2);
+    CHECK_EQ(achkit_area_of_stage(12), 4);
+    CHECK_EQ(achkit_area_of_stage(20), 6);
+    CHECK_EQ(achkit_area_of_stage(24), 10);
+    CHECK_EQ(achkit_area_of_stage(30), 11);
+    CHECK_EQ(achkit_area_of_stage(34), 15);
+    CHECK_EQ(achkit_area_of_stage(50), -1); /* a park */
+    for (int a = 2; a <= 15; a++)
+        CHECK_EQ(achkit_area_of_stage(achkit_stage_of_area(a)), a);
+
+    /* every one has a title and a description (the user's wording), and no two share a title */
+    for (int i = 0; i < achkit_count(); i++) {
+        char other[96], od[128];
+        achkit_text(i, name, sizeof name, desc, sizeof desc);
+        CHECK(name[0] && desc[0]);
+        CHECK(strlen(desc) < sizeof desc - 1); /* not cut short */
+        for (int j = i + 1; j < achkit_count(); j++) {
+            achkit_text(j, other, sizeof other, od, sizeof od);
+            CHECK(strcmp(name, other));
+        }
+    }
+    achkit_text(find("tags_dogenzaka_hill"), name, sizeof name, desc, sizeof desc);
+    CHECK(!strcmp(name, "King of the Hill") && !strcmp(desc, "Spray every tag in Dogenzaka Hill."));
+    achkit_text(find("combo_50k"), name, sizeof name, desc, sizeof desc);
+    CHECK(!strcmp(name, "Style Points"));
+    achkit_text(-1, name, sizeof name, desc, sizeof desc);
+    CHECK(!name[0] && !desc[0]);
+
+    /* nothing without a save or a story; an invented soul table: designs 10-12 in area 4, 20 in area 6 */
+    for (int i = 0; i < ACH_SOULS_MAX; i++)
+        soul_area[i] = -1;
+    soul_area[10] = soul_area[11] = soul_area[12] = 4;
+    soul_area[20] = 6;
+    memset(&st, 0, sizeof st);
+    memset(&s, 0, sizeof s);
+    s.stage = -1;
+    CHECK_EQ(achkit_update(&st, &s, out, ACH_MAX), 0);
+
+    /* a save: the 3 starting characters (no achievement for those), one soul in area 4 */
+    s.have_save = 1;
+    s.soul_area = soul_area;
+    s.characters = 0x46;
+    s.graffiti[0] = 1u << 10 | 1u << 1; /* design 1 is a starting one: not a soul */
+    s.mission = 110;
+    n = achkit_update(&st, &s, out, ACH_MAX);
+    CHECK_EQ(n, 1); /* the 3 you start with aren't achievements */
+    CHECK(has(out, n, "souls_first"));
+    achkit_progress(find("souls_dogenzaka_hill"), &st, &s, &cur, &goal);
+    CHECK_EQ(cur, 1);
+    CHECK_EQ(goal, 3);
+    achkit_progress(find("souls_all"), &st, &s, &cur, &goal);
+    CHECK_EQ(goal, 4);
+
+    /* the rest of area 4's souls, a fourth character, chapter 1's closing mission: not yet finished */
+    s.graffiti[0] |= 1u << 11 | 1u << 12;
+    s.characters |= 1u << 9;
+    s.mission = 194;
+    n = achkit_update(&st, &s, out, ACH_MAX);
+    CHECK(has(out, n, "souls_dogenzaka_hill"));
+    CHECK(has(out, n, "char_boogie")); /* bit 9 */
+    CHECK(!has(out, n, "char_beat"));
+    CHECK(!has(out, n, "chapter_1")); /* its ending may not be won yet */
+    s.mission = 200;                  /* chapter 2 has started: chapter 1 is done */
+    n = achkit_update(&st, &s, out, ACH_MAX);
+    CHECK(has(out, n, "chapter_1"));
+    CHECK(!has(out, n, "chapter_2"));
+    CHECK(!has(out, n, "souls_skyscraper_district"));
+    CHECK_EQ(achkit_update(&st, &s, out, ACH_MAX), 0); /* once only */
+    s.mission = 193;                             /* a chapter's earlier mission isn't its end */
+    CHECK(!st.unlocked[find("chapter_2")]);
+
+    /* the game's names for the characters */
+    CHECK(!strcmp(achkit_character_name(7), "NT-3000"));
+    CHECK(achkit_character_name(24) == 0);
+    for (int c = 0; c < ACH_CHARACTERS; c++) { /* every one you unlock has its own; none you start with */
+        int found = 0;
+        for (int i = 0; i < achkit_count(); i++)
+            found += achkit_def(i)->kind == ACH_CHARACTER && achkit_def(i)->arg == c;
+        CHECK_EQ(found, c == 1 || c == 2 || c == 6 ? 0 : 1);
+    }
+
+    /* bits past 23 aren't characters */
+    s.characters = 0xFF000046u;
+    achkit_progress(find("crew_all"), &st, &s, &cur, &goal);
+    CHECK_EQ(cur, 3);
+
+    /* tags: the HUD's count in a story area; done only when all are, the best count kept */
+    s.in_story = 1;
+    s.stage = 12;
+    s.tags_done = 5, s.tags_total = 16;
+    CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "tags_dogenzaka_hill"));
+    {
+        AchState before = st;
+        CHECK(!achkit_changed(&before, &st));
+        s.tags_done = 6; /* one more tag: no unlock, but the file must keep it */
+        CHECK_EQ(achkit_update(&st, &s, out, ACH_MAX), 0);
+        CHECK(achkit_changed(&before, &st));
+        s.tags_done = 5;
+        st.tags_done[4] = 5;
+    }
+    s.tags_done = 3; /* a lower count for the same tags (a reload) keeps the best */
+    achkit_update(&st, &s, out, ACH_MAX);
+    CHECK_EQ(st.tags_done[4], 5);
+    s.tags_done = 16;
+    n = achkit_update(&st, &s, out, ACH_MAX);
+    CHECK(has(out, n, "tags_dogenzaka_hill"));
+    CHECK(!has(out, n, "tags_all"));
+    achkit_progress(find("tags_all"), &st, &s, &cur, &goal);
+    CHECK_EQ(cur, 1);
+    CHECK_EQ(goal, 14);
+    s.in_story = 0, s.stage = 13, s.tags_done = 9, s.tags_total = 9; /* versus: not counted */
+    CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "tags_hikage_street"));
+    CHECK_EQ(st.tags_total[5], 0);
+    s.in_story = 1, s.tags_total = 0, s.tags_done = 0; /* no count yet */
+    CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "tags_hikage_street"));
+    s.stage = 50, s.tags_done = s.tags_total = 4; /* a park isn't a city area */
+    achkit_update(&st, &s, out, ACH_MAX);
+    for (int a = 0; a < ACH_AREAS; a++)
+        CHECK(a == 4 || st.tags_total[a] == 0);
+
+    /* skill: in the story only */
+    s.in_story = 0, s.combo_mult = 8;
+    CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x8"));
+    s.in_story = 1;
+    CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x8"));
+    s.combo_points = 49999;
+    CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_50k"));
+    s.combo_points = 50000;
+    CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_50k"));
+
+    /* the file keeps what's unlocked and the tag counts, and skips what it doesn't know */
+    {
+        AchState back;
+        char signed_text[512], edited[4096];
+        int len = achkit_write(&st, file, sizeof file);
+        CHECK(len > 0);
+        CHECK_EQ(achkit_read(&back, file), ACH_FILE_OK);
+        CHECK(!memcmp(back.unlocked, st.unlocked, sizeof st.unlocked));
+        CHECK_EQ(back.tags_done[4], 16);
+        CHECK_EQ(back.tags_total[4], 16);
+        CHECK_EQ(achkit_unlocked(&back), achkit_unlocked(&st));
+        /* lines it doesn't know are skipped (a newer ReJet's), and counts that can't be right */
+        {
+            const char *body = "[Achievements]\nfrom_a_newer_rejet=1\nsouls_first=0\ncombo_x8=1\ntags4=20/16\n";
+            snprintf(signed_text, sizeof signed_text, "%scheck=%08x\n", body, achkit_check(body));
+            CHECK_EQ(achkit_read(&back, signed_text), ACH_FILE_OK);
+            CHECK_EQ(achkit_unlocked(&back), 1);
+            CHECK(back.unlocked[find("combo_x8")]);
+            CHECK_EQ(back.tags_total[4], 0); /* more done than there are: ignored */
+        }
+        CHECK_EQ(achkit_write(&st, file, 20), -1);
+
+        /* edited by hand (the user, 2026-12-14): not believed; emptied, to be rebuilt from the save */
+        achkit_write(&st, file, sizeof file);
+        snprintf(edited, sizeof edited, "combo_250k=1\r\n%s", file); /* a line added */
+        CHECK_EQ(achkit_read(&back, edited), ACH_FILE_CHANGED);
+        CHECK_EQ(achkit_unlocked(&back), 0);
+        CHECK_EQ(back.tags_total[4], 0);
+        snprintf(edited, sizeof edited, "%s", file);
+        {
+            char *t = strstr(edited, "tags4=16/16");
+            CHECK(t != NULL);
+            if (t)
+                t[6] = '9'; /* a count changed: tags4=96/16 isn't believed either */
+        }
+        CHECK_EQ(achkit_read(&back, edited), ACH_FILE_CHANGED);
+        snprintf(edited, sizeof edited, "%s", file);
+        *strstr(edited, "check=") = 0; /* the checksum taken out */
+        CHECK_EQ(achkit_read(&back, edited), ACH_FILE_CHANGED);
+        CHECK_EQ(achkit_read(&back, "[Achievements]\ncombo_250k=1\ncheck=12345678\n"), ACH_FILE_CHANGED); /* made up */
+        CHECK_EQ(achkit_unlocked(&back), 0);
+
+        /* no file, or an empty one: nothing yet, and nothing wrong */
+        CHECK_EQ(achkit_read(&back, ""), ACH_FILE_NONE);
+        CHECK_EQ(achkit_read(&back, NULL), ACH_FILE_NONE);
+        CHECK_EQ(achkit_read(&back, "\r\n\n  \n"), ACH_FILE_NONE);
+        CHECK_EQ(achkit_unlocked(&back), 0);
+
+        /* an editor changing CRLF to LF, or adding blank lines, isn't an edit */
+        {
+            char lf[4096];
+            int o = 0;
+            for (const char *p = file; *p && o + 2 < (int)sizeof lf; p++)
+                if (*p != '\r') {
+                    lf[o++] = *p;
+                    if (*p == '\n' && p[1] == 't') /* before the tag lines */
+                        lf[o++] = '\n';
+                }
+            lf[o] = 0;
+            CHECK_EQ(achkit_read(&back, lf), ACH_FILE_OK);
+            CHECK_EQ(achkit_unlocked(&back), achkit_unlocked(&st));
+        }
+    }
+
+    /* the page's groups: every achievement in one, in the order of the tabs */
+    {
+        int seen[ACH_GROUPS] = {0};
+        for (int i = 0; i < achkit_count(); i++) {
+            int g = achkit_group(i);
+            CHECK(g >= 0 && g < ACH_GROUPS);
+            if (g >= 0 && g < ACH_GROUPS)
+                seen[g]++;
+        }
+        for (int g = 0; g < ACH_GROUPS; g++)
+            CHECK(seen[g] > 0);
+        CHECK(achkit_group(find("tags_all")) == 0);
+        CHECK(achkit_group(find("souls_first")) == 1);
+        CHECK(achkit_group(find("char_beat")) == 2);
+        CHECK(achkit_group(find("crew_all")) == 2);
+        CHECK(achkit_group(find("chapter_1")) == 3);
+        CHECK(achkit_group(find("combo_x8")) == 4);
+        CHECK(achkit_group(-1) == -1);
+        CHECK(!strcmp(achkit_group_name(0), "Graffiti") && !strcmp(achkit_group_name(1), "Graffiti Souls"));
+        CHECK(!strcmp(achkit_group_name(2), "Characters") && !strcmp(achkit_group_name(4), "Skill"));
+        CHECK(!strcmp(achkit_group_name(5), ""));
+    }
+
+    /* the trophy wall: 7 tiles in rows of 3 (0 1 2 / 3 4 5 / 6) */
+    CHECK(achkit_grid_move(0, 7, 3, 1, 0) == 1);
+    CHECK(achkit_grid_move(2, 7, 3, 1, 0) == 2); /* the row's end: no wrap onto the next row */
+    CHECK(achkit_grid_move(3, 7, 3, -1, 0) == 3);
+    CHECK(achkit_grid_move(6, 7, 3, 1, 0) == 6); /* past the last tile */
+    CHECK(achkit_grid_move(1, 7, 3, 0, 1) == 4);
+    CHECK(achkit_grid_move(5, 7, 3, 0, 1) == 6); /* down onto the short last row: its last tile */
+    CHECK(achkit_grid_move(6, 7, 3, 0, 1) == 6); /* the last row: stays */
+    CHECK(achkit_grid_move(4, 7, 3, 0, -1) == 1);
+    CHECK(achkit_grid_move(1, 7, 3, 0, -1) == 1); /* the top row: stays */
+    CHECK(achkit_grid_move(9, 7, 3, 0, 0) == 0);  /* out of range: the first */
+    CHECK(achkit_grid_move(0, 0, 3, 1, 0) == 0);  /* an empty group */
+
+    /* chapters: done when the next starts (chapter 5's first mission is 0510), the last at its closing missions,
+     * never from versus or Test Runs */
+    {
+        AchState c;
+        AchSnapshot m;
+        int o[ACH_MAX];
+        memset(&c, 0, sizeof c);
+        memset(&m, 0, sizeof m);
+        m.have_save = 1;
+        m.characters = 0x46;
+        m.soul_area = soul_area;
+        m.mission = 497;
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(c.unlocked[find("chapter_3")] && !c.unlocked[find("chapter_4")]);
+        m.mission = 510;
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(c.unlocked[find("chapter_4")] && !c.unlocked[find("chapter_5")]);
+        m.mission = 975;
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(c.unlocked[find("chapter_8")] && !c.unlocked[find("chapter_9")]);
+        m.mission = 994;
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(c.unlocked[find("chapter_9")]);
+        memset(&c, 0, sizeof c);
+        m.mission = 3010; /* a Test Run */
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(!c.unlocked[find("chapter_1")]);
+    }
+}

@@ -83,4 +83,35 @@ void test_debugkit(void)
     CHECK_EQ(debugkit_jump_ready(0x0001006Eu, 95, 100, 0), 0); /* already leaving */
     CHECK_EQ(debugkit_jump_ready(0x0001006Eu, 15, 100, 1), 0); /* another flow object about */
     CHECK_EQ(debugkit_jump_ready(0x0000005Au, 15, 100, 0), 0); /* the title (0090): waits, an exit there froze */
+
+    /* a player tool reaches every player once (split screen filled only the first), and only soon after it's asked */
+    CHECK_EQ(debugkit_request_due(500, 0, 500), 1);   /* player 1, the same frame */
+    CHECK_EQ(debugkit_request_due(500, 0, 501), 1);   /* player 2, a frame later */
+    CHECK_EQ(debugkit_request_due(500, 500, 502), 0); /* done already */
+    CHECK_EQ(debugkit_request_due(500, 0, 529), 1);
+    CHECK_EQ(debugkit_request_due(500, 0, 530), 0);   /* too late: a player joining afterwards isn't filled */
+    CHECK_EQ(debugkit_request_due(0, 0, 10), 0);      /* never asked */
+
+    { /* the player tools: what to write (invented numbers) */
+        DebugPlayerFix f = debugkit_player_fix(40, 100, 3, 30, 1, 1, 0);
+        CHECK_EQ(f.set_health, 1);
+        CHECK_EQ(f.health, 100);
+        CHECK_EQ(f.set_cans, 1);
+        CHECK_EQ(f.cans, 30);
+        f = debugkit_player_fix(40, 100, 3, 30, 0, 0, 1); /* no damage: health only */
+        CHECK_EQ(f.set_health, 1);
+        CHECK_EQ(f.set_cans, 0);
+        f = debugkit_player_fix(100, 100, 30, 30, 1, 1, 1); /* already full: nothing written */
+        CHECK_EQ(f.set_health, 0);
+        CHECK_EQ(f.set_cans, 0);
+        f = debugkit_player_fix(-1, -1, -1, -1, 1, 1, 1); /* no player */
+        CHECK_EQ(f.set_health, 0);
+        CHECK_EQ(f.set_cans, 0);
+        f = debugkit_player_fix(40, 100, 3, 30, 0, 0, 0); /* nothing asked */
+        CHECK_EQ(f.set_health, 0);
+        CHECK_EQ(f.set_cans, 0);
+        f = debugkit_player_fix(40, 0, 3, 0, 1, 1, 0); /* no maximum known: leave it */
+        CHECK_EQ(f.set_health, 0);
+        CHECK_EQ(f.set_cans, 0);
+    }
 }

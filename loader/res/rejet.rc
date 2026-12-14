@@ -2,6 +2,10 @@
  * and setup windows (the exe's own resources are gone once the XBE is mapped over its image)
  * and the version. */
 REJET_LOGO RCDATA "rejet_logo.png"
+/* Barlow (SIL Open Font License, fonts/OFL.txt) for the menu, HUD words and setup (ui/fonts.c). */
+FONT_BARLOW_BOLD RCDATA "fonts/Barlow-Bold.ttf"
+FONT_BARLOW_CONDENSED_SEMIBOLD RCDATA "fonts/BarlowCondensed-SemiBold.ttf"
+FONT_BARLOW_MEDIUM RCDATA "fonts/Barlow-Medium.ttf"
 /* The ReJet HUD's artwork (HUD: ReJet; ui/menu.c draw_rejet_hud), made for ReJet in the game's
  * style, not taken from it. */
 HUD_CAN_FULL RCDATA "hud/hud_can_full.png"
@@ -20,6 +24,9 @@ HUD_PICT_SPRAY RCDATA "hud/hud_pict_spray.png"
 HUD_PICT_TAG RCDATA "hud/hud_pict_tag.png"
 HUD_PICT_RUNNER RCDATA "hud/hud_pict_runner.png"
 HUD_PICT_BALL RCDATA "hud/hud_pict_ball.png"
+HUD_PICT_TUBE RCDATA "hud/hud_pict_tube.png"
+HUD_PICT_CANX1 RCDATA "hud/hud_pict_canx1.png"
+HUD_PICT_CANX20 RCDATA "hud/hud_pict_canx20.png"
 HUD_WORD_TRICKS RCDATA "hud/hud_word_tricks.png"
 HUD_WORD_PTS RCDATA "hud/hud_word_pts.png"
 HUD_WORD_GET RCDATA "hud/hud_word_get.png"
@@ -28,9 +35,11 @@ HUD_WORD_ORD RCDATA "hud/hud_word_ord.png"
 MENU_RESUME RCDATA "hud/menu_resume.png"
 MENU_REPORT RCDATA "hud/menu_report.png"
 MENU_DISPLAY RCDATA "hud/menu_display.png"
+MENU_GRAPHICS RCDATA "hud/menu_graphics.png"
 MENU_AUDIO RCDATA "hud/menu_audio.png"
 MENU_GAME RCDATA "hud/menu_game.png"
 MENU_CONTROLS RCDATA "hud/menu_controls.png"
+MENU_ACHIEVEMENTS RCDATA "hud/menu_achievements.png"
 MENU_QUIT RCDATA "hud/menu_quit.png"
 1 ICON "rejet.ico"
 

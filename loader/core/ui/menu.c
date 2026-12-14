@@ -27,10 +27,15 @@
 #include "settings.h"
 #include "ui/hud.h"
 #include "ui/hudkit.h"
+#include "ui/achievements.h"
 #include "ui/menu.h"
 #include "ui/fontmetrics.h"
 #include "ui/debugkit.h"
+#include "ui/fonts.h"
+#include "input/padkit.h"
 #include "flow.h"
+#include "stagetrace.h"
+#include "ui/gametext.h"
 #include "version.gen.h"
 
 static MenuHost g_host;
@@ -112,6 +117,7 @@ typedef struct Glyph {
 static Glyph g_glyph[FONT_COUNT][LAST_CHAR - FIRST_CHAR + 1];
 static float g_font_px[FONT_COUNT]; /* line height in back-buffer pixels */
 static float g_font_base[FONT_COUNT], g_font_cap[FONT_COUNT]; /* baseline below the cell top, capital height (pixels) */
+static float g_font_shift[FONT_COUNT]; /* glyphs drawn this much lower, to centre capitals in the line (fontmetrics.h) */
 static float g_tscale = 1;         /* text() and text_width() draw this much larger */
 static float g_white_u, g_white_v;  /* a white texel, for solid shapes */
 
@@ -275,11 +281,11 @@ enum {
     SPR_CAN_FULL, SPR_CAN_EMPTY, SPR_TILE, SPR_TILE_WHITE, SPR_DIGITS,
     /* pictograms for the tile (black, drawn over SPR_TILE) */
     SPR_PICT_BOOST, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3, SPR_PICT_SKULL,
-    SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL, SPR_PICT_TAG,
+    SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL, SPR_PICT_TAG, SPR_PICT_TUBE, SPR_PICT_CANX1, SPR_PICT_CANX20,
     /* words, in the digits' style */
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
     /* the menu's tile icons (white, tinted when drawn) */
-    SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT,
+    SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT, SPR_MENU_ACH,
     SPR_COUNT
 };
 static struct {
@@ -291,10 +297,10 @@ static struct {
     {L"HUD_CAN_FULL", 64}, {L"HUD_CAN_EMPTY", 64}, {L"HUD_TILE", 60}, {L"HUD_TILE_WHITE", 60}, {L"HUD_DIGITS", 44},
     {L"HUD_PICT_BOOST", 60}, {L"HUD_PICT_ALERT", 60}, {L"HUD_PICT_BOLT", 60}, {L"HUD_PICT_BOMB1", 60},
     {L"HUD_PICT_BOMB2", 60}, {L"HUD_PICT_BOMB3", 60}, {L"HUD_PICT_SKULL", 60}, {L"HUD_PICT_SPRAY", 60},
-    {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60},
+    {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60}, {L"HUD_PICT_TUBE", 60}, {L"HUD_PICT_CANX1", 60}, {L"HUD_PICT_CANX20", 60},
     {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
-    {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_AUDIO", 64},
-    {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64},
+    {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_GRAPHICS", 64}, {L"MENU_AUDIO", 64},
+    {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64}, {L"MENU_ACHIEVEMENTS", 64},
 };
 #define SPR_TEX 2048
 static IDirect3DTexture9 *g_spr_tex;
@@ -413,10 +419,10 @@ static void build_sprites(void)
 static int build_atlas(UINT bw, UINT bh)
 {
     static const struct { const WCHAR *face; int size, weight, italic; } fonts[FONT_COUNT] = {
-        /* Bahnschrift: Windows' own condensed DIN face (Windows 10 and later), nothing to ship */
-        {L"Bahnschrift", 64, FW_BOLD, 0},
-        {L"Bahnschrift SemiBold Condensed", 34, FW_NORMAL, 0},
-        {L"Bahnschrift", 24, FW_NORMAL, 0},
+        /* Barlow, embedded (ui/fonts.c): the same on Windows and the Steam Deck, which has no Bahnschrift */
+        {FONT_FACE_TITLE, 64, FW_BOLD, 0},
+        {FONT_FACE_LABEL, 36, FW_NORMAL, 0}, /* 36: Barlow Condensed's capitals match Bahnschrift's at 34 */
+        {FONT_FACE_TEXT, 24, FW_NORMAL, 0},
     };
     HDC dc = CreateCompatibleDC(NULL);
     BITMAPINFO bi;
@@ -486,6 +492,7 @@ static int build_atlas(UINT bw, UINT bh)
         if (top - 4 < logo_top)
             logo_top = top - 4; /* fonts stop above them too */
     }
+    fonts_load(); /* Barlow, from rejet.dll */
     for (int f = 0; f < FONT_COUNT; f++) {
         int px = (int)((float)fonts[f].size * g_scale + 0.5f);
         HFONT h = CreateFontW(-px, 0, 0, 0, fonts[f].weight, fonts[f].italic, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS,
@@ -494,9 +501,17 @@ static int build_atlas(UINT bw, UINT bh)
         TEXTMETRICW tm;
         int pad = (fonts[f].italic ? px / 3 : px / 8) + 3; /* margin both sides: overhangs and filtering */
         GetTextMetricsW(dc, &tm);
+        {
+            WCHAR got[64];
+            GetTextFaceW(dc, 64, got);
+            if (wcscmp(got, fonts[f].face))
+                log_printf("menu: font %ls not found; using %ls\n", fonts[f].face, got);
+        }
         g_font_px[f] = (float)tm.tmHeight;
         g_font_base[f] = (float)tm.tmAscent;
-        g_font_cap[f] = font_cap_height(dc, (float)px * 0.7f); /* GDI's own figure is wrong for Bahnschrift */
+        g_font_cap[f] = font_cap_height(dc, (float)px * 0.7f); /* GDI's own figure is wrong for some faces */
+        g_font_shift[f] = font_centre_shift((float)tm.tmHeight, (float)tm.tmAscent, g_font_cap[f]);
+        g_font_base[f] += g_font_shift[f];
         for (int c = FIRST_CHAR; c <= (f == FONT_SMALL ? LAST_CHAR : LAST_ASCII); c++) {
             WCHAR wc = (WCHAR)c; /* Latin-1 is Unicode's first 256 */
             SIZE sz;
@@ -608,10 +623,13 @@ static float g_italic;      /* slant for text drawn next: the top of each glyph 
 
 static float X(float x) { return g_ox + x * g_scale; }
 /* The screen's edges on the canvas (beyond 0..1280 on wide screens). */
-static float canvas_left(void) { return -g_ox / g_scale; }
-static float canvas_right(void) { return 1280.0f + g_ox / g_scale; }
-static float canvas_top(void) { return -g_oy / g_scale; }
-static float canvas_bottom(void) { return 960.0f + g_oy / g_scale; }
+/* While one player's split-screen HUD draws, the "screen" is their viewport (back-buffer pixels, draw_split_hud). */
+static int g_view_on;
+static float g_view_x0, g_view_y0, g_view_x1, g_view_y1;
+static float canvas_left(void) { return g_view_on ? (g_view_x0 - g_ox) / g_scale : -g_ox / g_scale; }
+static float canvas_right(void) { return g_view_on ? (g_view_x1 - g_ox) / g_scale : 1280.0f + g_ox / g_scale; }
+static float canvas_top(void) { return g_view_on ? (g_view_y0 - g_oy) / g_scale : -g_oy / g_scale; }
+static float canvas_bottom(void) { return g_view_on ? (g_view_y1 - g_oy) / g_scale : 960.0f + g_oy / g_scale; }
 static float Y(float y) { return g_oy + y * g_scale; }
 
 #define MAX_SPR_VERTS 1200
@@ -756,11 +774,25 @@ static float hud_number_width(const char *s, float h)
 }
 
 /* A quad in back-buffer pixels; `skew` shifts the top edge right (parallelograms). */
+static float g_clip_x0, g_clip_x1; /* when x1 > x0: quads are cut to these back-buffer columns (the scrolling help) */
+
 static void quad_px(float x0, float y0, float x1, float y1, float skew, DWORD c, float u0, float v0, float u1, float v1)
 {
     Vertex *v = g_v + g_nv;
     if (g_nv + 6 > MAX_VERTS)
         return;
+    if (g_clip_x1 > g_clip_x0) {
+        if (x1 <= g_clip_x0 || x0 >= g_clip_x1)
+            return;
+        if (x0 < g_clip_x0) { /* cut the left, its texture with it */
+            u0 += (u1 - u0) * (g_clip_x0 - x0) / (x1 - x0);
+            x0 = g_clip_x0;
+        }
+        if (x1 > g_clip_x1) {
+            u1 -= (u1 - u0) * (x1 - g_clip_x1) / (x1 - x0);
+            x1 = g_clip_x1;
+        }
+    }
     x0 -= 0.5f; x1 -= 0.5f; y0 -= 0.5f; y1 -= 0.5f;
     v[0] = (Vertex){x0 + skew, y0, 0, 1, c, u0, v0};
     v[1] = (Vertex){x1 + skew, y0, 0, 1, c, u1, v0};
@@ -827,7 +859,7 @@ static float text_width(int font, const char *s)
  * drop shadow; dark text (ink on the yellow field) none, where it would only smear the letters. */
 static void text(int font, float x, float y, int align, DWORD c, const char *s)
 {
-    float px, py = Y(y), w = text_width(font, s);
+    float px, py = Y(y) + g_font_shift[font] * g_tscale, w = text_width(font, s);
     int light = ((c >> 16 & 0xFF) * 3 + (c >> 8 & 0xFF) * 6 + (c & 0xFF)) / 10 > 128;
     if (align == 1)
         x -= w * 0.5f;
@@ -1106,7 +1138,7 @@ static void draw_toasts(void)
         box(24 + dx, y, 24 + dx + w + 44, y + 40, 8, C_INK);
         box(27 + dx, y + 3, 21 + dx + w + 44, y + 37, 8, C_FIELD);
         box(24 + dx, y, 38 + dx, y + 40, 8, C_ORANGE); /* the darker orange diagonal: black would vanish on dark scenes */
-        rich_text(46 + dx, y + 6, 30, g_toasts[i].text, 1, C_INK);
+        rich_text(46 + dx, y + (40 - g_font_px[FONT_SMALL] / g_scale) / 2, 30, g_toasts[i].text, 1, C_INK); /* centred */
         g_fade = saved;
         y += 48 * (age < 200 ? ease_out(age / 200) : 1);
     }
@@ -1139,12 +1171,12 @@ static void draw_fps(void)
         return;
     snprintf(s, sizeof s, "%.0f FPS", fps);
     box(24, 18, 24 + text_width(FONT_SMALL, s) + 32, 56, 8, C_INK); /* black tag; cyan at full speed */
-    text(FONT_SMALL, 40, 24, 0, fps >= 58.5f ? C_CYAN : C_ORANGE, s);
+    text(FONT_SMALL, 40, 37 - g_font_px[FONT_SMALL] / g_scale / 2, 0, fps >= 58.5f ? C_CYAN : C_ORANGE, s); /* centred in 18..56 */
 }
 
 /* ------------------------------------------------------------------ input */
 
-enum { IN_NONE, IN_UP, IN_DOWN, IN_LEFT, IN_RIGHT, IN_OK, IN_BACK, IN_CLOSE, IN_CHAR, IN_ERASE };
+enum { IN_NONE, IN_UP, IN_DOWN, IN_LEFT, IN_RIGHT, IN_OK, IN_BACK, IN_CLOSE, IN_CHAR, IN_ERASE, IN_TAB_PREV, IN_TAB_NEXT };
 static void debug_input(int code); /* the debug menu's unlock (below) */
 
 #define MAX_EVENTS 64
@@ -1185,6 +1217,8 @@ int menu_window_message(UINT msg, WPARAM wp)
         case VK_LEFT: push_event(IN_LEFT, 0); return 1;
         case VK_RIGHT: push_event(IN_RIGHT, 0); return 1;
         case VK_RETURN: push_event(IN_OK, 0); return 1;
+        case VK_PRIOR: push_event(IN_TAB_PREV, 0); return 1; /* the Achievements page's groups */
+        case VK_NEXT: push_event(IN_TAB_NEXT, 0); return 1;
         case VK_ESCAPE: push_event(IN_BACK, 0); return 1;
         case VK_BACK: push_event(g_text_focus ? IN_ERASE : IN_BACK, 0); return 1;
         case VK_SPACE:
@@ -1209,8 +1243,8 @@ int menu_is_open(void)
     return g_open != 0;
 }
 
-/* Controllers, read directly from the host: Back + Start opens the menu from any controller;
- * inside, the d-pad or left stick moves (with repeat), A selects, B goes back, Start closes. */
+/* Controllers, read directly from the host: Back opens the menu from any controller (input/padkit.h);
+ * inside, the d-pad or left stick moves (with repeat), A selects, B goes back, Start or Back closes. */
 static WORD g_pad_prev[4];
 static int g_pad_dir_prev[4];
 static ULONGLONG g_repeat_at[4];
@@ -1258,8 +1292,12 @@ static void poll_pads(void)
             push_event(IN_OK, 0);
         if (pressed & XINPUT_GAMEPAD_B)
             push_event(IN_BACK, 0);
-        if (pressed & XINPUT_GAMEPAD_START)
+        if (pressed & (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_BACK))
             push_event(IN_CLOSE, 0);
+        if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) /* the Achievements page's groups */
+            push_event(IN_TAB_PREV, 0);
+        if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER)
+            push_event(IN_TAB_NEXT, 0);
         if (pressed & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_Y |
                        XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_X))
             debug_input(pressed & XINPUT_GAMEPAD_LEFT_SHOULDER    ? DK_LB
@@ -1275,15 +1313,14 @@ static void poll_pads(void)
     }
 }
 
-/* Back + Start on any controller (checked every frame while the game runs). */
+/* Back on any controller (checked every frame while the game runs). */
 static int pad_open_combo(void)
 {
     int open = 0;
     for (DWORD p = 0; p < 4; p++) {
         int dir;
         WORD b = pad_buttons(p, &dir);
-        WORD both = XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START;
-        if ((b & both) == both && (g_pad_prev[p] & both) != both)
+        if (padkit_menu_pressed(g_pad_prev[p], b))
             open = 1;
         g_pad_prev[p] = b;
         g_pad_dir_prev[p] = dir;
@@ -1296,14 +1333,13 @@ int menu_filter_pad(unsigned port, unsigned short *buttons)
     (void)port;
     if (g_open || g_swallow)
         return 1;
-    if (*buttons & 0x20) /* Back held: Start belongs to the menu */
-        *buttons &= (unsigned short)~0x10;
+    *buttons = padkit_game_buttons(*buttons); /* Back is ReJet's menu button; the game never reads it */
     return 0;
 }
 
 /* ------------------------------------------------------------------ pages */
 
-enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_COUNT };
+enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_DEBUG_TOOLS, PAGE_ACH, PAGE_COUNT };
 enum { IT_ACTION, IT_CHOICE, IT_TOGGLE, IT_SLIDER, IT_TEXT, IT_INFO };
 
 typedef struct Item {
@@ -1317,9 +1353,10 @@ typedef struct Item {
     void (*changed)(void); /* after a change */
     const char *help;
     signed char pad[2]; /* info rows: controller buttons shown as icons (BTN_* + 1; 0 = none) */
+    const char *info;   /* info rows: the value on the right, when `help` is the help line's (Achievements) */
 } Item;
 
-static int g_page, g_sel[PAGE_COUNT];
+static int g_page, g_sel[PAGE_COUNT], g_first[PAGE_COUNT]; /* g_first: a long page's first row shown */
 static int g_win_i;
 
 /* Rows that don't apply right now: greyed, skipped by the selection. */
@@ -1345,6 +1382,7 @@ static char g_res_text[SIZE_COUNT + 1][32], g_win_text[SIZE_COUNT][16];
 static const char *RES_NAMES[SIZE_COUNT + 1], *WIN_NAMES[SIZE_COUNT];
 static char g_recommended_label[48]; /* "Use recommended settings (Steam Deck)" */
 static void display_items_update(void);
+static const char *const DRAW_NAMES[] = {"Original", "Nearby", "Far"};
 static const char *const ASPECT_NAMES[] = {"4:3 (original)", "16:10", "16:9", "21:9"};
 static const int ANISO[] = {1, 2, 4, 8, 16};
 static const char *const ANISO_NAMES[] = {"Original", "2x", "4x", "8x", "16x"};
@@ -1489,17 +1527,28 @@ static void quit_now(void);
 #define INFO(label, value) {IT_INFO, label, NULL, NULL, 0, 0, -1, NULL, value, {0, 0}}
 #define PAD(label, b1, b2, keys) {IT_INFO, label, NULL, NULL, 0, 0, -1, NULL, keys, {(b1) + 1, (b2) + 1}}
 
-static const char *const PAGE_TITLE[PAGE_COUNT] = {"PAUSED", "DISPLAY", "AUDIO", "GAME", "CONTROLS", "REPORT A BUG",
-                                                   "QUIT", "DEBUG"};
+/* Named by page: a page left out shows no title rather than crashing (Graphics did, 2026-12-14). */
+static const char *const PAGE_TITLE[PAGE_COUNT] = {
+    [PAGE_MAIN] = "PAUSED",        [PAGE_DISPLAY] = "DISPLAY", [PAGE_GRAPHICS] = "GRAPHICS", [PAGE_AUDIO] = "AUDIO",
+    [PAGE_GAME] = "GAME",          [PAGE_CONTROLS] = "CONTROLS", [PAGE_REPORT] = "REPORT A BUG", [PAGE_QUIT] = "QUIT",
+    [PAGE_DEBUG] = "DEBUG",        [PAGE_DEBUG_TOOLS] = "PLAYER, HUD, LOGS", [PAGE_ACH] = "ACHIEVEMENTS",
+};
+static const char *page_title(int page)
+{
+    return page >= 0 && page < PAGE_COUNT && PAGE_TITLE[page] ? PAGE_TITLE[page] : "";
+}
 
 static Item g_main[] = {
     ACTION("Resume", -1, NULL, "Back to the game."),
-    ACTION("Report a bug", PAGE_REPORT, NULL, "Save a capture of this moment with a note, for the developers."),
-    ACTION("Display", PAGE_DISPLAY, NULL, "Resolution, widescreen, full screen and more."),
+    ACTION("Display", PAGE_DISPLAY, NULL, "Resolution, screen shape, window and full screen."),
+    ACTION("Graphics", PAGE_GRAPHICS, NULL, "Smooth edges, sharp textures and how far you can see."),
     ACTION("Audio", PAGE_AUDIO, NULL, "Volume."),
-    ACTION("Game", PAGE_GAME, NULL, "Language."),
+    ACTION("Game", PAGE_GAME, NULL, "HUD, language and game files."),
     ACTION("Controls", PAGE_CONTROLS, NULL, "Controller and keyboard layout."),
-    ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game. Save in the game first."),
+    ACTION("Achievements", PAGE_ACH, NULL, "ReJet's achievements: what you've earned, and how to earn the rest."),
+    /* last but Quit: rarely needed, so not in the second place after Resume (the user, 2026-12-14) */
+    ACTION("Report a bug", PAGE_REPORT, NULL, "Save a capture of this moment with a note, for the developers."),
+    ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game, or restart it to get back to the title. Save in the game first."),
 };
 /* The same with Debug before Quit, once the debug menu is unlocked (this session only). */
 static Item g_main_debug[sizeof g_main / sizeof g_main[0] + 1];
@@ -1510,7 +1559,10 @@ static Item g_main_debug[sizeof g_main / sizeof g_main[0] + 1];
  * game is used (the jump), saving is blocked until ReJet closes (io_block_saves; kept in memory only, so the next
  * start saves as usual), and a DEBUG tag shows. */
 #define DBG_MAX 400
-static int g_debug_unlocked, g_debug_used, g_dbg_i, g_dbg_info;
+static int g_debug_unlocked, g_debug_used, g_dbg_i, g_dbg_info, g_dbg_nodamage, g_dbg_hudlog, g_dbg_stagelog, g_dbg_textlog;
+static int g_dbg_hudtest;             /* the HUD test showing (HUDTEST_*), 0 off */
+static double g_dbg_hudtest_ms;       /* when it was picked: its animations loop from there */
+static const char *g_hudtest_names[HUDTEST_COUNT];
 static DebugUnlock g_unlock;
 static char g_dbg_name_buf[DBG_MAX][32];
 static const char *g_dbg_names[DBG_MAX];
@@ -1636,6 +1688,53 @@ static void debug_jump(void)
     flow_request_jump(g_dbg_packed[g_dbg_i]);
 }
 
+/* The player tools (hud.c carries them out on the game's thread): they change the game, so saving is blocked. */
+static void debug_tool_used(void)
+{
+    g_debug_used = 1;
+    io_block_saves();
+}
+static void debug_full_health(void)
+{
+    debug_tool_used();
+    hud_player_full_health();
+}
+static void debug_full_cans(void)
+{
+    debug_tool_used();
+    hud_player_full_cans();
+}
+static void debug_no_damage(void)
+{
+    if (g_dbg_nodamage)
+        debug_tool_used();
+    hud_player_no_damage(g_dbg_nodamage);
+    log_printf("debug: no damage %s\n", g_dbg_nodamage ? "on" : "off");
+}
+
+/* The research logs, switched while playing (they were REJET_HUDLOG, REJET_STAGELOG and REJET_TEXTLOG only). */
+static void debug_hud_log(void)
+{
+    hud_set_logging(g_dbg_hudlog);
+    log_printf("debug: HUD log %s\n", g_dbg_hudlog ? "on" : "off");
+}
+static void debug_stage_log(void)
+{
+    stagetrace_set_logging(g_dbg_stagelog);
+    log_printf("debug: area log %s\n", g_dbg_stagelog ? "on" : "off");
+}
+static void debug_text_log(void)
+{
+    gametext_set_logging(g_dbg_textlog, NULL);
+    log_printf("debug: text log %s\n", g_dbg_textlog ? "on" : "off");
+}
+
+static void debug_hud_test(void)
+{
+    g_dbg_hudtest_ms = now_ms();
+    log_printf("debug: HUD test %s\n", hudkit_test_name(g_dbg_hudtest));
+}
+
 static Item g_debug[] = {
     {IT_CHOICE, "Area", &g_dbg_area_i, g_dbg_area_names, 1, 0, -1, NULL,
      "The city's areas, from the mission files. Unnamed ones: jump there and tell us the name."},
@@ -1647,7 +1746,22 @@ static Item g_debug[] = {
            "Leaves this area the way an exit does. Saving is then blocked until ReJet closes."),
     ACTION("Cancel jump", -2, flow_cancel_jump, "Drops a jump that's still waiting."),
     TOGGLE("Area info", g_dbg_info, 0, NULL, "The stage, mission, state and tags, on screen; why a jump is waiting."),
+    ACTION("Player, HUD, logs", PAGE_DEBUG_TOOLS, NULL, "Full health and cans, no damage, the HUD test, the research logs."),
     INFO("Saving", "Allowed until a tool is used, then blocked until ReJet closes"),
+};
+
+static Item g_debug_tools[] = {
+    ACTION("Full health", -1, debug_full_health, "Fills the health bar. Saving is then blocked until ReJet closes."),
+    ACTION("Full cans", -1, debug_full_cans, "Fills your spray cans to the cap. Saving is then blocked until ReJet closes."),
+    TOGGLE("No damage", g_dbg_nodamage, 0, debug_no_damage,
+           "Keeps the health bar full: falls and the police can't hurt you. Saving is then blocked until ReJet closes."),
+    {IT_CHOICE, "HUD test", &g_dbg_hudtest, g_hudtest_names, HUDTEST_COUNT, 0, -1, debug_hud_test,
+     "Shows one HUD state on the ReJet HUD, looping, until set to Off. The game isn't changed."},
+    TOGGLE("HUD log", g_dbg_hudlog, 0, debug_hud_log, "Writes the HUD's values and the player's stats to loader.log."),
+    TOGGLE("Area log", g_dbg_stagelog, 0, debug_stage_log,
+           "Writes each area and mission load, and the game's flow states, to loader.log."),
+    TOGGLE("Text log", g_dbg_textlog, 0, debug_text_log, "Writes every line of text the game prints to loader.log, once each."),
+    INFO("Saving", "Allowed until a player tool is used, then blocked until ReJet closes"),
 };
 
 static void debug_unlock(void)
@@ -1658,11 +1772,17 @@ static void debug_unlock(void)
     g_debug_unlocked = 1;
     for (int i = 0, j = 0; i < n; i++) {
         if (g_main[i].target == PAGE_QUIT)
-            g_main_debug[j++] = (Item)ACTION("Debug", PAGE_DEBUG, NULL, "Testing tools: jump to any area, area details.");
+            g_main_debug[j++] = (Item)ACTION("Debug", PAGE_DEBUG, NULL,
+                                             "Testing tools: jump to any area, area details, player tools, the HUD test, logs.");
         g_main_debug[j++] = g_main[i];
     }
     flow_install();
     debug_missions();
+    for (int i = 0; i < HUDTEST_COUNT; i++)
+        g_hudtest_names[i] = hudkit_test_name(i);
+    g_dbg_hudlog = hud_logging_on(); /* on already if switched on at start */
+    g_dbg_stagelog = stagetrace_logging();
+    g_dbg_textlog = gametext_logging();
     g_debug[0].nchoices = g_dbg_area_count ? g_dbg_area_count : 1;
     g_debug[2].nchoices = g_dbg_count ? g_dbg_count : 1;
     log_printf("debug: menu unlocked, %d mission files, %d areas\n", g_dbg_count, g_dbg_area_count);
@@ -1677,7 +1797,7 @@ static void draw_debug(void)
         const char *tag = "DEBUG  -  saving is off until ReJet closes";
         w = text_width(FONT_SMALL, tag) + 32;
         box(cx - w / 2, y, cx + w / 2, y + 38, 8, C_INK);
-        text(FONT_SMALL, cx, y + 6, 1, C_ORANGE, tag);
+        text(FONT_SMALL, cx, y + 19 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_ORANGE, tag);
         y += 46;
     }
     if (g_dbg_info) {
@@ -1692,7 +1812,7 @@ static void draw_debug(void)
                  v.tags_done, v.tags_total);
         w = text_width(FONT_SMALL, line) + 32;
         box(cx - w / 2, y, cx + w / 2, y + 38, 8, C_INK);
-        text(FONT_SMALL, cx, y + 6, 1, C_CYAN, line);
+        text(FONT_SMALL, cx, y + 19 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_CYAN, line);
         if (st.jump_pending) { /* why a jump hasn't gone yet */
             y += 46;
             if (st.last_run > 60)
@@ -1702,7 +1822,7 @@ static void draw_debug(void)
                 snprintf(line, sizeof line, "jump waiting: %s", *st.waiting ? st.waiting : "about to go");
             w = text_width(FONT_SMALL, line) + 32;
             box(cx - w / 2, y, cx + w / 2, y + 38, 8, C_INK);
-            text(FONT_SMALL, cx, y + 6, 1, C_ORANGE, line);
+            text(FONT_SMALL, cx, y + 19 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_ORANGE, line);
         }
     }
 }
@@ -1715,24 +1835,28 @@ static void debug_input(int code)
 }
 static Item g_display[] = {
     ACTION(NULL, -2, use_recommended, /* label: display_items_update */
-           "Full screen at your screen's own resolution, with all of ReJet's improvements."),
+           "Full screen at your screen's resolution, widescreen, the ReJet HUD, smoothing and more draw distance."),
     ACTION("Use original settings", -2, use_original,
-           "The Xbox's look: 4:3, the Classic HUD, boost trails, no smoothing. Keeps the resolution."),
+           "The Xbox's look: 4:3, the Classic HUD, no smoothing, the Xbox's draw distance. Keeps the resolution."),
     CHOICE("Internal resolution", g_res_i, RES_NAMES, 0, changed_display,
            "How sharp the game looks. Higher is clearer but needs a faster graphics card."),
     CHOICE("Aspect ratio", g_settings.aspect, ASPECT_NAMES, 0, changed_display,
            "Wider shapes show more of the world at the sides."),
     CHOICE("Window size", g_win_i, WIN_NAMES, 0, changed_window, "The size of the game window."),
     TOGGLE("Full screen", g_settings.fullscreen, 0, NULL, "Fill the whole screen."),
-    CHOICE("Anti-aliasing", g_aa_i, AA_NAMES, 0, changed_aa,
-           "Smooths jagged edges on outlines, buildings and rails. Higher settings cost more graphics card time."),
-    CHOICE("Texture filtering", g_aniso_i, ANISO_NAMES, 0, changed_aniso,
-           "Keeps textures sharp on surfaces seen at an angle, like floors and roads."),
-    TOGGLE("Boost trails", g_settings.boost_trails, 0, changed_save,
-           "The ghostly trails behind everything while you boost, as on the Xbox. Off shows a clear picture."),
-    TOGGLE("Show FPS", g_settings.show_fps, 0, changed_save, "Shows the frame rate in the top left corner."),
     TOGGLE("VSync", g_settings.vsync, 0, changed_display,
            "Matches frames to your monitor to stop screen tearing. Off can feel more responsive."),
+    TOGGLE("Show FPS", g_settings.show_fps, 0, changed_save, "Shows the frame rate in the top left corner."),
+};
+/* How the game looks and what it costs. Anything still on trial goes at the bottom, with "(experimental)" in its
+ * label and help, until it's proven (the user, 2026-12-14). */
+static Item g_graphics[] = {
+    CHOICE("Anti-aliasing", g_aa_i, AA_NAMES, 0, changed_aa,
+           "Smooths jagged edges on outlines, buildings and rails. Higher costs more graphics card time."),
+    CHOICE("Texture filtering", g_aniso_i, ANISO_NAMES, 0, changed_aniso,
+           "Keeps textures sharp on surfaces seen at an angle, like floors and roads."),
+    CHOICE("Draw distance", g_settings.draw_distance, DRAW_NAMES, 0, changed_save,
+           "Shows buildings and items from further away, so fewer pop in. Original is the Xbox's. Costly on a Steam Deck."),
 };
 static void display_items_update(void)
 {
@@ -1749,12 +1873,16 @@ static Item g_game[] = {
     CHOICE("HUD", g_settings.hud_style, HUD_NAMES, 0, changed_save,
            "Classic: the game's own HUD. Refined: the game's HUD, redrawn sharp and clean. ReJet: our own HUD."),
     CHOICE("Language", g_settings.language, LANG_NAMES, 1, changed_save, "Text and voice language."),
+    TOGGLE("Achievement pop-ups", g_settings.ach_popups, 0, changed_save,
+           "A banner when you earn an achievement. Off, they still count: see Achievements."),
+    TOGGLE("Achievement sound", g_settings.ach_sound, 0, changed_save,
+           "The radio DJ calls it when you earn an achievement (a sound from your game)."),
     {IT_INFO, "Game files", NULL, NULL, 0, 0, -1, NULL, g_folder_text},
     ACTION("Choose other game files", -2, setup_again,
            "Next time ReJet starts it asks for your disc image or game folder again."),
 };
 static Item g_controls[] = { /* the game's own layout (its manual); controller icons, then the keys */
-    PAD("ReJet menu", BTN_BACK, BTN_START, "F1"),
+    PAD("ReJet menu", BTN_BACK, -1, "F1"),
     INFO("Move", "Left stick  /  W A S D"),
     PAD("Jump", BTN_A, -1, "Space or Z"),
     PAD("Boost dash (10 cans)", BTN_B, -1, "X"),
@@ -1772,10 +1900,59 @@ static Item g_report[] = {
     ACTION("Save report", -1, report_save, "Saves a capture of the game screen with your note."),
     ACTION("Cancel", -2, NULL, NULL),
 };
+static void restart_now(void)
+{
+    log_printf("menu: restart\n");
+    loader_request_restart();
+    quit_now();
+}
+
 static Item g_quit[] = {
     ACTION("No, keep playing", -2, NULL, NULL),
+    ACTION("Restart ReJet", -1, restart_now,
+           "Closes and starts again, at the title. Unsaved progress is lost; saving works again after a debug tool."),
     ACTION("Yes, quit", -1, quit_now, "Unsaved progress is lost."),
 };
+
+/* The Achievements page, the trophy wall (the user's pick, 2026-12-14): a tab per group (LB / RB), a grid of trophy
+ * tiles, and the selected one's name, description and progress in a panel. Its items are the current group's, in
+ * the list's order; built each time it opens (achievements.c has the state). */
+#define ACH_COLS 6
+static Item g_ach[ACH_MAX];
+static char g_ach_name[ACH_MAX][96], g_ach_desc[ACH_MAX][192], g_ach_val[ACH_MAX][24];
+static int g_ach_done[ACH_MAX], g_ach_cur[ACH_MAX], g_ach_goal[ACH_MAX];
+static int g_ach_start[ACH_GROUPS], g_ach_n[ACH_GROUPS], g_ach_got[ACH_GROUPS], g_ach_tab, g_ach_total, g_ach_earned;
+static void ach_page_build(void)
+{
+    AchState st;
+    AchSnapshot s;
+    int n = achkit_count(), k = 0;
+    achievements_view(&st, &s);
+    g_ach_total = g_ach_earned = 0;
+    for (int g = 0; g < ACH_GROUPS; g++) {
+        g_ach_start[g] = k;
+        g_ach_n[g] = g_ach_got[g] = 0;
+        for (int i = 0; i < n && k < ACH_MAX; i++) {
+            if (achkit_group(i) != g)
+                continue;
+            achkit_text(i, g_ach_name[k], sizeof g_ach_name[k], g_ach_desc[k], sizeof g_ach_desc[k]);
+            achkit_progress(i, &st, &s, &g_ach_cur[k], &g_ach_goal[k]);
+            g_ach_done[k] = st.unlocked[i];
+            if (st.unlocked[i])
+                snprintf(g_ach_val[k], sizeof g_ach_val[k], "Unlocked");
+            else if (g_ach_goal[k] > 1)
+                snprintf(g_ach_val[k], sizeof g_ach_val[k], "%d / %d", g_ach_cur[k], g_ach_goal[k]);
+            else
+                snprintf(g_ach_val[k], sizeof g_ach_val[k], "Locked");
+            g_ach[k] = (Item){IT_INFO, g_ach_name[k], NULL, NULL, 0, 0, -1, NULL, g_ach_desc[k], {0, 0}, g_ach_val[k]};
+            g_ach_n[g]++;
+            g_ach_got[g] += g_ach_done[k];
+            k++;
+        }
+        g_ach_total += g_ach_n[g];
+        g_ach_earned += g_ach_got[g];
+    }
+}
 
 static Item *page_items(int page, int *n)
 {
@@ -1787,11 +1964,16 @@ static Item *page_items(int page, int *n)
         }
         P(g_main);
     case PAGE_DEBUG: P(g_debug);
+    case PAGE_DEBUG_TOOLS: P(g_debug_tools);
     case PAGE_DISPLAY: P(g_display);
+    case PAGE_GRAPHICS: P(g_graphics);
     case PAGE_AUDIO: P(g_audio);
     case PAGE_GAME: P(g_game);
     case PAGE_CONTROLS: P(g_controls);
     case PAGE_REPORT: P(g_report);
+    case PAGE_ACH: /* the current group's */
+        *n = g_ach_n[g_ach_tab] ? g_ach_n[g_ach_tab] : 1;
+        return g_ach + g_ach_start[g_ach_tab];
     default: P(g_quit);
 #undef P
     }
@@ -1813,6 +1995,22 @@ static void open_page(int page, int dir)
         debug_missions();
         g_debug[0].nchoices = g_dbg_area_count ? g_dbg_area_count : 1;
         g_debug[2].nchoices = g_dbg_count ? g_dbg_count : 1;
+    }
+    if (page == PAGE_ACH)
+        ach_page_build();
+    if (page == PAGE_MAIN) { /* the Achievements row's help: how many so far */
+        static char help[96];
+        AchState st;
+        AchSnapshot s;
+        achievements_view(&st, &s);
+        snprintf(help, sizeof help, "%d of %d earned. What each one needs, and your progress.", achkit_unlocked(&st),
+                 achkit_count());
+        for (unsigned i = 0; i < sizeof g_main / sizeof g_main[0]; i++)
+            if (g_main[i].target == PAGE_ACH)
+                g_main[i].help = help;
+        for (unsigned i = 0; i < sizeof g_main_debug / sizeof g_main_debug[0]; i++)
+            if (g_main_debug[i].target == PAGE_ACH)
+                g_main_debug[i].help = help;
     }
     g_page = page;
     g_page_dir = dir;
@@ -1867,6 +2065,26 @@ static void handle(int ev, char ch)
         return;
     if (g_page == PAGE_MAIN && (ev == IN_LEFT || ev == IN_RIGHT)) /* the pause page's tiles run across */
         ev = ev == IN_LEFT ? IN_UP : IN_DOWN;
+    if (g_page == PAGE_ACH) { /* the trophy wall: a grid, and a tab per group */
+        if (ev == IN_TAB_PREV || ev == IN_TAB_NEXT) {
+            g_ach_tab = (g_ach_tab + (ev == IN_TAB_PREV ? ACH_GROUPS - 1 : 1)) % ACH_GROUPS;
+            *sel = 0;
+            g_page_dir = ev == IN_TAB_PREV ? -1 : 1;
+            g_t_page = g_t_sel = now_ms();
+            return;
+        }
+        if (ev == IN_UP || ev == IN_DOWN || ev == IN_LEFT || ev == IN_RIGHT) {
+            int to = achkit_grid_move(*sel, n, ACH_COLS, ev == IN_LEFT ? -1 : ev == IN_RIGHT ? 1 : 0,
+                                      ev == IN_UP ? -1 : ev == IN_DOWN ? 1 : 0);
+            if (to != *sel) {
+                *sel = to;
+                g_t_sel = now_ms();
+            }
+            return;
+        }
+        if (ev == IN_OK)
+            return;
+    }
     switch (ev) {
     case IN_UP:
     case IN_DOWN:
@@ -1924,7 +2142,7 @@ static void handle(int ev, char ch)
         go_back();
         break;
     case IN_CLOSE:
-        start_close("Start / F1");
+        start_close("Start, Back or F1");
         break;
     case IN_CHAR:
         if (it->type == IT_TEXT && strlen(g_note) + 1 < sizeof g_note) {
@@ -2045,15 +2263,25 @@ static void outlined(float x0, float y0, float x1, float y1, float o, DWORD fill
     box(x0 + o, y0 + o, x1 - o, y1 - o, 0, fill);
 }
 
+/* The same leaning: the top edge `skew` units right of the bottom, the outline even all round. */
+static void outlined_lean(float x0, float y0, float x1, float y1, float o, float skew, DWORD fill)
+{
+    float h = y1 - y0, s = h > 0 ? skew / h : 0; /* the slope: x moves s per unit up */
+    box(x0, y0, x1, y1, skew, C_INK);
+    box(x0 + o + s * o, y0 + o, x1 - o + s * o, y1 - o, s * (h - 2 * o), fill);
+}
+
 /* The pause page's icons, in a 64-unit cell at (x, y), drawn in ink with 5-unit strokes. */
 static void icon(int page, int target, float x, float y, DWORD bg)
 {
     int id = target == -1             ? SPR_MENU_RESUME
              : target == PAGE_REPORT  ? SPR_MENU_REPORT
              : target == PAGE_DISPLAY ? SPR_MENU_DISPLAY
+             : target == PAGE_GRAPHICS ? SPR_MENU_GRAPHICS /* three sliders (ComfyUI, the user's pick) */
              : target == PAGE_AUDIO   ? SPR_MENU_AUDIO
-             : target == PAGE_GAME    ? SPR_MENU_GAME
+             : target == PAGE_GAME    ? SPR_MENU_GAME /* a disc (the user, 2026-12-14: the gamepad read as Controls) */
              : target == PAGE_CONTROLS ? SPR_MENU_CONTROLS
+             : target == PAGE_ACH      ? SPR_MENU_ACH /* a trophy with a star (ComfyUI, the user's pick: option 3) */
              : target == PAGE_DEBUG    ? SPR_MENU_REPORT
                                        : SPR_MENU_QUIT; /* quit: a door and an arrow out */
     sprite(id, x, y, 64, C_INK);
@@ -2107,6 +2335,22 @@ static void arrow(float x, float y, float w, DWORD c)
     stroke(x + w - hh * 1.25f, y + hh, x + w, y, t, c);
 }
 
+/* A chevron (the pause page's arrows, small): its tip at (x, y), `h` tall, pointing right (dir 1) or left (-1). */
+static void chevron(float x, float y, float h, int dir, float t, DWORD c)
+{
+    float back = x - (float)dir * h * 0.55f;
+    stroke(back, y - h / 2, x, y, t, c);
+    stroke(back, y + h / 2, x, y, t, c);
+}
+
+/* The same pointing down (dir 1) or up (-1): its tip at (x, y), `w` wide (a long page's more-rows marks). */
+static void chevron_v(float x, float y, float w, int dir, float t, DWORD c)
+{
+    float back = y - (float)dir * w * 0.45f;
+    stroke(x - w / 2, back, x, y, t, c);
+    stroke(x + w / 2, back, x, y, t, c);
+}
+
 /* The pause page: a row of cyan tiles with icons (the design's Main board); the selected tile
  * lifts onto white with a black drop shadow. */
 static void draw_tiles(const Item *items, int n, int sel, float slide)
@@ -2139,9 +2383,146 @@ static void draw_tiles(const Item *items, int n, int sel, float slide)
             snprintf(label, sizeof label, "%s", l);
         else
             upper(label, sizeof label, it->label);
-        text(FONT_SMALL, x + w / 2, y + size - 46, 1, C_INK, label);
+        { /* a long name (ACHIEVEMENTS) shrinks to fit the tile */
+            float ts = g_tscale, tw = text_width(FONT_SMALL, label), room = w - 12;
+            if (tw > room)
+                g_tscale = ts * room / tw;
+            text(FONT_SMALL, x + w / 2, y + size - 46 + (ts - g_tscale) * 8, 1, C_INK, label);
+            g_tscale = ts;
+        }
         g_fade = saved;
     }
+}
+
+/* Text wrapped to `maxw` at spaces, from (x, y), `lh` apart; at most `lines` lines. */
+static void text_wrapped(int font, float x, float y, float maxw, float lh, int lines, DWORD c, const char *s)
+{
+    char line[256];
+    while (*s && lines-- > 0) {
+        size_t n = 0, fit = 0;
+        while (s[n] && n + 1 < sizeof line) { /* the longest run of words that fits */
+            size_t m = n;
+            while (s[m] && s[m] != ' ' && m + 1 < sizeof line)
+                m++;
+            memcpy(line, s, m);
+            line[m] = 0;
+            if (fit && text_width(font, line) > maxw)
+                break;
+            fit = n = m;
+            if (s[n] == ' ')
+                n++;
+            else
+                break;
+        }
+        if (!fit) /* one word wider than the line: as it is */
+            fit = strcspn(s, " ");
+        memcpy(line, s, fit);
+        line[fit] = 0;
+        text(font, x, y, 0, c, line);
+        s += fit;
+        while (*s == ' ')
+            s++;
+        y += lh;
+    }
+}
+
+/* The Achievements page's trophy wall (layout A, the user's pick): the group tabs, the grid, the panel. */
+static void draw_ach_wall(int sel, float o, float slide)
+{
+    const float tx0 = DX(64), ty = DY(160), th = 46;
+    const float gx0 = DX(64), gy0 = DY(232), tw = DW(92), tgap = DW(10), tileh = DY(70), pitch = DY(80);
+    const int vis_rows = 4;
+    int n = g_ach_n[g_ach_tab], base = g_ach_start[g_ach_tab], rows = (n + ACH_COLS - 1) / ACH_COLS, first;
+    float x = tx0 - 120 * slide;
+    double t = now_ms();
+    char label[48];
+
+    /* the tabs: the current one cyan, each with its count */
+    for (int g = 0; g < ACH_GROUPS; g++) {
+        int on = g == g_ach_tab;
+        float w;
+        snprintf(label, sizeof label, "%s  %d/%d", achkit_group_name(g), g_ach_got[g], g_ach_n[g]);
+        upper(label, sizeof label, label);
+        w = text_width(FONT_SMALL, label) + 32;
+        g_fade = o;
+        if (on)
+            box(x + 6, ty + 6, x + w + 6, ty + th + 6, -6, C_INK);
+        outlined(x, ty - (on ? 4 : 0), x + w, ty + th - (on ? 4 : 0), 3, on ? C_CYAN : 0xFFFFF3D6u);
+        text(FONT_SMALL, x + w / 2, ty + th / 2 - (on ? 4 : 0) - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_INK, label);
+        x += w + DW(10);
+    }
+
+    /* the grid of trophies, scrolling by rows when a group has more than fit */
+    first = g_first[PAGE_ACH] = hudkit_list_first(sel / ACH_COLS, rows, vis_rows, g_first[PAGE_ACH]);
+    if (first > 0)
+        chevron_v(gx0 + ACH_COLS * (tw + tgap) + 10, gy0 + 10, 17.6f, -1, 4, C_INK);
+    if (first + vis_rows < rows)
+        chevron_v(gx0 + ACH_COLS * (tw + tgap) + 10, gy0 + vis_rows * pitch - 24, 17.6f, 1, 4, C_INK);
+    for (int i = first * ACH_COLS; i < n && i < (first + vis_rows) * ACH_COLS; i++) {
+        int k = base + i, on = i == sel, col = i % ACH_COLS, row = i / ACH_COLS - first;
+        float rp = progress(g_t_page + 14.0 * (row * ACH_COLS + col), 160);
+        float x0 = gx0 + col * (tw + tgap) + 40 * (float)g_page_dir * (1 - ease_out(rp)) - 120 * slide;
+        float y0 = gy0 + row * pitch, ih = tileh * 0.62f;
+        /* earned: cyan with the trophy in ink; still to earn: the pale tag colour with a faint trophy (a dark wash read
+         * as black, as if the art hadn't loaded: the user, 2026-12-14) */
+        DWORD fill = g_ach_done[k] ? C_CYAN : 0xFFFFF3D6u, ink = g_ach_done[k] ? C_INK : 0x40111111u;
+        g_fade = o * ease_out(rp);
+        if (on) { /* lifted onto white with a drop shadow, pulsing, as the pause page's tiles */
+            float lift = 8 * ease_out(progress(g_t_sel, 120)),
+                  pulse = 0.5f + 0.5f * sinf((float)(t / 1000.0) * 6.2831853f / 0.55f);
+            x0 -= lift * 0.3f;
+            y0 -= lift;
+            box(x0 + 7, y0 + 7, x0 + tw + 7, y0 + tileh + 7, 0, C_INK);
+            box(x0 - 6, y0 - 6, x0 + tw + 6, y0 + tileh + 6, 0, (DWORD)(90 * pulse) << 24 | 0x0037B8C8u);
+            fill = C_WHITE;
+            ink = g_ach_done[k] ? C_INK : 0x66111111u;
+        }
+        outlined(x0, y0, x0 + tw, y0 + tileh, 3, fill);
+        sprite(SPR_MENU_ACH, x0 + tw / 2 - sprite_width(SPR_MENU_ACH, ih) / 2, y0 + (tileh - ih) / 2 - 4, ih, ink);
+        if (!g_ach_done[k] && g_ach_goal[k] > 1 && g_ach_cur[k] > 0) { /* on the way: a bar along the bottom */
+            float bx0 = x0 + 10, bx1 = x0 + tw - 10, by = y0 + tileh - 14;
+            box(bx0, by, bx1, by + 6, 0, 0x33000000u);
+            box(bx0, by, bx0 + (bx1 - bx0) * g_ach_cur[k] / g_ach_goal[k], by + 6, 0, C_CYAN);
+        }
+    }
+
+    /* the panel: the selected trophy's name, how to earn it, and how far along */
+    if (n) {
+        int k = base + (sel < n ? sel : 0);
+        float px0 = DX(770) + 200 * slide, px1 = DX(1216) + 200 * slide, py0 = DY(232), py1 = DY(552);
+        float inner = px1 - px0 - 48, y, ts = g_tscale, nw;
+        g_fade = o * ease_out(progress(g_t_sel, 140));
+        if (g_fade < o * 0.35f)
+            g_fade = o * 0.35f;
+        box(px0 + 8, py0 + 10, px1 + 14, py1 + 14, 10, 0x55000000u);
+        box(px0 - 6, py0 - 6, px1 + 6, py1 + 6, 10, C_INK);
+        box(px0, py0, px1, py1, 10, C_WHITE);
+        y = py0 + 22;
+        sprite(SPR_MENU_ACH, px0 + 24, y, 88, g_ach_done[k] ? C_CYAN : 0x55111111u);
+        nw = text_width(FONT_ITEM, g_ach_name[k]);
+        if (nw > inner - 110) /* a long name shrinks to fit */
+            g_tscale = ts * (inner - 110) / nw;
+        text(FONT_ITEM, px0 + 130, y + 6, 0, C_INK, g_ach_name[k]);
+        g_tscale = ts;
+        text(FONT_SMALL, px0 + 130, y + 54, 0, g_ach_done[k] ? 0xFF1E8C99u : 0xFF6B5A20u, g_ach_val[k]);
+        y += 120;
+        if (!g_ach_done[k] && g_ach_goal[k] > 1) {
+            box(px0 + 24, y, px1 - 24, y + 14, 0, 0x22000000u);
+            box(px0 + 24, y, px0 + 24 + (px1 - px0 - 48) * g_ach_cur[k] / g_ach_goal[k], y + 14, 0, C_CYAN);
+            y += 34;
+        }
+        text_wrapped(FONT_SMALL, px0 + 24, y, inner, 38, 6, C_INK, g_ach_desc[k]);
+    }
+    { /* the overall count at the top right, level with the tabs: about all of them, not the one in the panel (it sat in
+       * the panel and read as the selected one's, the user, 2026-12-14) */
+        float rx = DX(1216) + 200 * slide, w;
+        snprintf(label, sizeof label, "%d OF %d EARNED", g_ach_earned, g_ach_total);
+        w = text_width(FONT_SMALL, label) + 36;
+        g_fade = o;
+        box(rx - w, ty, rx, ty + th, -6, C_INK);
+        text(FONT_SMALL, rx - w / 2 - 3, ty + th / 2 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_WHITE, label);
+    }
+    g_fade = o;
 }
 
 static void draw_menu(void)
@@ -2149,8 +2530,11 @@ static void draw_menu(void)
     int n;
     Item *items = page_items(g_page, &n);
     int sel = g_sel[g_page] < n ? g_sel[g_page] : 0, main_page = g_page == PAGE_MAIN;
-    /* sub-pages: the Display board's rows, 42 + 8 px apart, shrinking to fit long pages */
-    float y0 = DY(168), row = n * DY(50) <= DY(424) ? DY(50) : DY(424) / (float)n, rh = row - DY(8);
+    /* sub-pages: the Display board's rows, 42 + 8 px apart. One row height on every page (the user, 2026-12-14: short pages had bigger rows, and on the Steam Deck the
+     * values overflowed their tags); a page with more rows than fit scrolls */
+    float y0 = DY(168), row = DY(50), rh = row - DY(8);
+    float LH = g_font_px[FONT_ITEM] / g_scale; /* text placed by the font's own measurements */
+    int vis = (int)(DY(424) / row), first;
     float X0 = DX(64), X1 = DX(904);
     double t = now_ms();
     float o = openness(), slide = 1 - o;
@@ -2188,11 +2572,11 @@ static void draw_menu(void)
         }
         g_fade = o * ease_out(pg);
         {
-            float tw = text_width(FONT_SMALL, PAGE_TITLE[g_page]) + 36, tx = x + lw + DW(18);
+            float tw = text_width(FONT_SMALL, page_title(g_page)) + 36, tx = x + lw + DW(18);
             float ty = ly + lh - 46 - 12 * (1 - ease_out(pg));
             box(tx, ty, tx + tw, ty + 46, -6, C_INK);
             box(tx + 4, ty + 4, tx + tw - 4, ty + 42, -6, main_page ? C_WHITE : C_CYAN);
-            text(FONT_SMALL, tx + tw / 2 - 3, ty + 9, 1, C_INK, PAGE_TITLE[g_page]);
+            text(FONT_SMALL, tx + tw / 2 - 3, ty + 23 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_INK, page_title(g_page));
         }
         g_fade = o;
     }
@@ -2208,26 +2592,38 @@ static void draw_menu(void)
         draw_tiles(items, n, sel, slide);
         list_end = DY(400);
     }
+    else if (g_page == PAGE_ACH) {
+        draw_ach_wall(sel, o, slide);
+        list_end = DY(560);
+    }
     else
-        list_end = y0 + row * n + DY(24);
-    for (int i = 0; i < n && !main_page; i++) {
+        list_end = y0 + row * (n < vis ? n : vis) + DY(24);
+    first = g_page == PAGE_ACH ? 0 : (g_first[g_page] = hudkit_list_first(sel, n, vis, g_first[g_page]));
+    if (!main_page && g_page != PAGE_ACH && n > vis) { /* more rows above or below: small chevrons at the list's right edge */
+        float cx = X1 + 22;
+        if (first > 0)
+            chevron_v(cx, y0 + 6, 17.6f, -1, 4, C_INK);
+        if (first + vis < n)
+            chevron_v(cx, y0 + row * vis - DY(8) - 6, 17.6f, 1, 4, C_INK);
+    }
+    for (int i = first; i < n && i < first + vis && !main_page && g_page != PAGE_ACH; i++) {
         const Item *it = &items[i];
-        float rp = progress(g_t_page + 18.0 * i, 160);
-        float rx = 40 * (float)g_page_dir * (1 - ease_out(rp)) - 120 * slide, y = y0 + row * i;
-        float ty = y + (rh - 46) * 0.5f, right = X1 - 18 + rx;
+        float rp = progress(g_t_page + 18.0 * (i - first), 160);
+        float rx = 40 * (float)g_page_dir * (1 - ease_out(rp)) - 120 * slide, y = y0 + row * (i - first);
+        float ty = y + (rh - LH) * 0.5f, right = X1 - 18 + rx, cy;
         int on = i == sel;
         DWORD fg = item_disabled(it) ? 0xFF6B5A20u : C_INK; /* info rows (Controls) in ink: dimmed reads as disabled */
         char label[96], val[200] = "";
         g_fade = o * ease_out(rp);
-        if (on) { /* lifted: white with a black drop shadow */
-            float lift = 6 * ease_out(progress(g_t_sel, 120));
-            box(X0 + rx + 8, y + 8 - lift, X1 + rx + 8, y + rh + 8 - lift, 0, C_INK);
+        if (on) { /* lifted and leaning, as the game's tilted panels: white with a black drop shadow */
+            float lift = 6 * ease_out(progress(g_t_sel, 120)), lean = -0.16f * rh;
+            box(X0 + rx + 8, y + 8 - lift, X1 + rx + 8, y + rh + 8 - lift, lean, C_INK);
             {
                 float pulse = 0.5f + 0.5f * sinf((float)(t / 1000.0) * 6.2831853f / 0.55f);
-                box(X0 + rx - lift - 6, y - lift - 6, X1 + rx - lift + 6, y + rh - lift + 6, 0,
+                box(X0 + rx - lift - 6, y - lift - 6, X1 + rx - lift + 6, y + rh - lift + 6, lean * (rh + 12) / rh,
                     (DWORD)(80 * pulse) << 24 | 0x0037B8C8u);
             }
-            outlined(X0 + rx - lift, y - lift, X1 + rx - lift, y + rh - lift, 3.5f, C_WHITE);
+            outlined_lean(X0 + rx - lift, y - lift, X1 + rx - lift, y + rh - lift, 3.5f, lean, C_WHITE);
             ty -= lift;
             right -= lift;
         }
@@ -2237,6 +2633,7 @@ static void draw_menu(void)
         }
         upper(label, sizeof label, it->label);
         text(FONT_ITEM, X0 + 26 + rx - (on ? 6 : 0), ty, 0, fg, label);
+        cy = ty + LH * 0.5f; /* the row's middle, for tags and arrows */
         switch (it->type) {
         case IT_CHOICE:
         case IT_TOGGLE:
@@ -2244,8 +2641,8 @@ static void draw_menu(void)
             break;
         case IT_SLIDER: {
             float x0 = right - 300, x1 = right - 80, f = (float)*it->value / 100.0f;
-            outlined(x0, ty + 14, x1, ty + 34, 3, 0x66FFFFFFu);
-            box(x0 + 3, ty + 17, x0 + 3 + (x1 - x0 - 6) * f, ty + 31, 0, on ? C_CYAN : C_INK);
+            outlined(x0, cy - 10, x1, cy + 10, 3, 0x66FFFFFFu);
+            box(x0 + 3, cy - 7, x0 + 3 + (x1 - x0 - 6) * f, cy + 7, 0, on ? C_CYAN : C_INK);
             snprintf(val, sizeof val, "%d", *it->value);
             text(FONT_ITEM, right, ty, 2, C_INK, val);
             val[0] = 0;
@@ -2256,11 +2653,11 @@ static void draw_menu(void)
                      on && fmod(t, 1000.0) < 500.0 ? "_" : "");
             break;
         case IT_INFO:
-            snprintf(val, sizeof val, it->pad[0] ? "/   %s" : "%s", it->help);
+            snprintf(val, sizeof val, it->pad[0] ? "/   %s" : "%s", it->info ? it->info : it->help);
             break;
         default:
-            if (on)
-                snprintf(val, sizeof val, ">");
+            if (on) /* opens a page or acts: the pause page's arrow, small */
+                chevron(right + 2, cy, 18, 1, 4.5f, C_INK);
             break;
         }
         if (it->type == IT_INFO && it->pad[0]) { /* controller icons left of the keys */
@@ -2268,7 +2665,7 @@ static void draw_menu(void)
             for (int b = 1; b >= 0; b--)
                 if (it->pad[b]) {
                     ix -= button_width(it->pad[b] - 1, h);
-                    button_icon(it->pad[b] - 1, ix, ty + 6, h);
+                    button_icon(it->pad[b] - 1, ix, cy - h / 2, h);
                     ix -= 8;
                 }
         }
@@ -2276,23 +2673,37 @@ static void draw_menu(void)
             restart_note = 1;
         if (val[0]) {
             int tag = it->type == IT_CHOICE || it->type == IT_TOGGLE;
-            int font = it->type == IT_TEXT || it->type == IT_INFO ? FONT_SMALL : FONT_ITEM;
+            /* values in the small font: the row's own filled its tag to the edges, and past them on the Deck (sliders
+             * draw their number above, with the row's) */
+            int font = FONT_SMALL;
             float maxw = it->type == IT_TEXT ? 440.0f : 360.0f, w = text_width(font, val);
             float nudge = on ? 12.0f * (float)g_value_dir * (1 - ease_out(progress(g_t_value, 140))) : 0;
             const char *v = val;
             while (w > maxw && *v) /* long notes: show the end */
                 w -= text_width(font, (char[]){*v++, 0});
+            if (v != val && it->type == IT_INFO && !it->pad[0]) { /* a long folder: from a folder on, marked */
+                static char cut[200];
+                const char *from = hudkit_path_cut(val, (size_t)(v - val));
+                do {
+                    snprintf(cut, sizeof cut, "...%s", from);
+                    w = text_width(font, cut);
+                    if (w > maxw && *from)
+                        from = hudkit_path_cut(val, (size_t)(from - val) + 1);
+                } while (w > maxw && *from);
+                v = cut;
+            }
             if (tag) { /* the value in a tag: cyan when selected, with arrows */
                 float x1 = right - (on ? 34 : 0) + nudge, x0 = x1 - w - 28;
-                outlined(x0, ty + 6, x1, ty + 40, 3, on ? C_CYAN : 0x80FFFFFFu); /* even margins in the row */
-                text(font, x1 - 14, ty, 2, C_INK, v);
-                if (on) {
-                    text(FONT_ITEM, x0 - 12, ty, 2, C_INK, "<");
-                    text(FONT_ITEM, right + 4, ty, 2, C_INK, ">");
+                /* unselected: a solid pale tag (half-white over the ink outline read as muddy grey, 2026-12-14) */
+                outlined(x0, cy - 17, x1, cy + 17, 3, on ? C_CYAN : 0xFFFFF3D6u); /* even margins in the row */
+                text(font, x1 - 14, cy - g_font_px[font] / g_scale / 2, 2, C_INK, v);
+                if (on) { /* the pause page's chevrons, small, either side of the value */
+                    chevron(x0 - 22, cy, 18, -1, 4.5f, C_INK);
+                    chevron(right + 2, cy, 18, 1, 4.5f, C_INK);
                 }
             }
             else
-                text(font, right + nudge, ty + (font == FONT_SMALL ? 10 : 0), 2, fg, v);
+                text(font, right + nudge, font == FONT_SMALL ? cy - g_font_px[FONT_SMALL] / g_scale / 2 : ty, 2, fg, v);
         }
     }
     g_fade = o;
@@ -2300,7 +2711,7 @@ static void draw_menu(void)
     /* the paused game on sub-pages: the Display board's frame (256 x 300 at 960, 168), slightly
      * tilted; draw_preview fills it, cropped to its shape. The pause page has none (Main board). */
     g_preview[0] = g_preview[2] = 0;
-    if (!main_page) {
+    if (!main_page && g_page != PAGE_ACH) { /* the trophy wall has its panel there */
         float x0 = DX(960) + 200 * slide, x1 = x0 + DW(256), py0 = DY(168), py1 = DY(168 + 300);
         box(x0 + 4, py0 + 10, x1 + 16, py1 + 14, 12, 0x55000000u); /* shadow */
         box(x0 - 7, py0 - 7, x1 + 7, py1 + 7, 12, C_INK);
@@ -2315,9 +2726,16 @@ static void draw_menu(void)
         const Item *it = &items[sel];
         float y = list_end, h = DY(main_page ? 52 : 44), right = main_page ? DX(72 + 760) : DX(64 + 1152);
         float x = main_page ? DX(72) : DX(64);
-        const char *line = it->help && it->type != IT_INFO ? it->help
-                           : restart_note                 ? "* applies the next time ReJet starts"
+        static char with_note[300];
+        const char *line = it->help && (it->type != IT_INFO || it->info) ? it->help
+                           : restart_note                 ? HUDKIT_RESTART_NOTE
                                                           : NULL;
+        if (g_page == PAGE_ACH) /* the panel says it */
+            line = NULL;
+        if (line == it->help && it->restart) { /* explain the row's star */
+            hudkit_help_line(with_note, sizeof with_note, it->help, 1);
+            line = with_note;
+        }
         if (!main_page && y < g_preview[3] + 24) /* short pages: stop short of the preview */
             right = DX(904);
         if (line) { /* no empty strip on pages without help (Controls) */
@@ -2325,7 +2743,16 @@ static void draw_menu(void)
             box(x + 26, y, x + 39, y + h, 0, C_INK);
             box(x + 39, y, right, y + h, 0, C_INK);
             g_fade = o * ease_out(progress(g_t_sel, 140));
-            text(FONT_SMALL, x + 64, y + (h - 34) / 2, 0, line == it->help ? C_WHITE : 0xFFC9C9C9u, line);
+            { /* too long for the strip: it scrolls across, from its start each time an item is picked */
+                float tx = x + 64, room = right - DW(16) - tx,
+                      shift = hudkit_marquee(text_width(FONT_SMALL, line), room, 70, now_ms() - g_t_sel);
+                if (shift > 0 || text_width(FONT_SMALL, line) > room) {
+                    g_clip_x0 = X(tx);
+                    g_clip_x1 = X(tx + room);
+                }
+                text(FONT_SMALL, tx - shift, y + (h - 34) / 2, 0, it->help && line != NULL && (line == it->help || line == with_note) ? C_WHITE : 0xFFC9C9C9u, line);
+                g_clip_x0 = g_clip_x1 = 0;
+            }
             g_fade = o;
         }
     }
@@ -2356,19 +2783,41 @@ static void draw_menu(void)
 
     /* the button bar, with the build for bug reports */
     {
+        int changeable = 0;
+        for (int i = 0; i < n; i++)
+            changeable |= items[i].type == IT_CHOICE || items[i].type == IT_TOGGLE || items[i].type == IT_SLIDER;
         float dy = 80 * slide, top = canvas_bottom() - DY(60); /* on the screen's bottom */
         box(canvas_left(), top + dy, canvas_right(), canvas_bottom() + dy, 0, C_INK);
         text(FONT_SMALL, canvas_right() - 28, top + 22 + dy, 2, 0xFFC9C9C9u, "ReJet " REJET_BUILD);
         if (g_text_focus)
             text(FONT_SMALL, 640, top + 22 + dy, 1, C_WHITE, "Type your note   Enter / Down  next   Esc  back");
+        else if (g_page == PAGE_ACH && pad_connected()) { /* the trophy wall: LB / RB change group */
+            float h = 34, x = 640 - (button_width(BTN_LB, h) + button_width(BTN_RB, h) + 18 + text_width(FONT_SMALL, "Groups") +
+                                     36 + button_width(BTN_B, h) + 10 + text_width(FONT_SMALL, "Back") + 36 +
+                                     button_width(BTN_START, h) + 10 + text_width(FONT_SMALL, "Resume")) / 2;
+            x += button_icon(BTN_LB, x, top + 19 + dy, h) + 8;
+            x += button_icon(BTN_RB, x, top + 19 + dy, h) + 10;
+            text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, "Groups");
+            x += text_width(FONT_SMALL, "Groups") + 36;
+            x += button_icon(BTN_B, x, top + 19 + dy, h) + 10;
+            text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, "Back");
+            x += text_width(FONT_SMALL, "Back") + 36;
+            x += button_icon(BTN_START, x, top + 19 + dy, h) + 10;
+            text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, "Resume");
+        }
+        else if (g_page == PAGE_ACH)
+            text(FONT_SMALL, 640, top + 22 + dy, 1, C_WHITE, "Page Up / Page Down  groups     Esc  back     F1  resume");
         else if (pad_connected()) { /* button icons with a controller, keys without one */
             static const struct { int button; const char *label; } hints[] = {
                 {BTN_A, "Select"}, {BTN_B, "Back"}, {BTN_DPAD, "Change"}, {BTN_START, "Resume"}};
             float h = 34, total = 0, x;
             for (int i = 0; i < 4; i++)
-                total += button_width(hints[i].button, h) + 10 + text_width(FONT_SMALL, hints[i].label) + 36;
+                if (i != 2 || changeable)
+                    total += button_width(hints[i].button, h) + 10 + text_width(FONT_SMALL, hints[i].label) + 36;
             x = 640 - (total - 36) / 2;
             for (int i = 0; i < 4; i++) {
+                if (i == 2 && !changeable) /* "Change" only where a value can change (the user, 2026-12-14) */
+                    continue;
                 x += button_icon(hints[i].button, x, top + 19 + dy, h) + 10;
                 text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, hints[i].label);
                 x += text_width(FONT_SMALL, hints[i].label) + 36;
@@ -2376,7 +2825,8 @@ static void draw_menu(void)
         }
         else
             text(FONT_SMALL, 640, top + 22 + dy, 1, C_WHITE,
-                 "Enter  select     Esc  back     Left / Right  change     F1  resume");
+                 changeable ? "Enter  select     Esc  back     Left / Right  change     F1  resume"
+                            : "Enter  select     Esc  back     F1  resume");
     }
     g_fade = saved_fade;
 }
@@ -2415,6 +2865,8 @@ static void freeze_frame(void)
     if (bb)
         IDirect3DSurface9_Release(bb);
 }
+
+static void draw_rejet_hud(void);
 
 static void run_menu(void)
 {
@@ -2462,6 +2914,8 @@ static void run_menu(void)
         if (FAILED(IDirect3DDevice9Ex_CreateStateBlock(DEV, D3DSBT_ALL, &saved)))
             saved = NULL;
         draw_frozen(openness());
+        if (g_dbg_hudtest) /* the HUD test's state over the paused game, so each can be seen while picking it */
+            draw_rejet_hud();
         draw_menu();
         draw_toasts();
         flush();
@@ -2530,9 +2984,9 @@ static void draw_splash(unsigned long frame_draws)
         if (progress(g_splash_end, 500) >= 1) {
             g_splash_done = 1;
             if (pad_connected())
-                toast_for(8000, "ReJet %s   -   Menu:  [Back] + [Start]   or   F1", REJET_VERSION);
+                toast_for(8000, "ReJet %s   -   Menu:  [Back]   or   F1", REJET_VERSION);
             else
-                toast_for(8000, "ReJet %s   -   Menu:  F1   (or Back + Start on a controller)", REJET_VERSION);
+                toast_for(8000, "ReJet %s   -   Menu:  F1   (or Back on a controller)", REJET_VERSION);
             if (g_start_notice[0])
                 toast_for(8000, "%s", g_start_notice);
             return;
@@ -2595,16 +3049,18 @@ static float hud_colon(float x, float y, float h, DWORD c)
 
 /* The race timer: minutes and seconds large, hundredths small and raised as the game's, centred on cx, fixed-width
  * digits so the ticking hundredths don't shift it. Returns its width. */
-static float draw_race_timer(float t, DWORD colour, float cx, float y)
+static float draw_race_timer_at(float t, DWORD colour, float cx, float y, float bh, int draw)
 {
     char mm[8], ss[8], hh[8];
-    float bh = 52, sh = 32, w, x, ys = y + 0.34f * (bh - sh); /* small: top-aligned */
+    float sh = bh * 32.0f / 52.0f, w, x, ys = y + 0.34f * (bh - sh); /* small: top-aligned */
     unsigned whole = (unsigned)t, hund = (unsigned)((t - (float)whole) * 100.0f);
     snprintf(mm, sizeof mm, "%02u", whole / 60 % 100);
     snprintf(ss, sizeof ss, "%02u", whole % 60);
     snprintf(hh, sizeof hh, "%02u", hund % 100);
     w = hud_number_fixed(mm, 0, 0, bh, 0, 0) + hud_number_fixed(ss, 0, 0, bh, 0, 0) + hud_number_fixed(hh, 0, 0, sh, 0, 0) +
         2 * bh * 0.06f + hud_colon_width(bh) + hud_colon_width(sh);
+    if (!draw)
+        return w;
     x = cx - w / 2;
     x += hud_number_fixed(mm, x, y, bh, colour, 1) + bh * 0.06f;
     x += hud_colon(x, y, bh, colour);
@@ -2612,6 +3068,11 @@ static float draw_race_timer(float t, DWORD colour, float cx, float y)
     x += hud_colon(x, ys, sh, colour);
     hud_number_fixed(hh, x, ys, sh, colour, 1); /* raised to the big digits' top, as the game's */
     return w;
+}
+
+static float draw_race_timer(float t, DWORD colour, float cx, float y)
+{
+    return draw_race_timer_at(t, colour, cx, y, 52, 1);
 }
 
 /* ------------------------------------------------------------------ the ReJet HUD (HUD: ReJet; the "Velocity" design)
@@ -2707,18 +3168,111 @@ static void varrow(float x, float y, float w, float h, float fill)
     }
 }
 
-static struct {
+typedef struct {
     HudTrail trail;
     double last_ms, boost_ms, ready_ms, mult_ms;
     int boosting, ready, mult;
     float away; /* 0..1: the area and objective strips slid out of the way of a talk box (the DJ's call) */
-} g_vel = {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0};
+    double item_ms; /* the item slot's spin ended (its tile kicks) */
+    int item_spin;  /* it was spinning last frame */
+} VelState;
+#define VEL_INIT {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0, -1e9, 0}
+/* Each player's HUD animations (split screen draws one HUD per player). */
+static VelState g_vels[HUD_PLAYERS] = {VEL_INIT, VEL_INIT, VEL_INIT, VEL_INIT};
+static VelState *g_velp = &g_vels[0];
+#define g_vel (*g_velp)
+static int g_split_hud; /* drawing one player's HUD in split screen: compact, no area, objective or shared timer */
+
+/* The item slot's icons by the game's item number (0 boost, 1-8 the pickups), as ReJet's pictograms: every one has
+ * its own, so the game's slot is never needed under the ReJet HUD (d3d.c, drawn_by_item_slot). Matched in play against
+ * the Classic HUD (2026-12-14): 2 bolt, 3 skull, 4 one bomb, 5 two, 6 three, 7 the test tube, 8 a can with "x1". 0 is
+ * boost ready (the game's slot draws it in versus as a can with "x20"; the user, 2026-12-14): ReJet shows it with the
+ * arrows and BOOST READY, so it gets no tile outside the spin. 1 is still unseen: ReJet's "!" stands in. The slot's
+ * constructor (FUN_0010A320) gives each its sprite: 0x41 0x3E 0x3F 0x40 0x42 0x43 0x44 0x3D 0x45. */
+static const int ITEM_PICT[9] = {SPR_PICT_CANX20, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_SKULL, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3,
+                                 SPR_PICT_TUBE, SPR_PICT_CANX1};
+
+int hud_item_drawn(int item)
+{
+    return item >= 0 && item <= 8; /* all of them (ITEM_PICT) */
+}
+
+/* ST, ND, RD and TH in their one sprite: each word's ink across it (0..1), found from the gaps between them. */
+static float g_ord_l[4], g_ord_r[4];
+static int g_ords;
+static void ord_bounds(void)
+{
+    const DWORD *px = g_spr[SPR_WORD_ORD].px;
+    UINT w = g_spr[SPR_WORD_ORD].w, h = g_spr[SPR_WORD_ORD].h;
+    int n = 0, in = 0;
+    if (g_ords || !px || !w)
+        return;
+    for (UINT x = 0; x <= w && n < 4; x++) {
+        int ink = 0;
+        for (UINT y = 0; x < w && y < h && !ink; y++)
+            ink = px[y * w + x] >> 24 > 64;
+        if (ink && !in)
+            g_ord_l[n] = (float)x / (float)w;
+        if (!ink && in)
+            g_ord_r[n++] = (float)x / (float)w;
+        in = ink;
+    }
+    if (n < 4) /* not four words: equal quarters */
+        for (int k = 0; k < 4; k++)
+            g_ord_l[k] = k / 4.0f, g_ord_r[k] = (k + 1) / 4.0f;
+    g_ords = 1;
+}
+
+/* Races (the ReJet HUD, top left where the score is otherwise): the position, large, in yellow with its suffix, and under
+ * it the lap on a black strip with one pip per lap (the user, 2026-12-14). Returns the bottom of what it drew. */
+static float draw_race_place(HudValues v, float L, float T)
+{
+    float y = T;
+    if (v.race_place > 0) {
+        char s[8];
+        int k = hudkit_ordinal(v.race_place);
+        float h = VS(48), x = L, sh = h * 0.5f;
+        ord_bounds();
+        snprintf(s, sizeof s, "%d", v.race_place);
+        x += hud_number(s, x, y, h, V_YELLOW) + VS(4);
+        sprite_part(SPR_WORD_ORD, x, y + h - sh * 1.05f, sh, g_ord_l[k], g_ord_r[k], V_IVORY);
+        y += h + VS(8);
+    }
+    if (v.race_lap >= 0 && v.race_laps > 0) {
+        char a[8], b[8];
+        float h = VS(30), dh = VS(24), sh = VS(16), x, w;
+        snprintf(a, sizeof a, "%d", v.race_lap);
+        snprintf(b, sizeof b, "%d", v.race_laps);
+        w = sprite_width(SPR_WORD_LAP, dh * 0.55f) + VS(8) + hud_number_width(a, dh) + VS(4) + sh * 0.5f +
+            hud_number_width(b, sh);
+        x = vstrip(L, y, L + VS(46) + w + VS(18), h);
+        x += sprite(SPR_WORD_LAP, x, y + h / 2 - dh * 0.55f * 0.5f, dh * 0.55f, V_IVORY) + VS(8);
+        x += hud_number(a, x, y + h / 2 - dh * 0.645f + VS(1), dh, V_IVORY) + VS(4);
+        x += vslash(x, y + h / 2 - sh * 0.645f + VS(4), sh, V_IVORY);
+        hud_number(b, x, y + h / 2 - sh * 0.645f + VS(4), sh, V_IVORY);
+        y += h + VS(6);
+        for (int i = 0; i < v.race_laps && i < 9; i++) /* one pip per lap, lit up to this one (cyan: progress) */
+            pgram(L + VS(4) + i * VS(30), y, L + VS(4) + i * VS(30) + VS(26), y + VS(6), V_SLOPE,
+                  i < v.race_lap ? V_CYAN : V_TRACK);
+        y += VS(6) + VS(10);
+    }
+    if (g_split_hud && v.race_time >= 0) { /* split screen: the race time in each half, on a strip under the lap (the top
+                                            * centre is where the halves meet; user, 2026-12-14) */
+        float h = VS(26), dh = VS(22), x, w = draw_race_timer_at(v.race_time, V_IVORY, 0, 0, dh, 0);
+        x = vstrip(L, y, L + VS(46) + w + VS(18), h);
+        draw_race_timer_at(v.race_time, V_IVORY, x + w / 2, y + h / 2 - dh * 0.645f + VS(1), dh, 1); /* as LAP's */
+        y += h + VS(10);
+    }
+    return y;
+}
 
 static void draw_velocity_hud(HudValues v)
 {
     double now = now_ms();
     float dt = g_vel.last_ms > 0 ? (float)((now - g_vel.last_ms) / 1000.0) : 0;
     float L = DX(32), R = DX(1280 - 32), T = DY(26), B = DY(720 - 30);
+    if (g_split_hud) /* this player's viewport: its own top and bottom */
+        T = canvas_top() + DY(20), B = canvas_bottom() - DY(24);
     int boosting = v.show_speed && d3d_boosting(); /* the game is drawing its boost effect: really boosting, not just fast */
     g_vel.last_ms = now;
     if (dt > 0.1f)
@@ -2731,7 +3285,11 @@ static void draw_velocity_hud(HudValues v)
     g_fade = 1;
     g_italic = 0;
 
-    if (v.show_health && v.score >= 0) { /* the score: ivory keylined digits, yellow PTS */
+    int racing = v.race_place > 0 || v.race_lap >= 0;
+    float combo_y = T + VS(50); /* the combo strip's top: under the score, or under the race's position and lap */
+    if (racing)
+        combo_y = draw_race_place(v, L, T) + VS(4);
+    else if (v.show_health && v.score >= 0) { /* the score: ivory keylined digits, yellow PTS */
         char s[16];
         float x = L, h = VS(40);
         hudkit_group_digits(v.score, g_settings.language, s, sizeof s);
@@ -2741,7 +3299,7 @@ static void draw_velocity_hud(HudValues v)
 
     { /* the combo strip: points x multiplier (the multiplier as big as the points), then the combo's total; it slides
        * in from the left on the game's own timing. Under it, "N TRICKS / name" in the menu's slanted lettering. */
-        float y = T + VS(50), h = VS(34), dh = VS(28);
+        float y = combo_y, h = VS(34), dh = VS(28);
         if (v.trick_mult != g_vel.mult) {
             if (v.trick_mult > g_vel.mult && v.trick_mult > 1)
                 g_vel.mult_ms = now;
@@ -2850,10 +3408,25 @@ static void draw_velocity_hud(HudValues v)
         if (ready && !g_vel.ready)
             g_vel.ready_ms = now;
         g_vel.ready = ready;
+        float right = R - VS(2); /* the row under the arrows fills from the right: the item, then BOOST READY */
+        if (v.item >= 0 && (v.item_spinning || (v.item > 0 && hud_item_drawn(v.item)))) { /* the game's item slot (a pickup; boost is the arrows):
+                                                             * its icon on a tile, spinning through them as the game's
+                                                             * does after a pickup, with a kick as it settles */
+            float it = VS(38), ix = right - it, iy = y + tile + VS(5);
+            if (!v.item_spinning && g_vel.item_spin)
+                g_vel.item_ms = now;
+            float kick = 1 + 0.2f * (1 - ease_out(progress(g_vel.item_ms, 180))), k = it * kick;
+            g_fade = v.item_spinning ? 1 : clamp01(v.item_fade > 0 ? v.item_fade : 1);
+            sprite(SPR_TILE, ix - (k - it) / 2, iy - (k - it) / 2, k, C_WHITE);
+            sprite(ITEM_PICT[v.item], ix - (k - it) / 2, iy - (k - it) / 2, k, C_WHITE);
+            g_fade = 1;
+            right = ix - VS(8);
+        }
+        g_vel.item_spin = v.item >= 0 && v.item_spinning;
         if (ready) { /* a small plate under the arrows, only once a boost is ready (the user, 2026-12-13) */
             const char *word = "BOOST READY";
             float in = ease_back(progress(g_vel.ready_ms, 150)), ph = VS(15), cap = VS(10);
-            float tw, px1 = R - VS(2), py = y + tile + VS(5), px0;
+            float tw, px1 = right, py = y + tile + VS(5), px0;
             g_tscale = g_font_cap[FONT_SMALL] > 0 ? cap * g_scale / g_font_cap[FONT_SMALL] : 1;
             tw = text_width(FONT_SMALL, word);
             px0 = px1 - tw - VS(14) + (1 - in) * VS(24);
@@ -2872,7 +3445,7 @@ static void draw_velocity_hud(HudValues v)
     g_vel.away += (v.talking ? 1 : -1) * dt / 0.2f;
     g_vel.away = clamp01(g_vel.away);
     away = ease_out(g_vel.away); /* 0..1; each strip goes by its own width (hudkit_slide_away) */
-    if (v.show_cans && v.objective[0]) { /* bottom left, under the area name: the mission's objective, in the game's
+    if (v.show_cans && v.objective[0] && !g_split_hud) { /* bottom left, under the area name: the mission's objective, in the game's
                                           * own words (its centre banner, left out), on a thin strip with a yellow tab */
         float in = ease_out(clamp01(v.objective_age / 0.2f)), h = VS(20);
         float tw = text_width(FONT_SMALL, v.objective), tab = h * 0.45f;
@@ -2886,7 +3459,7 @@ static void draw_velocity_hud(HudValues v)
         above_tags = y - VS(4);
     }
 
-    if (v.show_cans && v.stage >= 0 && hudkit_area_name(v.stage)) { /* bottom left, above the tags (and the objective):
+    if (v.show_cans && hudkit_area_strip_shown(v.stage, v.race_time) && !g_split_hud) { /* bottom left, above the tags (and the objective):
                                         * the area, on the black strip; large for two seconds on entering it, then
                                         * small. Only areas confirmed in play are named (hudkit.c); the others show
                                         * nothing */
@@ -2956,7 +3529,7 @@ static void draw_velocity_hud(HudValues v)
         g_fade = 1;
     }
 
-    if (v.race_time >= 0) { /* races only: a small RACE strip and the time, top centre */
+    if (v.race_time >= 0 && !g_split_hud) { /* races only: a small RACE strip and the time, top centre */
         float cx = (DX(0) + DX(1280)) / 2, w = draw_race_timer(v.race_time, V_IVORY, cx + VS(44), T - VS(6));
         float sx1 = cx + VS(44) - w / 2 - VS(10), h = VS(24), y = T - VS(6) + VS(14);
         float tx = vstrip(sx1 - VS(84), y, sx1, h);
@@ -2969,21 +3542,158 @@ static void draw_velocity_hud(HudValues v)
  * count and speed meter, redrawn cleanly at the screen's edges. Flat cel-shaded colour with a
  * light top and shaded bottom, thin dark outlines and soft shadows, close to the game's own
  * shapes. Only while the game draws its gameplay HUD. */
+/* Split screen (the ReJet HUD, 2026-12-14, the user's sign-off): each player's HUD in their own viewport at 80% of the
+ * single-player size, with their own values and animations; the race time once, top centre of the whole screen. */
+static void draw_split_hud(HudValues first)
+{
+    unsigned long sw, sh, x, y, w, h, cx, cy, cw, ch;
+    float scale = g_scale, ox = g_ox, oy = g_oy, race_time = first.race_time;
+    int n = hud_players();
+    d3d_viewport(&cx, &cy, &cw, &ch, &sw, &sh);
+    { /* the race time can come from the shared tree drawn over the whole screen */
+        HudValues sv;
+        hud_values_for(HUD_PLAYERS, &sv);
+        if (sv.race_time > race_time)
+            race_time = sv.race_time;
+    }
+    for (int p = 0; p < n; p++) { /* the time first, so every player shows it */
+        HudValues v;
+        hud_values_for(p, &v);
+        if (v.race_time > race_time)
+            race_time = v.race_time;
+    }
+    for (int p = 0; p < n; p++) {
+        HudValues v;
+        float bx = (float)g_bw / (float)sw, by = (float)g_bh / (float)sh;
+        if (!hud_values_for(p, &v) && !g_dbg_hudtest)
+            continue;
+        if (g_dbg_hudtest) /* the debug menu's HUD test, on every player's HUD */
+            hudkit_test_state(&v, g_dbg_hudtest, (float)((now_ms() - g_dbg_hudtest_ms) / 1000.0));
+        hud_player_viewport(p, &x, &y, &w, &h);
+        if (!w || !h)
+            continue;
+        if (v.race_time < race_time) /* the race time is shared: the latest any tree shows (or the test's own) */
+            v.race_time = race_time;
+        g_view_on = 1;
+        g_view_x0 = (float)x * bx, g_view_x1 = (float)(x + w) * bx;
+        g_view_y0 = (float)y * by, g_view_y1 = (float)(y + h) * by;
+        g_scale = scale * 0.8f;
+        g_ox = g_view_x0;
+        g_oy = g_view_y0;
+        g_velp = &g_vels[p];
+        g_split_hud = 1;
+        draw_velocity_hud(v);
+        g_split_hud = 0;
+        g_view_on = 0;
+        g_scale = scale, g_ox = ox, g_oy = oy;
+    }
+    g_velp = &g_vels[0];
+}
+
+/* The achievement banner: in play, on the right, in the objective strip's style (black, ivory italic text) with a cyan
+ * trophy tab and a header saying what it is (the user, 2026-12-14: the corner toast went unnoticed in play). It slides
+ * in from the right, holds, and slides back out; shown over any HUD style. */
+#define ACH_BANNER_MS 5500
+static CRITICAL_SECTION g_achb_lock;
+static INIT_ONCE g_achb_once = INIT_ONCE_STATIC_INIT;
+static char g_achb_name[128];
+static ULONGLONG g_achb_at;
+
+static BOOL CALLBACK achb_init(PINIT_ONCE o, PVOID p, PVOID *c)
+{
+    (void)o;
+    (void)p;
+    (void)c;
+    InitializeCriticalSection(&g_achb_lock);
+    return TRUE;
+}
+
+void menu_ach_banner(const char *name)
+{
+    InitOnceExecuteOnce(&g_achb_once, achb_init, NULL, NULL);
+    EnterCriticalSection(&g_achb_lock);
+    snprintf(g_achb_name, sizeof g_achb_name, "%s", name);
+    g_achb_at = GetTickCount64();
+    LeaveCriticalSection(&g_achb_lock);
+}
+
+static void draw_ach_banner(void)
+{
+    char name[128];
+    float age, in, out, slide, h = VS(26), head = VS(15), tab, tw, hw, x1, x0, y, saved_t = g_tscale, saved_f = g_fade;
+    const char *header = "ACHIEVEMENT UNLOCKED";
+    InitOnceExecuteOnce(&g_achb_once, achb_init, NULL, NULL);
+    EnterCriticalSection(&g_achb_lock);
+    age = g_achb_at ? (float)(GetTickCount64() - g_achb_at) : -1;
+    memcpy(name, g_achb_name, sizeof name);
+    LeaveCriticalSection(&g_achb_lock);
+    if (age < 0 || age > ACH_BANNER_MS)
+        return;
+    in = ease_out(clamp01(age / 260.0f));
+    out = ease_out(clamp01((age - (ACH_BANNER_MS - 300)) / 300.0f));
+    slide = (1 - in) + out; /* 0 shown, 1 off the right edge */
+    tab = h * 1.25f;
+    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(12) * g_scale / g_font_cap[FONT_SMALL] : 1;
+    tw = text_width(FONT_SMALL, name);
+    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(8.5f) * g_scale / g_font_cap[FONT_SMALL] : 1;
+    hw = text_width(FONT_SMALL, header);
+    g_tscale = saved_t;
+    x1 = DX(1280 - 32) + slide * (tab + tw + VS(60));
+    x0 = x1 - tab - VS(12) - (tw > hw ? tw : hw) - VS(18);
+    y = DY(440);
+    g_fade = 1;
+    /* the header on a small cyan strip, then the name on the black strip under it, the trophy on its cyan tab */
+    pgram(x1 - hw - VS(20) - tab * 0.3f, y, x1 - tab * 0.3f, y + head, 0.25f, V_CYAN);
+    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(8.5f) * g_scale / g_font_cap[FONT_SMALL] : 1;
+    text(FONT_SMALL, x1 - tab * 0.3f - VS(10), y + head / 2 + VS(8.5f) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2,
+         C_INK, header);
+    y += head + VS(3);
+    pgram(x0, y, x1, y + h, 0.25f, C_INK);
+    pgram(x1 - tab, y, x1, y + h, 0.25f, V_CYAN);
+    sprite(SPR_MENU_ACH, x1 - tab + (tab - h * 0.8f) / 2 + h * 0.1f, y + h * 0.1f, h * 0.8f, C_INK);
+    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(12) * g_scale / g_font_cap[FONT_SMALL] : 1;
+    g_italic = 0.18f;
+    text(FONT_SMALL, x1 - tab - VS(12), y + h / 2 + VS(12) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2, V_IVORY,
+         name);
+    g_italic = 0;
+    g_tscale = saved_t;
+    g_fade = saved_f;
+}
+
 static void draw_rejet_hud(void)
 {
     HudValues v;
     float saved = g_fade;
-    if (g_settings.hud_style != 1 && g_settings.hud_style != 2)
+    if (hud_style_now() != 1 && hud_style_now() != 2)
         return;
-    if (!hud_values(&v)) { /* the gameplay HUD is off (as in a soul pickup's camera spin): only the popups the
+    {
+        static int env_read;
+        if (!env_read) { /* REJET_HUDTEST=<n>: a HUD test state from the start (scripted checks; HUDTEST_*) */
+            long n = env_long("REJET_HUDTEST", 0);
+            env_read = 1;
+            if (n > 0 && n < HUDTEST_COUNT) {
+                g_dbg_hudtest = (int)n;
+                g_dbg_hudtest_ms = now_ms();
+                log_printf("debug: REJET_HUDTEST: HUD test %s\n", hudkit_test_name((int)n));
+            }
+        }
+    }
+    if (g_dbg_hudtest) { /* the debug menu's HUD test: one state, shown whatever the game's HUD is doing */
+        hud_values(&v);
+        hudkit_test_state(&v, g_dbg_hudtest, (float)((now_ms() - g_dbg_hudtest_ms) / 1000.0));
+    }
+    else if (!hud_values(&v)) { /* the gameplay HUD is off (as in a soul pickup's camera spin): only the popups the
                             * game still draws, such as the soul's, may show */
         v.show_health = v.show_cans = v.show_speed = 0;
         v.combo_fade = v.tricks_fade = v.tag_fade = 0;
         if (v.soul_fade <= 0)
             return;
     }
-    if (g_settings.hud_style == 2) {
-        draw_velocity_hud(v);
+    if (hud_style_now() == 2) {
+        if (hud_players() >= 2)
+            draw_split_hud(v);
+        else
+            draw_velocity_hud(v);
         g_fade = saved;
         return;
     }
@@ -3111,16 +3821,18 @@ void menu_frame(unsigned long frame_draws)
     if (!DEV || !ready())
         return;
     draw_splash(frame_draws);
+    achievements_frame();
     if (g_swallow && !any_input_held())
         InterlockedExchange(&g_swallow, 0);
     {
         int key = InterlockedExchange(&g_open_request, 0) != 0, pad = pad_open_combo();
         if (key || pad) {
-            log_printf("menu: open (%s)\n", key ? "F1" : "Back + Start");
+            log_printf("menu: open (%s)\n", key ? "F1" : "Back");
             run_menu();
         }
     }
     draw_rejet_hud();
+    draw_ach_banner();
     draw_fps();
     draw_debug();
     draw_toasts();
@@ -3135,6 +3847,7 @@ void menu_init(const MenuHost *host)
         InitializeCriticalSection(&g_event_lock);
         if (!g_logo_px)
             load_logo();
+        achievements_init();
         once = 1;
     }
     g_host = *host;

@@ -1,12 +1,13 @@
 # Enhancements
 
-What ReJet adds to the original game, done and planned. Every enhancement is a setting in the in-game ReJet menu (F1, or Back + Start on a controller), saved to `rejet.ini`, with the original behaviour available. Ideas are ordered roughly by value for the effort; each says what it needs.
+What ReJet adds to the original game, done and planned. Every enhancement is a setting in the in-game ReJet menu (F1, or Back on a controller), saved to `rejet.ini`, with the original behaviour available. Ideas are ordered roughly by value for the effort; each says what it needs.
 
 ## Done
 
 | Enhancement | Notes |
 |---|---|
 | ReJet menu | In-game pause menu in the JSRF style with the ReJet logo and animations (slide in/out, staggered rows, gliding selection); controller and keyboard, with Xbox button icons when a controller is connected; settings saved at once. |
+| Achievements | ReJet's own (docs/ACHIEVEMENTS.md): read from the game's progress object and the HUD's tag count, kept in `achievements.ini` beside `rejet.ini`, listed on the menu's Achievements page (a trophy wall), with a banner in the HUD's style and the radio DJ's "goal" call read from the player's own game, played on ReJet's own mixer voice. They change nothing in the game; Use original settings turns off the banner and the sound. |
 | Presentation | ReJet icon (from the logo's R), clean window title, a start-up splash with the logo that fades into the game's first logo. |
 | Bug reports | Menu → Report a bug: a capture of the moment plus a category and typed note (`note.txt`). F10/F11/F12 for markers, captures, screenshots, with on-screen confirmations. |
 | Any resolution | 480 to 2160 lines in the chosen aspect (800 for the Steam Deck, and the display's own height marked "native"), live (device reset). VSync live too. |
@@ -18,11 +19,13 @@ What ReJet adds to the original game, done and planned. Every enhancement is a s
 | FPS counter | Live. |
 | Volume, mute in background | Live; music is lowered while the menu is open. |
 | Always 60 Hz | The PAL disc runs as PAL60; 50 Hz is gone. |
-| Anti-aliasing (MSAA 2x, 4x, 8x) | Smooth edges on outlines and geometry; Display page, live, off by default. The game draws into a multisampled colour and depth surface, resolved into the back buffer at Swap and before screen copies (d3d.c, `msaa_*`); render-to-texture targets stay single-sampled. |
+| Anti-aliasing (MSAA 2x, 4x, 8x) | Smooth edges on outlines and geometry; Graphics page, live, off by default. The game draws into a multisampled colour and depth surface, resolved into the back buffer at Swap and before screen copies (d3d.c, `msaa_*`); render-to-texture targets stay single-sampled. |
 | Recommended settings | A first start (no display settings in `rejet.ini`) sets ReJet up for the machine: full screen at the display's resolution and closest shape, ReJet HUD, 16x filtering, 4x MSAA, the game in Windows' language (`settings_recommended`). Display > Use recommended / Use original settings (the Xbox's look, keeping the resolution). Players' saved settings are never replaced. |
 | Quicker start-up | The graffiti warning can be skipped with Start or A, like the game's logos (ReJet recognises its picture and stops waiting for vblanks until it's gone). |
 | ReJet HUD | HUD: Classic / ReJet. ReJet redraws the health bar, cans, boost sign, speed meter, score, trick combos, tags done / total, the race timer and graffiti soul pickups, sharp at any resolution and at the screen's edges, in a modern cel-shaded style. Shown only when the game would show its own (docs/HUD.md). |
-| Boost trails | Off by default (the user's choice 10-30): while boosting the game alternates its scene between a 512x512 and a 128x128 target, so its picture moved at 30 fps and smeared. Off draws it every frame without the ghosting; on is as the game does it (d3d.c, `boost_big_target`, `boost_composite`; only while a boost is on, since the graffiti editor uses 128x128 targets too). |
+| Draw distance | Original, Nearby (the default on PC), Far. The game draws only the scenery groups of the zone holding the camera (0x6B1C0, mask at 0x212410), so groups pop in as you cross into a zone. Its 11 calls go through ReJet, which runs the game's pick unchanged and then adds the groups of the 3 or 6 nearest zones (distance outside each zone's volume and nearest sub-volume, by the game's own plane test: `popin.c`, `popin_game.c`). Items (spray cans and the like) also have their own range in FUN_00043EC0: hidden past 500 units, fading in from 450 (constants at 0x1CB2E0..E8, shared with other code). Its 8 calls go through ReJet, which sets the range only for the check (750 Nearby, 1000 Far, fading over the last tenth) and puts the game's values back. Original on the Steam Deck, measured 2026-12-14 (user): Far tanks the frame rate (20 to 30 fps), Nearby still drops frames on a quick 180 (45 to 60 fps). |
+| Split screen in widescreen | 2-player versus: each viewport's 2D is squeezed around its own centre and clipped to its own 4:3 band (`ws_2d_pivot`, `ws_2d_band`), the versus setup screen is stretched like the other menus (`ws_is_flat_menu_code`), and menu detection takes only linked return addresses, so Flag no longer flicks to 4:3 (`ws_after_call`, `ws_call_links`). Each player gets the ReJet HUD in their half (`hudkit_hud_slot`); 3 or 4 players get the Classic HUD. Alpha 8. |
+| Clear boost | While boosting the game alternates its scene between a 512x512 and a 128x128 target, so its picture moved at 30 fps and smeared. ReJet draws it every frame without the ghosting (d3d.c, `boost_big_target`, `boost_composite`; only while a boost is on, since the graffiti editor uses 128x128 targets too). The Xbox's trails were a setting (Boost trails) until 2026-12-14, when the user chose to keep only ReJet's. The one deliberate exception to "the original always one switch away": Use original settings doesn't bring the trails back. |
 | Steam Deck (through Proton) | Detected (`platform.c`); its own settings (1280x800 full screen, no MSAA, 2x filtering) hold 60 fps, with a "Steam Deck detected" message. Under Proton CRI ADX's priority lock is replaced by a real one (`audio/adx_lock.c`): no cutscene freeze, no music crackle. Clean quit, no stutter after sleep. README: Playing on a Steam Deck; `tools/art/make_steam_art.ps1` for library artwork. |
 
 ## Next
@@ -44,6 +47,6 @@ The current alpha's plan is in [ROADMAP.md](ROADMAP.md); these are the candidate
 
 - **HD texture packs** (local ComfyUI pipeline, never distributed), the same as ReWhacked's plan.
 - **Smooth motion above 60 fps** (experimental): the game's logic is locked to 60, so this would mean interpolating frames; see [HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md).
-- **Split screen with PC controllers**: JSRF has 2-4 player modes; XInput ×4 is already mapped.
-- **Graphics extras**: sharper shadows (stencil shadows are resolution-independent already), optional bloom-free/cleaner look, LOD distance.
-- **Quality of life**: pause when the window loses focus, quick restart of a level, speedrun timer overlay.
+- **3- and 4-player versus with the ReJet HUD**: 2 players work (alpha 8); more need controllers to test with.
+- **Graphics extras**: sharper shadows (stencil shadows are resolution-independent already), optional bloom-free/cleaner look.
+- **Quality of life**: pause when the window loses focus, quick restart of a level (Restart ReJet, alpha 8, goes back to the title), speedrun timer overlay.

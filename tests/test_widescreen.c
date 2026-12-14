@@ -88,8 +88,93 @@ static void menu_code(void)
     CHECK(!ws_is_menu_code(0x000FF80Du));
 }
 
+/* Issue 5: on a 16:10 Steam Deck screen, 16:9 and 4:3 leave bars and must take the
+ * window-sized path; every 16:10 size fills the screen and keeps the old one. */
+static void fit_in_window(void)
+{
+    RECT r;
+    CHECK(!ws_fit(1280, 800, 1280, 720, &r)); /* 16:9 on the Deck: bars above and below */
+    CHECK_EQ(r.left, 0);
+    CHECK_EQ(r.top, 40);
+    CHECK_EQ(r.right, 1280);
+    CHECK_EQ(r.bottom, 760);
+    CHECK(!ws_fit(1280, 800, 960, 720, &r)); /* 4:3 on the Deck: bars left and right */
+    CHECK_EQ(r.left, 107);
+    CHECK_EQ(r.top, 0);
+    CHECK_EQ(r.right, 1173);
+    CHECK_EQ(r.bottom, 800);
+    CHECK(ws_fit(1280, 800, 1280, 800, &r)); /* the recommended setting */
+    CHECK(ws_fit(1280, 800, 1152, 720, &r)); /* 16:10 scaled up: fills, no bars */
+    CHECK_EQ(r.right - r.left, 1280);
+    CHECK_EQ(r.bottom - r.top, 800);
+    CHECK(ws_fit(1920, 1080, 1280, 720, &r)); /* 16:9 on a 16:9 monitor */
+    CHECK(!ws_fit(2560, 1080, 1920, 1080, &r)); /* 16:9 on an ultrawide: bars at the sides */
+    CHECK_EQ(r.left, 320);
+    CHECK(ws_fit(0, 0, 1280, 720, &r)); /* minimised: nothing to fit, the plain present */
+}
+
+/* The versus setup screen sets no camera of its own; its 2D is recognised by who draws it. */
+static void flat_menu_code(void)
+{
+    CHECK(ws_is_flat_menu_code(0x00139CD3u)); /* the dimming boxes */
+    CHECK(ws_is_flat_menu_code(0x0013ADA8u)); /* the screen's draw function */
+    CHECK(ws_is_flat_menu_code(0x001383D0u)); /* the block's first function */
+    CHECK(!ws_is_flat_menu_code(0x001383C0u)); /* shared with gameplay code: not part of it */
+    CHECK(!ws_is_flat_menu_code(0x0013B010u)); /* the next block, called from elsewhere */
+    CHECK(!ws_is_flat_menu_code(0x00135BF7u)); /* the shared code that sets the camera there */
+    CHECK(!ws_is_flat_menu_code(0x00011220u)); /* the HUD */
+}
+
+/* Drawing the game's item slot from ReJet's HUD flicked races to 4:3: those cameras never mark a menu (12-14). */
+static void hud_piece_cameras(void)
+{
+    CHECK(ws_counts_as_menu(1, 0)); /* a menu screen's own camera */
+    CHECK(!ws_counts_as_menu(1, 1)); /* menu code seen while a HUD piece draws: stale, not a menu */
+    CHECK(!ws_counts_as_menu(0, 0));
+    {
+        static const unsigned char rel[] = {0x90, 0x90, 0xE8, 0x10, 0x20, 0x30, 0x40, 0x8B}; /* call rel32; mov */
+        static const unsigned char reg[] = {0x90, 0x90, 0x90, 0x90, 0x90, 0xFF, 0xD0, 0x8B};  /* call eax; mov */
+        static const unsigned char mem[] = {0x90, 0x90, 0x90, 0x90, 0xFF, 0x50, 0x14, 0x8B};  /* call [eax+14h] */
+        static const unsigned char none[] = {0x90, 0x8B, 0x45, 0x08, 0x83, 0xC4, 0x0C, 0x8B}; /* mid-function data */
+        CHECK(ws_after_call(rel + 7));
+        CHECK(ws_after_call(reg + 7));
+        CHECK(ws_after_call(mem + 7));
+        CHECK(!ws_after_call(none + 7));
+    }
+    {
+        /* a call E8 rel32 ending at 0x11E4C7 to 0x67B40 (the getter): rel = 0x67B40 - 0x11E4C7 */
+        DWORD rel = 0x67B40u - 0x11E4C7u;
+        unsigned char c[8] = {0x90, 0x90, 0xE8, (unsigned char)rel, (unsigned char)(rel >> 8), (unsigned char)(rel >> 16),
+                              (unsigned char)(rel >> 24), 0x8B};
+        CHECK(ws_call_links(c + 7, 0x11E4C7u, 0x67B52u));  /* the getter's own return address: linked */
+        CHECK(!ws_call_links(c + 7, 0x11E4C7u, 0x13947u)); /* elsewhere: left over */
+        CHECK(!ws_call_links(c + 7, 0x11E4C7u, 0x67B30u)); /* just before the target */
+        {
+            static const unsigned char ind[] = {0x90, 0x90, 0x90, 0x90, 0xFF, 0x50, 0x14, 0x8B};
+            CHECK(ws_call_links(ind + 7, 0x11E744u, 0x13947u)); /* through a pointer: taken */
+        }
+    }
+}
+
+/* Split screen: each half's 2D is squeezed around its own centre (2026-12-14). */
+static void split_screen_2d(void)
+{
+    long l, r;
+    CHECK(ws_2d_pivot(0, 0, 1280) == 640.0f);        /* the whole screen */
+    CHECK(ws_2d_pivot(0, 640, 1280) == 320.0f);      /* the left player */
+    CHECK(ws_2d_pivot(640, 1280, 1280) == 960.0f);   /* the right player */
+    ws_2d_band(0, 0, 1280, 4.0f / 3.0f, &l, &r);
+    CHECK(l == 160 && r == 1120);                   /* 16:9: the middle 4:3 */
+    ws_2d_band(640, 1280, 1280, 4.0f / 3.0f, &l, &r);
+    CHECK(l == 720 && r == 1200);                   /* the right half's own middle */
+}
+
 void test_widescreen(void)
 {
+    split_screen_2d();
+    hud_piece_cameras();
+    flat_menu_code();
+    fit_in_window();
     projection_patched_once();
     other_matrices_untouched();
     culling_planes();

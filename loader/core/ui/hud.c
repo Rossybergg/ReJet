@@ -18,6 +18,7 @@
 #include "kernel.h"
 #include "settings.h"
 #include "ui/hud.h"
+#include "ui/debugkit.h"
 #include "ui/hudkit.h"
 
 #define HUD_CODE_START 0x100000u /* the HUD module's draw methods */
@@ -30,7 +31,6 @@ typedef void (*MatrixFn)(void);
 static int g_hide = -1; /* REJET_HUDHIDE=1: leave out the original HUD; =cycle: one method at a time */
 static const DWORD HUD_METHODS[] = {0x1080A0, 0x10DEA0, 0x106AD0, 0x105A90, 0x10E680, 0x10A590};
 volatile int g_hud_in_draw;
-static HudValues g_values;
 
 /* The HUD-visibility flags of the player a HUD node belongs to, as its draw method reads them:
  * player = *(manager + 0x98 + index * 4), manager at 0x236580 (FUN_00012890); flags at player
@@ -55,6 +55,73 @@ static int player_stat(int index, int id)
     return player ? ((StatFn)(UINT_PTR)0x108F00)(player, NULL, id) : -1;
 }
 
+/* The game's stat setter (FUN_00109060, thiscall on the player): the player tools write health (1) and cans (5). */
+typedef void(__fastcall *SetStatFn)(void *player, void *edx_unused, int id, int value);
+static void player_set_stat(int index, int id, int value)
+{
+    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)0x236580;
+    void *player;
+    if (!manager || index < 0)
+        return;
+    player = *(void *const *)(manager + 0x98 + (UINT_PTR)index * 4);
+    if (player)
+        ((SetStatFn)(UINT_PTR)0x109060)(player, NULL, id, value);
+}
+
+static int hud_logging(void);
+/* Full health and Full cans: the frame each was asked for (0 never), and the ask each player last carried out
+ * (debugkit_request_due: every player in split screen, once). */
+static volatile LONG g_want_health, g_want_cans, g_no_damage, g_tools_env_read;
+static ULONG g_health_done[HUD_PLAYERS], g_cans_done[HUD_PLAYERS];
+
+static LONG ask_frame(void) { return (LONG)(d3d_frame() ? d3d_frame() : 1); }
+void hud_player_full_health(void) { InterlockedExchange(&g_want_health, ask_frame()); }
+void hud_player_full_cans(void) { InterlockedExchange(&g_want_cans, ask_frame()); }
+void hud_player_no_damage(int on) { InterlockedExchange(&g_no_damage, on ? 1 : 0); }
+int hud_player_no_damage_on(void) { return g_no_damage != 0; }
+
+/* Carries out the player tools for player `index` (from the health node's draw: the game's thread). */
+static void player_tools(int index)
+{
+    DebugPlayerFix fix;
+    int want_health, want_cans;
+    if (!g_tools_env_read) { /* REJET_PLAYERTOOLS=health,cans,nodamage: the same, asked for at start */
+        static char v[64];
+        g_tools_env_read = 1;
+        if (env_get("REJET_PLAYERTOOLS", v, sizeof v) && *v) {
+            if (strstr(v, "health"))
+                g_want_health = ask_frame();
+            if (strstr(v, "cans"))
+                g_want_cans = ask_frame();
+            if (strstr(v, "nodamage"))
+                g_no_damage = 1;
+            io_block_saves();
+            log_printf("hud: REJET_PLAYERTOOLS=%s: saving blocked\n", v);
+        }
+    }
+    if ((!g_want_health && !g_want_cans && !g_no_damage) || index < 0 || index >= HUD_PLAYERS)
+        return;
+    want_health = debugkit_request_due((ULONG)g_want_health, g_health_done[index], d3d_frame());
+    want_cans = debugkit_request_due((ULONG)g_want_cans, g_cans_done[index], d3d_frame());
+    if (want_health)
+        g_health_done[index] = (ULONG)g_want_health;
+    if (want_cans)
+        g_cans_done[index] = (ULONG)g_want_cans;
+    {
+        int health = player_stat(index, 1), health_max = player_stat(index, 0);
+        int cans = player_stat(index, 5), cans_max = player_stat(index, 4);
+        fix = debugkit_player_fix(health, health_max, cans, cans_max, want_health, want_cans, g_no_damage != 0);
+        if (fix.set_health)
+            player_set_stat(index, 1, fix.health);
+        if (fix.set_cans)
+            player_set_stat(index, 5, fix.cans);
+        if (want_health || want_cans || (fix.set_health && hud_logging()))
+            log_printf("debug: player tools, player %d: health %d of %d%s, cans %d of %d%s, frame %lu\n", index + 1,
+                       health, health_max, fix.set_health ? " (filled)" : "", cans, cans_max, fix.set_cans ? " (filled)" : "",
+                       (unsigned long)d3d_frame());
+    }
+}
+
 /* The stage's tag spots, as the game's "5/16" popup gets them (FUN_001077B0): FUN_0004DC00 on
  * the object behind handle 9 fills a summary whose first two fields are the tags in the stage
  * and the ones done. */
@@ -76,13 +143,16 @@ static void stage_tags(int *done, int *total)
     *done = (int)summary[1];
 }
 
+static int g_hud_log = -1; /* REJET_HUDLOG, or the debug menu's HUD log */
 static int hud_logging(void)
 {
-    static int on = -1;
-    if (on < 0)
-        on = env_flag("REJET_HUDLOG");
-    return on;
+    if (g_hud_log < 0)
+        g_hud_log = env_flag("REJET_HUDLOG");
+    return g_hud_log;
 }
+
+void hud_set_logging(int on) { g_hud_log = on ? 1 : 0; }
+int hud_logging_on(void) { return hud_logging(); }
 
 /* REJET_HUDLOG=1: log the player's stats (0..0x10) whenever one changes, to name them from play
  * (which one counts the stage's tags, the score, ...). */
@@ -107,18 +177,46 @@ static void log_stats(int index)
         memcpy(last, now, sizeof now);
     }
 }
-static ULONG g_values_frame = (ULONG)-10; /* when the health node last drew */
-static ULONG g_combo_frame = (ULONG)-10, g_tricks_frame = (ULONG)-10, g_tag_frame = (ULONG)-10; /* popups */
-static ULONG g_race_frame = (ULONG)-10;
 static ULONG g_talk_frame = (ULONG)-10; /* a talk box (the message window without its banner flag) last showing */
 #define SOUL_HOLD 0 /* the soul popup lasts as long as the game's, then fades over 20 frames */
 /* The game's soul popups seen lately, one per node: two pickups close together leave two alive (the
  * first paused by its spin), and ReJet shows only the newest. state is +0x128: 3 holding (paused
  * while not drawn), 5 fading, 6 done. */
-static struct { const void *node; ULONG first, last; int soul, state, retired; } g_souls[4];
+typedef struct { const void *node; ULONG first, last; int soul, state, retired; } HudSoul;
 /* Trick names (0x104FF0), one node per name on screen (the game stacks up to three): ReJet shows the
  * newest. first: when the node started showing; name: its text, converted (hudkit_trick_ascii). */
-static struct { const void *node; ULONG first, last; float fade, slide; char name[64]; } g_tricks[4];
+typedef struct { const void *node; ULONG first, last; float fade, slide; char name[64]; } HudTrick;
+
+/* Each player's HUD, as their own HUD tree draws it. In split screen the game walks one tree per player, each while
+ * that player's viewport is set (2026-12-14); hud_draw_tree picks the slot from the viewport (hudkit_viewport_player). */
+typedef struct {
+    HudValues values;
+    ULONG values_frame;                          /* when the health node last drew */
+    ULONG combo_frame, tricks_frame, tag_frame;  /* popups */
+    ULONG race_frame, place_frame, lap_frame, item_frame;
+    HudSoul souls[4];
+    HudTrick tricks[4];
+    unsigned long vp_x, vp_y, vp_w, vp_h;        /* the viewport it drew in (Xbox pixels) */
+    ULONG seen_frame;                            /* when its tree last drew */
+    int logged_item;                             /* the item slot's icon last logged (0: none yet) */
+    int index;                                   /* the game's player index (from the health node), -1 unknown */
+    int held;                                    /* the item held at the last look (stat 0xC), when no slot is seen */
+    ULONG pickup_frame;                          /* when that item was picked up (ReJet's own spin) */
+} PlayerHud;
+static PlayerHud g_players[HUD_PLAYERS + 1] = {{.index = -1}, {.index = -1}, {.index = -1}, {.index = -1}, {.index = -1}};
+/* the last: the shared tree drawn over the whole screen in split screen */
+static PlayerHud *g_pl = &g_players[0]; /* the player whose tree is drawing */
+#define g_values (g_pl->values)
+#define g_values_frame (g_pl->values_frame)
+#define g_combo_frame (g_pl->combo_frame)
+#define g_tricks_frame (g_pl->tricks_frame)
+#define g_tag_frame (g_pl->tag_frame)
+#define g_race_frame (g_pl->race_frame)
+#define g_place_frame (g_pl->place_frame)
+#define g_lap_frame (g_pl->lap_frame)
+#define g_item_frame (g_pl->item_frame)
+#define g_souls (g_pl->souls)
+#define g_tricks (g_pl->tricks)
 
 /* The name a trick-name node shows, as its draw method (0x104FF0) looks it up: the language
  * (*(int *)0x258818), the trick (+0x44) and its kind (+0x4C): 3 a wall trick (table 0x2233C4), below 0
@@ -322,7 +420,47 @@ static void log_soul_nodes(DWORD draw, const unsigned char *node)
     log_printf("hud: soul-time node %p draw %08lX flags %08lX\n", (const void *)node, draw, *(const DWORD *)(node + 4));
 }
 
+static void __fastcall hud_draw_tree_walk(unsigned char *node);
+
+/* Players' trees walked this frame and the last: how many players there are, even where two viewports would share a
+ * slot (a three-player layout with a full-width half, hudkit_viewport_player). */
+static ULONG g_trees_frame;
+static int g_trees_now, g_trees_last;
+
+/* The game's HUD walker (0x11220): the tree is walked once per player per frame, in that player's viewport. */
 static void __fastcall hud_draw_tree(unsigned char *node)
+{
+    static int depth;
+    if (depth++ == 0) {
+        unsigned long x, y, w, h, sw, sh;
+        g_hide_game_item_slot = hud_style_now() == 2;
+        int p;
+        static int logged[HUD_PLAYERS + 1];
+        d3d_viewport(&x, &y, &w, &h, &sw, &sh);
+        /* in split screen a tree also draws over the whole screen (the race's shared pieces): not player 1's */
+        p = hudkit_hud_slot(d3d_split_screen(), x, y, w, h, sw, sh, HUD_PLAYERS);
+        if (d3d_frame() != g_trees_frame) {
+            g_trees_last = g_trees_now;
+            g_trees_now = 0;
+            g_trees_frame = d3d_frame();
+        }
+        if (p < HUD_PLAYERS)
+            g_trees_now++;
+        g_pl = &g_players[p];
+        if (!logged[p]) {
+            logged[p] = 1;
+            log_printf("hud: %s%d's HUD drawn in viewport %lu,%lu %lux%lu, frame %lu\n", p < HUD_PLAYERS ? "player " : "shared ",
+                       p + 1, x, y, w, h, d3d_frame());
+        }
+        g_pl->vp_x = x, g_pl->vp_y = y, g_pl->vp_w = w, g_pl->vp_h = h;
+        g_pl->seen_frame = d3d_frame();
+    }
+    hud_draw_tree_walk(node);
+    if (--depth == 0)
+        g_pl = &g_players[0];
+}
+
+static void __fastcall hud_draw_tree_walk(unsigned char *node)
 {
     if (g_hide < 0) {
         int ch = env_char("REJET_HUDHIDE");
@@ -356,8 +494,10 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 g_values_frame = d3d_frame();
                 {
                     int index = *(const int *)(node + 0x2B4);
+                    g_pl->index = index;
                     log_stats(index);
-                    if (g_settings.hud_style >= 1) { /* only ReJet's HUDs use these */
+                    player_tools(index);
+                    if (hud_style_now() >= 1) { /* only ReJet's HUDs use these */
                         g_values.score = player_stat(index, 6);
                         g_values.trick_points = player_stat(index, 0xD);
                         g_values.trick_mult = player_stat(index, 0xE);
@@ -435,7 +575,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 g_values.race_mode = mode;
                 g_race_frame = d3d_frame();
             }
-            else if (draw == 0xF8A40 && g_settings.hud_style == 2 && (*(const DWORD *)(node + 0x48) & 0x40000000u)) {
+            else if (draw == 0xF8A40 && hud_style_now() == 2 && (*(const DWORD *)(node + 0x48) & 0x40000000u)) {
                 DWORD state = *(const DWORD *)(node + 0x170);
                 char line[sizeof g_objective];
                 int objective = state >= 2 && state <= 7 ? banner_is_objective(node + 0x54, state >= 3) : 0;
@@ -450,7 +590,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                     skip = 1;
                 }
             }
-            else if (draw == 0x104FF0 && g_settings.hud_style == 2) { /* a trick's name: Velocity draws it in its own
+            else if (draw == 0x104FF0 && hud_style_now() == 2) { /* a trick's name: Velocity draws it in its own
                                                                        * lettering when it converts to ASCII */
                 const unsigned char *player = *(const unsigned char *const *)(node + 0x24);
                 float fade = *(const float *)(node + 0x60);
@@ -481,11 +621,42 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 }
             }
             /* HUD: ReJet draws its own health, cans and speed meter (menu.c) */
-            /* 0x10A590: the boost icon shown from 10 cans (seen in play-test bursts), redrawn by ReJet */
+            /* 0x10A590: the item slot; its boost icon (from 10 cans) is in ReJet's cans meter, a pickup is the game's */
+            int item_hidden = 1;
+            if (draw == 0x10A590) { /* the item slot: 0 boost, 1-8 the pickups (hudkit_item_icon) */
+                int state = *(const int *)(node + 0x8C), shown = *(const int *)(node + 0x7C);
+                float fade = *(const float *)(node + 0x94);
+                g_values.item = hudkit_item_icon(state, *(const int *)(node + 0x74), shown, *(const int *)(node + 0x80));
+                g_values.item_spinning = state == 8;
+                g_values.item_fade = fade < 0 ? 0 : fade > 1 ? 1 : fade;
+                g_item_frame = d3d_frame();
+                /* Velocity draws it itself; Refined shows boost in its own meter and leaves a pickup to the game */
+                item_hidden = (hud_style_now() == 2 && (state == 8 || hud_item_drawn(g_values.item))) ||
+                              hudkit_item_slot_hidden(state, shown); /* the spin is always ReJet's */
+                if (!g_values.item_spinning && g_values.item != g_pl->logged_item && g_values.item > 0)
+                    log_printf("hud: item slot shows pickup %d, frame %lu\n", g_values.item, d3d_frame());
+                g_pl->logged_item = g_values.item_spinning ? -2 : g_values.item;
+            }
+            else if (draw == 0x1037D0) { /* the race position: stat 8 at +0x48, 1 = first */
+                int place = *(const int *)(node + 0x48);
+                if (place != g_values.race_place)
+                    log_printf("hud: race position %d, frame %lu\n", place, d3d_frame());
+                g_values.race_place = place;
+                g_place_frame = d3d_frame();
+            }
+            else if (draw == 0x104500) { /* the lap: stat 9 (from 1) at +0x48, the race's laps at +0x50 */
+                int lap = *(const int *)(node + 0x48), laps = *(const int *)(node + 0x50);
+                if (lap != g_values.race_lap || laps != g_values.race_laps)
+                    log_printf("hud: race lap %d of %d, frame %lu\n", lap, laps, d3d_frame());
+                g_values.race_lap = lap;
+                g_values.race_laps = laps;
+                g_lap_frame = d3d_frame();
+            }
             /* 0x1009F0, 0x102940, 0x104AD0, 0x1054D0: the combo, tricks, tag and soul popups, redrawn by ReJet */
-            if (g_settings.hud_style >= 1 &&
-                (draw == 0x106AD0 || draw == 0x10E680 || draw == 0x10DEA0 || draw == 0x10A590 || draw == 0x1009F0 ||
+            if (hud_style_now() >= 1 &&
+                (draw == 0x106AD0 || draw == 0x10E680 || draw == 0x10DEA0 || (draw == 0x10A590 && item_hidden) || draw == 0x1009F0 ||
                  draw == 0x102940 || draw == 0x104AD0 || draw == 0x1054D0 || draw == 0x10F640 ||
+                 (hud_style_now() == 2 && (draw == 0x1037D0 || draw == 0x104500)) || /* position, lap */
                  draw == 0xFBD40)) /* 0xFBD40: the soul pickup's 3D title, replaced by ReJet's "GET No. N" */
                 skip = 1;
             if (g_hide == 2) { /* research: from frame 4200, hide HUD_METHODS[k] for 480 frames each, then none */
@@ -532,9 +703,52 @@ void hud_stage_opened(const char *xbox_path, const wchar_t *host_path)
     }
 }
 
-int hud_values(HudValues *out)
+static int hud_values_of(HudValues *out, ULONG f);
+
+int hud_style_now(void)
+{
+    /* Refined only knows player 1, the ReJet HUD players 1 and 2: Classic beyond (hudkit_style) */
+    return hudkit_style(g_settings.hud_style, d3d_split_screen(), hud_players());
+}
+
+int hud_players(void)
 {
     ULONG f = d3d_frame();
+    int n = 0;
+    for (int p = 0; p < HUD_PLAYERS; p++)
+        if (f - g_players[p].seen_frame <= 2)
+            n = p + 1;
+    if (f - g_trees_frame <= 2) { /* more trees than slots seen: players sharing a slot */
+        int trees = g_trees_now > g_trees_last ? g_trees_now : g_trees_last;
+        n = trees > n ? trees : n;
+    }
+    return n;
+}
+
+void hud_player_viewport(int player, unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h)
+{
+    const PlayerHud *q = &g_players[player >= 0 && player <= HUD_PLAYERS ? player : 0];
+    *x = q->vp_x, *y = q->vp_y, *w = q->vp_w, *h = q->vp_h;
+}
+
+int hud_values(HudValues *out)
+{
+    return hud_values_for(0, out);
+}
+
+int hud_values_for(int player, HudValues *out)
+{
+    ULONG f = d3d_frame();
+    PlayerHud *saved = g_pl;
+    int shown;
+    g_pl = &g_players[player >= 0 && player <= HUD_PLAYERS ? player : 0];
+    shown = hud_values_of(out, f);
+    g_pl = saved;
+    return shown;
+}
+
+static int hud_values_of(HudValues *out, ULONG f)
+{
     *out = g_values;
     if (f - g_combo_frame > 2)
         out->combo_fade = out->combo_total_fade = 0;
@@ -544,6 +758,20 @@ int hud_values(HudValues *out)
         out->tag_fade = 0;
     if (f - g_race_frame > 2)
         out->race_time = -1;
+    if (f - g_place_frame > 2)
+        out->race_place = -1;
+    if (f - g_lap_frame > 2)
+        out->race_lap = out->race_laps = -1;
+    if (f - g_item_frame > 2) { /* no item slot seen for this player: in split screen player 1's is drawn only through
+                                 * a deferred list outside the HUD walk (2026-12-14). Its item, from the same stat */
+        int held = g_pl->index >= 0 ? player_stat(g_pl->index, 0xC) : -1, spinning;
+        if (held > 0 && held != g_pl->held)
+            g_pl->pickup_frame = f;
+        g_pl->held = held;
+        out->item = hudkit_item_from_stat(held, f - g_pl->pickup_frame, &spinning);
+        out->item_spinning = spinning;
+        out->item_fade = 1;
+    }
     { /* the newest popup still showing: full while the game's lives, then a 20-frame fade. Its timer stops
        * while the pickup's camera spin hides it, so while it was last seen holding (state < 5) it stays up (10 s cap) */
         int best = -1;

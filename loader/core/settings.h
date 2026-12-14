@@ -26,7 +26,9 @@ typedef struct Settings {
     int show_fps;      /* frame-rate counter in the corner */
     int antialiasing;  /* MSAA samples: 1 = off (default, as the Xbox), 2, 4 or 8 */
     int hud_style;     /* 0 = Classic (the game's own), 1 = Refined (the game's, redrawn), 2 = ReJet (ours; docs/HUD.md) */
-    int boost_trails;  /* 1 = the boost's half-opacity speed trails (the Xbox's); 0 = the plain scene (default, the user's choice) */
+    int draw_distance; /* scenery beyond the camera's zone: 0 Original (the zone's own list), 1 Nearby zones, 2 Far (popin.h) */
+    int ach_sound;     /* [Game] 1 = the DJ's "goal" call (the game's own sound) with an unlock; Use original settings: 0 */
+    int ach_popups;    /* [Game] 1 = a banner when an achievement unlocks (achievements.c); Use original settings: 0 */
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */
     int mute_in_background; /* silent while another program has the focus */
@@ -60,7 +62,7 @@ typedef struct Machine {
  * for the tests. */
 void settings_recommended(Settings *s, const Machine *m);
 
-/* The Xbox's look: 4:3, the Classic HUD, the boost trails, no filtering or anti-aliasing. Keeps
+/* The Xbox's look: 4:3, the Classic HUD, the Xbox's draw distance, no filtering or anti-aliasing. Keeps
  * the resolution, window and full screen, language and audio. */
 void settings_original(Settings *s);
 
@@ -72,6 +74,8 @@ void settings_save(void);
 
 /* [Game] Folder: where the game's files are (the folder with default.xbe), or "" if not set up. */
 void settings_game_folder(WCHAR *out, unsigned cap);
+/* A file beside the settings file (rejet.ini, or REJET_INI's): `out` empty if there's none. */
+void settings_file_beside(const WCHAR *name, WCHAR *out, unsigned cap);
 void settings_set_game_folder(const WCHAR *folder);
 
 /* [Audio] AudioLock: 0 keeps CRI ADX's original lock, 1 ReJet's (audio/adx_lock.c); -1 if not

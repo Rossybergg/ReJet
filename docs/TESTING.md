@@ -11,7 +11,7 @@ How to play-test and report problems so they can be found and fixed quickly. Eve
 
 ## The ReJet menu
 
-Press **F1**, or **Back + Start** on any controller, to pause the game and open the ReJet menu. Move with the d-pad, left stick or arrow keys; A / Enter selects, B / Esc goes back, Start / F1 resumes. Settings are saved at once and kept for the next session. Resolution sets how sharp the game is drawn, aspect ratio its shape (widescreen shows more at the sides) and window size how big the window is; all change live. Only the language (marked *) waits for the next start.
+Press **F1**, or **Back** on any controller, to pause the game and open the ReJet menu (Back + Start up to 0.7; the game never sees Back: `input/padkit.h`). Move with the d-pad, left stick or arrow keys; A / Enter selects, B / Esc goes back, Start, Back or F1 resumes. Settings are saved at once and kept for the next session. Resolution sets how sharp the game is drawn, aspect ratio its shape (widescreen shows more at the sides) and window size how big the window is; all change live. Only the language (marked *) waits for the next start.
 
 **Report a bug** in the menu is the easiest way to report a problem: pick what went wrong, optionally type a note, and save. It makes a bug capture (below) of the game screen with your note in `note.txt`.
 
@@ -22,10 +22,17 @@ With the ReJet menu open, press **LB, RB, LB, RB, Y** on a controller (or type `
 - **Area / Go to area:** the city's areas, found from the mission files (every mission of an area carries the area's data, so its `.dat` files share a size); named where confirmed, otherwise "Unnamed" with its first mission. Going there loads the area's first mission (the chapter's first visit). For an unnamed one, turn on Area info, jump, and the stage number shows: add the name in `hudkit.c` (and its first mission in `debugkit_known_stage`).
 - **Mission / Jump there:** every mission file on the disc, by number; each belongs to an area, so jumping to a mission takes you there. The jump waits until you're in play, then leaves the area the way an exit does (fade, the next mission's area). Missions marked *(seen)* were loaded by the game this session and use the game's own number for them; the others use the usual one for a move within the story.
 - **Area info:** the stage, area name, mission, flow state and tags, top centre.
+- **Player, HUD, logs** (a page of its own):
+  - **Full health**, **Full cans:** fill them once, with the game's own stat setter (stat 1 health against its maximum, stat 0; stat 5 cans against their cap, stat 4; FUN_00109060), on the game's thread.
+  - **No damage:** keeps health at its maximum every frame while it's on.
+  - **HUD test:** one ReJet HUD state, looping every 6 seconds, until set to Off: Boost ready, Health (drains and refills), Area name, Objective (typing in), Call (the strips slide out of the way), Items (2 to 8 on the tile), Combo, Soul, Area done, Race (timer, position, lap). The state also shows over the paused game behind the menu, so each can be seen while picking it. The texts are ReJet's own; the game isn't changed, and saving stays allowed. The ReJet and Refined HUDs only.
+  - **HUD log**, **Area log**, **Text log:** `REJET_HUDLOG`, `REJET_STAGELOG` and `REJET_TEXTLOG`, switched while playing. The first time one is switched on its hooks go in (from the menu, with the game paused) and stay; off stops the lines.
 
 Not every mission can be jumped to from anywhere: mission 0252 (a later one in 99th Street) crashed loading after a jump from the Garage (a stale object read at 0x11B6E4, 2026-12-13), probably a story event that needs an earlier step. Go to an area (its first mission) is the safe way.
 
-Once a tool that changes the game is used (the jump), **saving is blocked until ReJet closes**: writing a save is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
+Once a tool that changes the game is used (the jump, or a player tool), **saving is blocked until ReJet closes**: writing a save is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
+
+**Restart ReJet** (on the Quit page, not only in debug): ReJet closes and starts again with the same command line, back at the title. The new one waits for the old one to be gone (up to 15 s) before it opens its log and window. Saving works again after a restart.
 
 ## Keys for testing
 
@@ -34,7 +41,7 @@ The window title lists them. Each shows a short confirmation in the top left cor
 | Key | What it does | Where it goes |
 |---|---|---|
 | **F12** | Screenshot of what's on screen: the game, ReJet's HUD and messages, or the ReJet menu | `Screenshots\jsrf_<date>_<time>.bmp` |
-| **F11** | **Bug capture** of the next frame: screenshot, every draw call with its state (the vertex-program constants that changed since the last draw, the model-space z range drawn, and the raw vertices of small draws), screen clears, materials and lights, each off-screen render texture as an image, and a summary with the Xbox render-state array | `captures\capture_NNN_<date>_<time>\` (`screen.bmp`, `draws.txt`, `rendertarget*.bmp`, `info.txt`) |
+| **F11** | **Bug capture** of the next frame: screenshot, every draw call with its state (the vertex-program constants that changed since the last draw, the model-space z range drawn, and the raw vertices of small draws), screen clears, materials and lights, each off-screen render texture as an image, and a summary with the Xbox render-state array | `captures\capture_NNN_<date>_<time>\` (`screen.bmp` the game's picture, `screen_hud.bmp` as seen with ReJet's HUD and messages, `draws.txt`, `rendertarget*.bmp`, `info.txt`) |
 | **F9** | **Screenshot burst**: every 4th frame for 4 seconds (60 images), to study an animation, ReJet's overlay included (works in menus too) | `Screenshots\burst_<date>_<time>\frame_NNN.bmp` |
 | **F10** | Marker: writes `MARK 1`, `MARK 2`, ... with the frame number into the log | `loader.log` |
 
@@ -56,12 +63,13 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 `python tools/release_check.py` covers crashes, regressions in the tested code, newly reached unimplemented functions and performance (tests/README.md). These need a person, about 15 minutes:
 
 1. **First run:** copy ReJet.exe and rejet.dll into an empty folder, run it, and set up from a disc image. The progress bar finishes and the game starts.
-2. **Controller and keyboard:** open the ReJet menu with Back + Start and with F1; move through every page with each.
+2. **Controller and keyboard:** open the ReJet menu with Back and with F1 (and close it with Back); move through every page with each.
 3. **Display:** change the internal resolution, the aspect and full screen from the menu while playing. The picture is right after each change, with no stretching and the HUD in place.
 4. **Play for 10 minutes** with `REJET_PERFLOG=1`: the Garage, a street stage, a cutscene, the map, spraying graffiti. Nothing looks wrong (the known bugs aside), and `python tools/perf_report.py` shows no new stutters.
-5. **Sound:** music, effects and voices play; the menu's volume works.
-6. **The build string** in the menu (bottom right) matches the release.
-7. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it (tests/README.md, "The README badges").
+5. **Achievements:** load a save with some progress; what it already has unlocks with one banner and the DJ's "goal", the Achievements page (LB / RB through the groups) shows each one's description and progress, and spraying a tag moves its area's count (`achievements:` lines in loader.log say what was read). docs/ACHIEVEMENTS.md.
+6. **Sound:** music, effects and voices play; the menu's volume works.
+7. **The build string** in the menu (bottom right) matches the release.
+8. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it on `main` as well, since GitHub shows `main`'s README, then merge `main` into the new branch (tests/README.md, "The README badges").
 
 ## Switches for scripted runs (developers)
 
@@ -76,6 +84,10 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_TRACE=1` | Every kernel call in the log |
 | `REJET_TEXTLOG=1` | Each string the game prints through its 2D text functions (0x3DD60, 0x3DDA0), once per calling code, with position, scale and colour (`text:` lines; ui/gametext.c) |
 | `REJET_STAGELOG=1` | Each stage and mission load the world manager is asked for (vtable 0x1F1D08 slots 0, 3, 4), with the stage, the frame and the calling code (`stage:` lines; stagetrace.c): research for the debug menu's area jump |
+| `REJET_JUMP=<mission>` | The debug menu's area jump, asked for at start: it happens once the game is in play (for example `110` for Dogenzaka Hill, a stage-12 mission; the menu's Area list shows the others). Saving is blocked from the jump on (not before: the game writes its title files on the hard disk as it starts). Used by the release gate |
+| `REJET_PLAYERTOOLS=health,cans,nodamage` | The debug menu's player tools, asked for at start (any of the three, comma separated): done the first time the player's health is drawn, and logged (`debug: player tools: ...`). Saving is blocked. For scripted checks. |
+| `REJET_ACHTEST=1` | The achievement banner and sound every 15 s in play, to check them without earning anything (ui/achievements.c) |
+| `REJET_HUDTEST=<n>` | A HUD test state from the start (1 Boost ready, 2 Health, 3 Area name, 4 Objective, 5 Call, 6 Items, 7 Combo, 8 Soul, 9 Area done, 10 Race). `REJET_SHOTS` screenshots are taken before ReJet's HUD is drawn, so look at the window or use F12. |
 | `REJET_HANGDUMP=<s>` | Thread dump after s seconds (also written on timeout). A freeze (no frame for 5 s with the ReJet menu shut) writes one by itself, with CRI ADX's lock holder |
 | `REJET_PERF=<ms>` | Frames slower than ms, with a time breakdown |
 | `REJET_PERFLOG=1` | Every frame to `logs\perf_<time>.csv` (work and wait times, ReJet's hot paths, draws, F10 markers); `python tools/perf_report.py [csv]` summarises it (time on screen per frame, stutters and their causes) |

@@ -28,6 +28,11 @@ typedef struct HudValues {
     int soul;                                        /* its number, as the game shows it */
     float race_time;                                 /* 0x10F640: the race timer, in seconds (-1: not shown) */
     int race_mode;                                   /* its mode (+0x160) */
+    int race_place;                                  /* 0x1037D0: the position, 1 = first (-1: not shown) */
+    int race_lap, race_laps;                         /* 0x104500: the lap (from 1) and how many (-1: not shown) */
+    int item;                                        /* 0x10A590: the item slot's icon, 0 boost, 1-8 pickups (-1: none) */
+    int item_spinning;                               /* 1 while it spins through the icons after a pickup */
+    float item_fade;                                 /* its fade in (0..1) */
     char trick[64];                                  /* 0x104FF0: the newest trick's name (ASCII), "" if none */
     float trick_fade, trick_slide;                   /* its fade and slide-in (0..1) */
     int stage;                                       /* the area's stage number (-1: none yet) */
@@ -40,5 +45,30 @@ typedef struct HudValues {
 /* The file layer (kernel/io.c) calls this when the game opens a stage's file: the area you're in. */
 void hud_stage_opened(const char *xbox_path, const wchar_t *host_path);
 
-/* The values, and 1 while the game is drawing its gameplay HUD (not on the map or in cutscenes). */
+/* The values, and 1 while the game is drawing its gameplay HUD (not on the map or in cutscenes): player 1's, or
+ * player `player`'s (0-3) in split screen. */
 int hud_values(HudValues *out);
+int hud_values_for(int player, HudValues *out); /* player HUD_PLAYERS: the shared tree drawn over the whole screen */
+
+#define HUD_PLAYERS 4
+/* How many players' HUDs drew lately (1 single player, 2-4 split screen), and the viewport each drew in (Xbox px). */
+int hud_players(void);
+void hud_player_viewport(int player, unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h);
+
+/* 1 when the ReJet HUD has its own picture for item slot icon `item` (menu.c); otherwise the game draws its slot. */
+int hud_item_drawn(int item);
+
+/* The HUD style in use: the setting (0 Classic, 1 Refined, 2 ReJet), but Classic in split screen for Refined, which
+ * only knows player 1, and for three or four players, which the ReJet HUD doesn't support yet (hudkit_style). */
+int hud_style_now(void);
+
+/* The debug menu's player tools, carried out on the game's thread the next time the player's health is drawn (with
+ * the game's own stat setter, FUN_00109060): fill health once, fill the cans once, and keep health full while
+ * no_damage is on. REJET_PLAYERTOOLS=health,cans,nodamage asks for them at start (for scripted checks). */
+void hud_player_full_health(void);
+void hud_player_full_cans(void);
+void hud_player_no_damage(int on);
+int hud_player_no_damage_on(void);
+/* The HUD log (REJET_HUDLOG), switched from the debug menu. */
+void hud_set_logging(int on);
+int hud_logging_on(void);

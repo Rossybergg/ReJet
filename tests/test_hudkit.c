@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "test.h"
+#include "ui/hud.h"
 #include "ui/hudkit.h"
 
 /* Trick names come from the game's string tables: ASCII with Shift-JIS full-width letters (one trick's name ends in a
@@ -240,8 +241,108 @@ static void messages(void)
     CHECK(!hudkit_message_text(NULL, out, sizeof out));
 }
 
+/* The area strip covered the lap and position display in a race (user, 2026-12-14). */
+static void area_strip(void)
+{
+    int named = -1;
+    for (int s = 0; s < 100 && named < 0; s++)
+        if (hudkit_area_name(s))
+            named = s;
+    CHECK(named >= 0);
+    CHECK(hudkit_area_strip_shown(named, -1)); /* no race: shown */
+    CHECK(!hudkit_area_strip_shown(named, 0)); /* the race has started (the timer at 0) */
+    CHECK(!hudkit_area_strip_shown(named, 42.5f)); /* during the race */
+    CHECK(!hudkit_area_strip_shown(-1, -1)); /* no area */
+}
+
+/* A bomb picked up showed nothing with the ReJet HUD: only boost (0) or nothing (-1) stays hidden (2026-12-14). */
+static void item_slot(void)
+{
+    CHECK(hudkit_item_slot_hidden(2, 0)); /* boost from 10 cans: ReJet's cans meter shows it */
+    CHECK(hudkit_item_slot_hidden(3, -1)); /* nothing held */
+    CHECK(!hudkit_item_slot_hidden(8, 0)); /* spinning through the icons after a pickup */
+    CHECK(!hudkit_item_slot_hidden(3, 4)); /* a pickup shown */
+    CHECK(!hudkit_item_slot_hidden(7, 4)); /* a pickup fading out after it's used */
+}
+
+/* Race position and the item slot, as the ReJet HUD redraws them (2026-12-14). */
+static void race_and_items(void)
+{
+    CHECK_EQ(hudkit_ordinal(1), 0); /* 1ST: the game's 1 (it showed 1ST with stat 8 at 1) */
+    CHECK_EQ(hudkit_ordinal(2), 1); /* 2ND */
+    CHECK_EQ(hudkit_ordinal(3), 2); /* 3RD */
+    CHECK_EQ(hudkit_ordinal(4), 3); /* 4TH */
+    CHECK_EQ(hudkit_ordinal(11), 3); /* 11TH */
+    CHECK_EQ(hudkit_ordinal(21), 0); /* 21ST */
+    CHECK_EQ(hudkit_item_icon(3, 5, 5, -1), 5); /* a pickup held */
+    CHECK_EQ(hudkit_item_icon(2, -1, 5, -1), -1); /* nothing held: the old icon isn't drawn */
+    CHECK_EQ(hudkit_item_icon(8, 6, 0, 3), 3); /* spinning: the spin's icon, not the held one */
+    CHECK_EQ(hudkit_item_icon(8, 6, 0, -1), 0); /* the spin before its first step */
+    CHECK_EQ(hudkit_item_icon(2, 0, 0, -1), 0); /* boost from 10 cans */
+}
+
+/* Split screen: each viewport's player (2026-12-14). */
+static void viewport_players(void)
+{
+    CHECK_EQ(hudkit_viewport_player(0, 0, 640, 480, 640, 480), 0);     /* single player */
+    CHECK_EQ(hudkit_viewport_player(0, 0, 320, 480, 640, 480), 0);     /* two players, left */
+    CHECK_EQ(hudkit_viewport_player(320, 0, 320, 480, 640, 480), 1);   /* two players, right */
+    CHECK_EQ(hudkit_viewport_player(0, 0, 640, 240, 640, 480), 0);     /* two players stacked, top */
+    CHECK_EQ(hudkit_viewport_player(0, 240, 640, 240, 640, 480), 1);   /* stacked, bottom */
+    CHECK_EQ(hudkit_viewport_player(320, 240, 320, 240, 640, 480), 3); /* four players, bottom right */
+    CHECK_EQ(hudkit_viewport_player(0, 240, 320, 240, 640, 480), 2);   /* four players, bottom left */
+    CHECK_EQ(hudkit_hud_slot(1, 0, 0, 640, 480, 640, 480, 4), 4);      /* split: the whole-screen tree is shared */
+    CHECK_EQ(hudkit_hud_slot(1, 320, 0, 320, 480, 640, 480, 4), 1);    /* split: the right half is player 2 */
+    CHECK_EQ(hudkit_hud_slot(0, 0, 0, 640, 480, 640, 480, 4), 0);      /* single player: player 1 */
+    CHECK(hudkit_item_slot_code(0x10A613));  /* inside the item slot's draw (a split-screen capture's caller) */
+    CHECK(hudkit_item_slot_code(0x10A970));
+    CHECK(!hudkit_item_slot_code(0x10A9A8)); /* past it */
+    CHECK(!hudkit_item_slot_code(0x1081D2)); /* the deferred list that calls it */
+    {
+        int spin;
+        CHECK_EQ(hudkit_item_from_stat(-1, 500, &spin), -1); /* nothing held */
+        CHECK_EQ(hudkit_item_from_stat(0, 500, &spin), -1);  /* boost ready: the arrows, no tile */
+        CHECK_EQ(hudkit_item_from_stat(1, 500, &spin), 1);   /* can x20, settled */
+        CHECK(!spin);
+        CHECK_EQ(hudkit_item_from_stat(1, 13, &spin), 2);    /* just picked up: spinning */
+        CHECK(spin);
+    }
+    /* the help strip's scrolling line: 300 wide in a 200 box at 50 a second (2 s to cross) */
+    CHECK(hudkit_marquee(150, 200, 50, 5000) == 0);  /* fits: never moves */
+    CHECK(hudkit_marquee(300, 200, 50, 1000) == 0);  /* waiting at the start */
+    CHECK(hudkit_marquee(300, 200, 50, 2500) > 49.9f && hudkit_marquee(300, 200, 50, 2500) < 50.1f); /* halfway */
+    CHECK(hudkit_marquee(300, 200, 50, 4000) == 100); /* waiting at the end */
+    CHECK(hudkit_marquee(300, 200, 50, 4500) > 99.9f && hudkit_marquee(300, 200, 50, 4500) < 100.1f); /* end wait over */
+    CHECK(hudkit_marquee(300, 200, 50, 6000) > 49.9f && hudkit_marquee(300, 200, 50, 6000) < 50.1f); /* scrolling back, not a jump */
+    CHECK(hudkit_marquee(300, 200, 50, 7000 + 500) == 0);  /* back at the start, waiting */
+    CHECK(hudkit_marquee(300, 200, 50, 7000 + 1000) == 0); /* and round again */
+    /* a long folder path starts at a folder, not mid-word (invented path) */
+    {
+        const char *p = "D:\\Games\\Skating\\Disc";
+        CHECK(strcmp(hudkit_path_cut(p, 4), "\\Skating\\Disc") == 0); /* "mes\\Skating..." would be mid-word */
+        CHECK(strcmp(hudkit_path_cut(p, 8), "\\Skating\\Disc") == 0);  /* at a folder already */
+        CHECK(strcmp(hudkit_path_cut(p, 9), "\\Disc") == 0);            /* just past one: the next */
+        CHECK(strcmp(hudkit_path_cut(p, 18), "isc") == 0);              /* no folder left: as asked */
+        CHECK(strcmp(hudkit_path_cut(p, 99), "") == 0);
+    }
+    /* a restart setting's help explains its star */
+    {
+        char line[128];
+        hudkit_help_line(line, sizeof line, "Pick a language.", 1);
+        CHECK(strstr(line, "Pick a language.") == line && strstr(line, HUDKIT_RESTART_NOTE));
+        hudkit_help_line(line, sizeof line, "Pick a colour.", 0);
+        CHECK(strcmp(line, "Pick a colour.") == 0);
+        hudkit_help_line(line, sizeof line, NULL, 1);
+        CHECK(strcmp(line, HUDKIT_RESTART_NOTE) == 0);
+    }
+}
+
 void test_hudkit(void)
 {
+    viewport_players();
+    race_and_items();
+    item_slot();
+    area_strip();
     messages();
     grouping();
     stages();
@@ -250,4 +351,68 @@ void test_hudkit(void)
     health_trail();
     speed_segments();
     clip();
+    { /* the debug menu's HUD test: each state's values (hudkit_test_state) */
+        HudValues v;
+        memset(&v, 0, sizeof v);
+        v.cans = 3;
+        v.item = -1;
+        hudkit_test_state(&v, HUDTEST_OFF, 1);
+        CHECK_EQ(v.cans, 3); /* off: untouched */
+        CHECK_EQ(v.show_cans, 0);
+        hudkit_test_state(&v, HUDTEST_BOOST, 1);
+        CHECK(v.cans >= 10); /* BOOST READY needs 10 */
+        CHECK_EQ(v.item, 0);
+        CHECK_EQ(v.show_cans, 1);
+        CHECK_EQ(v.cans_max, 30); /* a cap when the game gave none */
+        memset(&v, 0, sizeof v);
+        hudkit_test_state(&v, HUDTEST_HEALTH, 2);
+        CHECK_NEAR(v.health, 0.5f, 0.01f); /* half drained after 2 s */
+        hudkit_test_state(&v, HUDTEST_HEALTH, 2 + HUDTEST_LOOP); /* loops */
+        CHECK_NEAR(v.health, 0.5f, 0.01f);
+        hudkit_test_state(&v, HUDTEST_OBJECTIVE, 0.5f);
+        CHECK_EQ((int)strlen(v.objective), 15); /* typing in at 30 letters a second */
+        CHECK(hudkit_area_name(v.stage) != NULL);
+        hudkit_test_state(&v, HUDTEST_CALL, 2);
+        CHECK_EQ(v.talking, 1);
+        hudkit_test_state(&v, HUDTEST_CALL, 5);
+        CHECK_EQ(v.talking, 0);
+        for (float t = 0; t < 20; t += 1) { /* items: only the ones seen in play (2 to 8) */
+            hudkit_test_state(&v, HUDTEST_ITEMS, t);
+            CHECK(v.item >= 2 && v.item <= 8);
+        }
+        hudkit_test_state(&v, HUDTEST_COMBO, 1);
+        CHECK_NEAR(v.combo_fade, 1, 0.001f);
+        CHECK_NEAR(v.combo_total_fade, 0, 0.001f);
+        hudkit_test_state(&v, HUDTEST_COMBO, 4);
+        CHECK_NEAR(v.combo_total_fade, 1, 0.001f);
+        hudkit_test_state(&v, HUDTEST_TAGS, 3);
+        CHECK_EQ(v.tags_done, v.tags_total);
+        hudkit_test_state(&v, HUDTEST_RACE, 7);
+        CHECK_EQ(v.race_lap, 2);
+        CHECK_EQ(v.race_laps, 3);
+        CHECK(v.race_place >= 1 && v.race_place <= 4);
+        hudkit_test_state(&v, HUDTEST_RACE, 200); /* the timer stops at 0 */
+        CHECK_NEAR(v.race_time, 0, 0.001f);
+        CHECK(strcmp(hudkit_test_name(HUDTEST_RACE), "Race") == 0);
+        CHECK(strcmp(hudkit_test_name(99), "Off") == 0);
+    }
+    /* the HUD in use: the ReJet HUD for one or two players, Classic for three or four (not made for them yet) */
+    CHECK_EQ(hudkit_style(2, 0, 1), 2);
+    CHECK_EQ(hudkit_style(2, 1, 2), 2);
+    CHECK_EQ(hudkit_style(2, 1, 3), 0);
+    CHECK_EQ(hudkit_style(2, 1, 4), 0);
+    CHECK_EQ(hudkit_style(1, 0, 1), 1); /* Refined: player 1 only */
+    CHECK_EQ(hudkit_style(1, 1, 2), 0);
+    CHECK_EQ(hudkit_style(0, 1, 4), 0);
+
+    { /* a long menu page scrolls just enough to keep the selected row in view (hudkit_list_first) */
+        CHECK_EQ(hudkit_list_first(5, 6, 8, 0), 0);   /* it all fits */
+        CHECK_EQ(hudkit_list_first(7, 11, 8, 0), 0);  /* the last row shown: no scroll yet */
+        CHECK_EQ(hudkit_list_first(8, 11, 8, 0), 1);  /* one past: down by one */
+        CHECK_EQ(hudkit_list_first(10, 11, 8, 1), 3); /* the end: as far as it goes */
+        CHECK_EQ(hudkit_list_first(5, 11, 8, 3), 3);  /* moving up inside the view: stays */
+        CHECK_EQ(hudkit_list_first(2, 11, 8, 3), 2);  /* above it: up to the row */
+        CHECK_EQ(hudkit_list_first(0, 11, 8, 3), 0);  /* wrapped round to the top */
+        CHECK_EQ(hudkit_list_first(4, 11, 8, 9), 3);  /* a stale start past the end: pulled back */
+    }
 }

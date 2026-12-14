@@ -17,6 +17,36 @@ int ws_is_menu_code(DWORD addr)
     return 0;
 }
 
+int ws_is_flat_menu_code(DWORD addr)
+{
+    /* the versus setup screen: FUN_0013ADE0, FUN_0013ACE0 and the panels they draw; nothing
+     * outside calls into it (2026-12-14) */
+    return addr >= 0x001383D0u && addr < 0x0013B010u;
+}
+
+int ws_after_call(const unsigned char *p)
+{
+    return p[-5] == 0xE8 || (p[-2] == 0xFF && (p[-1] & 0x38) == 0x10) || (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) ||
+           (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10);
+}
+
+int ws_call_links(const unsigned char *p, DWORD ret, DWORD inner)
+{
+    if ((p[-2] == 0xFF && (p[-1] & 0x38) == 0x10) || (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) ||
+        (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10))
+        return 1; /* through a pointer: the target can't be checked */
+    if (p[-5] == 0xE8) {
+        DWORD target = ret + (DWORD)(p[-4] | p[-3] << 8 | p[-2] << 16 | (DWORD)p[-1] << 24);
+        return inner >= target && inner - target < WS_MAX_FUNCTION;
+    }
+    return 0;
+}
+
+int ws_counts_as_menu(int menu_code_near, int drawing_hud_piece)
+{
+    return menu_code_near && !drawing_hud_piece;
+}
+
 float ws_k(unsigned w, unsigned h)
 {
     return ((float)w / (float)h) / (4.0f / 3.0f);
@@ -40,4 +70,35 @@ void ws_patch_projection(WsProjection *st, D3DMATRIX *m, float k)
         st->original = m->_11;
     m->_11 = st->original / k;
     st->patched = m->_11;
+}
+
+int ws_fit(long cw, long ch, unsigned rw, unsigned rh, RECT *out)
+{
+    long w = cw, h = ch;
+    if (cw <= 0 || ch <= 0 || !rw || !rh) {
+        SetRect(out, 0, 0, cw > 0 ? cw : 0, ch > 0 ? ch : 0);
+        return 1;
+    }
+    if ((LONGLONG)cw * rh > (LONGLONG)ch * rw)
+        w = (long)((LONGLONG)ch * rw / rh);
+    else
+        h = (long)((LONGLONG)cw * rh / rw);
+    out->left = (cw - w) / 2;
+    out->top = (ch - h) / 2;
+    out->right = out->left + w;
+    out->bottom = out->top + h;
+    return w == cw && h == ch;
+}
+
+float ws_2d_pivot(long vl, long vr, long w)
+{
+    return vr > vl ? (float)(vl + vr) * 0.5f : (float)w * 0.5f;
+}
+
+void ws_2d_band(long vl, long vr, long w, float k, long *bl, long *br)
+{
+    long span = vr > vl ? vr - vl : w, band = (long)((float)span / k + 0.5f);
+    long left = (long)(ws_2d_pivot(vl, vr, w) + 0.5f) - band / 2;
+    *bl = left;
+    *br = left + band;
 }

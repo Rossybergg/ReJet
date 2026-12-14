@@ -4,7 +4,8 @@ Jet Set Radio Future on Windows, from your own disc.
 Not affiliated with Sega, Smilebit or Microsoft. No game data is included: you need your own
 disc image of the European (PAL) Xbox release of Jet Set Radio Future.
 
-ReJet is free software under the GNU General Public License v3.0 (see LICENSE.txt).
+ReJet is free software under the GNU General Public License v3.0 (see LICENSE.txt). Its menu and HUD use the
+Barlow font, under the SIL Open Font License 1.1 (see FONT-LICENSE.txt).
 
 
 FIRST START
@@ -36,7 +37,7 @@ STEAM DECK
 
 PLAYING
 
-  ReJet menu (pause, settings, bug reports)   F1, or Back + Start on a controller
+  ReJet menu (pause, settings, bug reports)   F1, or Back on a controller
   Full screen on or off                        Alt + Enter
   Move                                         left stick / W A S D
   Jump                                         A / Space or Z

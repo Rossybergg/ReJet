@@ -18,6 +18,7 @@
 
 #include "env.h"
 #include "hle.h"
+#include "input/inputscript.h"
 #include "kernel.h"
 #include "ui/menu.h"
 #include "xboxkrnl_impl.h"
@@ -125,40 +126,23 @@ static int autopress(XB_GAMEPAD *g)
  * a b x y black white start back up down left right lt rt, and ls_up/ls_down/ls_left/ls_right
  * (left stick pushed fully). Ports named in the script count as connected controllers, so split
  * screen can be tested without real pads. */
-#define SCRIPT_MAX 128
-typedef struct ScriptPress {
-    ULONGLONG at_ms;
-    DWORD port;
-    char button[12];
-} ScriptPress;
+#define SCRIPT_MAX INPUTSCRIPT_MAX
+typedef InputPress ScriptPress;
 static ScriptPress g_script[SCRIPT_MAX];
 static int g_script_n = -1;
-static DWORD g_script_ports; /* ports the script uses (virtual controllers) */
+static unsigned long g_script_ports; /* ports the script uses (virtual controllers) */
 static ULONGLONG g_script_t0;
 
 static void script_load(void)
 {
-    char env[4096], *tok, *ctx = NULL;
-    g_script_n = 0;
-    if (!env_get("REJET_INPUT", env, sizeof env))
-        return;
-    for (tok = strtok_s(env, ",", &ctx); tok && g_script_n < SCRIPT_MAX; tok = strtok_s(NULL, ",", &ctx)) {
-        ScriptPress *p = &g_script[g_script_n];
-        char *colon = strchr(tok, ':'), *at = strchr(tok, '@');
-        if (!colon)
-            continue;
-        *colon = 0;
-        p->port = 0;
-        if (at && at < colon) {
-            *at = 0;
-            p->port = (DWORD)(atoi(at + 1) - 1) & 3;
-        }
-        p->at_ms = (ULONGLONG)(atof(tok) * 1000.0);
-        snprintf(p->button, sizeof p->button, "%s", colon + 1);
-        g_script_ports |= 1u << p->port;
-        g_script_n++;
+    g_script_n = inputscript_from_env(g_script, SCRIPT_MAX, &g_script_ports);
+    if (g_script_n < 0) {
+        log_printf("input: REJET_INPUT is too long to read (over %d characters): no scripted presses\n",
+                   INPUTSCRIPT_TEXT - 1);
+        g_script_n = 0;
     }
-    log_printf("input: script with %d presses, virtual controllers mask %lX\n", g_script_n, g_script_ports);
+    else if (g_script_n)
+        log_printf("input: script with %d presses, virtual controllers mask %lX\n", g_script_n, g_script_ports);
 }
 
 static void script_apply(DWORD port, XB_GAMEPAD *g)

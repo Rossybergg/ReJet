@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build" / "loader"
-ALLOWED = {"ReJet.exe", "rejet.dll", "README.txt", "LICENSE.txt"}
+ALLOWED = {"ReJet.exe", "rejet.dll", "README.txt", "LICENSE.txt", "FONT-LICENSE.txt"}
 
 
 def git(*args):
@@ -60,6 +60,9 @@ def main():
     (stage / "README.txt").write_text(readme.replace("{version}", build), encoding="utf-8", newline="\r\n")
     licence = (ROOT / "LICENSE").read_text(encoding="utf-8")  # GPL-3.0 travels with the program
     (stage / "LICENSE.txt").write_text(licence, encoding="utf-8", newline="\r\n")
+    # Barlow, embedded in rejet.dll for the menu and HUD: its SIL Open Font License travels with it
+    fonts = (ROOT / "loader" / "res" / "fonts" / "OFL.txt").read_text(encoding="utf-8")
+    (stage / "FONT-LICENSE.txt").write_text(fonts, encoding="utf-8", newline="\r\n")
 
     files = sorted(p.name for p in stage.iterdir())
     if set(files) != ALLOWED:

@@ -26,6 +26,7 @@
 #include "iso.h"
 #include "kernel.h"
 #include "settings.h"
+#include "ui/fonts.h"
 #include "ui/menu.h"
 #include "ui/setup.h"
 #include "version.gen.h"
@@ -330,12 +331,13 @@ static void outlined(HDC dc, int x0, int y0, int x1, int y1, int o, COLORREF c)
     fill(dc, x0 + o, y0 + o, x1 - o, y1 - o, c);
 }
 
-/* Bahnschrift (Windows 10 and later), as the in-game menu; heavy = the condensed label face. */
+/* Barlow, embedded, as the in-game menu (ui/fonts.c); heavy = the condensed label face. */
 static void text_at(HDC dc, const WCHAR *s, RECT r, int size, int heavy, COLORREF c, UINT fmt)
 {
-    HFONT f = CreateFontW(-S(size), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS,
-                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH,
-                          heavy ? L"Bahnschrift SemiBold Condensed" : L"Bahnschrift");
+    HFONT f;
+    fonts_load();
+    f = CreateFontW(-S(size), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                    CLEARTYPE_QUALITY, DEFAULT_PITCH, heavy ? FONT_FACE_LABEL : FONT_FACE_TEXT);
     HGDIOBJ old = SelectObject(dc, f);
     SetTextColor(dc, c);
     SetBkMode(dc, TRANSPARENT);

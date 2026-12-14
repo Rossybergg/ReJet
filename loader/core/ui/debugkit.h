@@ -45,3 +45,20 @@ int debugkit_areas(const int *files, const unsigned long *sizes, int n, DebugAre
 
 /* The stage of an area's first mission, where confirmed in play (the HUD names it: hudkit_area_name); -1 if not yet. */
 int debugkit_known_stage(int first_mission);
+
+/* The player tools (the debug menu's Full health, Full cans and No damage): what to write to the player's stats, from
+ * the game's own getter (FUN_00108F00: 1 health, 0 its maximum, 5 cans held, 4 their cap). A stat of -1 means no
+ * player; nothing is written then, nor when the value is already there (No damage asks every frame). */
+typedef struct DebugPlayerFix {
+    int set_health, health; /* write stat 1 = health */
+    int set_cans, cans;     /* write stat 5 = cans */
+} DebugPlayerFix;
+DebugPlayerFix debugkit_player_fix(int health, int health_max, int cans, int cans_max, int want_health, int want_cans,
+                                   int no_damage);
+
+/* Whether a player tool asked for at frame `asked` (0: never) is still to be done for a player last done at frame
+ * `done`, at frame `now`: once per player, within DEBUG_REQUEST_FRAMES of the ask (every player's HUD draws within a
+ * frame, so all of them are reached; one that joins later isn't filled by an old ask). Full health and Full cans
+ * filled only the first player drawn in split screen (review 2026-12-14). */
+#define DEBUG_REQUEST_FRAMES 30u
+int debugkit_request_due(unsigned long asked, unsigned long done, unsigned long now);

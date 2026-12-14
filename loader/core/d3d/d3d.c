@@ -39,6 +39,7 @@
 #include "settings.h"
 #include "tex.h"
 #include "ui/hud.h"
+#include "ui/hudkit.h"
 #include "ui/menu.h"
 #include "version.gen.h"
 #include "vsh.h"
@@ -60,10 +61,12 @@ static ULONG g_frame;
 
 ULONG d3d_frame(void) { return g_frame; }
 struct IDirect3DDevice9Ex *d3d_device(void) { return g_dev; }
-/* The last frame the game drew its boost composite (boost_composite): it only does while a boost is on, whatever
- * the Boost trails setting. The Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
+/* The last frame the game drew its boost composite (boost_composite): it only does while a boost is on. The
+ * Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
 static ULONG g_boost_frame = (ULONG)-10;
 int d3d_boosting(void) { return g_frame - g_boost_frame <= 2; }
+static ULONG g_split_frame = (ULONG)-10; /* the last frame a viewport narrower than the screen was set */
+int d3d_split_screen(void) { return g_frame - g_split_frame <= 2; }
 
 /* Render resolution: the game draws for g_xw x g_xh (640x480); the host back buffer is
  * g_hw x g_hh (settings). Clear rectangles are given in game pixels and scaled. */
@@ -788,13 +791,70 @@ static void XBAPI hle_D3DDevice_SetVerticalBlankCallback(void *cb)
     log_printf("d3d: vertical blank callback %p\n", cb);
 }
 
+/* A window-sized frame for a picture that doesn't fill the window (issue 5). Presenting the
+ * render-sized back buffer with a destination rectangle ran in slow motion under Proton on the
+ * Steam Deck, and the bars around it, painted with GDI, never reached DXVK's Vulkan swap chain,
+ * so they kept old screens. Instead: an additional swap chain the size of the window, cleared
+ * black, with the picture copied into its middle. Presenting it doesn't touch the device's own
+ * back buffer, so the boost trails (which read it back) are unaffected. */
+static IDirect3DSwapChain9 *g_win_sc;
+static IDirect3DSurface9 *g_win_bb;
+static LONG g_win_w, g_win_h;
+static UINT g_win_interval;
+static int g_win_failed;
+
+static void winframe_release(void)
+{
+    if (g_win_bb)
+        IDirect3DSurface9_Release(g_win_bb);
+    if (g_win_sc)
+        IDirect3DSwapChain9_Release(g_win_sc);
+    g_win_bb = NULL;
+    g_win_sc = NULL;
+    g_win_w = g_win_h = 0;
+}
+
+static int winframe_ready(LONG cw, LONG ch)
+{
+    D3DPRESENT_PARAMETERS p = g_hp;
+    HRESULT hr;
+    if (g_win_sc && g_win_w == cw && g_win_h == ch && g_win_interval == g_hp.PresentationInterval)
+        return 1;
+    winframe_release();
+    if (g_win_failed)
+        return 0;
+    p.BackBufferWidth = (UINT)cw;
+    p.BackBufferHeight = (UINT)ch;
+    p.BackBufferCount = 1;
+    p.SwapEffect = D3DSWAPEFFECT_DISCARD; /* cleared and filled every frame */
+    p.MultiSampleType = D3DMULTISAMPLE_NONE;
+    p.MultiSampleQuality = 0;
+    p.EnableAutoDepthStencil = FALSE;
+    p.hDeviceWindow = g_wnd;
+    p.Windowed = TRUE;
+    hr = IDirect3DDevice9Ex_CreateAdditionalSwapChain(g_dev, &p, &g_win_sc);
+    if (SUCCEEDED(hr))
+        hr = IDirect3DSwapChain9_GetBackBuffer(g_win_sc, 0, D3DBACKBUFFER_TYPE_MONO, &g_win_bb);
+    if (FAILED(hr)) {
+        log_printf("d3d: window-sized frame %ldx%ld failed (%08lX); presenting with a rectangle\n", cw, ch, hr);
+        winframe_release();
+        g_win_failed = 1; /* don't retry every frame */
+        return 0;
+    }
+    g_win_w = cw;
+    g_win_h = ch;
+    g_win_interval = g_hp.PresentationInterval;
+    log_printf("d3d: picture %ux%u in a %ldx%ld window: presenting a window-sized frame\n", g_hw, g_hh, cw, ch);
+    return 1;
+}
+
 /* Present into the window keeping the render's aspect ratio (black bars around it). */
 static void present(void)
 {
     RECT c, d;
     if (menu_is_open())
         capture_f12_screenshot(); /* the menu presents here too, so F12 captures it */
-    LONG cw, ch, w, h;
+    LONG cw, ch;
     static LONG last_cw, last_ch;
     GetClientRect(g_wnd, &c);
     cw = c.right - c.left;
@@ -808,18 +868,14 @@ static void present(void)
         IDirect3DDevice9Ex_PresentEx(g_dev, NULL, NULL, NULL, NULL, 0);
         return;
     }
-    if ((LONGLONG)cw * g_hh > (LONGLONG)ch * g_hw) {
-        h = ch;
-        w = (LONG)((LONGLONG)ch * g_hw / g_hh);
+    if (!ws_fit(cw, ch, g_hw, g_hh, &d) && g_real_bb && winframe_ready(cw, ch)) {
+        IDirect3DDevice9Ex_ColorFill(g_dev, g_win_bb, NULL, D3DCOLOR_XRGB(0, 0, 0));
+        IDirect3DDevice9Ex_StretchRect(g_dev, g_real_bb, NULL, g_win_bb, &d, D3DTEXF_LINEAR);
+        IDirect3DSwapChain9_Present(g_win_sc, NULL, NULL, NULL, NULL, 0);
+        return;
     }
-    else {
-        w = cw;
-        h = (LONG)((LONGLONG)cw * g_hh / g_hw);
-    }
-    d.left = (cw - w) / 2;
-    d.top = (ch - h) / 2;
-    d.right = d.left + w;
-    d.bottom = d.top + h;
+    if (g_win_sc) /* fills the window again: back to the device's own present */
+        winframe_release();
     IDirect3DDevice9Ex_PresentEx(g_dev, NULL, &d, NULL, NULL, 0);
 }
 
@@ -1711,20 +1767,31 @@ static SetProjectionFn g_orig_set_projection;
 static ULONG g_menu_frame = (ULONG)-10; /* the last frame a menu screen set its camera */
 static DWORD g_menu_code;                /* the menu code that set it (logged) */
 
-static int menu_on_stack(void)
+/* Where a walk up the stack from sp may read to: `max` DWORDs, or the end of this thread's stack, whichever is first.
+ * Reading past it faults (a shallow stack under a deep walk; review 2026-12-14). */
+static const DWORD *stack_walk_end(const DWORD *sp, unsigned max)
 {
     static __declspec(thread) const DWORD *stack_top; /* the end of this thread's stack region */
-    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = sp + 4096;
+    const DWORD *end = sp + max;
     if (!stack_top) {
         MEMORY_BASIC_INFORMATION mi;
         if (VirtualQuery(sp, &mi, sizeof mi))
             stack_top = (const DWORD *)((const BYTE *)mi.BaseAddress + mi.RegionSize);
     }
-    if (stack_top && end > stack_top)
-        end = stack_top;
-    for (int n = 0; sp < end; sp++) { /* n: game-code values passed, nearest caller first */
-        if (*sp < GAME_CODE_START || *sp >= GAME_CODE_END)
-            continue;
+    return stack_top && end > stack_top ? stack_top : end;
+}
+
+static int menu_on_stack(void)
+{
+    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 4096);
+    DWORD inner = 0; /* the last return address taken: the next must call into its function (ws_call_links) */
+    for (int n = 0; sp < end; sp++) { /* n: game-code return addresses passed, nearest caller first */
+        const unsigned char *code = (const unsigned char *)(UINT_PTR)*sp;
+        if (*sp < GAME_CODE_START || *sp >= GAME_CODE_END || !ws_after_call(code))
+            continue; /* return addresses only (ws_after_call) */
+        if (inner && !ws_call_links(code, *sp, inner))
+            continue; /* left over from an earlier call */
+        inner = *sp;
         if (ws_is_menu_code(*sp)) {
             static ULONG logged_frame = (ULONG)-100;
             if (n < MENU_CALLER_DEPTH) {
@@ -1790,7 +1857,19 @@ static void widescreen_projection(D3DMATRIX *m)
 static HRESULT XBAPI hle_D3DDevice_SetTransform(DWORD State, const D3DMATRIX *pMatrix)
 {
     if (State == 1 && pMatrix) {
-        if (menu_on_stack()) {
+        if (capture_active()) { /* who set the camera: finds the code of a menu screen to stretch */
+            const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 512);
+            int n = 0;
+            capture_printf("projection %.3f %.3f %.3f %.3f, game code on the stack:", pMatrix->_11, pMatrix->_22,
+                           pMatrix->_34, pMatrix->_44);
+            for (int i = 0; sp + i < end && n < 8; i++)
+                if (sp[i] >= GAME_CODE_START && sp[i] < GAME_CODE_END) {
+                    capture_printf(" %08X", (unsigned)sp[i]);
+                    n++;
+                }
+            capture_printf("\n");
+        }
+        if (ws_counts_as_menu(!g_hud_in_draw && menu_on_stack(), g_hud_in_draw)) {
             if (g_frame - g_menu_frame > 60)
                 log_printf("widescreen: menu screen at frame %lu (code %08X): stretched 4:3\n", g_frame,
                            (unsigned)g_menu_code);
@@ -1879,6 +1958,8 @@ static HRESULT XBAPI hle_D3DDevice_SetViewport(const D3DVIEWPORT9 *pViewport)
         g_vp_rect.right = (LONG)((v->X + v->Width) * g_tsx + 0.5f);
         g_vp_rect.bottom = (LONG)((v->Y + v->Height) * g_tsy + 0.5f);
         g_vp_partial = !full;
+        if (v->Width < g_tw)
+            g_split_frame = g_frame;
         if (g_vp_partial)
             IDirect3DDevice9Ex_SetScissorRect(g_dev, &g_vp_rect);
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
@@ -1988,14 +2069,14 @@ static void set_target_metrics(UINT w, UINT h, float sx, float sy)
 
 /* The boost draws the scene into its 512x512 target and its 128x128 one on alternate frames,
  * and its full-screen picture always shows the 512x512: the picture moves at 30 fps while the
- * game runs at 60 (the user: "like half animation speed"). With Boost trails off, the 128x128
- * frames are drawn into the 512x512 target too and shrunk into the small one afterwards, for
+ * game runs at 60 (the user: "like half animation speed"). ReJet draws the 128x128
+ * frames into the 512x512 target too and shrunk into the small one afterwards, for
  * the blur that samples it: a new picture every frame. */
 static const RenderTarget *g_rt_shrink_to; /* the small target being drawn through the big one */
 
 static const RenderTarget *boost_big_target(const RenderTarget *r)
 {
-    if (!boost_small_target(g_settings.boost_trails, d3d_boosting(), r->w, r->h))
+    if (!boost_small_target(d3d_boosting(), r->w, r->h))
         return NULL;
     for (unsigned i = 0; i < g_rt_count; i++)
         if (g_rt[i].w == 512 && g_rt[i].h == 512 && g_rt[i].format == r->format)
@@ -2083,6 +2164,8 @@ static void change_display(void)
         hp.PresentationInterval == g_hp.PresentationInterval && msaa_wanted() == g_ms_type)
         return;
     msaa_release(); /* the scene surfaces are made again at the new size */
+    winframe_release(); /* and the window-sized frame at the next present */
+    g_win_failed = 0;
     hr = IDirect3DDevice9Ex_ResetEx(g_dev, &hp, NULL);
     if (FAILED(hr)) {
         log_printf("d3d: ResetEx to %ux%u failed (%08lX); keeping %ux%u\n", w, h, hr, g_hw, g_hh);
@@ -2310,6 +2393,10 @@ static void draw_log(void)
                 XTEXTURE_STATE[0][12], XTEXTURE_STATE[0][14], XTEXTURE_STATE[0][15], XTEXTURE_STATE[0][16],
                 XTEXTURE_STATE[0][18], XTEXTURE_STATE[0][19], XTEXTURE_STATE[0][21], g_vp_rect.left, g_vp_rect.top, g_vp_rect.right,
                 g_vp_rect.bottom, g_vp_partial ? " (clipped)" : "", g_rs[D3DRS_LIGHTING]);
+        if (t) /* how the texture is sampled when small on screen: shimmer comes from too few mip levels or none used */
+            capture_printf("      stage0 mips %u filter mag %lu min %lu mip %lu bias %lX maxlevel %lu\n",
+                           t->Size ? 1u : (XFMT_MIPMAPS(t->Format) ? XFMT_MIPMAPS(t->Format) : 1u), XTEXTURE_STATE[0][3],
+                           XTEXTURE_STATE[0][4], XTEXTURE_STATE[0][5], XTEXTURE_STATE[0][6], XTEXTURE_STATE[0][7]);
         for (int s = 1; s < 4; s++) { /* the other stages: multi-texture draws (decals, effects) */
             const XD3DPixelContainer *ts = g_textures[s];
             if (!ts && XTEXTURE_STATE[s][12] <= 1) /* empty and disabled */
@@ -2465,9 +2552,31 @@ static void apply_lazy_states(void)
 
 /* Bind the current vertex program (or FVF), constants, textures and pixel shader (ReWhacked).
  * Returns 0 to skip the draw. */
+static int after_call(DWORD a);
+
+/* The game's item slot (FUN_0010A590, to 0x10A9A8) among the nearest game-code callers of this draw. */
+static int drawn_by_item_slot(void)
+{
+    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 2048);
+    int n = 0;
+    for (int i = 0; sp + i < end && n < 6; i++) /* real return addresses only, as find_game_callers */
+        if (sp[i] >= 0x11005 && sp[i] < GAME_CODE_END && after_call(sp[i])) {
+            if (hudkit_item_slot_code(sp[i]))
+                return 1;
+            n++;
+        }
+    return 0;
+}
+
+volatile int g_hide_game_item_slot;
+
 static int prepare_draw(void)
 {
     if (!g_dev)
+        return 0;
+    /* The ReJet HUD draws every item itself. In split screen player 1's slot is drawn only through a deferred 3D list
+     * (0x5F0D0 -> 0x1080A0 -> 0x46EF0), outside the HUD walk that leaves it out, so its draws are dropped here. */
+    if (g_hide_game_item_slot && drawn_by_item_slot())
         return 0;
     if (!g_in_scene) {
         IDirect3DDevice9Ex_BeginScene(g_dev);
@@ -2692,10 +2801,35 @@ static int fvf_texcoord_offset(DWORD fvf, unsigned set)
  * an orthographic projection (a narrowed host projection). Render targets aren't touched. */
 static float g_squeeze = 1.0f; /* this draw's squeeze for pre-transformed vertices (1 = none) */
 
+/* A 2D draw from a menu screen that sets no camera of its own (ws_is_flat_menu_code): stretched
+ * like its frame. Only the nearest few game-code callers count (a shared text or sprite routine
+ * first, then the screen), and only for draws that would otherwise be squeezed. */
+static int drawn_by_flat_menu(void)
+{
+    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 1024);
+    int n = 0;
+    for (int i = 0; sp + i < end && n < 3; i++) /* real return addresses only: a stale value isn't a caller */
+        if (sp[i] >= GAME_CODE_START && sp[i] < GAME_CODE_END && after_call(sp[i])) {
+            if (ws_is_flat_menu_code(sp[i]))
+                return 1;
+            n++;
+        }
+    return 0;
+}
+
+/* The viewport's left and right edges in host pixels (0, 0: the whole screen), for ws_2d_pivot / ws_2d_band. */
+static void vp_span(long *l, long *r)
+{
+    *l = g_vp_partial ? g_vp_rect.left : 0;
+    *r = g_vp_partial ? g_vp_rect.right : 0;
+}
+
 static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride)
 {
-    float k = widescreen_k(), mn = 1e30f, mx = -1e30f, sq, c[4] = {1.0f, 0.0f, 0.0f, 1.0f}; /* 2D scale, then unused */
+    float k = widescreen_k(), mn = 1e30f, mx = -1e30f, sq, c[4] = {1.0f, 0.0f, 0.0f, 1.0f}; /* 2D scale, pivot (ndc) */
     int fvf = !(g_cur_vs & 1), rhw = fvf && (g_cur_vs & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW;
+    /* full width: the whole screen, or in split screen the whole of this player's viewport */
+    float lo = g_vp_partial ? (float)g_xvp.X : 0.0f, hi = g_vp_partial ? (float)(g_xvp.X + g_xvp.Width) : (float)g_xw;
     g_squeeze = 1.0f;
     if (!fvf) { /* 2D programs get the constant (reset for everything else) */
         unsigned i = g_cur_vs >> 1;
@@ -2705,8 +2839,12 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
                 mn = x < mn ? x : mn;
                 mx = x > mx ? x : mx;
             }
-            if (!(mn <= 2.0f && mx >= (float)g_xw - 2.0f))
+            if (!(mn <= lo + 2.0f && mx >= hi - 2.0f) && !drawn_by_flat_menu()) {
+                long vl, vr;
+                vp_span(&vl, &vr);
                 c[0] = 1.0f / k;
+                c[1] = ws_2d_pivot(vl, vr, (long)g_hw) / (float)g_hw * 2.0f - 1.0f;
+            }
         }
         IDirect3DDevice9Ex_SetVertexShaderConstantF(g_dev, VSH_C_2D, c, 1);
         return c[0] != 1.0f;
@@ -2719,7 +2857,7 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
             mn = x < mn ? x : mn;
             mx = x > mx ? x : mx;
         }
-        if (!(mn <= 2.0f && mx >= (float)g_xw - 2.0f))
+        if (!(mn <= lo + 2.0f && mx >= hi - 2.0f) && !drawn_by_flat_menu())
             g_squeeze = 1.0f / k;
         return g_squeeze != 1.0f;
     }
@@ -2742,7 +2880,7 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
                 mn = x < mn ? x : mn;
                 mx = x > mx ? x : mx;
             }
-            if (!(mn <= -0.98f && mx >= 0.98f))
+            if (!(mn <= -0.98f && mx >= 0.98f) && !drawn_by_flat_menu())
                 sq = 1.0f / k;
         }
         if (sq != 1.0f) { /* x' = (x - pivot) * sq + pivot, in clip space */
@@ -2784,9 +2922,11 @@ static void squeeze_2d(const BYTE *verts, UINT first, UINT last, UINT stride)
     if (squeezed) {
         float k = widescreen_k();
         RECT r = g_vp_partial ? g_vp_rect : (RECT){0, 0, (LONG)g_hw, (LONG)g_hh};
-        LONG band = (LONG)((float)g_hw / k + 0.5f), left = ((LONG)g_hw - band) / 2;
-        r.left = r.left > left ? r.left : left;
-        r.right = r.right < left + band ? r.right : left + band;
+        long vl, vr, bl, br;
+        vp_span(&vl, &vr);
+        ws_2d_band(vl, vr, (long)g_hw, k, &bl, &br); /* this viewport's own middle 4:3 */
+        r.left = r.left > bl ? r.left : bl;
+        r.right = r.right < br ? r.right : br;
         IDirect3DDevice9Ex_SetScissorRect(g_dev, &r);
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, TRUE);
         clipped = 1;
@@ -2844,7 +2984,10 @@ static const BYTE *fix_ff_vertices(const BYTE *verts, UINT first, UINT last, UIN
         BYTE *v = buf + (size_t)i * stride;
         memcpy(v, verts + (size_t)i * stride, stride);
         if (rhw) {
-            float at = (float)g_hw * 0.5f; /* around the centre; squeezing only happens on the back buffer */
+            long vl, vr;
+            float at;
+            vp_span(&vl, &vr);
+            at = ws_2d_pivot(vl, vr, (long)g_hw); /* around the viewport's centre; only on the back buffer */
             /* With anti-aliasing, edges on pixel boundaries (D3D9 puts pixel centres there) left the
              * top and left edge pixels half covered: a seam along the cutscene bars at the screen's
              * top and left. Half a pixel up and left covers them, as Direct3D 9 expects. */
@@ -2918,17 +3061,15 @@ static const BYTE *inset_quad_texcoords(const BYTE *verts, UINT first, UINT last
 
 static int after_call(DWORD a)
 {
-    const BYTE *p = (const BYTE *)(UINT_PTR)a;
-    return p[-5] == 0xE8 || (p[-2] == 0xFF && (p[-1] & 0x38) == 0x10) ||
-           (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) || (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10);
+    return ws_after_call((const unsigned char *)(UINT_PTR)a);
 }
 
 static void find_game_callers(const void *frame)
 {
-    const DWORD *sp = (const DWORD *)frame;
+    const DWORD *sp = (const DWORD *)frame, *end = stack_walk_end(sp, 2048);
     unsigned n = 0;
     memset(g_dl_callers, 0, sizeof g_dl_callers);
-    for (unsigned i = 0; i < 2048 && n < 8; i++) {
+    for (unsigned i = 0; sp + i < end && n < 8; i++) {
         DWORD v = sp[i];
         if (v >= 0x11005 && v < 0x13B010 && after_call(v) && (n == 0 || g_dl_callers[n - 1] != v))
             g_dl_callers[n++] = v;
@@ -2938,8 +3079,8 @@ static void find_game_callers(const void *frame)
 /* The boost's speed trails: while boosting the game draws the scene into a render target, then
  * lays it over the previous frame at half opacity as one full-screen pre-transformed quad
  * (FVF 0x1C4). Half of each frame is the last one, so motion smears (the user: it makes the
- * boost look slower), and the half that should be the last frame comes out darker here. With
- * Boost trails off (the default) that quad is drawn opaque: the plain scene. */
+ * boost look slower), and the half that should be the last frame comes out darker here.
+ * ReJet draws that quad opaque: the plain scene (the user's choice; no setting brings the trails back). */
 static int boost_composite(const BYTE *verts, UINT count, UINT stride, const WORD *idx)
 {
     float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
@@ -2960,7 +3101,7 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
 {
     D3DPRIMITIVETYPE pt;
     UINT prims, lo = 0, hi = 0;
-    int boost_trails_off;
+    int boost_clear;
     /* quad batches for inset_quad_texcoords: triangle-list pairs, or quad lists */
     UINT group = idx ? 0 : (xprim == 5 && count % 6 == 0) ? 6 : (xprim == 8 && count % 4 == 0) ? 4 : 0;
     int quads;
@@ -3005,17 +3146,16 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
             IDirect3DDevice9Ex_SetPixelShader(g_dev, NULL);
         }
     }
-    if (!g_settings.boost_trails && !g_cur_rt) /* the boost's blur overlay, drawn from the small target */
+    if (!g_cur_rt) /* the boost's blur overlay, drawn from the small target */
         for (int s = 0; s < 4; s++) {
             const RenderTarget *r = g_textures[s] ? rt_find(g_textures[s]->Resource.Data) : NULL;
             if (r && boost_big_target(r))
                 return;
         }
-    boost_trails_off = boost_composite(verts, count, stride, idx);
-    if (boost_trails_off)
+    boost_clear = boost_composite(verts, count, stride, idx);
+    if (boost_clear)
         g_boost_frame = g_frame;
-    boost_trails_off = boost_trails_off && !g_settings.boost_trails;
-    if (boost_trails_off)
+    if (boost_clear)
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, FALSE);
     if (quads) {
         UINT q = count / 4;
@@ -3050,7 +3190,7 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
         verts = fix_ff_vertices(verts, 0, count - 1, stride);
         IDirect3DDevice9Ex_DrawPrimitiveUP(g_dev, pt, prims, verts, stride);
     }
-    if (boost_trails_off)
+    if (boost_clear)
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, g_rs[D3DRS_ALPHABLENDENABLE]);
     perf_end(PERF_DRAW, t0);
 }
@@ -3351,3 +3491,10 @@ const HlePatch g_d3d_patches[] = {
 };
 #undef P
 const unsigned g_d3d_patch_count = sizeof g_d3d_patches / sizeof g_d3d_patches[0];
+
+void d3d_viewport(unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h, unsigned long *sw,
+                  unsigned long *sh)
+{
+    *x = g_xvp.X, *y = g_xvp.Y, *w = g_xvp.Width, *h = g_xvp.Height;
+    *sw = g_tw, *sh = g_th;
+}

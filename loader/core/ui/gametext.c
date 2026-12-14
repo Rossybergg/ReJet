@@ -24,13 +24,15 @@ static void *font_object(void)
     return manager ? *(void *const *)(manager + 0x98 + FONT_SLOT * 4) : NULL;
 }
 
+static volatile LONG g_text_on, g_text_installed;
+
 /* Each (caller, string) once: 1024 slots of their hashes, then nothing more is logged. */
 static void note(void *caller, DWORD x, DWORD y, DWORD colour, DWORD sx, const char *text)
 {
     static unsigned seen[1024], used;
     unsigned h = 2166136261u ^ (unsigned)(UINT_PTR)caller, slot;
     float fx, fy, fs;
-    if (!text || used >= 1024)
+    if (!g_text_on || !text || used >= 1024)
         return;
     for (const unsigned char *p = (const unsigned char *)text; *p; p++)
         h = (h ^ *p) * 16777619u;
@@ -75,3 +77,20 @@ const HlePatch g_text_patches[] = {
     {0x3DDA0, (void *)game_print_overlay, "game::print text (overlay)"},
 };
 const unsigned g_text_patch_count = sizeof g_text_patches / sizeof g_text_patches[0];
+
+int gametext_set_logging(int on, unsigned (*patch)(const HlePatch *, unsigned))
+{
+    int n = 0;
+    if (on && !InterlockedExchange(&g_text_installed, 1)) { /* the printers stay ours from then on, logging or not */
+        if (patch)
+            n = (int)patch(g_text_patches, g_text_patch_count);
+        else {
+            hle_patch_live(g_text_patches, g_text_patch_count);
+            n = (int)g_text_patch_count;
+        }
+    }
+    InterlockedExchange(&g_text_on, on ? 1 : 0);
+    return n;
+}
+
+int gametext_logging(void) { return g_text_on != 0; }

@@ -24,7 +24,7 @@
 typedef int(__fastcall *Method1)(void *self, void *edx_unused, DWORD arg);
 
 static Method1 g_orig[5];
-
+static volatile LONG g_stage_on;
 
 /* The game code that called, and the next few game-code addresses further up the stack (callers of callers, or
  * stray values: research only). */
@@ -32,6 +32,8 @@ static void log_call(const char *what, void *self, DWORD arg, void *ret, const D
 {
     char up[96];
     int n = 0, len = 0;
+    if (!g_stage_on)
+        return;
     up[0] = 0;
     for (int i = 0; i < 48 && n < 4; i++)
         if (stack[i] >= GAME_CODE_START && stack[i] < GAME_CODE_END) {
@@ -70,6 +72,12 @@ int stagetrace_wanted(void)
 
 int stagetrace_install(void)
 {
+    static volatile LONG installed;
+    if (InterlockedExchange(&installed, 1)) { /* in already (the debug menu's Area log switched on again) */
+        InterlockedExchange(&g_stage_on, 1);
+        flow_set_logging(1);
+        return 0;
+    }
     DWORD *slot = (DWORD *)(UINT_PTR)VTABLE;
     if (slot[0] != 0x30B20u || slot[3] != 0x36720u || slot[4] != 0x367E0u) {
         log_printf("stage: the world manager's vtable isn't as expected; not logging\n");
@@ -81,7 +89,19 @@ int stagetrace_install(void)
     slot[0] = (DWORD)(UINT_PTR)load_mission;
     slot[3] = (DWORD)(UINT_PTR)load_stage;
     slot[4] = (DWORD)(UINT_PTR)switch_stage;
+    InterlockedExchange(&g_stage_on, 1);
     flow_install(); /* the flow's states: flow.c, which logs them for this switch */
+    flow_set_logging(1);
     log_printf("stage: logging the world manager's stage and mission loads and the flow's states (REJET_STAGELOG)\n");
     return 3;
 }
+
+void stagetrace_set_logging(int on)
+{
+    if (on)
+        stagetrace_install(); /* the vtable's loggers stay in from then on; off only stops their lines */
+    InterlockedExchange(&g_stage_on, on ? 1 : 0);
+    flow_set_logging(on);
+}
+
+int stagetrace_logging(void) { return g_stage_on != 0; }

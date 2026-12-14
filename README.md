@@ -29,7 +29,9 @@ It works a bit like a translator. Xbox games are 32-bit x86 programs, just like 
 |---|---|
 | ![Skating in widescreen with the ReJet HUD](docs/images/gameplay.png) | ![A cutscene with a speech bubble](docs/images/dialogue.png) |
 | ![The title menu](docs/images/title.png) | ![The map screen](docs/images/map.png) |
-| ![The ReJet menu](docs/images/rejet-menu.png) | ![The ReJet menu's display settings](docs/images/rejet-display.png) |
+| ![2-player versus in split screen with the ReJet HUD](docs/images/versus-race.png) | ![Versus character select](docs/images/versus-select.png) |
+| ![An achievement banner in play](docs/images/achievement-banner.png) | ![The achievements wall](docs/images/achievements.png) |
+| ![The ReJet menu](docs/images/rejet-menu.png) | ![The ReJet menu's graphics settings](docs/images/rejet-graphics.png) |
 | ![First-time setup](docs/images/setup.png) | |
 
 ## What you need
@@ -62,7 +64,7 @@ Your saves and settings are kept between sessions. **Updating from an older vers
 3. Right-click ReJet in your library: **Properties > Compatibility**, tick **Force the use of a specific Steam Play compatibility tool**, and choose a **Proton** version.
 4. Back in **Game mode**, start ReJet. The first time, it asks for your game like on a PC.
 
-ReJet spots the Deck and picks settings made for it: full screen on its own screen, running at a smooth 60 fps. To quit, use **Quit ReJet** in the ReJet menu (**Back + Start** together, the Deck's two buttons either side of the screen). To type a bug report note, open the on-screen keyboard with **Steam + X**.
+ReJet spots the Deck and picks settings made for it: full screen on its own screen, running at a smooth 60 fps. To quit, use **Quit ReJet** in the ReJet menu (**Back**, the Deck's button with two squares, left of the screen). To type a bug report note, open the on-screen keyboard with **Steam + X**.
 
 Want artwork in your library? The source code has `tools/art/make_steam_art.ps1`, which makes a cover and banners with ReJet's logo on a PC; set them with **right-click > Manage > Set custom artwork**.
 
@@ -80,12 +82,14 @@ Want artwork in your library? The source code has `tools/art/make_steam_art.ps1`
 | Shuffle | Left stick click | Shift |
 | Map | Start | Enter |
 | Menus | D-pad | Arrow keys |
-| **ReJet menu** | **Back + Start** | **F1** |
+| **ReJet menu** | **Back** | **F1** |
 | Full screen on or off | | Alt + Enter |
 
 ## The ReJet menu
 
-Press **F1**, or **Back and Start together** on a controller, at any time. The game pauses and the ReJet menu slides in, styled after the game's own Garage screens: a row of tiles on the pause page, and a picture of the paused game beside the settings. It works with a controller (with proper button icons) or the keyboard, and everything you change is saved straight away.
+Press **F1**, or **Back** on a controller (the View button on newer Xbox pads), at any time; press it again, or Start, to carry on. The game pauses and the ReJet menu slides in, styled after the game's own Garage screens: a row of tiles on the pause page, and a picture of the paused game beside the settings. It works with a controller (with proper button icons) or the keyboard, and everything you change is saved straight away. Its pause page also leads to the Achievements wall, and the Quit page has **Restart ReJet** to get back to the title screen after a wrong pick.
+
+**Changed in 0.8:** the controller button is now **Back** on its own. Up to 0.7 it was Back and Start together, which Steam also uses (on a PC it brought up Steam's on-screen keyboard when ReJet was added to a Steam library). The game itself never uses Back, so nothing is lost: ReJet keeps the button for its menu and the game never sees it.
 
 ## What's new compared with the Xbox
 
@@ -95,15 +99,18 @@ Press **F1**, or **Back and Start together** on a controller, at any time. The g
 - **Anti-aliasing** (2x, 4x or 8x MSAA) for smooth edges on the outlines and the city.
 - **Sharper textures** with anisotropic filtering (great on floors and roads at an angle).
 - **Cleaner 2D**: no dark fringes or stray lines around text and menus at high resolutions.
-- **A smoother, clearer boost**: on the Xbox the boost picture only changes every other frame and ghosts over the last one; ReJet shows a fresh, clear picture every frame (Display > Boost trails brings the original back).
+- **A smoother, clearer boost**: on the Xbox the boost picture only changes every other frame and ghosts over the last one; ReJet shows a fresh, clear picture every frame.
+- **Less building pop-in** (new in 0.8, Graphics > Draw distance): the buildings of the nearest zones are drawn as well as the game's own pick, so groups of buildings no longer appear all at once as you skate, and items such as spray cans show from further away.
 - **Set up for your machine**: the first start picks full screen at your screen's resolution with everything on; on a Steam Deck, settings that hold a steady 60 fps.
 - **Volume control**, mute while you're in another window, an FPS counter, VSync.
 - **Smooth frame pacing**: on 60, 120 and 240 Hz displays every frame lines up with the screen's refresh, so motion stays even.
 - **Always 60 Hz**: the European disc's 50 Hz mode is gone, so the game always runs at full speed.
-- **A choice of HUD** (Game > HUD, single player for now):
-  - *ReJet* (the default): our own HUD, built from the game's look. Everything leans into the direction of travel; trick names in ReJet's own lettering; one boost arrow per 10 cans your character can carry; a health bar that shows each hit; a speed meter that lights up while you boost; scores with thousands separated; how many of the stage's tags are done, with ReJet's own tag marker; the area's name as you enter it (every area); and the current goal on a line under it, in your language. The bottom-left strips slide out of the way while someone calls you.
-  - *Refined*: the game's own HUD redrawn in a cleaner cel-shaded style, with new artwork that stays sharp at any resolution.
+- **A choice of HUD** (Game > HUD):
+  - *ReJet* (the default): our own HUD, built from the game's look. Everything leans into the direction of travel; trick names in ReJet's own lettering; one boost arrow per 10 cans your character can carry; a health bar that shows each hit; a speed meter that lights up while you boost; scores with thousands separated; how many of the stage's tags are done, with ReJet's own tag marker; the area's name as you enter it (every area); and the current goal on a line under it, in your language. The bottom-left strips slide out of the way while someone calls you. In races: your position, a lap counter and your item. In 2-player split screen (new in 0.8) each player gets their own, smaller copy in their half of the screen.
+  - *Refined*: the game's own HUD redrawn in a cleaner cel-shaded style, with new artwork that stays sharp at any resolution. Single player only; split screen uses Classic.
   - *Classic*: the game's own HUD, unchanged.
+- **Achievements** (new in 0.8): 66 of ReJet's own, for every area's tags and souls, every character you unlock, each chapter and some big combos. They count what your save already has and stay earned even after a new game. The ReJet menu's Achievements page is a wall of trophies by group that says how to earn each one and how far along you are, and when you earn one a banner slides in on the right with the radio DJ's "goal" call, taken from your own game (Game > Achievement pop-ups and Achievement sound). Details: [docs/ACHIEVEMENTS.md](docs/ACHIEVEMENTS.md).
+- **Local versus in widescreen** (new in 0.8): the versus setup screen and 2-player split screen line up in widescreen, each half keeps its HUD in its own place, and Flag matches no longer flick to 4:3.
 - **Skip the graffiti warning** at start-up with Start or A, like the logo movies.
 - **First-time setup** that finds and checks your game for you.
 - **Built-in bug reporting**: one menu option saves everything needed to look into a problem.
@@ -122,7 +129,7 @@ The same frame of the intro fly-through, rendered by ReJet with the original loo
 
 ## What's planned
 
-- **The rest of the ReJet HUD**: the yellow sign's other states, races with laps and positions, then split screen.
+- **The rest of the ReJet HUD**: the yellow sign's other states.
 - **Right-stick camera control** and **button remapping**.
 - **Your own music**: the Xbox let Jet Set Radio Future play songs from its hard drive, and ReJet could map that to a folder on your PC.
 - **Fixes from play:** camera clipping, and the last Garage icon that flickers on the Steam Deck.
@@ -137,11 +144,20 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 - The game could occasionally freeze while the music kept playing. 0.6.2 should fix it; if you still get freezes, please report them. If 0.6.2 makes the sound worse for you, open `rejet.ini` next to `ReJet.exe` and add `AudioLock=0` under `[Audio]` to go back to how 0.6.1 handled it (and please tell us).
 - The player's shadow on the ground is missing (shadows on the environment are fine).
 - A few flickering dark patches on grind rails in the intro fly-through.
-- Mostly tested in the first part of the game; later levels, local multiplayer and custom soundtracks haven't been tried yet.
+- Mostly tested in the first part of the game and in 2-player versus; later levels, 3- and 4-player games and custom soundtracks haven't been tried much yet.
 - 60 fps only, as on the Xbox.
 - On a Steam Deck, the middle icon on the Garage's Graffiti page can lose its picture while it's selected.
+- The ReJet HUD supports single player, practice and 2-player versus. 3- and 4-player versus aren't supported yet, so ReJet shows the Classic HUD there by itself. They will come once more important compatibility work is done.
+- With anti-aliasing on, OBS's **Game Capture** records the game without the ReJet HUD (it shows on screen and in screenshots). Use **Window Capture**, or turn anti-aliasing off, for now.
+- Some fine textures shimmer as you move (the blinds near the burger shop in Shibuya, and lots in 99th Street).
+- In practice Flag the picture can, rarely, flick to 4:3 for a moment.
 - With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
-- The ReJet HUD is single player only for now. In local multiplayer (split screen), use the Classic HUD; ReJet's will come once the single-player HUD is finished.
+
+### The original game's own behaviour
+
+ReJet runs the game's original code as it is, so a few things happen exactly as they did on the Xbox. These aren't ReJet bugs, and ReJet doesn't change the game's own code (at least not until ReJet itself runs as well as we want). Where ReJet can help from the outside, it's planned as a setting you can switch off.
+
+- **Buildings popping in:** each area is split into zones, and each zone has a list of buildings to draw, picked by the original developers to keep the Xbox fast. Crossing into a new zone can make a group of buildings in the distance appear at once. **Graphics > Draw distance** (Nearby or Far) also draws the buildings of the zones around you, so they no longer pop in; Original draws only what the Xbox did. On the Steam Deck it starts on Original: Far drops it to 20 to 30 fps there, and even Nearby dips to 45 when you turn quickly.
 
 The current list is in [docs/KNOWN_BUGS.md](docs/KNOWN_BUGS.md).
 
@@ -149,9 +165,9 @@ The current list is in [docs/KNOWN_BUGS.md](docs/KNOWN_BUGS.md).
 
 Thank you! ReJet can gather everything for you:
 
-1. While the problem is on screen, open the ReJet menu (F1, or Back + Start) and choose **Report a bug**. Pick what went wrong and add a short note if you like.
+1. While the problem is on screen, open the ReJet menu (F1, or Back) and choose **Report a bug**. Pick what went wrong and add a short note if you like.
 2. ReJet saves a folder in `captures\` next to `ReJet.exe`. Zip it up (right-click it, then *Send to* → *Compressed (zipped) folder*).
-3. [Open an issue](../../issues/new/choose) and drag in the zip and `loader.log` from the ReJet folder.
+3. [Open an issue](../../issues/new/choose) and drag in the zip and `loader.log` from the ReJet folder. `loader.log` is the session you just played; the `logs\` folder only holds older ones.
 
 If ReJet crashed or froze, just attach `loader.log`. Every log and capture records which ReJet version made it.
 
@@ -163,7 +179,7 @@ You'll need Visual Studio (2026 is what's tested) with **Desktop development wit
 tools\loader\build.bat
 ```
 
-That puts `ReJet.exe` and `rejet.dll` in `build\loader`. Developers can also pass the game directly (`ReJet.exe <path to default.xbe> [seconds]`); the testing switches (scripted input, screenshots, captures) and the hidden debug menu (jump to any area; saving is off for that session) are in [docs/TESTING.md](docs/TESTING.md). How the pieces fit together is in [docs/SUBSYSTEMS.md](docs/SUBSYSTEMS.md), and the day-by-day story is in [docs/PROGRESS.md](docs/PROGRESS.md).
+That puts `ReJet.exe` and `rejet.dll` in `build\loader`. Developers can also pass the game directly (`ReJet.exe <path to default.xbe> [seconds]`); the testing switches (scripted input, screenshots, captures) and the hidden debug menu (jump to any area, full health and cans, a HUD test, logs; saving is off for that session once a tool changes the game) are in [docs/TESTING.md](docs/TESTING.md). How the pieces fit together is in [docs/SUBSYSTEMS.md](docs/SUBSYSTEMS.md), and the day-by-day story is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 Versions follow [semantic versioning](https://semver.org/) (the `VERSION` file); release zips are made with `python tools/make_release.py` from a committed tree.
 
@@ -176,7 +192,7 @@ Versions follow [semantic versioning](https://semver.org/) (the `VERSION` file);
 
 ## Licence
 
-ReJet is free software under the [GNU General Public License v3.0](LICENSE): you can use, share and change it, and if you share a modified version, you share its source code under the same licence too. The licence covers ReJet's own code and files only, never the game.
+ReJet is free software under the [GNU General Public License v3.0](LICENSE): you can use, share and change it, and if you share a modified version, you share its source code under the same licence too. The licence covers ReJet's own code and files only, never the game. The menu and HUD use the [Barlow](https://github.com/jpt/barlow) font, under the SIL Open Font License 1.1 ([loader/res/fonts/OFL.txt](loader/res/fonts/OFL.txt)).
 
 ## Thanks
 

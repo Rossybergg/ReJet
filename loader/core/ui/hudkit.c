@@ -1,5 +1,7 @@
+#include <stdio.h>
 #include <string.h>
 /* The pure parts of the Velocity HUD (see hudkit.h; drawn by menu.c, docs/HUD.md). */
+#include "ui/hud.h"
 #include "ui/hudkit.h"
 
 int hudkit_trick_ascii(const unsigned char *s, char *out, int cap)
@@ -335,4 +337,211 @@ float hudkit_slide_away(float left, float screen_left, float width, float margin
 int hudkit_talk_box_showing(unsigned long flags, unsigned long state)
 {
     return !(flags & 0x40000000ul) && state >= 1 && state <= 7;
+}
+
+int hudkit_area_strip_shown(int stage, float race_time)
+{
+    return stage >= 0 && hudkit_area_name(stage) && race_time < 0;
+}
+
+int hudkit_item_slot_hidden(int state, int shown)
+{
+    return state != 8 && shown <= 0;
+}
+
+int hudkit_item_icon(int state, int held, int shown, int spin)
+{
+    if (state == 8)
+        return spin >= 0 && spin <= 8 ? spin : 0;
+    if (held < 0 || shown < 0 || shown > 8)
+        return -1;
+    return shown;
+}
+
+int hudkit_ordinal(int place)
+{
+    int n = place;
+    if (n % 100 >= 11 && n % 100 <= 13)
+        return 3;
+    return n % 10 == 1 ? 0 : n % 10 == 2 ? 1 : n % 10 == 3 ? 2 : 3;
+}
+
+int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
+                           unsigned long sh)
+{
+    int col = w && sw && w * 2 <= sw + 2 && x * 2 >= sw - 2 ? 1 : 0;
+    int row = h && sh && h * 2 <= sh + 2 && y * 2 >= sh - 2 ? 1 : 0;
+    int cols = w && sw && w * 2 <= sw + 2 ? 2 : 1;
+    return row * cols + col;
+}
+
+int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
+                    unsigned long sh, int shared)
+{
+    if (split && w >= sw && h >= sh)
+        return shared;
+    return hudkit_viewport_player(x, y, w, h, sw, sh);
+}
+
+int hudkit_item_slot_code(unsigned long addr)
+{
+    return addr >= 0x0010A590ul && addr < 0x0010A9A8ul;
+}
+
+int hudkit_item_from_stat(int held, unsigned long since, int *spinning)
+{
+    *spinning = 0;
+    if (held <= 0 || held > 8)
+        return -1;
+    if (since < 180) {
+        *spinning = 1;
+        return (int)(since / 6 % 9);
+    }
+    return held;
+}
+
+float hudkit_marquee(float text_w, float box_w, float speed, double ms)
+{
+    double travel = text_w - box_w, move, cycle, t;
+    if (travel <= 0 || speed <= 0 || ms <= 0)
+        return 0;
+    move = travel / speed * 1000.0;
+    cycle = 2 * (HUDKIT_MARQUEE_WAIT + move); /* wait, forward, wait, back */
+    t = ms - (double)(long long)(ms / cycle) * cycle; /* fmod without the CRT's */
+    if (t <= HUDKIT_MARQUEE_WAIT) /* at the start */
+        return 0;
+    t -= HUDKIT_MARQUEE_WAIT;
+    if (t < move) /* forward */
+        return (float)(t / 1000.0 * speed);
+    t -= move;
+    if (t <= HUDKIT_MARQUEE_WAIT) /* at the end */
+        return (float)travel;
+    t -= HUDKIT_MARQUEE_WAIT; /* back */
+    return (float)(travel - t / 1000.0 * speed);
+}
+
+const char *hudkit_path_cut(const char *path, size_t from)
+{
+    size_t len = strlen(path);
+    if (from >= len)
+        return path + len;
+    for (size_t i = from; i < len; i++)
+        if (path[i] == '\\' || path[i] == '/')
+            return path + i;
+    return path + from;
+}
+
+void hudkit_help_line(char *out, size_t size, const char *help, int restart)
+{
+    if (!size)
+        return;
+    if (!help || !help[0])
+        snprintf(out, size, "%s", restart ? HUDKIT_RESTART_NOTE : "");
+    else
+        snprintf(out, size, restart ? "%s   " HUDKIT_RESTART_NOTE : "%s", help);
+}
+
+const char *hudkit_test_name(int test)
+{
+    static const char *const names[HUDTEST_COUNT] = {"Off",       "Boost ready", "Health",     "Area name",
+                                                     "Objective", "Call",        "Items",      "Combo",
+                                                     "Soul",      "Area done",   "Race"};
+    return test >= 0 && test < HUDTEST_COUNT ? names[test] : "Off";
+}
+
+void hudkit_test_state(struct HudValues *v, int test, float t)
+{
+    float phase;
+    if (test <= HUDTEST_OFF || test >= HUDTEST_COUNT)
+        return;
+    phase = t - HUDTEST_LOOP * (float)(int)(t / HUDTEST_LOOP); /* 0..HUDTEST_LOOP */
+    v->show_health = v->show_cans = v->show_speed = 1;
+    if (v->health_max <= 0)
+        v->health = v->health_max = 1;
+    if (v->cans_max <= 0)
+        v->cans_max = 30;
+    switch (test) {
+    case HUDTEST_BOOST:
+        v->cans = 20;
+        v->item = 0;
+        break;
+    case HUDTEST_HEALTH:
+        v->health = v->health_max * (phase < 4 ? 1 - phase / 4 : (phase - 4) / 2);
+        break;
+    case HUDTEST_AREA:
+        v->stage = 12;
+        v->stage_age = phase;
+        break;
+    case HUDTEST_OBJECTIVE:
+        v->stage = 12;
+        v->stage_age = 10;
+        snprintf(v->objective, sizeof v->objective, "%.*s", (int)(phase * 30), "Spray over every tag on the overpass.");
+        v->objective_age = phase;
+        break;
+    case HUDTEST_CALL:
+        v->stage = 12;
+        v->stage_age = 10;
+        snprintf(v->objective, sizeof v->objective, "Spray over every tag on the overpass.");
+        v->objective_age = 10;
+        v->talking = phase >= 1 && phase < 4;
+        break;
+    case HUDTEST_ITEMS:
+        v->item = 2 + (int)(t / 2) % 7; /* 2..8: item 1 hasn't been seen in play */
+        v->item_spinning = 0;
+        v->item_fade = 1;
+        break;
+    case HUDTEST_COMBO:
+        snprintf(v->trick, sizeof v->trick, "Test Grind");
+        v->trick_fade = 1;
+        v->trick_slide = phase < 0.3f ? phase / 0.3f : 1;
+        v->trick_points = 1250;
+        v->trick_mult = 4;
+        v->trick_total = 5000;
+        v->combo_fade = phase < 3 ? 1.0f : 0.0f;
+        v->combo_slide = phase < 0.3f ? phase / 0.3f : 1;
+        v->combo_total_fade = phase >= 3 ? 1.0f : 0.0f;
+        v->tricks = 6;
+        v->tricks_fade = 1;
+        v->tricks_slide = 1;
+        v->score = 123450;
+        break;
+    case HUDTEST_SOUL:
+        v->soul = 7;
+        v->soul_fade = phase < 3 ? 1 : phase < 4 ? 4 - phase : 0;
+        break;
+    case HUDTEST_TAGS:
+        v->tags_total = 20;
+        v->tags_done = phase < 2 ? 19 : 20;
+        v->tag_fade = phase >= 2 && phase < 4 ? 1.0f : 0.0f;
+        break;
+    case HUDTEST_RACE:
+        v->race_time = 90 - t;
+        if (v->race_time < 0)
+            v->race_time = 0;
+        v->race_mode = 0;
+        v->race_place = 1 + (int)(t / 3) % 4;
+        v->race_lap = 1 + (int)(t / HUDTEST_LOOP) % 3;
+        v->race_laps = 3;
+        break;
+    }
+}
+
+int hudkit_list_first(int sel, int n, int vis, int first)
+{
+    if (vis <= 0 || n <= vis)
+        return 0;
+    if (sel < first)
+        first = sel;
+    if (sel >= first + vis)
+        first = sel - vis + 1;
+    if (first > n - vis)
+        first = n - vis;
+    return first < 0 ? 0 : first;
+}
+
+int hudkit_style(int style, int split, int players)
+{
+    if (split && (style == 1 || players >= 3))
+        return 0;
+    return style;
 }

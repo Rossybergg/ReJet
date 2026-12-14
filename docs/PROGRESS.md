@@ -349,5 +349,109 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 
 - **A long objective cut off at its wrap:** the game wraps a long banner line by typing `$n` and the next line's position where the mission file has a space, so the typed text stopped matching the file, the ReJet strip froze at the wrap and the game's own banner finished the line. The match now treats the wrap as that space. Tests: 14 new checks in the HUD group (invented text), which fail without the fix. The odd English ("Trace Combo as the same way as he did without falling down.") is the PAL disc's own text, byte for byte.
 - **Tag counter flicking in the police fight:** spraying the police shows the game's "N/M" tag popup counting them, and ReJet took its numbers for the area's, so the counter flicked between the area's 35/35 and the fight's 6/21. The popup now updates the counter only when its total is the area's (`hudkit_tag_popup_is_area`). Tests: 4 new checks, 3 of which fail with the old behaviour.
-- Both still to be play-checked: the combo challenge and the police fight in Shibuya Terminal.
+- Both play-checked by the user (the combo challenge and the police fight in Shibuya Terminal), released as 0.7.1.
 
+## 2026-12-14 — Alpha 8: a picture that doesn't fill the screen (issue 5)
+
+- When the picture doesn't fill the window (16:9 or 4:3 on the Deck's 16:10 screen, 21:9 or 4:3 on a 16:9 monitor), Present now shows a window-sized frame: an additional swap chain the size of the window, cleared black, with the game's back buffer copied into its middle (linear filter). Before, it presented the render-sized back buffer with a destination rectangle, which ran in slow motion under Proton, and the bars were painted with GDI, which never reached DXVK's swap chain, so they kept old screens. When the picture fills the window, the old path is unchanged. If the swap chain can't be made, it falls back to the rectangle and logs it. The swap chain is released before ResetEx.
+- The fit maths moved to `ws_fit` (widescreen.c) with tests: Deck 16:9 and 4:3, 16:10 scaled, 16:9 on 16:9, 16:9 on an ultrawide, minimised. Three checks fail with the old behaviour (always the rectangle).
+- Play-checked on PC (user): 21:9, 16:10 and 4:3 at 2560x1440 with 8x anti-aliasing: black bars, the ReJet menu, boost trails and F12 fine; 600 frames in 600 refreshes. Checked on the Deck (user, Proton 11.0): 4:3, 21:9 and 16:9 at 720p all took the window-sized frame, the bars stayed black, and 16:9 1280x720 held 600 frames in 600 refreshes down Dogenzaka Hill (anti-aliasing off in that run; the original report's slowdown came from 16:9 alone).
+
+## 2026-12-14 — Alpha 8: the versus setup screen in widescreen
+
+- In widescreen, the versus setup screen (mode, mission, entry, stage, team) had its full-screen frame stretched but its text, icon tiles and the half-transparent boxes that dim the panels not reached yet squeezed to 4:3 in the middle, so the boxes covered the icons. At 4:3 it was fine (user).
+- Menus are recognised by the code that sets their camera (ws_is_menu_code), but this screen sets none of its own: the cameras in its frames come from shared code (0x135BF7, 0x137E71; a capture now lists who set each projection). Its code, 0x1383D0-0x13B010 (FUN_0013ADE0, FUN_0013ACE0 and the panels they draw; nothing outside calls into it), is now `ws_is_flat_menu_code`, and a 2D draw that would be squeezed is stretched instead when one of its nearest three game-code callers is in it (d3d.c, drawn_by_flat_menu). Tests: 7 checks, 3 fail without it.
+- Play-checked (user): the setup screen lines up in widescreen. A practice race (City Rush) then showed the ReJet HUD issues listed under alpha 8 item 2 in ROADMAP.
+
+## 2026-12-14 — Alpha 8: the ReJet HUD in races
+
+- A practice race showed the area banner over the race's position, the game's old lap and position, and no item slot: ReJet had hidden the game's slot along with the rest of the HUD it redraws.
+- The area banner now hides while a race timer shows (`hudkit_area_strip_shown`). The ReJet HUD draws the race position (yellow, with ST/ND/RD/TH) and a LAP strip with pips top left, and an item tile under the paint row with the game's spin; the game's lap, position and slot are hidden (docs/HUD.md has their nodes and the item numbers). New pictograms: test tube and a can with "x1" (ComfyUI, user's pick).
+- Showing the game's item slot brought back the picture flicking between full width and 4:3: stale menu-code addresses on ReJet's own stack while it drew a game HUD piece made it look like a menu. Menu code no longer counts while a HUD piece draws (`ws_counts_as_menu`).
+- Tests: area strip, item slot, item icon, ordinals, HUD piece cameras; each fails without its fix. Play-checked (user): position from 1ST, lap 1 to 3, items matched against the Classic HUD (item 1 still unseen).
+
+## 2026-12-14 — Alpha 8: split screen in widescreen
+
+- Two-player versus in widescreen: the Classic HUD looked half widescreen, half 4:3 (user). 2D kept at 4:3 proportions was squeezed around the whole screen's centre, so the right player's HUD was pulled toward the middle. Each viewport's 2D is now squeezed around its own centre and clipped to its own middle 4:3 (`ws_2d_pivot`, `ws_2d_band`; the 2D vertex-program epilogue takes the pivot in c[197].y); 2D spanning a whole viewport stays stretched. Tests fail with the old centre.
+- The ReJet HUDs only know player 1, so split screen falls back to Classic (`hud_style_now`, `d3d_split_screen`) until the split-screen ReJet HUD (now in alpha 8, ROADMAP).
+- In split screen the game walks each player's HUD tree through the single-player walker in turn (the race position alternates 1, 2 within a frame); the per-viewport walkers' slots are empty for most pieces.
+- Play-checked (user): the Classic HUD lines up in both halves.
+
+## 2026-12-14 — Alpha 8: the ReJet HUD in split screen
+
+- Each player now has their own ReJet HUD in their half, at 80% size: their values come from their own walk of the HUD tree, told apart by the viewport the game set (`hudkit_hud_slot`). A tree the game also walks over the whole screen is kept apart (player 1's cans and health had shown in player 2's half). The race time sits under each player's lap strip, as the centre timer covered player 2's lap.
+- Player 1's item slot is drawn only through a deferred 3D list outside the HUD walk (0x5F0D0, 0x1080A0, 0x46EF0), so it showed the game's icon. Draws whose nearest real callers include the slot are dropped while the ReJet HUD is on (`drawn_by_item_slot`, return addresses only), and a player whose slot isn't seen gets their item from stat 0xC with ReJet's own spin (`hudkit_item_from_stat`).
+- The versus "can x20" icon is the game's boost-ready icon (item 0, play-checked by the user): ReJet's arrows and BOOST READY show it, no tile. The can x20 pictogram (ComfyUI, edited from the x1 can, user's pick) is a frame of the spin.
+- Bug captures also save `screen_hud.bmp`, the screen with the ReJet HUD on it (user: F1 captures should show the HUD).
+- Tests: viewport players, the shared slot, the item slot's code range, items from the stat; each fails without its fix. Play-checked (user): both halves, timers, items.
+
+## 2026-12-14 — Alpha 8: the 4:3 flicker in Flag
+
+- In Flag (versus and practice) the picture flicked between widescreen and 4:3 every few seconds (user): menu-code values on the stack within the nearest callers made gameplay's camera look like a menu screen's. Most were not return addresses at all; the rest were return addresses left over from finished calls (0x11E4C7, after a call to the getter 0x67B40).
+- Menu detection now takes only return addresses (`ws_after_call`), and each must come from a call into the function holding the next one down (`ws_call_links`). Versus Flag went from about 20 hits a match to none; practice Flag has 2 left in about 40 s, through calls via a pointer (KNOWN_BUGS). Menus, Now Loading and Garage pages are still found.
+- Tests: return addresses and linked calls, each failing without its fix. Play-checked (user): versus and practice Flag, single player. The split-screen ReJet HUD entry leaves KNOWN_BUGS (done earlier today).
+
+## 2026-12-14 — Alpha 8: less building pop-in
+
+- Issue 6: groups of buildings appear at once. FUN_0006B1C0 (this 0x212408, the camera's position) takes the first zone whose volume and one of its sub-volumes hold the camera (FUN_0004AE80: (plane point - p) . outward normal >= 0 for all six planes) and sets that zone's scenery groups in the mask at 0x212410. Zones are 0x154 bytes: the volume (6 points, 6 normals), sub-volumes at +0x90/+0x94, group ids at +0x98/+0x9C.
+- New setting, Display > Draw distance (Original, Nearby, Far): the 11 calls to the picker are pointed at ReJet's, which runs the game's pick unchanged, then adds the groups of the 3 or 6 nearest zones. A first try grew each zone by a margin from its size; plane points gave tiny sizes, so nothing was added, and the normals had been read the wrong way round. The log checks ReJet's test against the game's pick (they match, bar moments in two overlapping zones).
+- In Dogenzaka Hill Far draws 16 to 23 groups where the game draws 9 to 11; Nearby 13. Play-checked (user): the reported pop-in is gone on both; no misdrawn effects seen. Recommended: Nearby on PC, Original on the Deck until measured; Use original settings sets Original.
+- Tests: the plane test, distances, nearest zones, the setting's defaults; each fails without its fix.
+
+## 2026-12-14 — Alpha 8: items pop in later too
+
+- Spray cans still popped in (user). Two captures (before and after they appeared) showed the item draw 0x44640 only in the second. It checks each item's zone group in the same mask (0x6B460) and its own range in FUN_00043EC0: the item's depth past 500 units hides it, from 450 it fades (alpha (500 - depth) * 0.02). Those constants (0x1CB2E8, 0x1CB2E4, 0x1CB2E0) are shared with other code, so the 8 calls to 0x43EC0 (from 0x44640, 0x44B80, 0x44D20) go through ReJet, which sets the setting's range for the check alone and restores the game's: Nearby 750, Far 1000, fading over the last tenth.
+- Tests: the ranges, failing without the change. Play-checked (user): "much better".
+
+## 2026-12-14 — Alpha 8: Draw distance on the Steam Deck
+
+- Measured on the Deck (user): Far tanks the frame rate (20 to 30 fps); Nearby is better but still drops frames when turning 180 (45 to 60 fps). Draw distance stays Original on the Deck, by default and in the recommended settings (as built); players can still turn it on.
+
+## 2026-12-14 — Alpha 8: menu tidy-up
+
+- The Display page had grown to 12 items. Split (agreed with the user): **Display** keeps the screen (the two presets, internal resolution, aspect ratio, window size, full screen, VSync, Show FPS); a new **Graphics** page has how it looks and what it costs (anti-aliasing, texture filtering, draw distance). Anything on trial goes at the bottom of Graphics marked "(experimental)" until it's proven. The Game page stays as it is (HUD, language, game files).
+- **Boost trails removed** (the user: keep ReJet's): the boost always shows ReJet's clear picture; `[Display] BoostTrails` in old rejet.ini files is ignored.
+- Help lines tidied: the presets say what they change (the recommended one listed only "all of ReJet's improvements").
+- **Long help lines scroll** across their strip (the user's idea): wait 1.5 s, scroll to the end, wait, scroll back, repeat; restarts on each new item (`hudkit_marquee`, tested). Glyphs are cut at the strip's edges (`g_clip_x0/1` in `quad_px`).
+- Page titles are named by page (`[PAGE_GRAPHICS] = "GRAPHICS"`): the new page first crashed ReJet, its title missing from a list kept in order.
+
+## 2026-12-14 — Alpha 8: menu polish (from the user's screenshots)
+
+- **Fixes:** Report a bug moved next to Quit (it sat second, after Resume); the Game files path is cut at a folder with "..." (`hudkit_path_cut`, tested), not mid-word; values on rows that aren't selected sit in solid pale tags (half-white over the ink outline read as muddy grey); a setting marked "*" says why in its help line (`hudkit_help_line`, tested); the "Change" hint shows only on pages with values to change.
+- **Icons:** Game is a disc (the gamepad read as Controls) and Audio a plain speaker (the user's picks from ComfyUI options).
+- **Design, closer to JSRF's tilted panels:** the selected row leans like the page tag; pages of up to 5 rows use taller rows and a larger font (`FONT_BIG`, Bahnschrift SemiBold Condensed 44) instead of sitting small at the top; the value and page arrows are small chevrons like the pause page's.
+- **Build:** the resource script now rebuilds when any embedded art changes (a replaced icon was left out of a build).
+- Looked at and dropped: refreshing the paused game picture after Graphics changes (too small to see the difference; the user).
+
+## 2026-12-14 — Alpha 8: the release gate plays a real area
+
+- **The gate's scripted presses never reached the game.** Its route (462 presses, 5,354 characters) was longer than `REJET_INPUT` could hold (128 and 4,096), and a switch too long to read is ignored, so since the gate was written (2026-10-29) every run sat on the title's attract demo. The reader is now `input/inputscript.c` (2,048 presses, 16,384 characters, tested in "scripted input"), a too-long script is logged, and the gate fails unless the log shows the whole script arrived.
+- **`REJET_JUMP=<mission>`**: the debug menu's area jump at start, carried out once the game is in play; saving is blocked from the jump on (blocking at start stopped the game writing its title files, and it quit). The flow hooks it needs are installed for it (they waited for the debug menu or `REJET_STAGELOG`).
+- **The gate's run:** Start and A through the logos and title, New Game, the jump to Dogenzaka Hill (on it by about 20 s), A through the area's tutorial dialogue, then skating; frames measured from 50 s. Timed from `REJET_SHOTS` screenshots. It runs on an empty hard disk of its own (`tests/local/gate_appdata`, emptied each run), never the player's saves, with a PC's recommended settings (ReJet HUD, 4x anti-aliasing, 16x filtering, Nearby draw distance; the user). New checks: the script reached the game; Dogenzaka Hill loaded. A failed run no longer saves a baseline.
+- New baseline on the development PC: work median 4.31 ms, worst 1% 7.42 ms, no stutters, up to 706 draws a frame (the attract demo reached 170).
+
+## 2026-12-14 — Alpha 8: more debug tools, and Restart ReJet
+
+- **Player tools** (Debug > Player, HUD, logs): Full health, Full cans and No damage, through the game's own stat setter (FUN_00109060; its getter, FUN_00108F00, was already read by the HUD). Stat 1 is health and stat 0 its maximum (110 and 110 at a new game's start), stat 5 the cans held and stat 4 their cap (30). They run on the game's thread when the player's health node draws; what to write is decided in `debugkit_player_fix` (tests in "debug menu"). Checked from the log with `REJET_PLAYERTOOLS=cans`: cans 0 to 30, and the game's own item stat went to "boost ready" by itself. Using one blocks saving, as the area jump does.
+- **HUD test:** one ReJet HUD state at a time, looping (`hudkit_test_state`, tests in "HUD (Velocity)"): boost ready, health draining, the area name, an objective typing in, a call, the item icons, a combo, a soul, an area done, a race. The game isn't touched. First play-check: nothing showed, since the HUD isn't drawn while the menu is open and the states were stepped through there; the picked state is now drawn over the paused game behind the menu too. `REJET_HUDTEST=<n>` turns one on from the start.
+- **Logs switched while playing:** the HUD, area and text logs were start-up switches only; their hooks now go in the first time they're switched on from the menu (the game is paused then, so no game code is part-way through the patched bytes), and off stops the lines.
+- **Restart ReJet** (the Quit page): a way back to the title after a wrong pick. An area jump to the title's mission (0090) isn't one: it loads the title's backdrop area but no title menu, with the player standing on the overpass (tried 2026-12-14). So ReJet starts a new copy of itself as it closes; the new one waits for the old one's process to end before opening its log and window. Saving works again after it.
+
+## 2026-12-14 — Alpha 8: one font everywhere, even rows, and Back opens the menu
+
+- **The Deck's menu text overflowed its boxes** (the user's Steam screenshots): Proton has no Bahnschrift, so the text fell back to a wider face. ReJet now ships its own font, **Barlow** (SIL Open Font License, `loader/res/fonts/OFL.txt`), embedded in rejet.dll and loaded privately (`ui/fonts.c`, `AddFontMemResourceEx`): Barlow Bold for titles, Barlow Condensed SemiBold for rows, Barlow Medium for small text, picked by the user from a side-by-side render (Condensed matched Bahnschrift's width). A face that doesn't load is logged (`menu: font ... not found`).
+- **Text centred on its capitals** (`font_centre_shift`, tests in "font metrics"): Barlow sits its capitals lower in the line than Bahnschrift, which put text visibly low. The start-up banner, the FPS tag, the debug tags and the page tab placed text a fixed distance from their tops; they centre it now.
+- **One row height on every page:** short pages used bigger rows (and a bigger font); now every page uses the same, and a page with more rows than fit scrolls, with arrows (`hudkit_list_first`, tests in "HUD (Velocity)"). Values use the small font, centred in their tags.
+- **The ReJet menu's controller button is Back on its own** (was Back + Start; `input/padkit.c`, tests in "menu button"). Back + Start brought up Steam's on-screen keyboard on a PC, where people add ReJet to their Steam library (the user, 2026-12-14). The game never reads Back: a hardware watch on the pad's Back byte through the logos, title, new game, tutorial and map, with Back pressed every 1.5 s, found only the controller poll itself touching it (0x167C50: its copy to the previous state and its clear). ReJet keeps the button and the game never sees it; Back or Start closes the menu.
+
+## 2026-12-14 — Alpha 8: achievements
+
+- **ReJet's own achievements** (the user's idea; docs/ACHIEVEMENTS.md): 66, for every area's tags and souls, the 21 characters you unlock (named from the game's own table; none for the 3 you start with, the user: "they shouldn't be achievements if they are available from the start") and all 24, the 9 chapters, and four combos. Counted from a save's progress too, kept per install in `achievements.ini`, with a banner (Game > Achievement pop-ups, off under Use original settings) and an Achievements page with each one's description and progress.
+- **Found:** the game's progress object at 0x1F5C50 (what a save slot loads into), its characters (+0x14), owned graffiti (+0xF8), story mission (+0x08), the soul-to-area table (0x1FE900) and the save file's per-slot scrambling. Tags come from the HUD's count, as the user suggested.
+- **Fixed on the way:** `flow_status` read the mission from a flow object the game may already have freed (a crash in the first scripted run once achievements asked for it in play); it keeps the mission as the flow's update runs.
+- Tests: the list, area mapping, names, unlocks from invented tables, story-only skill and tags, the file; tag progress saved when it changes (the first play-check kept 22 of 24). Play-checked (user, PC): a chapter-1 save unlocked Unlock Beat and First soul at once, Shibuya Terminal counted 22 to 24 of 35 tags, Times 8 came in play.
+- **Then, from the user's play-checks:** the trophy wall page (layout A of three proposed), a trophy icon for the tile (option 3 of eight), tile names that shrink to fit, the banner moved from the corner toast to the right side in the objective strip's style (the toast went unnoticed in play), locked tiles pale instead of a dark wash that read as missing art, and the overall count out of the panel. The unlock sound is the radio DJ's "goal" call from the game's own sound banks (`se_djk.dat`, Xbox WAVs after a "NORM" header), after the user turned down four made-up ones: read at start-up from the player's game and mixed on a voice of ReJet's own. Play-checked (user, PC): the wall, the banner and the sound.
+- **Checked:** a save whose Dogenzaka Hill tags were all done unlocked "King of the Hill" on entering it (the HUD counting 16 of 16), as intended: an area finished before achievements existed counts on the next visit.
+- **Wording:** every title and description rewritten by the user (Graffiti, Graffiti Souls, Characters, Story, Skill: "All City", "King of the Hill", "The Future Is Now" ...), written out in the table instead of built from area and character names; the file's keys are unchanged, so nothing earned is lost.
+- **Chapters** now count once the next chapter has started, not at their own closing missions, which may begin before the ending is won (the user's choice); the last at its closing missions (0994-0997).
+- **The file is checked** (the user's request): `achievements.ini` ends with a checksum of its lines. A file edited by hand, or without the checksum, is emptied and rebuilt from the save (only the Skill ones need earning again); no file at all is rebuilt the same way, checked with a scripted run without one. It stops casual edits, not someone reading the open source.

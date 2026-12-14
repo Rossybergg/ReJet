@@ -8,3 +8,8 @@ float font_cap_height(HDC dc, float fallback)
         return fallback;
     return (float)gm.gmptGlyphOrigin.y;
 }
+
+float font_centre_shift(float height, float ascent, float cap)
+{
+    return height / 2 - (ascent - cap / 2);
+}

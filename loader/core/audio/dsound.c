@@ -31,6 +31,7 @@
 #include "env.h"
 #include "hle.h"
 #include "kernel.h"
+#include "dsound.h"
 #include "settings.h"
 #include "ui/menu.h"
 #include "xboxkrnl_impl.h"
@@ -325,6 +326,7 @@ static double mix_seconds(void)
 
 #define MAX_VOICES 1024
 static DsObject g_ds = {NULL, 1};
+static Buffer g_ui; /* ReJet's own sound (dsound_play_ui), outside the game's buffers */
 static CRITICAL_SECTION g_lock;
 static Buffer *g_buffers[MAX_VOICES];
 static unsigned g_buffer_count;
@@ -404,6 +406,8 @@ static void mix_chunk(short *out, unsigned frames)
     for (unsigned i = 0; i < g_buffer_count; i++)
         if (g_buffers[i]->playing)
             mix_buffer(g_buffers[i], acc, frames);
+    if (g_ui.playing)
+        mix_buffer(&g_ui, acc, frames);
     LeaveCriticalSection(&g_lock);
     {
         /* Every 10 s: busiest moment's voice count and the peak level, for the log. */
@@ -921,3 +925,25 @@ const HlePatch g_audio_patches[] = {
 };
 #undef P
 const unsigned g_audio_patch_count = sizeof g_audio_patches / sizeof g_audio_patches[0];
+
+void dsound_play_ui(const SfxWave *w)
+{
+    XWAVEFORMATEX f;
+    if (!w || !w->data || !w->bytes)
+        return;
+    memset(&f, 0, sizeof f);
+    f.wFormatTag = w->tag;
+    f.nChannels = w->channels;
+    f.nSamplesPerSec = w->rate;
+    f.nBlockAlign = w->align;
+    f.wBitsPerSample = w->bits;
+    ensure_started();
+    EnterCriticalSection(&g_lock);
+    voice_init(&g_ui.v, &f, 0);
+    g_ui.data = (BYTE *)w->data;
+    g_ui.bytes = w->bytes;
+    g_ui.looping = 0;
+    g_ui.pos = 0;
+    g_ui.playing = 1;
+    LeaveCriticalSection(&g_lock);
+}

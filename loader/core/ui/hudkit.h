@@ -65,6 +65,61 @@ const char *hudkit_area_name(int stage);
  * big intro on entering), otherwise the same as hudkit_area_name. */
 const char *hudkit_area_short_name(int stage);
 
+/* Whether the area-name strip shows: only for a named area, and not during a race (the race timer on screen,
+ * race_time >= 0), where it covered the game's lap and position display (user, 2026-12-14). */
+int hudkit_area_strip_shown(int stage, float race_time);
+
+/* The game's item slot (0x10A590): it shows player stat 0xC, the item held (1-8: a bomb and other pickups), or 0 for
+ * boost from 10 cans, or -1 for nothing (0x108F00). State +0x8C is 8 while it spins through the icons after a
+ * pickup; +0x7C is the icon shown. ReJet shows boost in its own cans meter, so it hides the slot only while it shows
+ * boost or nothing, and lets the game draw a pickup (a bomb showed nothing, user 2026-12-14). */
+int hudkit_item_slot_hidden(int state, int shown);
+
+/* The icon the game's item slot shows (0 boost, 1-8 the pickups), or -1 when it draws nothing: it draws while an item is
+ * held (+0x74 >= 0) or while it spins (state +0x8C is 8: the icon is +0x80, counting 0..8, -1 before the first step),
+ * otherwise +0x7C (FUN_0010A590 / FUN_0010AB00). */
+int hudkit_item_icon(int state, int held, int shown, int spin);
+
+/* The suffix of a race position, as an index into the ST / ND / RD / TH artwork: place counts from 1 (first), as the
+ * game's position node keeps it (stat 8: 1 at a race's start, when the game shows 1ST; seen in play 2026-12-14). */
+int hudkit_ordinal(int place);
+
+/* Which player's HUD draws in viewport x, y, w x h on a sw x sh screen (Xbox pixels): 0 for the whole screen or the
+ * top/left one, counting left to right, then top to bottom (split screen, 2026-12-14). */
+int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
+                           unsigned long sh);
+
+/* Whose values a HUD tree drawn in that viewport holds: the player's (hudkit_viewport_player), or `shared` for a tree
+ * drawn over the whole screen while split screen is on (the race's shared pieces; it moved player 1's HUD into player
+ * 2's half, user 2026-12-14). */
+/* Whether a game-code address is inside the item slot's draw (FUN_0010A590, 0x10A590-0x10A9A7): its draws are dropped
+ * while the ReJet HUD draws the items (d3d.c, drawn_by_item_slot). */
+int hudkit_item_slot_code(unsigned long addr);
+
+/* The item icon from the held item alone (stat 0xC: -1 none, 0 boost ready, 1-8 a pickup), `since` frames after it was picked
+ * up: ReJet's own spin through the nine icons for 180 frames (the slot's), 6 frames each, then the item. -1: no tile
+ * (nothing, or boost ready, which is the arrows). */
+int hudkit_item_from_stat(int held, unsigned long since, int *spinning);
+
+/* A line too long for its box scrolls across (the menu's help strip, the user, 2026-12-14): how far it has moved
+ * left, `ms` after it was shown. It waits HUDKIT_MARQUEE_WAIT ms, moves at `speed` units a second until its end
+ * reaches the box's, waits again, then scrolls back to its start the same way (no jump: the user, 2026-12-14)
+ * and starts over. 0 when it fits. */
+#define HUDKIT_MARQUEE_WAIT 1500.0
+float hudkit_marquee(float text_w, float box_w, float speed, double ms);
+
+/* A folder path too long for its row is shown from a folder onwards (the user, 2026-12-14: it was cut mid-word):
+ * the first '\\' or '/' at or after `from`, or `from` itself when no folder follows. */
+const char *hudkit_path_cut(const char *path, size_t from);
+
+/* The help line of a setting that needs a restart (marked " *"): its help with the note after it, so the star is
+ * explained (the note used to show only on rows without help, and every row has some). */
+#define HUDKIT_RESTART_NOTE "* applies the next time ReJet starts."
+void hudkit_help_line(char *out, size_t size, const char *help, int restart);
+
+int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
+                    unsigned long sh, int shared);
+
 /* n with its thousands grouped for readability, as the language writes them: "11,520" in English and Japanese,
  * "11.520" in German, Spanish and Italian, "11 520" in French (language: the game's index, 0 Japanese .. 5 Italian). */
 void hudkit_group_digits(long n, int language, char *out, int cap);
@@ -83,3 +138,35 @@ float hudkit_slide_away(float left, float screen_left, float width, float margin
  * not a banner (flag 0x40000000), and in any state from 1 (a new line starting) through 7 (closing), 8 being gone.
  * Seen in play (2026-12-13): 1 a line starting, 2 typing, 3-4 shown, 7 closing (the box still on screen). */
 int hudkit_talk_box_showing(unsigned long flags, unsigned long state);
+
+/* The debug menu's HUD test: puts one HUD state into the values the ReJet HUD draws from, without playing for it,
+ * looping every HUDTEST_LOOP seconds (`t`, seconds since the test was picked) so its animations show. The texts are
+ * ReJet's own, not the game's. HUDTEST_OFF leaves the values alone. */
+enum {
+    HUDTEST_OFF,
+    HUDTEST_BOOST,     /* 20 cans: the arrows full and BOOST READY */
+    HUDTEST_HEALTH,    /* health draining to nothing, then back */
+    HUDTEST_AREA,      /* entering Dogenzaka Hill: the large name, then the small strip */
+    HUDTEST_OBJECTIVE, /* an objective line typing in */
+    HUDTEST_CALL,      /* a call: the strips slide out of its way and back */
+    HUDTEST_ITEMS,     /* each pickup on the item tile in turn, 2 s each */
+    HUDTEST_COMBO,     /* a trick, the combo's points, then its total */
+    HUDTEST_SOUL,      /* a graffiti soul picked up */
+    HUDTEST_TAGS,      /* the last tag of an area sprayed */
+    HUDTEST_RACE,      /* a race: timer, position and lap */
+    HUDTEST_COUNT
+};
+#define HUDTEST_LOOP 6.0f
+struct HudValues;
+const char *hudkit_test_name(int test);
+void hudkit_test_state(struct HudValues *v, int test, float t);
+
+/* A menu page's first row shown, when it has more rows (n) than fit (vis): the list scrolls only as far as keeps the
+ * selected row in view, from where it was (first), and never past its end. Every page has rows of one height (the
+ * user, 2026-12-14), so a long page scrolls rather than squeezing its rows. */
+int hudkit_list_first(int sel, int n, int vis, int first);
+
+/* The HUD style in use for setting `style` (0 Classic, 1 Refined, 2 ReJet): Refined only knows player 1, so split
+ * screen gets Classic; the ReJet HUD is made and play-checked for one and two players only, so three or four get
+ * Classic until it's done for them (the user, 2026-12-14: no controllers here to test more; docs/KNOWN_BUGS.md). */
+int hudkit_style(int style, int split, int players);

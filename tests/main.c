@@ -38,6 +38,7 @@ static const struct {
     {"texture conversion", test_texconv},
     {"pixel shader constants", test_psh},
     {"widescreen", test_widescreen},
+    {"draw distance", test_popin},
     {"disc images", test_iso},
     {"settings", test_settings},
     {"platform", test_platform},
@@ -48,7 +49,11 @@ static const struct {
     {"boost targets", test_boost},
     {"font metrics", test_fontmetrics},
     {"debug menu", test_debugkit},
+    {"menu button", test_padkit},
+    {"achievements", test_achkit},
+    {"sound banks", test_sfxbank},
     {"texture-stage state", test_xstate},
+    {"scripted input", test_inputscript},
 };
 
 int main(void)

@@ -25,6 +25,8 @@ add_library(rejet SHARED
   core/iso.c
   core/memdump.c
   core/widescreen.c
+  core/popin.c
+  core/popin_game.c
   core/fs_patches.gen.c
   core/kernel_imports.gen.c
   core/kernel/common.c
@@ -47,18 +49,29 @@ add_library(rejet SHARED
   core/d3d/texconv.c
   core/d3d/vsh.c
   core/input/xpp.c
+  core/input/inputscript.c
   core/audio/dsound.c
   core/audio/adx_lock.c
   core/ui/menu.c
+  core/ui/fonts.c
+  core/input/padkit.c
   core/ui/hud.c
   core/ui/debugkit.c
   core/ui/fontmetrics.c
   core/ui/gametext.c
   core/stagetrace.c
   core/flow.c
+  core/ui/achievements.c
+  core/ui/achkit.c
+  core/audio/sfxbank.c
   core/ui/hudkit.c
   core/ui/setup.c
   res/rejet.rc)
+# The resource script embeds the art (res/hud/*.png, fonts): rebuild it when any of them change, not only when
+# rejet.rc does (a replaced menu icon was left out of a build, 2026-12-14).
+file(GLOB REJET_RES_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/hud/* ${CMAKE_CURRENT_SOURCE_DIR}/res/fonts/* ${CMAKE_CURRENT_SOURCE_DIR}/res/*.png
+     ${CMAKE_CURRENT_SOURCE_DIR}/res/*.ttf ${CMAKE_CURRENT_SOURCE_DIR}/res/*.otf)
+set_source_files_properties(res/rejet.rc PROPERTIES OBJECT_DEPENDS "${REJET_RES_FILES}")
 target_include_directories(rejet PRIVATE core ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 target_compile_options(rejet PRIVATE /W4 /arch:IA32)
 target_link_libraries(rejet PRIVATE shell32 gdi32 comdlg32 windowscodecs d3d9 d3dcompiler xinput xaudio2 ole32 dbghelp psapi winmm dwmapi)
@@ -84,11 +97,15 @@ add_executable(rejet_tests
   ../tests/test_texconv.c
   ../tests/test_psh.c
   ../tests/test_widescreen.c
+  ../tests/test_popin.c
   ../tests/test_iso.c
   ../tests/test_settings.c
   ../tests/test_platform.c
   ../tests/test_adx_lock.c
   ../tests/test_vsh.c
+  ../tests/test_achkit.c
+  ../tests/test_sfxbank.c
+  core/audio/sfxbank.c
   ../tests/test_hudkit.c
   ../tests/test_env.c
   ../tests/test_boost.c
@@ -96,6 +113,10 @@ add_executable(rejet_tests
   ../tests/test_xstate.c
   ../tests/test_fontmetrics.c
   ../tests/test_debugkit.c
+  ../tests/test_inputscript.c
+  core/input/inputscript.c
+  ../tests/test_padkit.c
+  core/input/padkit.c
   core/ui/debugkit.c
   core/ui/fontmetrics.c
   core/d3d/xstate.c
@@ -103,11 +124,13 @@ add_executable(rejet_tests
   core/d3d/texconv.c
   core/d3d/psh.c
   core/widescreen.c
+  core/popin.c
   core/iso.c
   core/settings.c
   core/platform.c
   core/audio/adx_lock.c
   core/d3d/vsh.c
+  core/ui/achkit.c
   core/ui/hudkit.c)
 target_include_directories(rejet_tests PRIVATE core ../tests ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 target_compile_options(rejet_tests PRIVATE /W4 /arch:IA32)

@@ -1,0 +1,14 @@
+/* The ReJet menu's controller button (pure, so it is tested): Back on any controller, on its own. Back + Start, used up
+ * to 0.7, is a Steam Input chord on a PC (it brought up Steam's on-screen keyboard), and the game never reads Back: a
+ * hardware watch on its Back byte through the logos, title, new game, tutorial and map found no code reading it but
+ * the controller poll (2026-12-14). So Back belongs to ReJet and the game never sees it. */
+#pragma once
+
+#define PADKIT_BACK 0x20u  /* XInput's and the Xbox's Back bit */
+#define PADKIT_START 0x10u
+
+/* Whether this frame's buttons open (or close) the menu: Back has just gone down. */
+int padkit_menu_pressed(unsigned short before, unsigned short now);
+
+/* The buttons the game gets: everything but Back. */
+unsigned short padkit_game_buttons(unsigned short buttons);

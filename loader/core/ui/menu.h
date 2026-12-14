@@ -1,5 +1,5 @@
 /* The ReJet menu: an in-game pause menu drawn over the game (settings, bug reports), plus
- * on-screen messages and the frame-rate counter. Opened with F1, or Back + Start on any
+ * on-screen messages and the frame-rate counter. Opened with F1, or Back on any
  * controller. Settings it changes are saved to rejet.ini at once. */
 #pragma once
 #define WIN32_LEAN_AND_MEAN
@@ -31,6 +31,8 @@ int menu_window_message(UINT msg, WPARAM wp);
 
 /* A short on-screen message (printf format), e.g. "Screenshot saved". Any thread. */
 void menu_toast(const char *fmt, ...);
+/* The in-game achievement banner (right side, in the HUD's objective style) with `name`; a new one replaces it. */
+void menu_ach_banner(const char *name);
 
 /* A message shown once the start-up splash ends, under the welcome one ("Steam Deck detected"). */
 void menu_start_notice(const char *text);
