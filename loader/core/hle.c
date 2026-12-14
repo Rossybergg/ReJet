@@ -88,6 +88,18 @@ static unsigned patch_table(const HlePatch *t, unsigned count)
     return count;
 }
 
+void hle_patch_live(const HlePatch *t, unsigned count)
+{
+    for (unsigned i = 0; i < count; i++) {
+        DWORD old;
+        void *at = (void *)(UINT_PTR)t[i].address;
+        VirtualProtect(at, 5, PAGE_EXECUTE_READWRITE, &old);
+        patch_table(&t[i], 1);
+        VirtualProtect(at, 5, old, &old);
+        FlushInstructionCache(GetCurrentProcess(), at, 5);
+    }
+}
+
 int hle_xbe_supported(const unsigned char *xbe_file, unsigned long xbe_size)
 {
     UCHAR digest[20];
@@ -111,7 +123,7 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
     n += patch_table(g_audio_patches, g_audio_patch_count);
     n += patch_table(g_hud_patches, g_hud_patch_count);
     if (gametext_wanted())
-        n += patch_table(g_text_patches, g_text_patch_count);
+        n += (unsigned)gametext_set_logging(1, patch_table);
     n += (unsigned)popin_install(); /* Graphics > Draw distance; Original leaves the game's choice alone */
     if (stagetrace_wanted())
         n += (unsigned)stagetrace_install();

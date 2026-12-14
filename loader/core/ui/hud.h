@@ -61,3 +61,14 @@ int hud_item_drawn(int item);
 /* The HUD style in use: the setting (0 Classic, 1 Refined, 2 ReJet), but Classic in split screen for Refined, which
  * only knows player 1. The ReJet HUD draws every player in their own viewport (2026-12-14). */
 int hud_style_now(void);
+
+/* The debug menu's player tools, carried out on the game's thread the next time the player's health is drawn (with
+ * the game's own stat setter, FUN_00109060): fill health once, fill the cans once, and keep health full while
+ * no_damage is on. REJET_PLAYERTOOLS=health,cans,nodamage asks for them at start (for scripted checks). */
+void hud_player_full_health(void);
+void hud_player_full_cans(void);
+void hud_player_no_damage(int on);
+int hud_player_no_damage_on(void);
+/* The HUD log (REJET_HUDLOG), switched from the debug menu. */
+void hud_set_logging(int on);
+int hud_logging_on(void);

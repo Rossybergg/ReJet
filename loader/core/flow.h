@@ -5,6 +5,8 @@
 /* Wraps the flow's state handlers (once; returns 1 when they are wrapped). Done at start-up for REJET_STAGELOG, and
  * when the debug menu is unlocked. */
 int flow_install(void);
+/* Whether the flow's state changes are logged (the Area log: REJET_STAGELOG or the debug menu). */
+void flow_set_logging(int on);
 
 typedef struct FlowStatus {
     int known;                /* a flow object has been seen */

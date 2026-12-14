@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 /* The pure parts of the Velocity HUD (see hudkit.h; drawn by menu.c, docs/HUD.md). */
+#include "ui/hud.h"
 #include "ui/hudkit.h"
 
 int hudkit_trick_ascii(const unsigned char *s, char *out, int cap)
@@ -438,4 +439,89 @@ void hudkit_help_line(char *out, size_t size, const char *help, int restart)
         snprintf(out, size, "%s", restart ? HUDKIT_RESTART_NOTE : "");
     else
         snprintf(out, size, restart ? "%s   " HUDKIT_RESTART_NOTE : "%s", help);
+}
+
+const char *hudkit_test_name(int test)
+{
+    static const char *const names[HUDTEST_COUNT] = {"Off",       "Boost ready", "Health",     "Area name",
+                                                     "Objective", "Call",        "Items",      "Combo",
+                                                     "Soul",      "Area done",   "Race"};
+    return test >= 0 && test < HUDTEST_COUNT ? names[test] : "Off";
+}
+
+void hudkit_test_state(struct HudValues *v, int test, float t)
+{
+    float phase;
+    if (test <= HUDTEST_OFF || test >= HUDTEST_COUNT)
+        return;
+    phase = t - HUDTEST_LOOP * (float)(int)(t / HUDTEST_LOOP); /* 0..HUDTEST_LOOP */
+    v->show_health = v->show_cans = v->show_speed = 1;
+    if (v->health_max <= 0)
+        v->health = v->health_max = 1;
+    if (v->cans_max <= 0)
+        v->cans_max = 30;
+    switch (test) {
+    case HUDTEST_BOOST:
+        v->cans = 20;
+        v->item = 0;
+        break;
+    case HUDTEST_HEALTH:
+        v->health = v->health_max * (phase < 4 ? 1 - phase / 4 : (phase - 4) / 2);
+        break;
+    case HUDTEST_AREA:
+        v->stage = 12;
+        v->stage_age = phase;
+        break;
+    case HUDTEST_OBJECTIVE:
+        v->stage = 12;
+        v->stage_age = 10;
+        snprintf(v->objective, sizeof v->objective, "%.*s", (int)(phase * 30), "Spray over every tag on the overpass.");
+        v->objective_age = phase;
+        break;
+    case HUDTEST_CALL:
+        v->stage = 12;
+        v->stage_age = 10;
+        snprintf(v->objective, sizeof v->objective, "Spray over every tag on the overpass.");
+        v->objective_age = 10;
+        v->talking = phase >= 1 && phase < 4;
+        break;
+    case HUDTEST_ITEMS:
+        v->item = 2 + (int)(t / 2) % 7; /* 2..8: item 1 hasn't been seen in play */
+        v->item_spinning = 0;
+        v->item_fade = 1;
+        break;
+    case HUDTEST_COMBO:
+        snprintf(v->trick, sizeof v->trick, "Test Grind");
+        v->trick_fade = 1;
+        v->trick_slide = phase < 0.3f ? phase / 0.3f : 1;
+        v->trick_points = 1250;
+        v->trick_mult = 4;
+        v->trick_total = 5000;
+        v->combo_fade = phase < 3 ? 1.0f : 0.0f;
+        v->combo_slide = phase < 0.3f ? phase / 0.3f : 1;
+        v->combo_total_fade = phase >= 3 ? 1.0f : 0.0f;
+        v->tricks = 6;
+        v->tricks_fade = 1;
+        v->tricks_slide = 1;
+        v->score = 123450;
+        break;
+    case HUDTEST_SOUL:
+        v->soul = 7;
+        v->soul_fade = phase < 3 ? 1 : phase < 4 ? 4 - phase : 0;
+        break;
+    case HUDTEST_TAGS:
+        v->tags_total = 20;
+        v->tags_done = phase < 2 ? 19 : 20;
+        v->tag_fade = phase >= 2 && phase < 4 ? 1.0f : 0.0f;
+        break;
+    case HUDTEST_RACE:
+        v->race_time = 90 - t;
+        if (v->race_time < 0)
+            v->race_time = 0;
+        v->race_mode = 0;
+        v->race_place = 1 + (int)(t / 3) % 4;
+        v->race_lap = 1 + (int)(t / HUDTEST_LOOP) % 3;
+        v->race_laps = 3;
+        break;
+    }
 }

@@ -108,3 +108,18 @@ int debugkit_known_stage(int first_mission)
             return known[i][1];
     return -1;
 }
+
+DebugPlayerFix debugkit_player_fix(int health, int health_max, int cans, int cans_max, int want_health, int want_cans,
+                                   int no_damage)
+{
+    DebugPlayerFix fix = {0, 0, 0, 0};
+    if ((want_health || no_damage) && health >= 0 && health_max > 0 && health < health_max) {
+        fix.set_health = 1;
+        fix.health = health_max;
+    }
+    if (want_cans && cans >= 0 && cans_max > 0 && cans < cans_max) {
+        fix.set_cans = 1;
+        fix.cans = cans_max;
+    }
+    return fix;
+}

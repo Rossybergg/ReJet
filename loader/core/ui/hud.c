@@ -18,6 +18,7 @@
 #include "kernel.h"
 #include "settings.h"
 #include "ui/hud.h"
+#include "ui/debugkit.h"
 #include "ui/hudkit.h"
 
 #define HUD_CODE_START 0x100000u /* the HUD module's draw methods */
@@ -54,6 +55,65 @@ static int player_stat(int index, int id)
     return player ? ((StatFn)(UINT_PTR)0x108F00)(player, NULL, id) : -1;
 }
 
+/* The game's stat setter (FUN_00109060, thiscall on the player): the player tools write health (1) and cans (5). */
+typedef void(__fastcall *SetStatFn)(void *player, void *edx_unused, int id, int value);
+static void player_set_stat(int index, int id, int value)
+{
+    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)0x236580;
+    void *player;
+    if (!manager || index < 0)
+        return;
+    player = *(void *const *)(manager + 0x98 + (UINT_PTR)index * 4);
+    if (player)
+        ((SetStatFn)(UINT_PTR)0x109060)(player, NULL, id, value);
+}
+
+static int hud_logging(void);
+static volatile LONG g_want_health, g_want_cans, g_no_damage, g_tools_env_read;
+
+void hud_player_full_health(void) { InterlockedExchange(&g_want_health, 1); }
+void hud_player_full_cans(void) { InterlockedExchange(&g_want_cans, 1); }
+void hud_player_no_damage(int on) { InterlockedExchange(&g_no_damage, on ? 1 : 0); }
+int hud_player_no_damage_on(void) { return g_no_damage != 0; }
+
+/* Carries out the player tools for player `index` (from the health node's draw: the game's thread). */
+static void player_tools(int index)
+{
+    DebugPlayerFix fix;
+    int want_health, want_cans;
+    if (!g_tools_env_read) { /* REJET_PLAYERTOOLS=health,cans,nodamage: the same, asked for at start */
+        static char v[64];
+        g_tools_env_read = 1;
+        if (env_get("REJET_PLAYERTOOLS", v, sizeof v) && *v) {
+            if (strstr(v, "health"))
+                g_want_health = 1;
+            if (strstr(v, "cans"))
+                g_want_cans = 1;
+            if (strstr(v, "nodamage"))
+                g_no_damage = 1;
+            io_block_saves();
+            log_printf("hud: REJET_PLAYERTOOLS=%s: saving blocked\n", v);
+        }
+    }
+    if (!g_want_health && !g_want_cans && !g_no_damage)
+        return;
+    want_health = InterlockedExchange(&g_want_health, 0) != 0;
+    want_cans = InterlockedExchange(&g_want_cans, 0) != 0;
+    {
+        int health = player_stat(index, 1), health_max = player_stat(index, 0);
+        int cans = player_stat(index, 5), cans_max = player_stat(index, 4);
+        fix = debugkit_player_fix(health, health_max, cans, cans_max, want_health, want_cans, g_no_damage != 0);
+        if (fix.set_health)
+            player_set_stat(index, 1, fix.health);
+        if (fix.set_cans)
+            player_set_stat(index, 5, fix.cans);
+        if (want_health || want_cans || (fix.set_health && hud_logging()))
+            log_printf("debug: player tools: health %d of %d%s, cans %d of %d%s, frame %lu\n", health, health_max,
+                       fix.set_health ? " (filled)" : "", cans, cans_max, fix.set_cans ? " (filled)" : "",
+                       (unsigned long)d3d_frame());
+    }
+}
+
 /* The stage's tag spots, as the game's "5/16" popup gets them (FUN_001077B0): FUN_0004DC00 on
  * the object behind handle 9 fills a summary whose first two fields are the tags in the stage
  * and the ones done. */
@@ -75,13 +135,16 @@ static void stage_tags(int *done, int *total)
     *done = (int)summary[1];
 }
 
+static int g_hud_log = -1; /* REJET_HUDLOG, or the debug menu's HUD log */
 static int hud_logging(void)
 {
-    static int on = -1;
-    if (on < 0)
-        on = env_flag("REJET_HUDLOG");
-    return on;
+    if (g_hud_log < 0)
+        g_hud_log = env_flag("REJET_HUDLOG");
+    return g_hud_log;
 }
+
+void hud_set_logging(int on) { g_hud_log = on ? 1 : 0; }
+int hud_logging_on(void) { return hud_logging(); }
 
 /* REJET_HUDLOG=1: log the player's stats (0..0x10) whenever one changes, to name them from play
  * (which one counts the stage's tags, the score, ...). */
@@ -413,6 +476,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                     int index = *(const int *)(node + 0x2B4);
                     g_pl->index = index;
                     log_stats(index);
+                    player_tools(index);
                     if (hud_style_now() >= 1) { /* only ReJet's HUDs use these */
                         g_values.score = player_stat(index, 6);
                         g_values.trick_points = player_stat(index, 0xD);

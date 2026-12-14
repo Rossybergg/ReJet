@@ -138,3 +138,25 @@ float hudkit_slide_away(float left, float screen_left, float width, float margin
  * not a banner (flag 0x40000000), and in any state from 1 (a new line starting) through 7 (closing), 8 being gone.
  * Seen in play (2026-12-13): 1 a line starting, 2 typing, 3-4 shown, 7 closing (the box still on screen). */
 int hudkit_talk_box_showing(unsigned long flags, unsigned long state);
+
+/* The debug menu's HUD test: puts one HUD state into the values the ReJet HUD draws from, without playing for it,
+ * looping every HUDTEST_LOOP seconds (`t`, seconds since the test was picked) so its animations show. The texts are
+ * ReJet's own, not the game's. HUDTEST_OFF leaves the values alone. */
+enum {
+    HUDTEST_OFF,
+    HUDTEST_BOOST,     /* 20 cans: the arrows full and BOOST READY */
+    HUDTEST_HEALTH,    /* health draining to nothing, then back */
+    HUDTEST_AREA,      /* entering Dogenzaka Hill: the large name, then the small strip */
+    HUDTEST_OBJECTIVE, /* an objective line typing in */
+    HUDTEST_CALL,      /* a call: the strips slide out of its way and back */
+    HUDTEST_ITEMS,     /* each pickup on the item tile in turn, 2 s each */
+    HUDTEST_COMBO,     /* a trick, the combo's points, then its total */
+    HUDTEST_SOUL,      /* a graffiti soul picked up */
+    HUDTEST_TAGS,      /* the last tag of an area sprayed */
+    HUDTEST_RACE,      /* a race: timer, position and lap */
+    HUDTEST_COUNT
+};
+#define HUDTEST_LOOP 6.0f
+struct HudValues;
+const char *hudkit_test_name(int test);
+void hudkit_test_state(struct HudValues *v, int test, float t);

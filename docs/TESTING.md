@@ -22,10 +22,17 @@ With the ReJet menu open, press **LB, RB, LB, RB, Y** on a controller (or type `
 - **Area / Go to area:** the city's areas, found from the mission files (every mission of an area carries the area's data, so its `.dat` files share a size); named where confirmed, otherwise "Unnamed" with its first mission. Going there loads the area's first mission (the chapter's first visit). For an unnamed one, turn on Area info, jump, and the stage number shows: add the name in `hudkit.c` (and its first mission in `debugkit_known_stage`).
 - **Mission / Jump there:** every mission file on the disc, by number; each belongs to an area, so jumping to a mission takes you there. The jump waits until you're in play, then leaves the area the way an exit does (fade, the next mission's area). Missions marked *(seen)* were loaded by the game this session and use the game's own number for them; the others use the usual one for a move within the story.
 - **Area info:** the stage, area name, mission, flow state and tags, top centre.
+- **Player, HUD, logs** (a page of its own):
+  - **Full health**, **Full cans:** fill them once, with the game's own stat setter (stat 1 health against its maximum, stat 0; stat 5 cans against their cap, stat 4; FUN_00109060), on the game's thread.
+  - **No damage:** keeps health at its maximum every frame while it's on.
+  - **HUD test:** one ReJet HUD state, looping every 6 seconds, until set to Off: Boost ready, Health (drains and refills), Area name, Objective (typing in), Call (the strips slide out of the way), Items (2 to 8 on the tile), Combo, Soul, Area done, Race (timer, position, lap). The state also shows over the paused game behind the menu, so each can be seen while picking it. The texts are ReJet's own; the game isn't changed, and saving stays allowed. The ReJet and Refined HUDs only.
+  - **HUD log**, **Area log**, **Text log:** `REJET_HUDLOG`, `REJET_STAGELOG` and `REJET_TEXTLOG`, switched while playing. The first time one is switched on its hooks go in (from the menu, with the game paused) and stay; off stops the lines.
 
 Not every mission can be jumped to from anywhere: mission 0252 (a later one in 99th Street) crashed loading after a jump from the Garage (a stale object read at 0x11B6E4, 2026-12-13), probably a story event that needs an earlier step. Go to an area (its first mission) is the safe way.
 
-Once a tool that changes the game is used (the jump), **saving is blocked until ReJet closes**: writing a save is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
+Once a tool that changes the game is used (the jump, or a player tool), **saving is blocked until ReJet closes**: writing a save is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
+
+**Restart ReJet** (on the Quit page, not only in debug): ReJet closes and starts again with the same command line, back at the title. The new one waits for the old one to be gone (up to 15 s) before it opens its log and window. Saving works again after a restart.
 
 ## Keys for testing
 
@@ -77,6 +84,8 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_TEXTLOG=1` | Each string the game prints through its 2D text functions (0x3DD60, 0x3DDA0), once per calling code, with position, scale and colour (`text:` lines; ui/gametext.c) |
 | `REJET_STAGELOG=1` | Each stage and mission load the world manager is asked for (vtable 0x1F1D08 slots 0, 3, 4), with the stage, the frame and the calling code (`stage:` lines; stagetrace.c): research for the debug menu's area jump |
 | `REJET_JUMP=<mission>` | The debug menu's area jump, asked for at start: it happens once the game is in play (for example `110` for Dogenzaka Hill, a stage-12 mission; the menu's Area list shows the others). Saving is blocked from the jump on (not before: the game writes its title files on the hard disk as it starts). Used by the release gate |
+| `REJET_PLAYERTOOLS=health,cans,nodamage` | The debug menu's player tools, asked for at start (any of the three, comma separated): done the first time the player's health is drawn, and logged (`debug: player tools: ...`). Saving is blocked. For scripted checks. |
+| `REJET_HUDTEST=<n>` | A HUD test state from the start (1 Boost ready, 2 Health, 3 Area name, 4 Objective, 5 Call, 6 Items, 7 Combo, 8 Soul, 9 Area done, 10 Race). `REJET_SHOTS` screenshots are taken before ReJet's HUD is drawn, so look at the window or use F12. |
 | `REJET_HANGDUMP=<s>` | Thread dump after s seconds (also written on timeout). A freeze (no frame for 5 s with the ReJet menu shut) writes one by itself, with CRI ADX's lock holder |
 | `REJET_PERF=<ms>` | Frames slower than ms, with a time breakdown |
 | `REJET_PERFLOG=1` | Every frame to `logs\perf_<time>.csv` (work and wait times, ReJet's hot paths, draws, F10 markers); `python tools/perf_report.py [csv]` summarises it (time on screen per frame, stutters and their causes) |

@@ -109,6 +109,8 @@ WRAP(1)
 WRAP(2)
 static const Handler g_wraps[3] = {wrap0, wrap1, wrap2};
 
+void flow_set_logging(int on) { g_logging = on; }
+
 int flow_install(void)
 {
     if (InterlockedExchange(&g_installed, 1))

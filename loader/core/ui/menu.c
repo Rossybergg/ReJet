@@ -31,6 +31,8 @@
 #include "ui/fontmetrics.h"
 #include "ui/debugkit.h"
 #include "flow.h"
+#include "stagetrace.h"
+#include "ui/gametext.h"
 #include "version.gen.h"
 
 static MenuHost g_host;
@@ -1321,7 +1323,7 @@ int menu_filter_pad(unsigned port, unsigned short *buttons)
 
 /* ------------------------------------------------------------------ pages */
 
-enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_COUNT };
+enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_DEBUG_TOOLS, PAGE_COUNT };
 enum { IT_ACTION, IT_CHOICE, IT_TOGGLE, IT_SLIDER, IT_TEXT, IT_INFO };
 
 typedef struct Item {
@@ -1512,7 +1514,7 @@ static void quit_now(void);
 static const char *const PAGE_TITLE[PAGE_COUNT] = {
     [PAGE_MAIN] = "PAUSED",        [PAGE_DISPLAY] = "DISPLAY", [PAGE_GRAPHICS] = "GRAPHICS", [PAGE_AUDIO] = "AUDIO",
     [PAGE_GAME] = "GAME",          [PAGE_CONTROLS] = "CONTROLS", [PAGE_REPORT] = "REPORT A BUG", [PAGE_QUIT] = "QUIT",
-    [PAGE_DEBUG] = "DEBUG",
+    [PAGE_DEBUG] = "DEBUG",        [PAGE_DEBUG_TOOLS] = "PLAYER, HUD, LOGS",
 };
 static const char *page_title(int page)
 {
@@ -1528,7 +1530,7 @@ static Item g_main[] = {
     ACTION("Controls", PAGE_CONTROLS, NULL, "Controller and keyboard layout."),
     /* last but Quit: rarely needed, so not in the second place after Resume (the user, 2026-12-14) */
     ACTION("Report a bug", PAGE_REPORT, NULL, "Save a capture of this moment with a note, for the developers."),
-    ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game. Save in the game first."),
+    ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game, or restart it to get back to the title. Save in the game first."),
 };
 /* The same with Debug before Quit, once the debug menu is unlocked (this session only). */
 static Item g_main_debug[sizeof g_main / sizeof g_main[0] + 1];
@@ -1539,7 +1541,10 @@ static Item g_main_debug[sizeof g_main / sizeof g_main[0] + 1];
  * game is used (the jump), saving is blocked until ReJet closes (io_block_saves; kept in memory only, so the next
  * start saves as usual), and a DEBUG tag shows. */
 #define DBG_MAX 400
-static int g_debug_unlocked, g_debug_used, g_dbg_i, g_dbg_info;
+static int g_debug_unlocked, g_debug_used, g_dbg_i, g_dbg_info, g_dbg_nodamage, g_dbg_hudlog, g_dbg_stagelog, g_dbg_textlog;
+static int g_dbg_hudtest;             /* the HUD test showing (HUDTEST_*), 0 off */
+static double g_dbg_hudtest_ms;       /* when it was picked: its animations loop from there */
+static const char *g_hudtest_names[HUDTEST_COUNT];
 static DebugUnlock g_unlock;
 static char g_dbg_name_buf[DBG_MAX][32];
 static const char *g_dbg_names[DBG_MAX];
@@ -1665,6 +1670,53 @@ static void debug_jump(void)
     flow_request_jump(g_dbg_packed[g_dbg_i]);
 }
 
+/* The player tools (hud.c carries them out on the game's thread): they change the game, so saving is blocked. */
+static void debug_tool_used(void)
+{
+    g_debug_used = 1;
+    io_block_saves();
+}
+static void debug_full_health(void)
+{
+    debug_tool_used();
+    hud_player_full_health();
+}
+static void debug_full_cans(void)
+{
+    debug_tool_used();
+    hud_player_full_cans();
+}
+static void debug_no_damage(void)
+{
+    if (g_dbg_nodamage)
+        debug_tool_used();
+    hud_player_no_damage(g_dbg_nodamage);
+    log_printf("debug: no damage %s\n", g_dbg_nodamage ? "on" : "off");
+}
+
+/* The research logs, switched while playing (they were REJET_HUDLOG, REJET_STAGELOG and REJET_TEXTLOG only). */
+static void debug_hud_log(void)
+{
+    hud_set_logging(g_dbg_hudlog);
+    log_printf("debug: HUD log %s\n", g_dbg_hudlog ? "on" : "off");
+}
+static void debug_stage_log(void)
+{
+    stagetrace_set_logging(g_dbg_stagelog);
+    log_printf("debug: area log %s\n", g_dbg_stagelog ? "on" : "off");
+}
+static void debug_text_log(void)
+{
+    gametext_set_logging(g_dbg_textlog, NULL);
+    log_printf("debug: text log %s\n", g_dbg_textlog ? "on" : "off");
+}
+
+static void debug_hud_test(void)
+{
+    g_dbg_hudtest_ms = now_ms();
+    log_printf("debug: HUD test %s\n", hudkit_test_name(g_dbg_hudtest));
+}
+
 static Item g_debug[] = {
     {IT_CHOICE, "Area", &g_dbg_area_i, g_dbg_area_names, 1, 0, -1, NULL,
      "The city's areas, from the mission files. Unnamed ones: jump there and tell us the name."},
@@ -1676,7 +1728,22 @@ static Item g_debug[] = {
            "Leaves this area the way an exit does. Saving is then blocked until ReJet closes."),
     ACTION("Cancel jump", -2, flow_cancel_jump, "Drops a jump that's still waiting."),
     TOGGLE("Area info", g_dbg_info, 0, NULL, "The stage, mission, state and tags, on screen; why a jump is waiting."),
+    ACTION("Player, HUD, logs", PAGE_DEBUG_TOOLS, NULL, "Full health and cans, no damage, the HUD test, the research logs."),
     INFO("Saving", "Allowed until a tool is used, then blocked until ReJet closes"),
+};
+
+static Item g_debug_tools[] = {
+    ACTION("Full health", -1, debug_full_health, "Fills the health bar. Saving is then blocked until ReJet closes."),
+    ACTION("Full cans", -1, debug_full_cans, "Fills your spray cans to the cap. Saving is then blocked until ReJet closes."),
+    TOGGLE("No damage", g_dbg_nodamage, 0, debug_no_damage,
+           "Keeps the health bar full: falls and the police can't hurt you. Saving is then blocked until ReJet closes."),
+    {IT_CHOICE, "HUD test", &g_dbg_hudtest, g_hudtest_names, HUDTEST_COUNT, 0, -1, debug_hud_test,
+     "Shows one HUD state on the ReJet HUD, looping, until set to Off. The game isn't changed."},
+    TOGGLE("HUD log", g_dbg_hudlog, 0, debug_hud_log, "Writes the HUD's values and the player's stats to loader.log."),
+    TOGGLE("Area log", g_dbg_stagelog, 0, debug_stage_log,
+           "Writes each area and mission load, and the game's flow states, to loader.log."),
+    TOGGLE("Text log", g_dbg_textlog, 0, debug_text_log, "Writes every line of text the game prints to loader.log, once each."),
+    INFO("Saving", "Allowed until a player tool is used, then blocked until ReJet closes"),
 };
 
 static void debug_unlock(void)
@@ -1687,11 +1754,17 @@ static void debug_unlock(void)
     g_debug_unlocked = 1;
     for (int i = 0, j = 0; i < n; i++) {
         if (g_main[i].target == PAGE_QUIT)
-            g_main_debug[j++] = (Item)ACTION("Debug", PAGE_DEBUG, NULL, "Testing tools: jump to any area, area details.");
+            g_main_debug[j++] = (Item)ACTION("Debug", PAGE_DEBUG, NULL,
+                                             "Testing tools: jump to any area, area details, player tools, the HUD test, logs.");
         g_main_debug[j++] = g_main[i];
     }
     flow_install();
     debug_missions();
+    for (int i = 0; i < HUDTEST_COUNT; i++)
+        g_hudtest_names[i] = hudkit_test_name(i);
+    g_dbg_hudlog = hud_logging_on(); /* on already if switched on at start */
+    g_dbg_stagelog = stagetrace_logging();
+    g_dbg_textlog = gametext_logging();
     g_debug[0].nchoices = g_dbg_area_count ? g_dbg_area_count : 1;
     g_debug[2].nchoices = g_dbg_count ? g_dbg_count : 1;
     log_printf("debug: menu unlocked, %d mission files, %d areas\n", g_dbg_count, g_dbg_area_count);
@@ -1805,8 +1878,17 @@ static Item g_report[] = {
     ACTION("Save report", -1, report_save, "Saves a capture of the game screen with your note."),
     ACTION("Cancel", -2, NULL, NULL),
 };
+static void restart_now(void)
+{
+    log_printf("menu: restart\n");
+    loader_request_restart();
+    quit_now();
+}
+
 static Item g_quit[] = {
     ACTION("No, keep playing", -2, NULL, NULL),
+    ACTION("Restart ReJet", -1, restart_now,
+           "Closes and starts again, at the title. Unsaved progress is lost; saving works again after a debug tool."),
     ACTION("Yes, quit", -1, quit_now, "Unsaved progress is lost."),
 };
 
@@ -1820,6 +1902,7 @@ static Item *page_items(int page, int *n)
         }
         P(g_main);
     case PAGE_DEBUG: P(g_debug);
+    case PAGE_DEBUG_TOOLS: P(g_debug_tools);
     case PAGE_DISPLAY: P(g_display);
     case PAGE_GRAPHICS: P(g_graphics);
     case PAGE_AUDIO: P(g_audio);
@@ -2506,6 +2589,8 @@ static void freeze_frame(void)
         IDirect3DSurface9_Release(bb);
 }
 
+static void draw_rejet_hud(void);
+
 static void run_menu(void)
 {
     log_printf("menu: opened\n");
@@ -2552,6 +2637,8 @@ static void run_menu(void)
         if (FAILED(IDirect3DDevice9Ex_CreateStateBlock(DEV, D3DSBT_ALL, &saved)))
             saved = NULL;
         draw_frozen(openness());
+        if (g_dbg_hudtest) /* the HUD test's state over the paused game, so each can be seen while picking it */
+            draw_rejet_hud();
         draw_menu();
         draw_toasts();
         flush();
@@ -3231,7 +3318,23 @@ static void draw_rejet_hud(void)
     float saved = g_fade;
     if (hud_style_now() != 1 && hud_style_now() != 2)
         return;
-    if (!hud_values(&v)) { /* the gameplay HUD is off (as in a soul pickup's camera spin): only the popups the
+    {
+        static int env_read;
+        if (!env_read) { /* REJET_HUDTEST=<n>: a HUD test state from the start (scripted checks; HUDTEST_*) */
+            long n = env_long("REJET_HUDTEST", 0);
+            env_read = 1;
+            if (n > 0 && n < HUDTEST_COUNT) {
+                g_dbg_hudtest = (int)n;
+                g_dbg_hudtest_ms = now_ms();
+                log_printf("debug: REJET_HUDTEST: HUD test %s\n", hudkit_test_name((int)n));
+            }
+        }
+    }
+    if (g_dbg_hudtest) { /* the debug menu's HUD test: one state, shown whatever the game's HUD is doing */
+        hud_values(&v);
+        hudkit_test_state(&v, g_dbg_hudtest, (float)((now_ms() - g_dbg_hudtest_ms) / 1000.0));
+    }
+    else if (!hud_values(&v)) { /* the gameplay HUD is off (as in a soul pickup's camera spin): only the popups the
                             * game still draws, such as the soul's, may show */
         v.show_health = v.show_cans = v.show_speed = 0;
         v.combo_fade = v.tricks_fade = v.tag_fade = 0;

@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "test.h"
+#include "ui/hud.h"
 #include "ui/hudkit.h"
 
 /* Trick names come from the game's string tables: ASCII with Shift-JIS full-width letters (one trick's name ends in a
@@ -350,4 +351,49 @@ void test_hudkit(void)
     health_trail();
     speed_segments();
     clip();
+    { /* the debug menu's HUD test: each state's values (hudkit_test_state) */
+        HudValues v;
+        memset(&v, 0, sizeof v);
+        v.cans = 3;
+        v.item = -1;
+        hudkit_test_state(&v, HUDTEST_OFF, 1);
+        CHECK_EQ(v.cans, 3); /* off: untouched */
+        CHECK_EQ(v.show_cans, 0);
+        hudkit_test_state(&v, HUDTEST_BOOST, 1);
+        CHECK(v.cans >= 10); /* BOOST READY needs 10 */
+        CHECK_EQ(v.item, 0);
+        CHECK_EQ(v.show_cans, 1);
+        CHECK_EQ(v.cans_max, 30); /* a cap when the game gave none */
+        memset(&v, 0, sizeof v);
+        hudkit_test_state(&v, HUDTEST_HEALTH, 2);
+        CHECK_NEAR(v.health, 0.5f, 0.01f); /* half drained after 2 s */
+        hudkit_test_state(&v, HUDTEST_HEALTH, 2 + HUDTEST_LOOP); /* loops */
+        CHECK_NEAR(v.health, 0.5f, 0.01f);
+        hudkit_test_state(&v, HUDTEST_OBJECTIVE, 0.5f);
+        CHECK_EQ((int)strlen(v.objective), 15); /* typing in at 30 letters a second */
+        CHECK(hudkit_area_name(v.stage) != NULL);
+        hudkit_test_state(&v, HUDTEST_CALL, 2);
+        CHECK_EQ(v.talking, 1);
+        hudkit_test_state(&v, HUDTEST_CALL, 5);
+        CHECK_EQ(v.talking, 0);
+        for (float t = 0; t < 20; t += 1) { /* items: only the ones seen in play (2 to 8) */
+            hudkit_test_state(&v, HUDTEST_ITEMS, t);
+            CHECK(v.item >= 2 && v.item <= 8);
+        }
+        hudkit_test_state(&v, HUDTEST_COMBO, 1);
+        CHECK_NEAR(v.combo_fade, 1, 0.001f);
+        CHECK_NEAR(v.combo_total_fade, 0, 0.001f);
+        hudkit_test_state(&v, HUDTEST_COMBO, 4);
+        CHECK_NEAR(v.combo_total_fade, 1, 0.001f);
+        hudkit_test_state(&v, HUDTEST_TAGS, 3);
+        CHECK_EQ(v.tags_done, v.tags_total);
+        hudkit_test_state(&v, HUDTEST_RACE, 7);
+        CHECK_EQ(v.race_lap, 2);
+        CHECK_EQ(v.race_laps, 3);
+        CHECK(v.race_place >= 1 && v.race_place <= 4);
+        hudkit_test_state(&v, HUDTEST_RACE, 200); /* the timer stops at 0 */
+        CHECK_NEAR(v.race_time, 0, 0.001f);
+        CHECK(strcmp(hudkit_test_name(HUDTEST_RACE), "Race") == 0);
+        CHECK(strcmp(hudkit_test_name(99), "Off") == 0);
+    }
 }
