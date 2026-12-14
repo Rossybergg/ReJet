@@ -336,3 +336,30 @@ int hudkit_talk_box_showing(unsigned long flags, unsigned long state)
 {
     return !(flags & 0x40000000ul) && state >= 1 && state <= 7;
 }
+
+int hudkit_area_strip_shown(int stage, float race_time)
+{
+    return stage >= 0 && hudkit_area_name(stage) && race_time < 0;
+}
+
+int hudkit_item_slot_hidden(int state, int shown)
+{
+    return state != 8 && shown <= 0;
+}
+
+int hudkit_item_icon(int state, int held, int shown, int spin)
+{
+    if (state == 8)
+        return spin >= 0 && spin <= 8 ? spin : 0;
+    if (held < 0 || shown < 0 || shown > 8)
+        return -1;
+    return shown;
+}
+
+int hudkit_ordinal(int place)
+{
+    int n = place;
+    if (n % 100 >= 11 && n % 100 <= 13)
+        return 3;
+    return n % 10 == 1 ? 0 : n % 10 == 2 ? 1 : n % 10 == 3 ? 2 : 3;
+}

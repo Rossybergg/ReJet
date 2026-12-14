@@ -275,7 +275,7 @@ enum {
     SPR_CAN_FULL, SPR_CAN_EMPTY, SPR_TILE, SPR_TILE_WHITE, SPR_DIGITS,
     /* pictograms for the tile (black, drawn over SPR_TILE) */
     SPR_PICT_BOOST, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3, SPR_PICT_SKULL,
-    SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL, SPR_PICT_TAG,
+    SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL, SPR_PICT_TAG, SPR_PICT_TUBE, SPR_PICT_CANX1,
     /* words, in the digits' style */
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
     /* the menu's tile icons (white, tinted when drawn) */
@@ -291,7 +291,7 @@ static struct {
     {L"HUD_CAN_FULL", 64}, {L"HUD_CAN_EMPTY", 64}, {L"HUD_TILE", 60}, {L"HUD_TILE_WHITE", 60}, {L"HUD_DIGITS", 44},
     {L"HUD_PICT_BOOST", 60}, {L"HUD_PICT_ALERT", 60}, {L"HUD_PICT_BOLT", 60}, {L"HUD_PICT_BOMB1", 60},
     {L"HUD_PICT_BOMB2", 60}, {L"HUD_PICT_BOMB3", 60}, {L"HUD_PICT_SKULL", 60}, {L"HUD_PICT_SPRAY", 60},
-    {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60},
+    {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60}, {L"HUD_PICT_TUBE", 60}, {L"HUD_PICT_CANX1", 60},
     {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
     {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_AUDIO", 64},
     {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64},
@@ -2712,7 +2712,83 @@ static struct {
     double last_ms, boost_ms, ready_ms, mult_ms;
     int boosting, ready, mult;
     float away; /* 0..1: the area and objective strips slid out of the way of a talk box (the DJ's call) */
-} g_vel = {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0};
+    double item_ms; /* the item slot's spin ended (its tile kicks) */
+    int item_spin;  /* it was spinning last frame */
+} g_vel = {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0, -1e9, 0};
+
+/* The item slot's icons by the game's item number (0 boost, 1-8 the pickups), as ReJet's pictograms; -1 where ReJet has
+ * no pictogram yet, and the game's own slot is drawn instead (hud.c, hud_item_drawn). Matched in play against the
+ * Classic HUD (2026-12-14): 2 bolt, 3 skull, 4 one bomb, 5 two, 6 three, 7 the test tube, 8 a can with "x1"; 1 not
+ * yet seen. The slot's constructor (FUN_0010A320) gives each its sprite: 0x41 0x3E 0x3F 0x40 0x42 0x43 0x44 0x3D 0x45. */
+static const int ITEM_PICT[9] = {SPR_PICT_BOOST, -1, SPR_PICT_BOLT, SPR_PICT_SKULL, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3,
+                                 SPR_PICT_TUBE, SPR_PICT_CANX1};
+
+int hud_item_drawn(int item)
+{
+    return item >= 0 && item <= 8 && ITEM_PICT[item] >= 0;
+}
+
+/* ST, ND, RD and TH in their one sprite: each word's ink across it (0..1), found from the gaps between them. */
+static float g_ord_l[4], g_ord_r[4];
+static int g_ords;
+static void ord_bounds(void)
+{
+    const DWORD *px = g_spr[SPR_WORD_ORD].px;
+    UINT w = g_spr[SPR_WORD_ORD].w, h = g_spr[SPR_WORD_ORD].h;
+    int n = 0, in = 0;
+    if (g_ords || !px || !w)
+        return;
+    for (UINT x = 0; x <= w && n < 4; x++) {
+        int ink = 0;
+        for (UINT y = 0; x < w && y < h && !ink; y++)
+            ink = px[y * w + x] >> 24 > 64;
+        if (ink && !in)
+            g_ord_l[n] = (float)x / (float)w;
+        if (!ink && in)
+            g_ord_r[n++] = (float)x / (float)w;
+        in = ink;
+    }
+    if (n < 4) /* not four words: equal quarters */
+        for (int k = 0; k < 4; k++)
+            g_ord_l[k] = k / 4.0f, g_ord_r[k] = (k + 1) / 4.0f;
+    g_ords = 1;
+}
+
+/* Races (the ReJet HUD, top left where the score is otherwise): the position, large, in yellow with its suffix, and under
+ * it the lap on a black strip with one pip per lap (the user, 2026-12-14). Returns the bottom of what it drew. */
+static float draw_race_place(HudValues v, float L, float T)
+{
+    float y = T;
+    if (v.race_place > 0) {
+        char s[8];
+        int k = hudkit_ordinal(v.race_place);
+        float h = VS(48), x = L, sh = h * 0.5f;
+        ord_bounds();
+        snprintf(s, sizeof s, "%d", v.race_place);
+        x += hud_number(s, x, y, h, V_YELLOW) + VS(4);
+        sprite_part(SPR_WORD_ORD, x, y + h - sh * 1.05f, sh, g_ord_l[k], g_ord_r[k], V_IVORY);
+        y += h + VS(8);
+    }
+    if (v.race_lap >= 0 && v.race_laps > 0) {
+        char a[8], b[8];
+        float h = VS(30), dh = VS(24), sh = VS(16), x, w;
+        snprintf(a, sizeof a, "%d", v.race_lap);
+        snprintf(b, sizeof b, "%d", v.race_laps);
+        w = sprite_width(SPR_WORD_LAP, dh * 0.55f) + VS(8) + hud_number_width(a, dh) + VS(4) + sh * 0.5f +
+            hud_number_width(b, sh);
+        x = vstrip(L, y, L + VS(46) + w + VS(18), h);
+        x += sprite(SPR_WORD_LAP, x, y + h / 2 - dh * 0.55f * 0.5f, dh * 0.55f, V_IVORY) + VS(8);
+        x += hud_number(a, x, y + h / 2 - dh * 0.645f + VS(1), dh, V_IVORY) + VS(4);
+        x += vslash(x, y + h / 2 - sh * 0.645f + VS(4), sh, V_IVORY);
+        hud_number(b, x, y + h / 2 - sh * 0.645f + VS(4), sh, V_IVORY);
+        y += h + VS(6);
+        for (int i = 0; i < v.race_laps && i < 9; i++) /* one pip per lap, lit up to this one (cyan: progress) */
+            pgram(L + VS(4) + i * VS(30), y, L + VS(4) + i * VS(30) + VS(26), y + VS(6), V_SLOPE,
+                  i < v.race_lap ? V_CYAN : V_TRACK);
+        y += VS(6) + VS(10);
+    }
+    return y;
+}
 
 static void draw_velocity_hud(HudValues v)
 {
@@ -2731,7 +2807,11 @@ static void draw_velocity_hud(HudValues v)
     g_fade = 1;
     g_italic = 0;
 
-    if (v.show_health && v.score >= 0) { /* the score: ivory keylined digits, yellow PTS */
+    int racing = v.race_place > 0 || v.race_lap >= 0;
+    float combo_y = T + VS(50); /* the combo strip's top: under the score, or under the race's position and lap */
+    if (racing)
+        combo_y = draw_race_place(v, L, T) + VS(4);
+    else if (v.show_health && v.score >= 0) { /* the score: ivory keylined digits, yellow PTS */
         char s[16];
         float x = L, h = VS(40);
         hudkit_group_digits(v.score, g_settings.language, s, sizeof s);
@@ -2741,7 +2821,7 @@ static void draw_velocity_hud(HudValues v)
 
     { /* the combo strip: points x multiplier (the multiplier as big as the points), then the combo's total; it slides
        * in from the left on the game's own timing. Under it, "N TRICKS / name" in the menu's slanted lettering. */
-        float y = T + VS(50), h = VS(34), dh = VS(28);
+        float y = combo_y, h = VS(34), dh = VS(28);
         if (v.trick_mult != g_vel.mult) {
             if (v.trick_mult > g_vel.mult && v.trick_mult > 1)
                 g_vel.mult_ms = now;
@@ -2850,10 +2930,27 @@ static void draw_velocity_hud(HudValues v)
         if (ready && !g_vel.ready)
             g_vel.ready_ms = now;
         g_vel.ready = ready;
+        float right = R - VS(2); /* the row under the arrows fills from the right: the item, then BOOST READY */
+        if (v.item >= 0 && (v.item_spinning || (v.item > 0 && hud_item_drawn(v.item)))) { /* the game's item slot (a pickup; boost is the arrows):
+                                                             * its icon on a tile, spinning through them as the game's
+                                                             * does after a pickup, with a kick as it settles */
+            float it = VS(38), ix = right - it, iy = y + tile + VS(5);
+            if (!v.item_spinning && g_vel.item_spin)
+                g_vel.item_ms = now;
+            float kick = 1 + 0.2f * (1 - ease_out(progress(g_vel.item_ms, 180))), k = it * kick;
+            g_fade = v.item_spinning ? 1 : clamp01(v.item_fade > 0 ? v.item_fade : 1);
+            sprite(SPR_TILE, ix - (k - it) / 2, iy - (k - it) / 2, k, C_WHITE);
+            sprite(ITEM_PICT[v.item] >= 0 ? ITEM_PICT[v.item] : ITEM_PICT[(v.item + 1) % 9] >= 0 ? ITEM_PICT[(v.item + 1) % 9]
+                                                                                  : SPR_PICT_BOLT, /* the spin: a known one */
+                   ix - (k - it) / 2, iy - (k - it) / 2, k, C_WHITE);
+            g_fade = 1;
+            right = ix - VS(8);
+        }
+        g_vel.item_spin = v.item >= 0 && v.item_spinning;
         if (ready) { /* a small plate under the arrows, only once a boost is ready (the user, 2026-12-13) */
             const char *word = "BOOST READY";
             float in = ease_back(progress(g_vel.ready_ms, 150)), ph = VS(15), cap = VS(10);
-            float tw, px1 = R - VS(2), py = y + tile + VS(5), px0;
+            float tw, px1 = right, py = y + tile + VS(5), px0;
             g_tscale = g_font_cap[FONT_SMALL] > 0 ? cap * g_scale / g_font_cap[FONT_SMALL] : 1;
             tw = text_width(FONT_SMALL, word);
             px0 = px1 - tw - VS(14) + (1 - in) * VS(24);
@@ -2886,7 +2983,7 @@ static void draw_velocity_hud(HudValues v)
         above_tags = y - VS(4);
     }
 
-    if (v.show_cans && v.stage >= 0 && hudkit_area_name(v.stage)) { /* bottom left, above the tags (and the objective):
+    if (v.show_cans && hudkit_area_strip_shown(v.stage, v.race_time)) { /* bottom left, above the tags (and the objective):
                                         * the area, on the black strip; large for two seconds on entering it, then
                                         * small. Only areas confirmed in play are named (hudkit.c); the others show
                                         * nothing */

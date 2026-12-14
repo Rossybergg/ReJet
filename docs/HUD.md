@@ -59,11 +59,17 @@ Menu: Game > **HUD: Classic / Refined / ReJet** (`rejet.ini` [Display] `Hud=0/1/
 - **Race timer** 0x10F640 (update 0x10F540): the time in seconds is a float at + 0x84 (minutes, seconds and hundredths are made from it); hidden while + 0x48 has bit 31; mode + 0x160 (3 while racing). Its digits are a low-resolution sprite, so ReJet redraws it top centre in the game's blue (#6496FF), with fixed-width digits so the ticking hundredths don't shift it, hundredths small and raised as the game's. The race's other pieces stay the game's (sharp already): the countdown (0x10F180, 3D), "YOU WIN" and the mission text.
 - ReJet (hud.c) reads these each frame, skips the three popups in ReJet mode and draws its own on their timing (menu.c): the score at the top left, the combo and "N TRICKS" sliding in below it, and **tags done / total** under the cans, which pops when a tag is done.
 
+- **Race position** 0x1037D0 (update 0x103610): stat 8 at + 0x48, counting from 1 (1 = first). **Lap** 0x104500 (update 0x103FE0): stat 9 at + 0x48 (from 1), the race's laps at + 0x50. The ReJet HUD hides both and draws them top left (2026-12-14).
+- **Item slot** 0x10A590 (vtable 0x1D5E28; constructor 0x10A320, update 0x10AB00): the item (stat 0xC) at + 0x74, the icon shown + 0x7C, the spin's icon + 0x80 (0..8), state + 0x8C (2 idle, 3 fade in, 6/7 fade out, 8 the spin after a pickup, 180 frames), fade + 0x94, nine icon objects at + 0x44. Items by number, matched in play against the Classic HUD: 0 boost (from 10 cans), 2 bolt, 3 skull, 4/5/6 one/two/three bombs, 7 test tube, 8 a can with "x1"; 1 not yet seen. The constructor gives them sprites 0x41 0x3E 0x3F 0x40 0x42 0x43 0x44 0x3D 0x45.
+
 ## Still to find
 
 - Split screen: the per-viewport walkers (0x11680 etc.) need the same treatment.
 
 ## The ReJet HUD (the "Velocity" design, 2026-12-13)
+
+- **Races** (2026-12-14, the user's design): the position top left in place of the score, large yellow digits with ST/ND/RD/TH, and under it a black LAP strip (white bar marks, as every strip) with one cyan pip per lap reached; the RACE strip and time stay top centre; the game's position line along the bottom stays as it is. The same in story races and versus. The area banner is hidden while a race timer shows.
+- **Item tile**: under the paint row at the right, a pickup's pictogram on the yellow tile; it spins through the icons with the game's slot after a pickup and kicks as it settles. Boost (item 0) is the arrows, so it has no tile. Items with no ReJet pictogram yet (item 1) leave the game's own slot showing. The test tube and can pictograms were made in ComfyUI like the rest, picked by the user.
 
 `Hud=2`, the default in the recommended settings (the user, 2026-12-13); the earlier ReJet HUD is now *Refined* (`Hud=1`), saved settings keep their number. The merged direction of the HUD vision board: the "Velocity" layout and colour rules drawn with the game's own kit (black strips with bar marks, the keylined digits, tiles, Bahnschrift). Drawn by `draw_velocity_hud` (menu.c); its pure parts are in `ui/hudkit.c`, tested in `tests/test_hudkit.c`.
 

@@ -65,6 +65,25 @@ const char *hudkit_area_name(int stage);
  * big intro on entering), otherwise the same as hudkit_area_name. */
 const char *hudkit_area_short_name(int stage);
 
+/* Whether the area-name strip shows: only for a named area, and not during a race (the race timer on screen,
+ * race_time >= 0), where it covered the game's lap and position display (user, 2026-12-14). */
+int hudkit_area_strip_shown(int stage, float race_time);
+
+/* The game's item slot (0x10A590): it shows player stat 0xC, the item held (1-8: a bomb and other pickups), or 0 for
+ * boost from 10 cans, or -1 for nothing (0x108F00). State +0x8C is 8 while it spins through the icons after a
+ * pickup; +0x7C is the icon shown. ReJet shows boost in its own cans meter, so it hides the slot only while it shows
+ * boost or nothing, and lets the game draw a pickup (a bomb showed nothing, user 2026-12-14). */
+int hudkit_item_slot_hidden(int state, int shown);
+
+/* The icon the game's item slot shows (0 boost, 1-8 the pickups), or -1 when it draws nothing: it draws while an item is
+ * held (+0x74 >= 0) or while it spins (state +0x8C is 8: the icon is +0x80, counting 0..8, -1 before the first step),
+ * otherwise +0x7C (FUN_0010A590 / FUN_0010AB00). */
+int hudkit_item_icon(int state, int held, int shown, int spin);
+
+/* The suffix of a race position, as an index into the ST / ND / RD / TH artwork: place counts from 1 (first), as the
+ * game's position node keeps it (stat 8: 1 at a race's start, when the game shows 1ST; seen in play 2026-12-14). */
+int hudkit_ordinal(int place);
+
 /* n with its thousands grouped for readability, as the language writes them: "11,520" in English and Japanese,
  * "11.520" in German, Spanish and Italian, "11 520" in French (language: the game's index, 0 Japanese .. 5 Italian). */
 void hudkit_group_digits(long n, int language, char *out, int cap);

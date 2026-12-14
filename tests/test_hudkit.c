@@ -240,8 +240,51 @@ static void messages(void)
     CHECK(!hudkit_message_text(NULL, out, sizeof out));
 }
 
+/* The area strip covered the lap and position display in a race (user, 2026-12-14). */
+static void area_strip(void)
+{
+    int named = -1;
+    for (int s = 0; s < 100 && named < 0; s++)
+        if (hudkit_area_name(s))
+            named = s;
+    CHECK(named >= 0);
+    CHECK(hudkit_area_strip_shown(named, -1)); /* no race: shown */
+    CHECK(!hudkit_area_strip_shown(named, 0)); /* the race has started (the timer at 0) */
+    CHECK(!hudkit_area_strip_shown(named, 42.5f)); /* during the race */
+    CHECK(!hudkit_area_strip_shown(-1, -1)); /* no area */
+}
+
+/* A bomb picked up showed nothing with the ReJet HUD: only boost (0) or nothing (-1) stays hidden (2026-12-14). */
+static void item_slot(void)
+{
+    CHECK(hudkit_item_slot_hidden(2, 0)); /* boost from 10 cans: ReJet's cans meter shows it */
+    CHECK(hudkit_item_slot_hidden(3, -1)); /* nothing held */
+    CHECK(!hudkit_item_slot_hidden(8, 0)); /* spinning through the icons after a pickup */
+    CHECK(!hudkit_item_slot_hidden(3, 4)); /* a pickup shown */
+    CHECK(!hudkit_item_slot_hidden(7, 4)); /* a pickup fading out after it's used */
+}
+
+/* Race position and the item slot, as the ReJet HUD redraws them (2026-12-14). */
+static void race_and_items(void)
+{
+    CHECK_EQ(hudkit_ordinal(1), 0); /* 1ST: the game's 1 (it showed 1ST with stat 8 at 1) */
+    CHECK_EQ(hudkit_ordinal(2), 1); /* 2ND */
+    CHECK_EQ(hudkit_ordinal(3), 2); /* 3RD */
+    CHECK_EQ(hudkit_ordinal(4), 3); /* 4TH */
+    CHECK_EQ(hudkit_ordinal(11), 3); /* 11TH */
+    CHECK_EQ(hudkit_ordinal(21), 0); /* 21ST */
+    CHECK_EQ(hudkit_item_icon(3, 5, 5, -1), 5); /* a pickup held */
+    CHECK_EQ(hudkit_item_icon(2, -1, 5, -1), -1); /* nothing held: the old icon isn't drawn */
+    CHECK_EQ(hudkit_item_icon(8, 6, 0, 3), 3); /* spinning: the spin's icon, not the held one */
+    CHECK_EQ(hudkit_item_icon(8, 6, 0, -1), 0); /* the spin before its first step */
+    CHECK_EQ(hudkit_item_icon(2, 0, 0, -1), 0); /* boost from 10 cans */
+}
+
 void test_hudkit(void)
 {
+    race_and_items();
+    item_slot();
+    area_strip();
     messages();
     grouping();
     stages();

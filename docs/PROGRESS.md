@@ -362,3 +362,11 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 - In widescreen, the versus setup screen (mode, mission, entry, stage, team) had its full-screen frame stretched but its text, icon tiles and the half-transparent boxes that dim the panels not reached yet squeezed to 4:3 in the middle, so the boxes covered the icons. At 4:3 it was fine (user).
 - Menus are recognised by the code that sets their camera (ws_is_menu_code), but this screen sets none of its own: the cameras in its frames come from shared code (0x135BF7, 0x137E71; a capture now lists who set each projection). Its code, 0x1383D0-0x13B010 (FUN_0013ADE0, FUN_0013ACE0 and the panels they draw; nothing outside calls into it), is now `ws_is_flat_menu_code`, and a 2D draw that would be squeezed is stretched instead when one of its nearest three game-code callers is in it (d3d.c, drawn_by_flat_menu). Tests: 7 checks, 3 fail without it.
 - Play-checked (user): the setup screen lines up in widescreen. A practice race (City Rush) then showed the ReJet HUD issues listed under alpha 8 item 2 in ROADMAP.
+
+## 2026-12-14 — Alpha 8: the ReJet HUD in races
+
+- A practice race showed the area banner over the race's position, the game's old lap and position, and no item slot: ReJet had hidden the game's slot along with the rest of the HUD it redraws.
+- The area banner now hides while a race timer shows (`hudkit_area_strip_shown`). The ReJet HUD draws the race position (yellow, with ST/ND/RD/TH) and a LAP strip with pips top left, and an item tile under the paint row with the game's spin; the game's lap, position and slot are hidden (docs/HUD.md has their nodes and the item numbers). New pictograms: test tube and a can with "x1" (ComfyUI, user's pick).
+- Showing the game's item slot brought back the picture flicking between full width and 4:3: stale menu-code addresses on ReJet's own stack while it drew a game HUD piece made it look like a menu. Menu code no longer counts while a HUD piece draws (`ws_counts_as_menu`).
+- Tests: area strip, item slot, item icon, ordinals, HUD piece cameras; each fails without its fix. Play-checked (user): position from 1ST, lap 1 to 3, items matched against the Classic HUD (item 1 still unseen).
+

@@ -28,6 +28,11 @@ typedef struct HudValues {
     int soul;                                        /* its number, as the game shows it */
     float race_time;                                 /* 0x10F640: the race timer, in seconds (-1: not shown) */
     int race_mode;                                   /* its mode (+0x160) */
+    int race_place;                                  /* 0x1037D0: the position, 1 = first (-1: not shown) */
+    int race_lap, race_laps;                         /* 0x104500: the lap (from 1) and how many (-1: not shown) */
+    int item;                                        /* 0x10A590: the item slot's icon, 0 boost, 1-8 pickups (-1: none) */
+    int item_spinning;                               /* 1 while it spins through the icons after a pickup */
+    float item_fade;                                 /* its fade in (0..1) */
     char trick[64];                                  /* 0x104FF0: the newest trick's name (ASCII), "" if none */
     float trick_fade, trick_slide;                   /* its fade and slide-in (0..1) */
     int stage;                                       /* the area's stage number (-1: none yet) */
@@ -42,3 +47,6 @@ void hud_stage_opened(const char *xbox_path, const wchar_t *host_path);
 
 /* The values, and 1 while the game is drawing its gameplay HUD (not on the map or in cutscenes). */
 int hud_values(HudValues *out);
+
+/* 1 when the ReJet HUD has its own picture for item slot icon `item` (menu.c); otherwise the game draws its slot. */
+int hud_item_drawn(int item);

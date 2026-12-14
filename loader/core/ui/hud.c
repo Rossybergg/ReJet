@@ -110,6 +110,7 @@ static void log_stats(int index)
 static ULONG g_values_frame = (ULONG)-10; /* when the health node last drew */
 static ULONG g_combo_frame = (ULONG)-10, g_tricks_frame = (ULONG)-10, g_tag_frame = (ULONG)-10; /* popups */
 static ULONG g_race_frame = (ULONG)-10;
+static ULONG g_place_frame = (ULONG)-10, g_lap_frame = (ULONG)-10, g_item_frame = (ULONG)-10;
 static ULONG g_talk_frame = (ULONG)-10; /* a talk box (the message window without its banner flag) last showing */
 #define SOUL_HOLD 0 /* the soul popup lasts as long as the game's, then fades over 20 frames */
 /* The game's soul popups seen lately, one per node: two pickups close together leave two alive (the
@@ -481,11 +482,43 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 }
             }
             /* HUD: ReJet draws its own health, cans and speed meter (menu.c) */
-            /* 0x10A590: the boost icon shown from 10 cans (seen in play-test bursts), redrawn by ReJet */
+            /* 0x10A590: the item slot; its boost icon (from 10 cans) is in ReJet's cans meter, a pickup is the game's */
+            int item_hidden = 1;
+            if (draw == 0x10A590) { /* the item slot: 0 boost, 1-8 the pickups (hudkit_item_icon) */
+                static int logged_item = -2;
+                int state = *(const int *)(node + 0x8C), shown = *(const int *)(node + 0x7C);
+                float fade = *(const float *)(node + 0x94);
+                g_values.item = hudkit_item_icon(state, *(const int *)(node + 0x74), shown, *(const int *)(node + 0x80));
+                g_values.item_spinning = state == 8;
+                g_values.item_fade = fade < 0 ? 0 : fade > 1 ? 1 : fade;
+                g_item_frame = d3d_frame();
+                /* Velocity draws it itself; Refined shows boost in its own meter and leaves a pickup to the game */
+                item_hidden = (g_settings.hud_style == 2 && (state == 8 || hud_item_drawn(g_values.item))) ||
+                              hudkit_item_slot_hidden(state, shown); /* the spin is always ReJet's */
+                if (!g_values.item_spinning && g_values.item != logged_item && g_values.item > 0)
+                    log_printf("hud: item slot shows pickup %d, frame %lu\n", g_values.item, d3d_frame());
+                logged_item = g_values.item_spinning ? -2 : g_values.item;
+            }
+            else if (draw == 0x1037D0) { /* the race position: stat 8 at +0x48, 1 = first */
+                int place = *(const int *)(node + 0x48);
+                if (place != g_values.race_place)
+                    log_printf("hud: race position %d, frame %lu\n", place, d3d_frame());
+                g_values.race_place = place;
+                g_place_frame = d3d_frame();
+            }
+            else if (draw == 0x104500) { /* the lap: stat 9 (from 1) at +0x48, the race's laps at +0x50 */
+                int lap = *(const int *)(node + 0x48), laps = *(const int *)(node + 0x50);
+                if (lap != g_values.race_lap || laps != g_values.race_laps)
+                    log_printf("hud: race lap %d of %d, frame %lu\n", lap, laps, d3d_frame());
+                g_values.race_lap = lap;
+                g_values.race_laps = laps;
+                g_lap_frame = d3d_frame();
+            }
             /* 0x1009F0, 0x102940, 0x104AD0, 0x1054D0: the combo, tricks, tag and soul popups, redrawn by ReJet */
             if (g_settings.hud_style >= 1 &&
-                (draw == 0x106AD0 || draw == 0x10E680 || draw == 0x10DEA0 || draw == 0x10A590 || draw == 0x1009F0 ||
+                (draw == 0x106AD0 || draw == 0x10E680 || draw == 0x10DEA0 || (draw == 0x10A590 && item_hidden) || draw == 0x1009F0 ||
                  draw == 0x102940 || draw == 0x104AD0 || draw == 0x1054D0 || draw == 0x10F640 ||
+                 (g_settings.hud_style == 2 && (draw == 0x1037D0 || draw == 0x104500)) || /* position, lap */
                  draw == 0xFBD40)) /* 0xFBD40: the soul pickup's 3D title, replaced by ReJet's "GET No. N" */
                 skip = 1;
             if (g_hide == 2) { /* research: from frame 4200, hide HUD_METHODS[k] for 480 frames each, then none */
@@ -544,6 +577,12 @@ int hud_values(HudValues *out)
         out->tag_fade = 0;
     if (f - g_race_frame > 2)
         out->race_time = -1;
+    if (f - g_place_frame > 2)
+        out->race_place = -1;
+    if (f - g_lap_frame > 2)
+        out->race_lap = out->race_laps = -1;
+    if (f - g_item_frame > 2)
+        out->item = -1;
     { /* the newest popup still showing: full while the game's lives, then a 20-frame fade. Its timer stops
        * while the pickup's camera spin hides it, so while it was last seen holding (state < 5) it stays up (10 s cap) */
         int best = -1;
