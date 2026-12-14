@@ -61,8 +61,8 @@ static ULONG g_frame;
 
 ULONG d3d_frame(void) { return g_frame; }
 struct IDirect3DDevice9Ex *d3d_device(void) { return g_dev; }
-/* The last frame the game drew its boost composite (boost_composite): it only does while a boost is on, whatever
- * the clear boost. The Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
+/* The last frame the game drew its boost composite (boost_composite): it only does while a boost is on. The
+ * Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
 static ULONG g_boost_frame = (ULONG)-10;
 int d3d_boosting(void) { return g_frame - g_boost_frame <= 2; }
 static ULONG g_split_frame = (ULONG)-10; /* the last frame a viewport narrower than the screen was set */
@@ -1767,17 +1767,23 @@ static SetProjectionFn g_orig_set_projection;
 static ULONG g_menu_frame = (ULONG)-10; /* the last frame a menu screen set its camera */
 static DWORD g_menu_code;                /* the menu code that set it (logged) */
 
-static int menu_on_stack(void)
+/* Where a walk up the stack from sp may read to: `max` DWORDs, or the end of this thread's stack, whichever is first.
+ * Reading past it faults (a shallow stack under a deep walk; review 2026-12-14). */
+static const DWORD *stack_walk_end(const DWORD *sp, unsigned max)
 {
     static __declspec(thread) const DWORD *stack_top; /* the end of this thread's stack region */
-    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = sp + 4096;
+    const DWORD *end = sp + max;
     if (!stack_top) {
         MEMORY_BASIC_INFORMATION mi;
         if (VirtualQuery(sp, &mi, sizeof mi))
             stack_top = (const DWORD *)((const BYTE *)mi.BaseAddress + mi.RegionSize);
     }
-    if (stack_top && end > stack_top)
-        end = stack_top;
+    return stack_top && end > stack_top ? stack_top : end;
+}
+
+static int menu_on_stack(void)
+{
+    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 4096);
     DWORD inner = 0; /* the last return address taken: the next must call into its function (ws_call_links) */
     for (int n = 0; sp < end; sp++) { /* n: game-code return addresses passed, nearest caller first */
         const unsigned char *code = (const unsigned char *)(UINT_PTR)*sp;
@@ -1852,11 +1858,11 @@ static HRESULT XBAPI hle_D3DDevice_SetTransform(DWORD State, const D3DMATRIX *pM
 {
     if (State == 1 && pMatrix) {
         if (capture_active()) { /* who set the camera: finds the code of a menu screen to stretch */
-            const DWORD *sp = (const DWORD *)_AddressOfReturnAddress();
+            const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 512);
             int n = 0;
             capture_printf("projection %.3f %.3f %.3f %.3f, game code on the stack:", pMatrix->_11, pMatrix->_22,
                            pMatrix->_34, pMatrix->_44);
-            for (int i = 0; i < 512 && n < 8; i++)
+            for (int i = 0; sp + i < end && n < 8; i++)
                 if (sp[i] >= GAME_CODE_START && sp[i] < GAME_CODE_END) {
                     capture_printf(" %08X", (unsigned)sp[i]);
                     n++;
@@ -2064,7 +2070,7 @@ static void set_target_metrics(UINT w, UINT h, float sx, float sy)
 /* The boost draws the scene into its 512x512 target and its 128x128 one on alternate frames,
  * and its full-screen picture always shows the 512x512: the picture moves at 30 fps while the
  * game runs at 60 (the user: "like half animation speed"). ReJet draws the 128x128
- * frames are drawn into the 512x512 target too and shrunk into the small one afterwards, for
+ * frames into the 512x512 target too and shrunk into the small one afterwards, for
  * the blur that samples it: a new picture every frame. */
 static const RenderTarget *g_rt_shrink_to; /* the small target being drawn through the big one */
 
@@ -2551,9 +2557,9 @@ static int after_call(DWORD a);
 /* The game's item slot (FUN_0010A590, to 0x10A9A8) among the nearest game-code callers of this draw. */
 static int drawn_by_item_slot(void)
 {
-    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress();
+    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 2048);
     int n = 0;
-    for (int i = 0; i < 2048 && n < 6; i++) /* real return addresses only, as find_game_callers */
+    for (int i = 0; sp + i < end && n < 6; i++) /* real return addresses only, as find_game_callers */
         if (sp[i] >= 0x11005 && sp[i] < GAME_CODE_END && after_call(sp[i])) {
             if (hudkit_item_slot_code(sp[i]))
                 return 1;
@@ -2800,10 +2806,10 @@ static float g_squeeze = 1.0f; /* this draw's squeeze for pre-transformed vertic
  * first, then the screen), and only for draws that would otherwise be squeezed. */
 static int drawn_by_flat_menu(void)
 {
-    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress();
+    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 1024);
     int n = 0;
-    for (int i = 0; i < 1024 && n < 3; i++)
-        if (sp[i] >= GAME_CODE_START && sp[i] < GAME_CODE_END) {
+    for (int i = 0; sp + i < end && n < 3; i++) /* real return addresses only: a stale value isn't a caller */
+        if (sp[i] >= GAME_CODE_START && sp[i] < GAME_CODE_END && after_call(sp[i])) {
             if (ws_is_flat_menu_code(sp[i]))
                 return 1;
             n++;
@@ -3060,10 +3066,10 @@ static int after_call(DWORD a)
 
 static void find_game_callers(const void *frame)
 {
-    const DWORD *sp = (const DWORD *)frame;
+    const DWORD *sp = (const DWORD *)frame, *end = stack_walk_end(sp, 2048);
     unsigned n = 0;
     memset(g_dl_callers, 0, sizeof g_dl_callers);
-    for (unsigned i = 0; i < 2048 && n < 8; i++) {
+    for (unsigned i = 0; sp + i < end && n < 8; i++) {
         DWORD v = sp[i];
         if (v >= 0x11005 && v < 0x13B010 && after_call(v) && (n == 0 || g_dl_callers[n - 1] != v))
             g_dl_callers[n++] = v;
@@ -3073,8 +3079,8 @@ static void find_game_callers(const void *frame)
 /* The boost's speed trails: while boosting the game draws the scene into a render target, then
  * lays it over the previous frame at half opacity as one full-screen pre-transformed quad
  * (FVF 0x1C4). Half of each frame is the last one, so motion smears (the user: it makes the
- * boost look slower), and the half that should be the last frame comes out darker here. With
- * ReJet draws that quad opaque: the plain scene. */
+ * boost look slower), and the half that should be the last frame comes out darker here.
+ * ReJet draws that quad opaque: the plain scene (the user's choice; no setting brings the trails back). */
 static int boost_composite(const BYTE *verts, UINT count, UINT stride, const WORD *idx)
 {
     float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
