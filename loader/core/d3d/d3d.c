@@ -2387,6 +2387,10 @@ static void draw_log(void)
                 XTEXTURE_STATE[0][12], XTEXTURE_STATE[0][14], XTEXTURE_STATE[0][15], XTEXTURE_STATE[0][16],
                 XTEXTURE_STATE[0][18], XTEXTURE_STATE[0][19], XTEXTURE_STATE[0][21], g_vp_rect.left, g_vp_rect.top, g_vp_rect.right,
                 g_vp_rect.bottom, g_vp_partial ? " (clipped)" : "", g_rs[D3DRS_LIGHTING]);
+        if (t) /* how the texture is sampled when small on screen: shimmer comes from too few mip levels or none used */
+            capture_printf("      stage0 mips %u filter mag %lu min %lu mip %lu bias %lX maxlevel %lu\n",
+                           t->Size ? 1u : (XFMT_MIPMAPS(t->Format) ? XFMT_MIPMAPS(t->Format) : 1u), XTEXTURE_STATE[0][3],
+                           XTEXTURE_STATE[0][4], XTEXTURE_STATE[0][5], XTEXTURE_STATE[0][6], XTEXTURE_STATE[0][7]);
         for (int s = 1; s < 4; s++) { /* the other stages: multi-texture draws (decals, effects) */
             const XD3DPixelContainer *ts = g_textures[s];
             if (!ts && XTEXTURE_STATE[s][12] <= 1) /* empty and disabled */
