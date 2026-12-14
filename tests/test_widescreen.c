@@ -133,8 +133,22 @@ static void hud_piece_cameras(void)
     CHECK(!ws_counts_as_menu(0, 0));
 }
 
+/* Split screen: each half's 2D is squeezed around its own centre (2026-12-14). */
+static void split_screen_2d(void)
+{
+    long l, r;
+    CHECK(ws_2d_pivot(0, 0, 1280) == 640.0f);        /* the whole screen */
+    CHECK(ws_2d_pivot(0, 640, 1280) == 320.0f);      /* the left player */
+    CHECK(ws_2d_pivot(640, 1280, 1280) == 960.0f);   /* the right player */
+    ws_2d_band(0, 0, 1280, 4.0f / 3.0f, &l, &r);
+    CHECK(l == 160 && r == 1120);                   /* 16:9: the middle 4:3 */
+    ws_2d_band(640, 1280, 1280, 4.0f / 3.0f, &l, &r);
+    CHECK(l == 720 && r == 1200);                   /* the right half's own middle */
+}
+
 void test_widescreen(void)
 {
+    split_screen_2d();
     hud_piece_cameras();
     flat_menu_code();
     fit_in_window();

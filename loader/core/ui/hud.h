@@ -50,3 +50,7 @@ int hud_values(HudValues *out);
 
 /* 1 when the ReJet HUD has its own picture for item slot icon `item` (menu.c); otherwise the game draws its slot. */
 int hud_item_drawn(int item);
+
+/* The HUD style in use: the setting (0 Classic, 1 Refined, 2 ReJet), but Classic in split screen, where the ReJet HUDs
+ * only know player 1 (user, 2026-12-14; a split-screen ReJet HUD is for later). */
+int hud_style_now(void);

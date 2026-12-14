@@ -71,3 +71,16 @@ int ws_fit(long cw, long ch, unsigned rw, unsigned rh, RECT *out)
     out->bottom = out->top + h;
     return w == cw && h == ch;
 }
+
+float ws_2d_pivot(long vl, long vr, long w)
+{
+    return vr > vl ? (float)(vl + vr) * 0.5f : (float)w * 0.5f;
+}
+
+void ws_2d_band(long vl, long vr, long w, float k, long *bl, long *br)
+{
+    long span = vr > vl ? vr - vl : w, band = (long)((float)span / k + 0.5f);
+    long left = (long)(ws_2d_pivot(vl, vr, w) + 0.5f) - band / 2;
+    *bl = left;
+    *br = left + band;
+}

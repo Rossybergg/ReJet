@@ -3070,7 +3070,7 @@ static void draw_rejet_hud(void)
 {
     HudValues v;
     float saved = g_fade;
-    if (g_settings.hud_style != 1 && g_settings.hud_style != 2)
+    if (hud_style_now() != 1 && hud_style_now() != 2)
         return;
     if (!hud_values(&v)) { /* the gameplay HUD is off (as in a soul pickup's camera spin): only the popups the
                             * game still draws, such as the soul's, may show */
@@ -3079,7 +3079,7 @@ static void draw_rejet_hud(void)
         if (v.soul_fade <= 0)
             return;
     }
-    if (g_settings.hud_style == 2) {
+    if (hud_style_now() == 2) {
         draw_velocity_hud(v);
         g_fade = saved;
         return;

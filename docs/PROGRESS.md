@@ -370,3 +370,9 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 - Showing the game's item slot brought back the picture flicking between full width and 4:3: stale menu-code addresses on ReJet's own stack while it drew a game HUD piece made it look like a menu. Menu code no longer counts while a HUD piece draws (`ws_counts_as_menu`).
 - Tests: area strip, item slot, item icon, ordinals, HUD piece cameras; each fails without its fix. Play-checked (user): position from 1ST, lap 1 to 3, items matched against the Classic HUD (item 1 still unseen).
 
+## 2026-12-14 — Alpha 8: split screen in widescreen
+
+- Two-player versus in widescreen: the Classic HUD looked half widescreen, half 4:3 (user). 2D kept at 4:3 proportions was squeezed around the whole screen's centre, so the right player's HUD was pulled toward the middle. Each viewport's 2D is now squeezed around its own centre and clipped to its own middle 4:3 (`ws_2d_pivot`, `ws_2d_band`; the 2D vertex-program epilogue takes the pivot in c[197].y); 2D spanning a whole viewport stays stretched. Tests fail with the old centre.
+- The ReJet HUDs only know player 1, so split screen falls back to Classic (`hud_style_now`, `d3d_split_screen`) until the split-screen ReJet HUD (now in alpha 8, ROADMAP).
+- In split screen the game walks each player's HUD tree through the single-player walker in turn (the race position alternates 1, 2 within a frame); the per-viewport walkers' slots are empty for most pieces.
+- Play-checked (user): the Classic HUD lines up in both halves.

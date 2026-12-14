@@ -36,6 +36,13 @@ int ws_is_flat_menu_code(DWORD addr);
  * old menu-code addresses linger, and races flicked to stretched 4:3 every few seconds (user, 2026-12-14). */
 int ws_counts_as_menu(int menu_code_near, int drawing_hud_piece);
 
+/* Where squeezed 2D goes in split screen: each player's viewport keeps 4:3 proportions around its own centre, as the
+ * whole screen does (user, 2026-12-14: the right player's HUD was pulled toward the screen's middle). For the viewport
+ * vl..vr (vl = vr = 0: the whole screen) on a screen w wide, at widescreen factor k: the pivot, and the band left
+ * visible (*bl..*br), all in the same pixels. */
+float ws_2d_pivot(long vl, long vr, long w);
+void ws_2d_band(long vl, long vr, long w, float k, long *bl, long *br);
+
 /* Where a rw x rh picture goes in a cw x ch window, keeping its shape (centred, black bars
  * around it), into *out. Returns 1 when it fills the window, 0 when there are bars: then
  * d3d.c presents a window-sized frame instead of a destination rectangle (issue 5: under

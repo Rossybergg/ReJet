@@ -358,7 +358,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 {
                     int index = *(const int *)(node + 0x2B4);
                     log_stats(index);
-                    if (g_settings.hud_style >= 1) { /* only ReJet's HUDs use these */
+                    if (hud_style_now() >= 1) { /* only ReJet's HUDs use these */
                         g_values.score = player_stat(index, 6);
                         g_values.trick_points = player_stat(index, 0xD);
                         g_values.trick_mult = player_stat(index, 0xE);
@@ -436,7 +436,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 g_values.race_mode = mode;
                 g_race_frame = d3d_frame();
             }
-            else if (draw == 0xF8A40 && g_settings.hud_style == 2 && (*(const DWORD *)(node + 0x48) & 0x40000000u)) {
+            else if (draw == 0xF8A40 && hud_style_now() == 2 && (*(const DWORD *)(node + 0x48) & 0x40000000u)) {
                 DWORD state = *(const DWORD *)(node + 0x170);
                 char line[sizeof g_objective];
                 int objective = state >= 2 && state <= 7 ? banner_is_objective(node + 0x54, state >= 3) : 0;
@@ -451,7 +451,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                     skip = 1;
                 }
             }
-            else if (draw == 0x104FF0 && g_settings.hud_style == 2) { /* a trick's name: Velocity draws it in its own
+            else if (draw == 0x104FF0 && hud_style_now() == 2) { /* a trick's name: Velocity draws it in its own
                                                                        * lettering when it converts to ASCII */
                 const unsigned char *player = *(const unsigned char *const *)(node + 0x24);
                 float fade = *(const float *)(node + 0x60);
@@ -493,7 +493,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 g_values.item_fade = fade < 0 ? 0 : fade > 1 ? 1 : fade;
                 g_item_frame = d3d_frame();
                 /* Velocity draws it itself; Refined shows boost in its own meter and leaves a pickup to the game */
-                item_hidden = (g_settings.hud_style == 2 && (state == 8 || hud_item_drawn(g_values.item))) ||
+                item_hidden = (hud_style_now() == 2 && (state == 8 || hud_item_drawn(g_values.item))) ||
                               hudkit_item_slot_hidden(state, shown); /* the spin is always ReJet's */
                 if (!g_values.item_spinning && g_values.item != logged_item && g_values.item > 0)
                     log_printf("hud: item slot shows pickup %d, frame %lu\n", g_values.item, d3d_frame());
@@ -515,10 +515,10 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 g_lap_frame = d3d_frame();
             }
             /* 0x1009F0, 0x102940, 0x104AD0, 0x1054D0: the combo, tricks, tag and soul popups, redrawn by ReJet */
-            if (g_settings.hud_style >= 1 &&
+            if (hud_style_now() >= 1 &&
                 (draw == 0x106AD0 || draw == 0x10E680 || draw == 0x10DEA0 || (draw == 0x10A590 && item_hidden) || draw == 0x1009F0 ||
                  draw == 0x102940 || draw == 0x104AD0 || draw == 0x1054D0 || draw == 0x10F640 ||
-                 (g_settings.hud_style == 2 && (draw == 0x1037D0 || draw == 0x104500)) || /* position, lap */
+                 (hud_style_now() == 2 && (draw == 0x1037D0 || draw == 0x104500)) || /* position, lap */
                  draw == 0xFBD40)) /* 0xFBD40: the soul pickup's 3D title, replaced by ReJet's "GET No. N" */
                 skip = 1;
             if (g_hide == 2) { /* research: from frame 4200, hide HUD_METHODS[k] for 480 frames each, then none */
@@ -563,6 +563,11 @@ void hud_stage_opened(const char *xbox_path, const wchar_t *host_path)
         InterlockedExchange(&g_stage_frame, (LONG)d3d_frame());
         log_printf("hud: area: stage %02d (%s)\n", stage, xbox_path);
     }
+}
+
+int hud_style_now(void)
+{
+    return d3d_split_screen() ? 0 : g_settings.hud_style;
 }
 
 int hud_values(HudValues *out)

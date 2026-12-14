@@ -325,13 +325,13 @@ int vsh_to_hlsl(const DWORD *program, const DWORD *decl, char *hlsl, size_t cap)
     }
 
     /* Epilogue: screen space (pixels) -> D3D9 clip space. 2D programs (no viewport constant)
-     * are squeezed horizontally around the centre by c[197].x so they keep 4:3 proportions in
+     * are squeezed horizontally by c[197].x around c[197].y (the viewport's centre) so they keep 4:3 proportions in
      * widescreen. */
     emit(&o, "    VOut o;\n"
              "    float w = (opos.w == 0) ? 1 : opos.w;\n"
              "    float2 ndc = float2(opos.x * c[192].x - 1, opos.y * c[192].y + 1);\n"
              "%s",
-         g_reads_viewport ? "" : "    ndc.x *= c[197].x; // 2D program: squeezed around the centre\n");
+         g_reads_viewport ? "" : "    ndc.x = (ndc.x - c[197].y) * c[197].x + c[197].y; // 2D program: squeezed around its viewport's centre\n");
     emit(&o, g_clip_saved ? "    o.pos = float4(ndc * w, clip.z * c[58].z + c[59].z * w, w); // XDK depth, one divide\n"
                           : "    o.pos = float4(ndc * w, opos.z * w, w);\n");
     emit(&o,

@@ -64,6 +64,8 @@ struct IDirect3DDevice9Ex *d3d_device(void) { return g_dev; }
  * the Boost trails setting. The Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
 static ULONG g_boost_frame = (ULONG)-10;
 int d3d_boosting(void) { return g_frame - g_boost_frame <= 2; }
+static ULONG g_split_frame = (ULONG)-10; /* the last frame a viewport narrower than the screen was set */
+int d3d_split_screen(void) { return g_frame - g_split_frame <= 2; }
 
 /* Render resolution: the game draws for g_xw x g_xh (640x480); the host back buffer is
  * g_hw x g_hh (settings). Clear rectangles are given in game pixels and scaled. */
@@ -1944,6 +1946,8 @@ static HRESULT XBAPI hle_D3DDevice_SetViewport(const D3DVIEWPORT9 *pViewport)
         g_vp_rect.right = (LONG)((v->X + v->Width) * g_tsx + 0.5f);
         g_vp_rect.bottom = (LONG)((v->Y + v->Height) * g_tsy + 0.5f);
         g_vp_partial = !full;
+        if (v->Width < g_tw)
+            g_split_frame = g_frame;
         if (g_vp_partial)
             IDirect3DDevice9Ex_SetScissorRect(g_dev, &g_vp_rect);
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
@@ -2775,10 +2779,19 @@ static int drawn_by_flat_menu(void)
     return 0;
 }
 
+/* The viewport's left and right edges in host pixels (0, 0: the whole screen), for ws_2d_pivot / ws_2d_band. */
+static void vp_span(long *l, long *r)
+{
+    *l = g_vp_partial ? g_vp_rect.left : 0;
+    *r = g_vp_partial ? g_vp_rect.right : 0;
+}
+
 static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride)
 {
-    float k = widescreen_k(), mn = 1e30f, mx = -1e30f, sq, c[4] = {1.0f, 0.0f, 0.0f, 1.0f}; /* 2D scale, then unused */
+    float k = widescreen_k(), mn = 1e30f, mx = -1e30f, sq, c[4] = {1.0f, 0.0f, 0.0f, 1.0f}; /* 2D scale, pivot (ndc) */
     int fvf = !(g_cur_vs & 1), rhw = fvf && (g_cur_vs & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW;
+    /* full width: the whole screen, or in split screen the whole of this player's viewport */
+    float lo = g_vp_partial ? (float)g_xvp.X : 0.0f, hi = g_vp_partial ? (float)(g_xvp.X + g_xvp.Width) : (float)g_xw;
     g_squeeze = 1.0f;
     if (!fvf) { /* 2D programs get the constant (reset for everything else) */
         unsigned i = g_cur_vs >> 1;
@@ -2788,8 +2801,12 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
                 mn = x < mn ? x : mn;
                 mx = x > mx ? x : mx;
             }
-            if (!(mn <= 2.0f && mx >= (float)g_xw - 2.0f) && !drawn_by_flat_menu())
+            if (!(mn <= lo + 2.0f && mx >= hi - 2.0f) && !drawn_by_flat_menu()) {
+                long vl, vr;
+                vp_span(&vl, &vr);
                 c[0] = 1.0f / k;
+                c[1] = ws_2d_pivot(vl, vr, (long)g_hw) / (float)g_hw * 2.0f - 1.0f;
+            }
         }
         IDirect3DDevice9Ex_SetVertexShaderConstantF(g_dev, VSH_C_2D, c, 1);
         return c[0] != 1.0f;
@@ -2802,7 +2819,7 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
             mn = x < mn ? x : mn;
             mx = x > mx ? x : mx;
         }
-        if (!(mn <= 2.0f && mx >= (float)g_xw - 2.0f) && !drawn_by_flat_menu())
+        if (!(mn <= lo + 2.0f && mx >= hi - 2.0f) && !drawn_by_flat_menu())
             g_squeeze = 1.0f / k;
         return g_squeeze != 1.0f;
     }
@@ -2867,9 +2884,11 @@ static void squeeze_2d(const BYTE *verts, UINT first, UINT last, UINT stride)
     if (squeezed) {
         float k = widescreen_k();
         RECT r = g_vp_partial ? g_vp_rect : (RECT){0, 0, (LONG)g_hw, (LONG)g_hh};
-        LONG band = (LONG)((float)g_hw / k + 0.5f), left = ((LONG)g_hw - band) / 2;
-        r.left = r.left > left ? r.left : left;
-        r.right = r.right < left + band ? r.right : left + band;
+        long vl, vr, bl, br;
+        vp_span(&vl, &vr);
+        ws_2d_band(vl, vr, (long)g_hw, k, &bl, &br); /* this viewport's own middle 4:3 */
+        r.left = r.left > bl ? r.left : bl;
+        r.right = r.right < br ? r.right : br;
         IDirect3DDevice9Ex_SetScissorRect(g_dev, &r);
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, TRUE);
         clipped = 1;
@@ -2927,7 +2946,10 @@ static const BYTE *fix_ff_vertices(const BYTE *verts, UINT first, UINT last, UIN
         BYTE *v = buf + (size_t)i * stride;
         memcpy(v, verts + (size_t)i * stride, stride);
         if (rhw) {
-            float at = (float)g_hw * 0.5f; /* around the centre; squeezing only happens on the back buffer */
+            long vl, vr;
+            float at;
+            vp_span(&vl, &vr);
+            at = ws_2d_pivot(vl, vr, (long)g_hw); /* around the viewport's centre; only on the back buffer */
             /* With anti-aliasing, edges on pixel boundaries (D3D9 puts pixel centres there) left the
              * top and left edge pixels half covered: a seam along the cutscene bars at the screen's
              * top and left. Half a pixel up and left covers them, as Direct3D 9 expects. */
