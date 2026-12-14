@@ -66,9 +66,10 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 2. **Controller and keyboard:** open the ReJet menu with Back and with F1 (and close it with Back); move through every page with each.
 3. **Display:** change the internal resolution, the aspect and full screen from the menu while playing. The picture is right after each change, with no stretching and the HUD in place.
 4. **Play for 10 minutes** with `REJET_PERFLOG=1`: the Garage, a street stage, a cutscene, the map, spraying graffiti. Nothing looks wrong (the known bugs aside), and `python tools/perf_report.py` shows no new stutters.
-5. **Sound:** music, effects and voices play; the menu's volume works.
-6. **The build string** in the menu (bottom right) matches the release.
-7. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it on `main` as well, since GitHub shows `main`'s README, then merge `main` into the new branch (tests/README.md, "The README badges").
+5. **Achievements:** load a save with some progress; what it already has unlocks with one banner, the Achievements page shows each one's description and progress, and spraying a tag moves its area's count (`achievements:` lines in loader.log say what was read). docs/ACHIEVEMENTS.md.
+6. **Sound:** music, effects and voices play; the menu's volume works.
+7. **The build string** in the menu (bottom right) matches the release.
+8. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it on `main` as well, since GitHub shows `main`'s README, then merge `main` into the new branch (tests/README.md, "The README badges").
 
 ## Switches for scripted runs (developers)
 

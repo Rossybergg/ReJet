@@ -1,0 +1,35 @@
+# Achievements
+
+ReJet's own achievements (alpha 8, the user's idea, 2026-12-14). They are earned from the game's progress as you play, counted from an existing save too, and kept per install: once earned, they stay, even after a new game. The ReJet menu's **Achievements** page lists them with how to earn each and your progress; a banner shows when one unlocks (Game > Achievement pop-ups; Use original settings turns the banner off, and they still count).
+
+Code: the list, its rules and the file are pure, in `loader/core/ui/achkit.c` (tests: "achievements"); `ui/achievements.c` reads the game; the page is in `ui/menu.c`.
+
+## The list (66)
+
+| Group | Achievements | Unlocked when |
+|---|---|---|
+| Tags | "*Area*: every tag" for the city's 14 areas; **All city** for all 14 | the HUD's count of the area's tags (done / total, FUN_0004DC00) is complete in a story mission. An area already complete counts when you next enter it. |
+| Souls | "*Area*: every soul" for the 13 areas that have souls; **First soul**, **Soul collector** (50), **Every soul** (105) | the souls' designs are owned in the save (below) |
+| Characters | "Unlock *name*" for the 21 characters you unlock; **Full crew** for all 24 | the character's bit in the save. None for Corn, Gum and Yo-yo, who are yours from the start (the user: what's yours from the start isn't an achievement). |
+| Story | **Chapter 1** to **Chapter 8**, and **The end** (chapter 9) | the saved story mission reaches the chapter's closing missions (N94-N97) |
+| Skill | **Times 8** (the x8 multiplier), **20-trick combo**, **50,000 points** and **250,000 points** in one combo | the combo on screen, in a story mission |
+
+Keys in `achievements.ini` never change once released. Nothing unlocks after a debug tool that blocks saving (the area jump) until ReJet restarts, nor in versus, practice or Test Runs (missions outside chapters 1-9).
+
+## What ReJet reads (our own analysis of the PAL disc)
+
+- **The progress object, 0x1F5C50.** The game loads a save slot into it (FUN_0003B090) and saves from it (FUN_0003B2D0); bytes +4 to +0x3514 are what's saved. A new game sets +0x14 to 0x46 (FUN_0003B640).
+  - +0x08: the story's mission, as its file's number (110 is `mssn0110`).
+  - +0x14: the characters unlocked, one bit each (FUN_0003A3F0 sets, FUN_0003A450 tests), 0-23 in the order of the game's English names at 0x221630: Beat, Corn, Gum, Combo, Rhyth, Soda, Yo-yo, NT-3000, Garam, Boogie, Cube, Love Shockers, Poison Jam, Noise Tank, Immortals, Doom Riders, Rapid 99, Pots, Gouji, Roboy, Clutch, Jazz, A.KU.MU, Zero Beat. The internal names at 0x1F5B90 are in the same order (Bis is Rhyth, YoyoB NT-3000, Sugar Boogie, TypeA Roboy, TypeB A.KU.MU). The character select's list (0x1FF4F8) holds ids 0-23.
+  - +0xD8 / +0xF8 / +0x118: 256-bit sets of graffiti designs; +0xF8 the owned ones (a soul gives its design: FUN_0003A5C0). The table at 0x1FE900 gives each design's area (-1: not a soul's): 105 souls, 8 in each area with souls, 9 in Sky Dinosaurian Square, none in the Future Site of Rokkaku Expo Stadium.
+  - Areas as the game numbers them (its table at 0x1F5928): 1 the Garage, 2-15 the city in stage order (stages 10-13, 20-24, 30-34).
+  - Per-area tag records (80 an area, two words each, from +0x178) change as you spray, but ReJet takes the HUD's count instead: it is what the game shows.
+- **The save file** (`JSRFDATA.SAV`): a 20-byte signature, a 0x4C-byte header (three slot entries of 16 bytes at +0x1C), then three slots of 0x3560 bytes. Each slot carries its own key in its first 0x50 bytes (bit counts, byte rotations, a byte order and a bit order), so it can be read without the game; ReJet doesn't need to, as it reads the loaded copy.
+- **The current mission** comes from the flow hooks (`flow.c`), which achievements put in at start-up. `flow_status` keeps the mission as the flow's update runs: the object itself can be freed by the time it's asked (a crash in the first run with achievements, 2026-12-14).
+
+## Still to confirm in play
+
+- Chapters: the rule "finished at N94" is from the mission files' numbering; checked so far only that chapter 1's save (mission 0120) unlocks none.
+- Whether an area's tag total stays the same between visits (ReJet keeps the best count for the current total).
+- The skill goals: Times 8 came within a minute in the first play-check; the others are guesses to tune.
+- Character descriptions say only whether they join in the story or for a Test Run's Jet rank (walkthroughs agree on that; their per-character details disagree, so they're left out until checked).

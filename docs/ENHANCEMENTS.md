@@ -7,6 +7,7 @@ What ReJet adds to the original game, done and planned. Every enhancement is a s
 | Enhancement | Notes |
 |---|---|
 | ReJet menu | In-game pause menu in the JSRF style with the ReJet logo and animations (slide in/out, staggered rows, gliding selection); controller and keyboard, with Xbox button icons when a controller is connected; settings saved at once. |
+| Achievements | ReJet's own (docs/ACHIEVEMENTS.md): read from the game's progress object and the HUD's tag count, kept in `achievements.ini` beside `rejet.ini`, listed on the menu's Achievements page. They change nothing in the game; Use original settings turns off only their banner. |
 | Presentation | ReJet icon (from the logo's R), clean window title, a start-up splash with the logo that fades into the game's first logo. |
 | Bug reports | Menu → Report a bug: a capture of the moment plus a category and typed note (`note.txt`). F10/F11/F12 for markers, captures, screenshots, with on-screen confirmations. |
 | Any resolution | 480 to 2160 lines in the chosen aspect (800 for the Steam Deck, and the display's own height marked "native"), live (device reset). VSync live too. |
