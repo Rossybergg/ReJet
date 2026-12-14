@@ -411,3 +411,50 @@ int achkit_write(const AchState *st, char *out, int cap)
             o += snprintf(out + o, (size_t)(cap - o), "tags%d=%d/%d\r\n", a, st->tags_done[a], st->tags_total[a]);
     return o >= 0 && o < cap ? o : -1;
 }
+
+int achkit_group(int i)
+{
+    const AchDef *d = achkit_def(i);
+    if (!d)
+        return -1;
+    switch (d->kind) {
+    case ACH_AREA_TAGS:
+    case ACH_ALL_TAGS: return 0;
+    case ACH_AREA_SOULS:
+    case ACH_SOULS: return 1;
+    case ACH_CHARACTER:
+    case ACH_CHARACTERS_N: return 2;
+    case ACH_CHAPTER: return 3;
+    default: return 4;
+    }
+}
+
+const char *achkit_group_name(int group)
+{
+    static const char *const names[ACH_GROUPS] = {"Tags", "Souls", "Crew", "Story", "Skill"};
+    return group >= 0 && group < ACH_GROUPS ? names[group] : "";
+}
+
+int achkit_grid_move(int idx, int count, int cols, int dx, int dy)
+{
+    int col, to;
+    if (count <= 0 || cols <= 0)
+        return 0;
+    if (idx < 0 || idx >= count)
+        idx = 0;
+    col = idx % cols;
+    if (dx) {
+        to = idx + dx;
+        if (col + dx < 0 || col + dx >= cols || to < 0 || to >= count)
+            return idx; /* the row's end */
+        return to;
+    }
+    if (dy < 0)
+        return idx - cols >= 0 ? idx - cols : idx;
+    if (dy > 0) {
+        if (idx + cols < count)
+            return idx + cols;
+        return idx / cols < (count - 1) / cols ? count - 1 : idx; /* a shorter last row: its last tile */
+    }
+    return idx;
+}

@@ -32,6 +32,16 @@ typedef struct AchDef {
 int achkit_count(void);
 const AchDef *achkit_def(int i);
 
+/* The Achievements page's groups (its tabs), in order: Tags, Souls, Crew, Story, Skill. */
+#define ACH_GROUPS 5
+int achkit_group(int i);
+const char *achkit_group_name(int group);
+
+/* The trophy wall: from tile `idx` of `count` in rows of `cols`, the tile a move goes to (dx, dy: -1, 0 or 1).
+ * Left and right step along the row and stop at its ends; up and down change row, and a move down past the
+ * last tile lands on the last one. */
+int achkit_grid_move(int idx, int count, int cols, int dx, int dy);
+
 /* The game's area number for a stage (hudkit_area_name's numbers): 1 the Garage, 2-15 the city, -1 none (a park). */
 int achkit_area_of_stage(int stage);
 /* The stage of a city area (2-15), -1 for others. */

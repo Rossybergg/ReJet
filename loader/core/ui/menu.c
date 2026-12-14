@@ -1176,7 +1176,7 @@ static void draw_fps(void)
 
 /* ------------------------------------------------------------------ input */
 
-enum { IN_NONE, IN_UP, IN_DOWN, IN_LEFT, IN_RIGHT, IN_OK, IN_BACK, IN_CLOSE, IN_CHAR, IN_ERASE };
+enum { IN_NONE, IN_UP, IN_DOWN, IN_LEFT, IN_RIGHT, IN_OK, IN_BACK, IN_CLOSE, IN_CHAR, IN_ERASE, IN_TAB_PREV, IN_TAB_NEXT };
 static void debug_input(int code); /* the debug menu's unlock (below) */
 
 #define MAX_EVENTS 64
@@ -1217,6 +1217,8 @@ int menu_window_message(UINT msg, WPARAM wp)
         case VK_LEFT: push_event(IN_LEFT, 0); return 1;
         case VK_RIGHT: push_event(IN_RIGHT, 0); return 1;
         case VK_RETURN: push_event(IN_OK, 0); return 1;
+        case VK_PRIOR: push_event(IN_TAB_PREV, 0); return 1; /* the Achievements page's groups */
+        case VK_NEXT: push_event(IN_TAB_NEXT, 0); return 1;
         case VK_ESCAPE: push_event(IN_BACK, 0); return 1;
         case VK_BACK: push_event(g_text_focus ? IN_ERASE : IN_BACK, 0); return 1;
         case VK_SPACE:
@@ -1292,6 +1294,10 @@ static void poll_pads(void)
             push_event(IN_BACK, 0);
         if (pressed & (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_BACK))
             push_event(IN_CLOSE, 0);
+        if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) /* the Achievements page's groups */
+            push_event(IN_TAB_PREV, 0);
+        if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER)
+            push_event(IN_TAB_NEXT, 0);
         if (pressed & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_Y |
                        XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_X))
             debug_input(pressed & XINPUT_GAMEPAD_LEFT_SHOULDER    ? DK_LB
@@ -1908,26 +1914,43 @@ static Item g_quit[] = {
     ACTION("Yes, quit", -1, quit_now, "Unsaved progress is lost."),
 };
 
-/* The Achievements page: one row each, its name and Unlocked or its progress; the help line says how to earn it.
- * Built each time it opens (achievements.c has the state). */
+/* The Achievements page, the trophy wall (the user's pick, 2026-12-14): a tab per group (LB / RB), a grid of trophy
+ * tiles, and the selected one's name, description and progress in a panel. Its items are the current group's, in
+ * the list's order; built each time it opens (achievements.c has the state). */
+#define ACH_COLS 6
 static Item g_ach[ACH_MAX];
 static char g_ach_name[ACH_MAX][96], g_ach_desc[ACH_MAX][192], g_ach_val[ACH_MAX][24];
+static int g_ach_done[ACH_MAX], g_ach_cur[ACH_MAX], g_ach_goal[ACH_MAX];
+static int g_ach_start[ACH_GROUPS], g_ach_n[ACH_GROUPS], g_ach_got[ACH_GROUPS], g_ach_tab, g_ach_total, g_ach_earned;
 static void ach_page_build(void)
 {
     AchState st;
     AchSnapshot s;
-    int n = achkit_count(), cur, goal;
+    int n = achkit_count(), k = 0;
     achievements_view(&st, &s);
-    for (int i = 0; i < n && i < ACH_MAX; i++) {
-        achkit_text(i, g_ach_name[i], sizeof g_ach_name[i], g_ach_desc[i], sizeof g_ach_desc[i]);
-        achkit_progress(i, &st, &s, &cur, &goal);
-        if (st.unlocked[i])
-            snprintf(g_ach_val[i], sizeof g_ach_val[i], "Unlocked");
-        else if (goal > 1)
-            snprintf(g_ach_val[i], sizeof g_ach_val[i], "%d / %d", cur, goal);
-        else
-            snprintf(g_ach_val[i], sizeof g_ach_val[i], "Locked");
-        g_ach[i] = (Item){IT_INFO, g_ach_name[i], NULL, NULL, 0, 0, -1, NULL, g_ach_desc[i], {0, 0}, g_ach_val[i]};
+    g_ach_total = g_ach_earned = 0;
+    for (int g = 0; g < ACH_GROUPS; g++) {
+        g_ach_start[g] = k;
+        g_ach_n[g] = g_ach_got[g] = 0;
+        for (int i = 0; i < n && k < ACH_MAX; i++) {
+            if (achkit_group(i) != g)
+                continue;
+            achkit_text(i, g_ach_name[k], sizeof g_ach_name[k], g_ach_desc[k], sizeof g_ach_desc[k]);
+            achkit_progress(i, &st, &s, &g_ach_cur[k], &g_ach_goal[k]);
+            g_ach_done[k] = st.unlocked[i];
+            if (st.unlocked[i])
+                snprintf(g_ach_val[k], sizeof g_ach_val[k], "Unlocked");
+            else if (g_ach_goal[k] > 1)
+                snprintf(g_ach_val[k], sizeof g_ach_val[k], "%d / %d", g_ach_cur[k], g_ach_goal[k]);
+            else
+                snprintf(g_ach_val[k], sizeof g_ach_val[k], "Locked");
+            g_ach[k] = (Item){IT_INFO, g_ach_name[k], NULL, NULL, 0, 0, -1, NULL, g_ach_desc[k], {0, 0}, g_ach_val[k]};
+            g_ach_n[g]++;
+            g_ach_got[g] += g_ach_done[k];
+            k++;
+        }
+        g_ach_total += g_ach_n[g];
+        g_ach_earned += g_ach_got[g];
     }
 }
 
@@ -1948,9 +1971,9 @@ static Item *page_items(int page, int *n)
     case PAGE_GAME: P(g_game);
     case PAGE_CONTROLS: P(g_controls);
     case PAGE_REPORT: P(g_report);
-    case PAGE_ACH:
-        *n = achkit_count() < ACH_MAX ? achkit_count() : ACH_MAX;
-        return g_ach;
+    case PAGE_ACH: /* the current group's */
+        *n = g_ach_n[g_ach_tab] ? g_ach_n[g_ach_tab] : 1;
+        return g_ach + g_ach_start[g_ach_tab];
     default: P(g_quit);
 #undef P
     }
@@ -2042,6 +2065,26 @@ static void handle(int ev, char ch)
         return;
     if (g_page == PAGE_MAIN && (ev == IN_LEFT || ev == IN_RIGHT)) /* the pause page's tiles run across */
         ev = ev == IN_LEFT ? IN_UP : IN_DOWN;
+    if (g_page == PAGE_ACH) { /* the trophy wall: a grid, and a tab per group */
+        if (ev == IN_TAB_PREV || ev == IN_TAB_NEXT) {
+            g_ach_tab = (g_ach_tab + (ev == IN_TAB_PREV ? ACH_GROUPS - 1 : 1)) % ACH_GROUPS;
+            *sel = 0;
+            g_page_dir = ev == IN_TAB_PREV ? -1 : 1;
+            g_t_page = g_t_sel = now_ms();
+            return;
+        }
+        if (ev == IN_UP || ev == IN_DOWN || ev == IN_LEFT || ev == IN_RIGHT) {
+            int to = achkit_grid_move(*sel, n, ACH_COLS, ev == IN_LEFT ? -1 : ev == IN_RIGHT ? 1 : 0,
+                                      ev == IN_UP ? -1 : ev == IN_DOWN ? 1 : 0);
+            if (to != *sel) {
+                *sel = to;
+                g_t_sel = now_ms();
+            }
+            return;
+        }
+        if (ev == IN_OK)
+            return;
+    }
     switch (ev) {
     case IN_UP:
     case IN_DOWN:
@@ -2351,6 +2394,137 @@ static void draw_tiles(const Item *items, int n, int sel, float slide)
     }
 }
 
+/* Text wrapped to `maxw` at spaces, from (x, y), `lh` apart; at most `lines` lines. */
+static void text_wrapped(int font, float x, float y, float maxw, float lh, int lines, DWORD c, const char *s)
+{
+    char line[256];
+    while (*s && lines-- > 0) {
+        size_t n = 0, fit = 0;
+        while (s[n] && n + 1 < sizeof line) { /* the longest run of words that fits */
+            size_t m = n;
+            while (s[m] && s[m] != ' ' && m + 1 < sizeof line)
+                m++;
+            memcpy(line, s, m);
+            line[m] = 0;
+            if (fit && text_width(font, line) > maxw)
+                break;
+            fit = n = m;
+            if (s[n] == ' ')
+                n++;
+            else
+                break;
+        }
+        if (!fit) /* one word wider than the line: as it is */
+            fit = strcspn(s, " ");
+        memcpy(line, s, fit);
+        line[fit] = 0;
+        text(font, x, y, 0, c, line);
+        s += fit;
+        while (*s == ' ')
+            s++;
+        y += lh;
+    }
+}
+
+/* The Achievements page's trophy wall (layout A, the user's pick): the group tabs, the grid, the panel. */
+static void draw_ach_wall(int sel, float o, float slide)
+{
+    const float tx0 = DX(64), ty = DY(160), th = 46;
+    const float gx0 = DX(64), gy0 = DY(232), tw = DW(92), tgap = DW(10), tileh = DY(70), pitch = DY(80);
+    const int vis_rows = 4;
+    int n = g_ach_n[g_ach_tab], base = g_ach_start[g_ach_tab], rows = (n + ACH_COLS - 1) / ACH_COLS, first;
+    float x = tx0 - 120 * slide;
+    double t = now_ms();
+    char label[48];
+
+    /* the tabs: the current one cyan, each with its count */
+    for (int g = 0; g < ACH_GROUPS; g++) {
+        int on = g == g_ach_tab;
+        float w;
+        snprintf(label, sizeof label, "%s  %d/%d", achkit_group_name(g), g_ach_got[g], g_ach_n[g]);
+        upper(label, sizeof label, label);
+        w = text_width(FONT_SMALL, label) + 32;
+        g_fade = o;
+        if (on)
+            box(x + 6, ty + 6, x + w + 6, ty + th + 6, -6, C_INK);
+        outlined(x, ty - (on ? 4 : 0), x + w, ty + th - (on ? 4 : 0), 3, on ? C_CYAN : 0xFFFFF3D6u);
+        text(FONT_SMALL, x + w / 2, ty + th / 2 - (on ? 4 : 0) - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_INK, label);
+        x += w + DW(10);
+    }
+
+    /* the grid of trophies, scrolling by rows when a group has more than fit */
+    first = g_first[PAGE_ACH] = hudkit_list_first(sel / ACH_COLS, rows, vis_rows, g_first[PAGE_ACH]);
+    if (first > 0)
+        chevron_v(gx0 + ACH_COLS * (tw + tgap) + 10, gy0 + 10, 17.6f, -1, 4, C_INK);
+    if (first + vis_rows < rows)
+        chevron_v(gx0 + ACH_COLS * (tw + tgap) + 10, gy0 + vis_rows * pitch - 24, 17.6f, 1, 4, C_INK);
+    for (int i = first * ACH_COLS; i < n && i < (first + vis_rows) * ACH_COLS; i++) {
+        int k = base + i, on = i == sel, col = i % ACH_COLS, row = i / ACH_COLS - first;
+        float rp = progress(g_t_page + 14.0 * (row * ACH_COLS + col), 160);
+        float x0 = gx0 + col * (tw + tgap) + 40 * (float)g_page_dir * (1 - ease_out(rp)) - 120 * slide;
+        float y0 = gy0 + row * pitch, ih = tileh * 0.62f;
+        /* earned: cyan with the trophy in ink; still to earn: the pale tag colour with a faint trophy (a dark wash read
+         * as black, as if the art hadn't loaded: the user, 2026-12-14) */
+        DWORD fill = g_ach_done[k] ? C_CYAN : 0xFFFFF3D6u, ink = g_ach_done[k] ? C_INK : 0x40111111u;
+        g_fade = o * ease_out(rp);
+        if (on) { /* lifted onto white with a drop shadow, pulsing, as the pause page's tiles */
+            float lift = 8 * ease_out(progress(g_t_sel, 120)),
+                  pulse = 0.5f + 0.5f * sinf((float)(t / 1000.0) * 6.2831853f / 0.55f);
+            x0 -= lift * 0.3f;
+            y0 -= lift;
+            box(x0 + 7, y0 + 7, x0 + tw + 7, y0 + tileh + 7, 0, C_INK);
+            box(x0 - 6, y0 - 6, x0 + tw + 6, y0 + tileh + 6, 0, (DWORD)(90 * pulse) << 24 | 0x0037B8C8u);
+            fill = C_WHITE;
+            ink = g_ach_done[k] ? C_INK : 0x66111111u;
+        }
+        outlined(x0, y0, x0 + tw, y0 + tileh, 3, fill);
+        sprite(SPR_MENU_ACH, x0 + tw / 2 - sprite_width(SPR_MENU_ACH, ih) / 2, y0 + (tileh - ih) / 2 - 4, ih, ink);
+        if (!g_ach_done[k] && g_ach_goal[k] > 1 && g_ach_cur[k] > 0) { /* on the way: a bar along the bottom */
+            float bx0 = x0 + 10, bx1 = x0 + tw - 10, by = y0 + tileh - 14;
+            box(bx0, by, bx1, by + 6, 0, 0x33000000u);
+            box(bx0, by, bx0 + (bx1 - bx0) * g_ach_cur[k] / g_ach_goal[k], by + 6, 0, C_CYAN);
+        }
+    }
+
+    /* the panel: the selected trophy's name, how to earn it, and how far along */
+    if (n) {
+        int k = base + (sel < n ? sel : 0);
+        float px0 = DX(770) + 200 * slide, px1 = DX(1216) + 200 * slide, py0 = DY(232), py1 = DY(552);
+        float inner = px1 - px0 - 48, y, ts = g_tscale, nw;
+        g_fade = o * ease_out(progress(g_t_sel, 140));
+        if (g_fade < o * 0.35f)
+            g_fade = o * 0.35f;
+        box(px0 + 8, py0 + 10, px1 + 14, py1 + 14, 10, 0x55000000u);
+        box(px0 - 6, py0 - 6, px1 + 6, py1 + 6, 10, C_INK);
+        box(px0, py0, px1, py1, 10, C_WHITE);
+        y = py0 + 22;
+        sprite(SPR_MENU_ACH, px0 + 24, y, 88, g_ach_done[k] ? C_CYAN : 0x55111111u);
+        nw = text_width(FONT_ITEM, g_ach_name[k]);
+        if (nw > inner - 110) /* a long name shrinks to fit */
+            g_tscale = ts * (inner - 110) / nw;
+        text(FONT_ITEM, px0 + 130, y + 6, 0, C_INK, g_ach_name[k]);
+        g_tscale = ts;
+        text(FONT_SMALL, px0 + 130, y + 54, 0, g_ach_done[k] ? 0xFF1E8C99u : 0xFF6B5A20u, g_ach_val[k]);
+        y += 120;
+        if (!g_ach_done[k] && g_ach_goal[k] > 1) {
+            box(px0 + 24, y, px1 - 24, y + 14, 0, 0x22000000u);
+            box(px0 + 24, y, px0 + 24 + (px1 - px0 - 48) * g_ach_cur[k] / g_ach_goal[k], y + 14, 0, C_CYAN);
+            y += 34;
+        }
+        text_wrapped(FONT_SMALL, px0 + 24, y, inner, 38, 6, C_INK, g_ach_desc[k]);
+    }
+    { /* the overall count at the top right, level with the tabs: about all of them, not the one in the panel (it sat in
+       * the panel and read as the selected one's, the user, 2026-12-14) */
+        float rx = DX(1216) + 200 * slide, w;
+        snprintf(label, sizeof label, "%d OF %d EARNED", g_ach_earned, g_ach_total);
+        w = text_width(FONT_SMALL, label) + 36;
+        g_fade = o;
+        box(rx - w, ty, rx, ty + th, -6, C_INK);
+        text(FONT_SMALL, rx - w / 2 - 3, ty + th / 2 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_WHITE, label);
+    }
+    g_fade = o;
+}
+
 static void draw_menu(void)
 {
     int n;
@@ -2418,17 +2592,21 @@ static void draw_menu(void)
         draw_tiles(items, n, sel, slide);
         list_end = DY(400);
     }
+    else if (g_page == PAGE_ACH) {
+        draw_ach_wall(sel, o, slide);
+        list_end = DY(560);
+    }
     else
         list_end = y0 + row * (n < vis ? n : vis) + DY(24);
-    first = g_first[g_page] = hudkit_list_first(sel, n, vis, g_first[g_page]);
-    if (!main_page && n > vis) { /* more rows above or below: small chevrons at the list's right edge */
+    first = g_page == PAGE_ACH ? 0 : (g_first[g_page] = hudkit_list_first(sel, n, vis, g_first[g_page]));
+    if (!main_page && g_page != PAGE_ACH && n > vis) { /* more rows above or below: small chevrons at the list's right edge */
         float cx = X1 + 22;
         if (first > 0)
             chevron_v(cx, y0 + 6, 17.6f, -1, 4, C_INK);
         if (first + vis < n)
             chevron_v(cx, y0 + row * vis - DY(8) - 6, 17.6f, 1, 4, C_INK);
     }
-    for (int i = first; i < n && i < first + vis && !main_page; i++) {
+    for (int i = first; i < n && i < first + vis && !main_page && g_page != PAGE_ACH; i++) {
         const Item *it = &items[i];
         float rp = progress(g_t_page + 18.0 * (i - first), 160);
         float rx = 40 * (float)g_page_dir * (1 - ease_out(rp)) - 120 * slide, y = y0 + row * (i - first);
@@ -2533,7 +2711,7 @@ static void draw_menu(void)
     /* the paused game on sub-pages: the Display board's frame (256 x 300 at 960, 168), slightly
      * tilted; draw_preview fills it, cropped to its shape. The pause page has none (Main board). */
     g_preview[0] = g_preview[2] = 0;
-    if (!main_page) {
+    if (!main_page && g_page != PAGE_ACH) { /* the trophy wall has its panel there */
         float x0 = DX(960) + 200 * slide, x1 = x0 + DW(256), py0 = DY(168), py1 = DY(168 + 300);
         box(x0 + 4, py0 + 10, x1 + 16, py1 + 14, 12, 0x55000000u); /* shadow */
         box(x0 - 7, py0 - 7, x1 + 7, py1 + 7, 12, C_INK);
@@ -2552,6 +2730,8 @@ static void draw_menu(void)
         const char *line = it->help && (it->type != IT_INFO || it->info) ? it->help
                            : restart_note                 ? HUDKIT_RESTART_NOTE
                                                           : NULL;
+        if (g_page == PAGE_ACH) /* the panel says it */
+            line = NULL;
         if (line == it->help && it->restart) { /* explain the row's star */
             hudkit_help_line(with_note, sizeof with_note, it->help, 1);
             line = with_note;
@@ -2611,6 +2791,22 @@ static void draw_menu(void)
         text(FONT_SMALL, canvas_right() - 28, top + 22 + dy, 2, 0xFFC9C9C9u, "ReJet " REJET_BUILD);
         if (g_text_focus)
             text(FONT_SMALL, 640, top + 22 + dy, 1, C_WHITE, "Type your note   Enter / Down  next   Esc  back");
+        else if (g_page == PAGE_ACH && pad_connected()) { /* the trophy wall: LB / RB change group */
+            float h = 34, x = 640 - (button_width(BTN_LB, h) + button_width(BTN_RB, h) + 18 + text_width(FONT_SMALL, "Groups") +
+                                     36 + button_width(BTN_B, h) + 10 + text_width(FONT_SMALL, "Back") + 36 +
+                                     button_width(BTN_START, h) + 10 + text_width(FONT_SMALL, "Resume")) / 2;
+            x += button_icon(BTN_LB, x, top + 19 + dy, h) + 8;
+            x += button_icon(BTN_RB, x, top + 19 + dy, h) + 10;
+            text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, "Groups");
+            x += text_width(FONT_SMALL, "Groups") + 36;
+            x += button_icon(BTN_B, x, top + 19 + dy, h) + 10;
+            text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, "Back");
+            x += text_width(FONT_SMALL, "Back") + 36;
+            x += button_icon(BTN_START, x, top + 19 + dy, h) + 10;
+            text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, "Resume");
+        }
+        else if (g_page == PAGE_ACH)
+            text(FONT_SMALL, 640, top + 22 + dy, 1, C_WHITE, "Page Up / Page Down  groups     Esc  back     F1  resume");
         else if (pad_connected()) { /* button icons with a controller, keys without one */
             static const struct { int button; const char *label; } hints[] = {
                 {BTN_A, "Select"}, {BTN_B, "Back"}, {BTN_DPAD, "Change"}, {BTN_START, "Resume"}};
@@ -3394,6 +3590,76 @@ static void draw_split_hud(HudValues first)
     g_velp = &g_vels[0];
 }
 
+/* The achievement banner: in play, on the right, in the objective strip's style (black, ivory italic text) with a cyan
+ * trophy tab and a header saying what it is (the user, 2026-12-14: the corner toast went unnoticed in play). It slides
+ * in from the right, holds, and slides back out; shown over any HUD style. */
+#define ACH_BANNER_MS 5500
+static CRITICAL_SECTION g_achb_lock;
+static INIT_ONCE g_achb_once = INIT_ONCE_STATIC_INIT;
+static char g_achb_name[128];
+static ULONGLONG g_achb_at;
+
+static BOOL CALLBACK achb_init(PINIT_ONCE o, PVOID p, PVOID *c)
+{
+    (void)o;
+    (void)p;
+    (void)c;
+    InitializeCriticalSection(&g_achb_lock);
+    return TRUE;
+}
+
+void menu_ach_banner(const char *name)
+{
+    InitOnceExecuteOnce(&g_achb_once, achb_init, NULL, NULL);
+    EnterCriticalSection(&g_achb_lock);
+    snprintf(g_achb_name, sizeof g_achb_name, "%s", name);
+    g_achb_at = GetTickCount64();
+    LeaveCriticalSection(&g_achb_lock);
+}
+
+static void draw_ach_banner(void)
+{
+    char name[128];
+    float age, in, out, slide, h = VS(26), head = VS(15), tab, tw, hw, x1, x0, y, saved_t = g_tscale, saved_f = g_fade;
+    const char *header = "ACHIEVEMENT UNLOCKED";
+    InitOnceExecuteOnce(&g_achb_once, achb_init, NULL, NULL);
+    EnterCriticalSection(&g_achb_lock);
+    age = g_achb_at ? (float)(GetTickCount64() - g_achb_at) : -1;
+    memcpy(name, g_achb_name, sizeof name);
+    LeaveCriticalSection(&g_achb_lock);
+    if (age < 0 || age > ACH_BANNER_MS)
+        return;
+    in = ease_out(clamp01(age / 260.0f));
+    out = ease_out(clamp01((age - (ACH_BANNER_MS - 300)) / 300.0f));
+    slide = (1 - in) + out; /* 0 shown, 1 off the right edge */
+    tab = h * 1.25f;
+    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(12) * g_scale / g_font_cap[FONT_SMALL] : 1;
+    tw = text_width(FONT_SMALL, name);
+    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(8.5f) * g_scale / g_font_cap[FONT_SMALL] : 1;
+    hw = text_width(FONT_SMALL, header);
+    g_tscale = saved_t;
+    x1 = DX(1280 - 32) + slide * (tab + tw + VS(60));
+    x0 = x1 - tab - VS(12) - (tw > hw ? tw : hw) - VS(18);
+    y = DY(440);
+    g_fade = 1;
+    /* the header on a small cyan strip, then the name on the black strip under it, the trophy on its cyan tab */
+    pgram(x1 - hw - VS(20) - tab * 0.3f, y, x1 - tab * 0.3f, y + head, 0.25f, V_CYAN);
+    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(8.5f) * g_scale / g_font_cap[FONT_SMALL] : 1;
+    text(FONT_SMALL, x1 - tab * 0.3f - VS(10), y + head / 2 + VS(8.5f) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2,
+         C_INK, header);
+    y += head + VS(3);
+    pgram(x0, y, x1, y + h, 0.25f, C_INK);
+    pgram(x1 - tab, y, x1, y + h, 0.25f, V_CYAN);
+    sprite(SPR_MENU_ACH, x1 - tab + (tab - h * 0.8f) / 2 + h * 0.1f, y + h * 0.1f, h * 0.8f, C_INK);
+    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(12) * g_scale / g_font_cap[FONT_SMALL] : 1;
+    g_italic = 0.18f;
+    text(FONT_SMALL, x1 - tab - VS(12), y + h / 2 + VS(12) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2, V_IVORY,
+         name);
+    g_italic = 0;
+    g_tscale = saved_t;
+    g_fade = saved_f;
+}
+
 static void draw_rejet_hud(void)
 {
     HudValues v;
@@ -3566,6 +3832,7 @@ void menu_frame(unsigned long frame_draws)
         }
     }
     draw_rejet_hud();
+    draw_ach_banner();
     draw_fps();
     draw_debug();
     draw_toasts();

@@ -173,4 +173,39 @@ void test_achkit(void)
         CHECK_EQ(back.tags_total[4], 0); /* more done than there are: ignored */
         CHECK_EQ(achkit_write(&st, file, 20), -1);
     }
+
+    /* the page's groups: every achievement in one, in the order of the tabs */
+    {
+        int seen[ACH_GROUPS] = {0};
+        for (int i = 0; i < achkit_count(); i++) {
+            int g = achkit_group(i);
+            CHECK(g >= 0 && g < ACH_GROUPS);
+            if (g >= 0 && g < ACH_GROUPS)
+                seen[g]++;
+        }
+        for (int g = 0; g < ACH_GROUPS; g++)
+            CHECK(seen[g] > 0);
+        CHECK(achkit_group(find("tags_all")) == 0);
+        CHECK(achkit_group(find("souls_first")) == 1);
+        CHECK(achkit_group(find("char_beat")) == 2);
+        CHECK(achkit_group(find("crew_all")) == 2);
+        CHECK(achkit_group(find("chapter_1")) == 3);
+        CHECK(achkit_group(find("combo_x8")) == 4);
+        CHECK(achkit_group(-1) == -1);
+        CHECK(!strcmp(achkit_group_name(0), "Tags") && !strcmp(achkit_group_name(4), "Skill"));
+        CHECK(!strcmp(achkit_group_name(5), ""));
+    }
+
+    /* the trophy wall: 7 tiles in rows of 3 (0 1 2 / 3 4 5 / 6) */
+    CHECK(achkit_grid_move(0, 7, 3, 1, 0) == 1);
+    CHECK(achkit_grid_move(2, 7, 3, 1, 0) == 2); /* the row's end: no wrap onto the next row */
+    CHECK(achkit_grid_move(3, 7, 3, -1, 0) == 3);
+    CHECK(achkit_grid_move(6, 7, 3, 1, 0) == 6); /* past the last tile */
+    CHECK(achkit_grid_move(1, 7, 3, 0, 1) == 4);
+    CHECK(achkit_grid_move(5, 7, 3, 0, 1) == 6); /* down onto the short last row: its last tile */
+    CHECK(achkit_grid_move(6, 7, 3, 0, 1) == 6); /* the last row: stays */
+    CHECK(achkit_grid_move(4, 7, 3, 0, -1) == 1);
+    CHECK(achkit_grid_move(1, 7, 3, 0, -1) == 1); /* the top row: stays */
+    CHECK(achkit_grid_move(9, 7, 3, 0, 0) == 0);  /* out of range: the first */
+    CHECK(achkit_grid_move(0, 0, 3, 1, 0) == 0);  /* an empty group */
 }

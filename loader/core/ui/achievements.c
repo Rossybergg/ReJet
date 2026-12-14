@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "d3d/d3d.h"
+#include "env.h"
 #include "flow.h"
 #include "kernel.h"
 #include "settings.h"
@@ -125,6 +126,16 @@ void achievements_frame(void)
     char name[96], desc[160];
     if (!g_ready || d3d_frame() % EVERY)
         return;
+    { /* REJET_ACHTEST=1: the banner and the sound every 15 s, to check their look without earning anything */
+        static int test = -1;
+        if (test < 0)
+            test = env_flag("REJET_ACHTEST");
+        if (test && d3d_frame() % 900 == 0) {
+            menu_ach_banner("Shibuya Terminal: every tag");
+            if (g_have_sound)
+                dsound_play_ui(&g_sound);
+        }
+    }
     if (io_saves_blocked()) /* the debug menu's area jump: nothing earned until ReJet restarts */
         return;
     read_game(&s);
@@ -165,11 +176,14 @@ void achievements_frame(void)
         dsound_play_ui(&g_sound);
     if (!g_settings.ach_popups)
         return;
-    if (n == 1) {
+    if (n == 1) { /* the HUD-style banner on the right (menu.c) */
         achkit_text(got[0], name, sizeof name, desc, sizeof desc);
-        menu_toast("Achievement unlocked: %s", name);
-    } else /* a save's progress counted at once: one banner, not a queue of them */
-        menu_toast("%d achievements unlocked", n);
+        menu_ach_banner(name);
+    }
+    else { /* a save's progress counted at once: one banner, not a queue of them */
+        snprintf(name, sizeof name, "%d achievements", n);
+        menu_ach_banner(name);
+    }
 }
 
 void achievements_view(AchState *st, AchSnapshot *s)
