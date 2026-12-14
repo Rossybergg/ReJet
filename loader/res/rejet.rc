@@ -39,6 +39,7 @@ MENU_GRAPHICS RCDATA "hud/menu_graphics.png"
 MENU_AUDIO RCDATA "hud/menu_audio.png"
 MENU_GAME RCDATA "hud/menu_game.png"
 MENU_CONTROLS RCDATA "hud/menu_controls.png"
+MENU_ACHIEVEMENTS RCDATA "hud/menu_achievements.png"
 MENU_QUIT RCDATA "hud/menu_quit.png"
 1 ICON "rejet.ico"
 

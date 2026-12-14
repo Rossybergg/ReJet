@@ -285,7 +285,7 @@ enum {
     /* words, in the digits' style */
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
     /* the menu's tile icons (white, tinted when drawn) */
-    SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT,
+    SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT, SPR_MENU_ACH,
     SPR_COUNT
 };
 static struct {
@@ -300,7 +300,7 @@ static struct {
     {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60}, {L"HUD_PICT_TUBE", 60}, {L"HUD_PICT_CANX1", 60}, {L"HUD_PICT_CANX20", 60},
     {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
     {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_GRAPHICS", 64}, {L"MENU_AUDIO", 64},
-    {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64},
+    {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64}, {L"MENU_ACHIEVEMENTS", 64},
 };
 #define SPR_TEX 2048
 static IDirect3DTexture9 *g_spr_tex;
@@ -2238,6 +2238,7 @@ static void icon(int page, int target, float x, float y, DWORD bg)
              : target == PAGE_AUDIO   ? SPR_MENU_AUDIO
              : target == PAGE_GAME    ? SPR_MENU_GAME /* a disc (the user, 2026-12-14: the gamepad read as Controls) */
              : target == PAGE_CONTROLS ? SPR_MENU_CONTROLS
+             : target == PAGE_ACH      ? SPR_MENU_ACH /* a trophy with a star (ComfyUI, the user's pick: option 3) */
              : target == PAGE_DEBUG    ? SPR_MENU_REPORT
                                        : SPR_MENU_QUIT; /* quit: a door and an arrow out */
     sprite(id, x, y, 64, C_INK);
@@ -2339,7 +2340,13 @@ static void draw_tiles(const Item *items, int n, int sel, float slide)
             snprintf(label, sizeof label, "%s", l);
         else
             upper(label, sizeof label, it->label);
-        text(FONT_SMALL, x + w / 2, y + size - 46, 1, C_INK, label);
+        { /* a long name (ACHIEVEMENTS) shrinks to fit the tile */
+            float ts = g_tscale, tw = text_width(FONT_SMALL, label), room = w - 12;
+            if (tw > room)
+                g_tscale = ts * room / tw;
+            text(FONT_SMALL, x + w / 2, y + size - 46 + (ts - g_tscale) * 8, 1, C_INK, label);
+            g_tscale = ts;
+        }
         g_fade = saved;
     }
 }
