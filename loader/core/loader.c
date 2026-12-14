@@ -101,8 +101,41 @@ static void log_memory(const char *reg, DWORD value)
     log_printf("  [%s] %08lX: %08X %08X %08X %08X\n", reg, value, v[0], v[1], v[2], v[3]);
 }
 
+static volatile LONG g_restart;
+
+void loader_request_restart(void)
+{
+    InterlockedExchange(&g_restart, 1);
+}
+
+/* Restart (the ReJet menu): a new ReJet with the same command line and folder, told this one's process id
+ * (REJET_RESTART_AFTER, internal) so it waits for this one to be gone before it opens its log and window. */
+static void restart_self(void)
+{
+    WCHAR exe[MAX_PATH], *cmd;
+    char pid[16];
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    snprintf(pid, sizeof pid, "%lu", GetCurrentProcessId());
+    SetEnvironmentVariableA("REJET_RESTART_AFTER", pid);
+    cmd = _wcsdup(GetCommandLineW());
+    if (cmd && CreateProcessW(exe, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        log_printf("restart: started a new ReJet (process %lu)\n", pi.dwProcessId);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    else
+        log_printf("restart: couldn't start a new ReJet (error %lu)\n", GetLastError());
+    free(cmd);
+}
+
 __declspec(noreturn) void loader_exit(unsigned code)
 {
+    if (g_restart)
+        restart_self();
     log_printf("exit %u\n", code); /* log_printf flushes each line to the OS, so nothing is lost */
     TerminateProcess(GetCurrentProcess(), code);
     ExitProcess(code); /* not reached */
@@ -467,6 +500,18 @@ static int run(void *image_base, unsigned image_size)
     HANDLE thread;
     unsigned run_seconds = 30;
 
+    { /* a restart (restart_self): wait for the ReJet that started this one to be gone, so the two never share the
+       * log, the window or the saves; up to 15 s */
+        char pid[16];
+        if (env_get("REJET_RESTART_AFTER", pid, sizeof pid)) {
+            HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, strtoul(pid, NULL, 10));
+            if (h) {
+                WaitForSingleObject(h, 15000);
+                CloseHandle(h);
+            }
+            SetEnvironmentVariableA("REJET_RESTART_AFTER", NULL); /* not passed on to a restart of this one */
+        }
+    }
     GetModuleFileNameA(NULL, exe_dir, MAX_PATH);
     *strrchr(exe_dir, '\\') = 0;
     snprintf(log_path, sizeof log_path, "%s\\loader.log", exe_dir);

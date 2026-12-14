@@ -33,6 +33,8 @@ const wchar_t *io_disc_dir(void);
  * crashed in freed code on every quit, issue 2). The log and the game's files are already
  * written to the OS. */
 __declspec(noreturn) void loader_exit(unsigned code);
+/* The next loader_exit starts a new ReJet first (the ReJet menu's Restart: back to the title). */
+void loader_request_restart(void);
 
 /* Logs one kernel call from a generated trace wrapper. */
 void ktrace_call(const char *name, void *caller, int has_result, unsigned long long result);
