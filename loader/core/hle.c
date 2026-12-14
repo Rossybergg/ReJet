@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "hle.h"
+#include "env.h"
+#include "flow.h"
 #include "audio/adx_lock.h"
 #include "ui/gametext.h"
 #include "stagetrace.h"
@@ -113,6 +115,9 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
     n += (unsigned)popin_install(); /* Graphics > Draw distance; Original leaves the game's choice alone */
     if (stagetrace_wanted())
         n += (unsigned)stagetrace_install();
+    if (env_present("REJET_JUMP")) /* the scripted area jump needs the flow hooks, which otherwise wait for the debug
+                                   * menu or REJET_STAGELOG (the release gate missed its jump, 2026-12-14) */
+        n += (unsigned)flow_install();
     if (adx_lock_wanted()) { /* CRI ADX's priority lock can let two threads in (audio/adx_lock.c) */
         n += patch_table(g_adx_lock_patches, g_adx_lock_patch_count);
         log_printf("hle: CRI ADX lock replaced by a real lock\n");

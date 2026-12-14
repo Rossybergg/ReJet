@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include "d3d/d3d.h"
+#include "env.h"
 #include "flow.h"
 #include "kernel.h"
 #include "stagetrace.h"
@@ -89,6 +90,7 @@ static void after(int table, unsigned char *self, DWORD before)
         *(DWORD *)(self + 0x54) = to & 0xFFFF; /* low part, */
         *(DWORD *)(self + 0x5C) = EXIT_STATE;  /* and the exit that builds it */
         InterlockedExchange(&g_jump_pending, 0);
+        io_block_saves(); /* from the jump on (the menu has already); not at start, where the game writes its files */
         log_printf("debug: area jump to mission %04d (%08lX) from mission %04d, state %lu, frame %lu\n",
                    debugkit_mission_file(to), to, debugkit_mission_file(*(const DWORD *)(self + 0x58)), now, frame);
     }
@@ -121,6 +123,15 @@ int flow_install(void)
             }
     }
     log_printf("flow: the game-flow states are followed (area jump, REJET_STAGELOG)\n");
+    { /* REJET_JUMP=<mission file>: the debug menu's area jump, asked for at start, for scripted runs such as the
+       * release gate (2026-12-14). It waits, as the menu's does, until the game is in play, and blocks saving from
+       * then on. Not before: blocked at start, the game couldn't write its title files on the hard disk and quit. */
+        long file = env_long("REJET_JUMP", 0);
+        if (file > 0 && file < 10000) {
+            flow_request_jump(debugkit_mission_packed((int)file));
+            log_printf("flow: REJET_JUMP: area jump to mission %04ld once in play; saving blocked from then\n", file);
+        }
+    }
     return 1;
 }
 
