@@ -50,6 +50,7 @@ static const struct {
     {"font metrics", test_fontmetrics},
     {"debug menu", test_debugkit},
     {"texture-stage state", test_xstate},
+    {"scripted input", test_inputscript},
 };
 
 int main(void)

@@ -49,6 +49,7 @@ add_library(rejet SHARED
   core/d3d/texconv.c
   core/d3d/vsh.c
   core/input/xpp.c
+  core/input/inputscript.c
   core/audio/dsound.c
   core/audio/adx_lock.c
   core/ui/menu.c
@@ -104,6 +105,8 @@ add_executable(rejet_tests
   ../tests/test_xstate.c
   ../tests/test_fontmetrics.c
   ../tests/test_debugkit.c
+  ../tests/test_inputscript.c
+  core/input/inputscript.c
   core/ui/debugkit.c
   core/ui/fontmetrics.c
   core/d3d/xstate.c
