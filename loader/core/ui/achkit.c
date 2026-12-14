@@ -162,9 +162,14 @@ static void souls(const AchSnapshot *s, int area, int *got, int *all)
 }
 
 /* Chapter N is finished once the story reaches its closing missions (N94-N97, before the next chapter's N+1 00). */
+/* A chapter is finished once the next one has started (its missions are the next hundred: chapter 2's are 0200-0297),
+ * not at its own closing missions (N94-N97), which may start before its ending is won (the user, 2026-12-14). The
+ * last chapter has no next one: it counts at its closing missions. Missions from 1000 up are versus and Test Runs. */
 static int chapter_done(int mission, int chapter)
 {
-    return mission >= chapter * 100 + 94 && mission < 1000;
+    if (mission >= 1000)
+        return 0;
+    return chapter >= 9 ? mission >= 994 : mission >= (chapter + 1) * 100;
 }
 
 static int areas_tagged(const AchState *st)

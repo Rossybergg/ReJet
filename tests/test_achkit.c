@@ -87,7 +87,7 @@ void test_achkit(void)
     achkit_progress(find("souls_all"), &st, &s, &cur, &goal);
     CHECK_EQ(goal, 4);
 
-    /* the rest of area 4's souls, a fourth character, chapter 1's closing mission */
+    /* the rest of area 4's souls, a fourth character, chapter 1's closing mission: not yet finished */
     s.graffiti[0] |= 1u << 11 | 1u << 12;
     s.characters |= 1u << 9;
     s.mission = 194;
@@ -95,6 +95,9 @@ void test_achkit(void)
     CHECK(has(out, n, "souls_dogenzaka_hill"));
     CHECK(has(out, n, "char_boogie")); /* bit 9 */
     CHECK(!has(out, n, "char_beat"));
+    CHECK(!has(out, n, "chapter_1")); /* its ending may not be won yet */
+    s.mission = 200;                  /* chapter 2 has started: chapter 1 is done */
+    n = achkit_update(&st, &s, out, ACH_MAX);
     CHECK(has(out, n, "chapter_1"));
     CHECK(!has(out, n, "chapter_2"));
     CHECK(!has(out, n, "souls_skyscraper_district"));
@@ -213,4 +216,33 @@ void test_achkit(void)
     CHECK(achkit_grid_move(1, 7, 3, 0, -1) == 1); /* the top row: stays */
     CHECK(achkit_grid_move(9, 7, 3, 0, 0) == 0);  /* out of range: the first */
     CHECK(achkit_grid_move(0, 0, 3, 1, 0) == 0);  /* an empty group */
+
+    /* chapters: done when the next starts (chapter 5's first mission is 0510), the last at its closing missions,
+     * never from versus or Test Runs */
+    {
+        AchState c;
+        AchSnapshot m;
+        int o[ACH_MAX];
+        memset(&c, 0, sizeof c);
+        memset(&m, 0, sizeof m);
+        m.have_save = 1;
+        m.characters = 0x46;
+        m.soul_area = soul_area;
+        m.mission = 497;
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(c.unlocked[find("chapter_3")] && !c.unlocked[find("chapter_4")]);
+        m.mission = 510;
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(c.unlocked[find("chapter_4")] && !c.unlocked[find("chapter_5")]);
+        m.mission = 975;
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(c.unlocked[find("chapter_8")] && !c.unlocked[find("chapter_9")]);
+        m.mission = 994;
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(c.unlocked[find("chapter_9")]);
+        memset(&c, 0, sizeof c);
+        m.mission = 3010; /* a Test Run */
+        achkit_update(&c, &m, o, ACH_MAX);
+        CHECK(!c.unlocked[find("chapter_1")]);
+    }
 }

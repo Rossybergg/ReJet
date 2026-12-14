@@ -19,7 +19,7 @@ Every title and description is the user's wording (2026-12-14), written out in `
 | Graffiti | one per city area (**Shibuya Takeover** ... **Above It All**); **All City** for all 14 | the HUD's count of the area's tags (done / total, FUN_0004DC00) is complete in a story mission. An area already complete counts when you next enter it. |
 | Graffiti Souls | one per area with souls (**The Soul of Shibuya** ... **Stairway to Heaven**); **Got Soul?** (1), **Soul Survivor** (50), **Heart and Soul** (105) | the souls' designs are owned in the save (below) |
 | Characters | one per character you unlock (**Back to the Beat** ... **Absolute Zero**); **Everyone's Here** for all 24 | the character's bit in the save. None for Corn, Gum and Yo-yo, who are yours from the start (the user: what's yours from the start isn't an achievement). |
-| Story | **Welcome to Tokyo** (chapter 1) ... **One Last Ride** (chapter 8), **The Future Is Now** (the end) | the saved story mission reaches the chapter's closing missions (N94-N97) |
+| Story | **Welcome to Tokyo** (chapter 1) ... **One Last Ride** (chapter 8), **The Future Is Now** (the end) | the story mission has reached the next chapter (its missions are the next hundred: chapter 2's run 0200-0297, chapter 5's from 0510), so the chapter's ending has been won, not just started (the user's choice); the last chapter, with none after it, at its closing missions (0994-0997) |
 | Skill | **Maxed Out** (the x8 multiplier), **Smooth Operator** (20 tricks), **Style Points** (50,000) and **Jet Set Legend** (250,000) in one combo | the combo on screen, in a story mission |
 
 Keys in `achievements.ini` never change once released. Nothing unlocks after a debug tool that blocks saving (the area jump) until ReJet restarts, nor in versus, practice or Test Runs (missions outside chapters 1-9).
@@ -37,7 +37,7 @@ Keys in `achievements.ini` never change once released. Nothing unlocks after a d
 
 ## Still to confirm in play
 
-- Chapters: the rule "finished at N94" is from the mission files' numbering; checked so far only that chapter 1's save (mission 0120) unlocks none.
+- Chapters: the rule comes from the mission files' numbering on the disc (each chapter's missions in their own hundred, closing missions N94-N97); checked in play so far only that chapter 1's save (mission 0120) unlocks none. What the mission number becomes after the final chapter's ending is not known yet.
 - Whether an area's tag total stays the same between visits (ReJet keeps the best count for the current total).
 - The skill goals: Times 8 came within a minute in the first play-check; the others are guesses to tune.
 - Character descriptions say only whether they join in the story or for a Test Run's Jet rank (walkthroughs agree on that; their per-character details disagree, so they're left out until checked).
