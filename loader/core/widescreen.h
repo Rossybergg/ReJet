@@ -36,6 +36,18 @@ int ws_is_flat_menu_code(DWORD addr);
  * old menu-code addresses linger, and races flicked to stretched 4:3 every few seconds (user, 2026-12-14). */
 int ws_counts_as_menu(int menu_code_near, int drawing_hud_piece);
 
+/* Whether the code just before p is a call (E8 rel32, or FF /2 through a register or memory): p is then a return
+ * address, not a stale value. In versus Flag, stale menu-code values on the stack within the nearest callers flicked
+ * the picture to 4:3 every ~2.4 s (2026-12-14); none of them followed a call. */
+int ws_after_call(const unsigned char *p);
+
+/* Whether the call just before return address `ret` (its code at p) leads to the function holding `inner`, the next
+ * return address down the stack: a direct call's target must be at most WS_MAX_FUNCTION bytes before it; a call through
+ * a pointer is taken as linking. A return address left over from an earlier call doesn't link: in practice Flag,
+ * 0x11E4C7 (after a call to the getter 0x67B40) stretched the picture to 4:3 now and then (2026-12-14). */
+#define WS_MAX_FUNCTION 0x2000u
+int ws_call_links(const unsigned char *p, DWORD ret, DWORD inner);
+
 /* Where squeezed 2D goes in split screen: each player's viewport keeps 4:3 proportions around its own centre, as the
  * whole screen does (user, 2026-12-14: the right player's HUD was pulled toward the screen's middle). For the viewport
  * vl..vr (vl = vr = 0: the whole screen) on a screen w wide, at widescreen factor k: the pivot, and the band left

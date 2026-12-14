@@ -131,6 +131,29 @@ static void hud_piece_cameras(void)
     CHECK(ws_counts_as_menu(1, 0)); /* a menu screen's own camera */
     CHECK(!ws_counts_as_menu(1, 1)); /* menu code seen while a HUD piece draws: stale, not a menu */
     CHECK(!ws_counts_as_menu(0, 0));
+    {
+        static const unsigned char rel[] = {0x90, 0x90, 0xE8, 0x10, 0x20, 0x30, 0x40, 0x8B}; /* call rel32; mov */
+        static const unsigned char reg[] = {0x90, 0x90, 0x90, 0x90, 0x90, 0xFF, 0xD0, 0x8B};  /* call eax; mov */
+        static const unsigned char mem[] = {0x90, 0x90, 0x90, 0x90, 0xFF, 0x50, 0x14, 0x8B};  /* call [eax+14h] */
+        static const unsigned char none[] = {0x90, 0x8B, 0x45, 0x08, 0x83, 0xC4, 0x0C, 0x8B}; /* mid-function data */
+        CHECK(ws_after_call(rel + 7));
+        CHECK(ws_after_call(reg + 7));
+        CHECK(ws_after_call(mem + 7));
+        CHECK(!ws_after_call(none + 7));
+    }
+    {
+        /* a call E8 rel32 ending at 0x11E4C7 to 0x67B40 (the getter): rel = 0x67B40 - 0x11E4C7 */
+        DWORD rel = 0x67B40u - 0x11E4C7u;
+        unsigned char c[8] = {0x90, 0x90, 0xE8, (unsigned char)rel, (unsigned char)(rel >> 8), (unsigned char)(rel >> 16),
+                              (unsigned char)(rel >> 24), 0x8B};
+        CHECK(ws_call_links(c + 7, 0x11E4C7u, 0x67B52u));  /* the getter's own return address: linked */
+        CHECK(!ws_call_links(c + 7, 0x11E4C7u, 0x13947u)); /* elsewhere: left over */
+        CHECK(!ws_call_links(c + 7, 0x11E4C7u, 0x67B30u)); /* just before the target */
+        {
+            static const unsigned char ind[] = {0x90, 0x90, 0x90, 0x90, 0xFF, 0x50, 0x14, 0x8B};
+            CHECK(ws_call_links(ind + 7, 0x11E744u, 0x13947u)); /* through a pointer: taken */
+        }
+    }
 }
 
 /* Split screen: each half's 2D is squeezed around its own centre (2026-12-14). */

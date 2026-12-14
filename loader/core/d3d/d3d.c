@@ -1778,9 +1778,14 @@ static int menu_on_stack(void)
     }
     if (stack_top && end > stack_top)
         end = stack_top;
-    for (int n = 0; sp < end; sp++) { /* n: game-code values passed, nearest caller first */
-        if (*sp < GAME_CODE_START || *sp >= GAME_CODE_END)
-            continue;
+    DWORD inner = 0; /* the last return address taken: the next must call into its function (ws_call_links) */
+    for (int n = 0; sp < end; sp++) { /* n: game-code return addresses passed, nearest caller first */
+        const unsigned char *code = (const unsigned char *)(UINT_PTR)*sp;
+        if (*sp < GAME_CODE_START || *sp >= GAME_CODE_END || !ws_after_call(code))
+            continue; /* return addresses only (ws_after_call) */
+        if (inner && !ws_call_links(code, *sp, inner))
+            continue; /* left over from an earlier call */
+        inner = *sp;
         if (ws_is_menu_code(*sp)) {
             static ULONG logged_frame = (ULONG)-100;
             if (n < MENU_CALLER_DEPTH) {
@@ -3046,9 +3051,7 @@ static const BYTE *inset_quad_texcoords(const BYTE *verts, UINT first, UINT last
 
 static int after_call(DWORD a)
 {
-    const BYTE *p = (const BYTE *)(UINT_PTR)a;
-    return p[-5] == 0xE8 || (p[-2] == 0xFF && (p[-1] & 0x38) == 0x10) ||
-           (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) || (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10);
+    return ws_after_call((const unsigned char *)(UINT_PTR)a);
 }
 
 static void find_game_callers(const void *frame)

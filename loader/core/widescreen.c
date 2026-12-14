@@ -24,6 +24,24 @@ int ws_is_flat_menu_code(DWORD addr)
     return addr >= 0x001383D0u && addr < 0x0013B010u;
 }
 
+int ws_after_call(const unsigned char *p)
+{
+    return p[-5] == 0xE8 || (p[-2] == 0xFF && (p[-1] & 0x38) == 0x10) || (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) ||
+           (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10);
+}
+
+int ws_call_links(const unsigned char *p, DWORD ret, DWORD inner)
+{
+    if ((p[-2] == 0xFF && (p[-1] & 0x38) == 0x10) || (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) ||
+        (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10))
+        return 1; /* through a pointer: the target can't be checked */
+    if (p[-5] == 0xE8) {
+        DWORD target = ret + (DWORD)(p[-4] | p[-3] << 8 | p[-2] << 16 | (DWORD)p[-1] << 24);
+        return inner >= target && inner - target < WS_MAX_FUNCTION;
+    }
+    return 0;
+}
+
 int ws_counts_as_menu(int menu_code_near, int drawing_hud_piece)
 {
     return menu_code_near && !drawing_hud_piece;
