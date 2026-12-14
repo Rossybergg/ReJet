@@ -85,7 +85,7 @@ Want artwork in your library? The source code has `tools/art/make_steam_art.ps1`
 
 ## The ReJet menu
 
-Press **F1**, or **Back** on a controller (the View button on newer Xbox pads), at any time; press it again, or Start, to carry on. The game pauses and the ReJet menu slides in, styled after the game's own Garage screens: a row of tiles on the pause page, and a picture of the paused game beside the settings. It works with a controller (with proper button icons) or the keyboard, and everything you change is saved straight away.
+Press **F1**, or **Back** on a controller (the View button on newer Xbox pads), at any time; press it again, or Start, to carry on. The game pauses and the ReJet menu slides in, styled after the game's own Garage screens: a row of tiles on the pause page, and a picture of the paused game beside the settings. It works with a controller (with proper button icons) or the keyboard, and everything you change is saved straight away. Its pause page also leads to the Achievements wall, and the Quit page has **Restart ReJet** to get back to the title screen after a wrong pick.
 
 **Changed in 0.8:** the controller button is now **Back** on its own. Up to 0.7 it was Back and Start together, which Steam also uses (on a PC it brought up Steam's on-screen keyboard when ReJet was added to a Steam library). The game itself never uses Back, so nothing is lost: ReJet keeps the button for its menu and the game never sees it.
 
@@ -98,16 +98,17 @@ Press **F1**, or **Back** on a controller (the View button on newer Xbox pads), 
 - **Sharper textures** with anisotropic filtering (great on floors and roads at an angle).
 - **Cleaner 2D**: no dark fringes or stray lines around text and menus at high resolutions.
 - **A smoother, clearer boost**: on the Xbox the boost picture only changes every other frame and ghosts over the last one; ReJet shows a fresh, clear picture every frame.
-- **Less building pop-in** (Graphics > Draw distance): the buildings of the nearest zones are drawn as well as the game's own pick, so groups of buildings no longer appear all at once as you skate, and items such as spray cans show from further away.
+- **Less building pop-in** (new in 0.8, Graphics > Draw distance): the buildings of the nearest zones are drawn as well as the game's own pick, so groups of buildings no longer appear all at once as you skate, and items such as spray cans show from further away.
 - **Set up for your machine**: the first start picks full screen at your screen's resolution with everything on; on a Steam Deck, settings that hold a steady 60 fps.
 - **Volume control**, mute while you're in another window, an FPS counter, VSync.
 - **Smooth frame pacing**: on 60, 120 and 240 Hz displays every frame lines up with the screen's refresh, so motion stays even.
 - **Always 60 Hz**: the European disc's 50 Hz mode is gone, so the game always runs at full speed.
 - **A choice of HUD** (Game > HUD):
-  - *ReJet* (the default): our own HUD, built from the game's look. Everything leans into the direction of travel; trick names in ReJet's own lettering; one boost arrow per 10 cans your character can carry; a health bar that shows each hit; a speed meter that lights up while you boost; scores with thousands separated; how many of the stage's tags are done, with ReJet's own tag marker; the area's name as you enter it (every area); and the current goal on a line under it, in your language. The bottom-left strips slide out of the way while someone calls you. In races: your position, a lap counter and your item. In 2-player split screen each player gets their own, smaller copy in their half of the screen.
+  - *ReJet* (the default): our own HUD, built from the game's look. Everything leans into the direction of travel; trick names in ReJet's own lettering; one boost arrow per 10 cans your character can carry; a health bar that shows each hit; a speed meter that lights up while you boost; scores with thousands separated; how many of the stage's tags are done, with ReJet's own tag marker; the area's name as you enter it (every area); and the current goal on a line under it, in your language. The bottom-left strips slide out of the way while someone calls you. In races: your position, a lap counter and your item. In 2-player split screen (new in 0.8) each player gets their own, smaller copy in their half of the screen.
   - *Refined*: the game's own HUD redrawn in a cleaner cel-shaded style, with new artwork that stays sharp at any resolution. Single player only; split screen uses Classic.
   - *Classic*: the game's own HUD, unchanged.
-- **Achievements** (new in 0.8): 66 of ReJet's own, for every area's tags and souls, every character you unlock, each chapter and some big combos. They count what your save already has, stay earned even after a new game, and the ReJet menu's Achievements page says how to earn each one. The ReJet menu's Achievements page is a wall of trophies by group, and when you earn one a banner slides in on the right with the radio DJ's "goal" call, taken from your own game (Game > Achievement pop-ups and Achievement sound). Details: [docs/ACHIEVEMENTS.md](docs/ACHIEVEMENTS.md).
+- **Achievements** (new in 0.8): 66 of ReJet's own, for every area's tags and souls, every character you unlock, each chapter and some big combos. They count what your save already has and stay earned even after a new game. The ReJet menu's Achievements page is a wall of trophies by group that says how to earn each one and how far along you are, and when you earn one a banner slides in on the right with the radio DJ's "goal" call, taken from your own game (Game > Achievement pop-ups and Achievement sound). Details: [docs/ACHIEVEMENTS.md](docs/ACHIEVEMENTS.md).
+- **Local versus in widescreen** (new in 0.8): the versus setup screen and 2-player split screen line up in widescreen, each half keeps its HUD in its own place, and Flag matches no longer flick to 4:3.
 - **Skip the graffiti warning** at start-up with Start or A, like the logo movies.
 - **First-time setup** that finds and checks your game for you.
 - **Built-in bug reporting**: one menu option saves everything needed to look into a problem.
@@ -141,10 +142,13 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 - The game could occasionally freeze while the music kept playing. 0.6.2 should fix it; if you still get freezes, please report them. If 0.6.2 makes the sound worse for you, open `rejet.ini` next to `ReJet.exe` and add `AudioLock=0` under `[Audio]` to go back to how 0.6.1 handled it (and please tell us).
 - The player's shadow on the ground is missing (shadows on the environment are fine).
 - A few flickering dark patches on grind rails in the intro fly-through.
-- Mostly tested in the first part of the game; later levels, local multiplayer and custom soundtracks haven't been tried yet.
+- Mostly tested in the first part of the game and in 2-player versus; later levels, 3- and 4-player games and custom soundtracks haven't been tried much yet.
 - 60 fps only, as on the Xbox.
 - On a Steam Deck, the middle icon on the Garage's Graffiti page can lose its picture while it's selected.
 - The ReJet HUD supports single player, practice and 2-player versus. 3- and 4-player versus aren't supported yet, so ReJet shows the Classic HUD there by itself. They will come once more important compatibility work is done.
+- With anti-aliasing on, OBS's **Game Capture** records the game without the ReJet HUD (it shows on screen and in screenshots). Use **Window Capture**, or turn anti-aliasing off, for now.
+- Some fine textures shimmer as you move (the blinds near the burger shop in Shibuya, and lots in 99th Street).
+- In practice Flag the picture can, rarely, flick to 4:3 for a moment.
 - With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
 
 ### The original game's own behaviour
