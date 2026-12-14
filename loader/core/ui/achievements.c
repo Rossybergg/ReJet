@@ -83,7 +83,20 @@ void achievements_init(void)
         CloseHandle(h);
     }
     text[got] = 0;
-    achkit_read(&g_state, text);
+    /* no file (a first start, or deleted): counted afresh from the save as the game loads it. Changed outside ReJet
+     * (the user, 2026-12-14: no unlocking by editing it): emptied and rebuilt the same way, so only the skill ones,
+     * which no save records, have to be earned again */
+    switch (achkit_read(&g_state, text)) {
+    case ACH_FILE_NONE:
+        log_printf("achievements: no file yet: counting from the save\n");
+        break;
+    case ACH_FILE_CHANGED:
+        log_printf("achievements: the file was changed outside ReJet: rebuilding it from the save\n");
+        save();
+        break;
+    default:
+        break;
+    }
     g_snap.stage = -1;
     load_sound();
     flow_install(); /* which mission is playing: achievements count in the story only */

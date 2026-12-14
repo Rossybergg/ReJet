@@ -167,18 +167,65 @@ void test_achkit(void)
     /* the file keeps what's unlocked and the tag counts, and skips what it doesn't know */
     {
         AchState back;
+        char signed_text[512], edited[4096];
         int len = achkit_write(&st, file, sizeof file);
         CHECK(len > 0);
-        achkit_read(&back, file);
+        CHECK_EQ(achkit_read(&back, file), ACH_FILE_OK);
         CHECK(!memcmp(back.unlocked, st.unlocked, sizeof st.unlocked));
         CHECK_EQ(back.tags_done[4], 16);
         CHECK_EQ(back.tags_total[4], 16);
         CHECK_EQ(achkit_unlocked(&back), achkit_unlocked(&st));
-        achkit_read(&back, "[Achievements]\nfrom_a_newer_rejet=1\nsouls_first=0\ncombo_x8=1\ntags4=20/16\n");
-        CHECK_EQ(achkit_unlocked(&back), 1);
-        CHECK(back.unlocked[find("combo_x8")]);
-        CHECK_EQ(back.tags_total[4], 0); /* more done than there are: ignored */
+        /* lines it doesn't know are skipped (a newer ReJet's), and counts that can't be right */
+        {
+            const char *body = "[Achievements]\nfrom_a_newer_rejet=1\nsouls_first=0\ncombo_x8=1\ntags4=20/16\n";
+            snprintf(signed_text, sizeof signed_text, "%scheck=%08x\n", body, achkit_check(body));
+            CHECK_EQ(achkit_read(&back, signed_text), ACH_FILE_OK);
+            CHECK_EQ(achkit_unlocked(&back), 1);
+            CHECK(back.unlocked[find("combo_x8")]);
+            CHECK_EQ(back.tags_total[4], 0); /* more done than there are: ignored */
+        }
         CHECK_EQ(achkit_write(&st, file, 20), -1);
+
+        /* edited by hand (the user, 2026-12-14): not believed; emptied, to be rebuilt from the save */
+        achkit_write(&st, file, sizeof file);
+        snprintf(edited, sizeof edited, "combo_250k=1\r\n%s", file); /* a line added */
+        CHECK_EQ(achkit_read(&back, edited), ACH_FILE_CHANGED);
+        CHECK_EQ(achkit_unlocked(&back), 0);
+        CHECK_EQ(back.tags_total[4], 0);
+        snprintf(edited, sizeof edited, "%s", file);
+        {
+            char *t = strstr(edited, "tags4=16/16");
+            CHECK(t != NULL);
+            if (t)
+                t[6] = '9'; /* a count changed: tags4=96/16 isn't believed either */
+        }
+        CHECK_EQ(achkit_read(&back, edited), ACH_FILE_CHANGED);
+        snprintf(edited, sizeof edited, "%s", file);
+        *strstr(edited, "check=") = 0; /* the checksum taken out */
+        CHECK_EQ(achkit_read(&back, edited), ACH_FILE_CHANGED);
+        CHECK_EQ(achkit_read(&back, "[Achievements]\ncombo_250k=1\ncheck=12345678\n"), ACH_FILE_CHANGED); /* made up */
+        CHECK_EQ(achkit_unlocked(&back), 0);
+
+        /* no file, or an empty one: nothing yet, and nothing wrong */
+        CHECK_EQ(achkit_read(&back, ""), ACH_FILE_NONE);
+        CHECK_EQ(achkit_read(&back, NULL), ACH_FILE_NONE);
+        CHECK_EQ(achkit_read(&back, "\r\n\n  \n"), ACH_FILE_NONE);
+        CHECK_EQ(achkit_unlocked(&back), 0);
+
+        /* an editor changing CRLF to LF, or adding blank lines, isn't an edit */
+        {
+            char lf[4096];
+            int o = 0;
+            for (const char *p = file; *p && o + 2 < (int)sizeof lf; p++)
+                if (*p != '\r') {
+                    lf[o++] = *p;
+                    if (*p == '\n' && p[1] == 't') /* before the tag lines */
+                        lf[o++] = '\n';
+                }
+            lf[o] = 0;
+            CHECK_EQ(achkit_read(&back, lf), ACH_FILE_OK);
+            CHECK_EQ(achkit_unlocked(&back), achkit_unlocked(&st));
+        }
     }
 
     /* the page's groups: every achievement in one, in the order of the tabs */

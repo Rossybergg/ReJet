@@ -288,8 +288,33 @@ int achkit_unlocked(const AchState *st)
     return n;
 }
 
-void achkit_read(AchState *st, const char *text)
+/* FNV-1a over a fixed opening and each line, so a file can't be copied from another program's format. */
+unsigned achkit_check(const char *text)
 {
+    unsigned h = 2166136261u;
+    for (const char *p = "ReJet achievements 1\n"; *p; p++)
+        h = (h ^ (unsigned char)*p) * 16777619u;
+    for (const char *p = text; p && *p;) {
+        const char *e = strchr(p, '\n');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        while (len && (p[len - 1] == '\r' || p[len - 1] == ' ' || p[len - 1] == '\t'))
+            len--;
+        if (len >= 6 && !strncmp(p, "check=", 6))
+            break;
+        if (len) {
+            for (size_t k = 0; k < len; k++)
+                h = (h ^ (unsigned char)p[k]) * 16777619u;
+            h = (h ^ (unsigned char)'\n') * 16777619u;
+        }
+        p = e ? e + 1 : 0;
+    }
+    return h;
+}
+
+int achkit_read(AchState *st, const char *text)
+{
+    int any = 0, checked = 0;
+    unsigned want = 0;
     memset(st, 0, sizeof *st);
     for (const char *p = text; p && *p;) {
         const char *e = strchr(p, '\n'), *eq;
@@ -298,8 +323,14 @@ void achkit_read(AchState *st, const char *text)
         if (len > 0 && len < (int)sizeof line) {
             memcpy(line, p, (size_t)len);
             line[len] = 0;
-            if (len && line[len - 1] == '\r')
+            while (len && (line[len - 1] == '\r' || line[len - 1] == ' ' || line[len - 1] == '\t'))
                 line[--len] = 0;
+            if (len)
+                any = 1;
+            if (!strncmp(line, "check=", 6)) {
+                checked = sscanf(line + 6, "%x", &want) == 1;
+                break;
+            }
             if ((eq = strchr(line, '=')) != 0) {
                 int k = (int)(eq - line), a, dn, tt;
                 if (sscanf(line, "tags%d=%d/%d", &a, &dn, &tt) == 3 && a >= 0 && a < ACH_AREAS && tt > 0 && tt < 1000 &&
@@ -313,8 +344,17 @@ void achkit_read(AchState *st, const char *text)
                 }
             }
         }
+        else if (len >= (int)sizeof line)
+            any = 1; /* a line too long for the file ReJet writes */
         p = e ? e + 1 : 0;
     }
+    if (!any)
+        return ACH_FILE_NONE;
+    if (!checked || want != achkit_check(text)) {
+        memset(st, 0, sizeof *st);
+        return ACH_FILE_CHANGED;
+    }
+    return ACH_FILE_OK;
 }
 
 int achkit_write(const AchState *st, char *out, int cap)
@@ -326,6 +366,8 @@ int achkit_write(const AchState *st, char *out, int cap)
     for (int a = 0; a < ACH_AREAS && o >= 0 && o < cap; a++)
         if (st->tags_total[a] > 0)
             o += snprintf(out + o, (size_t)(cap - o), "tags%d=%d/%d\r\n", a, st->tags_done[a], st->tags_total[a]);
+    if (o >= 0 && o < cap)
+        o += snprintf(out + o, (size_t)(cap - o), "check=%08x\r\n", achkit_check(out));
     return o >= 0 && o < cap ? o : -1;
 }
 

@@ -87,6 +87,14 @@ int achkit_changed(const AchState *a, const AchState *b);
 int achkit_unlocked(const AchState *st);
 
 /* The file (achievements.ini beside rejet.ini): "key=1" for each unlocked one and "tagsN=done/total" for area N, under
- * [Achievements]. Reading skips lines it doesn't know; writing returns the length, or -1 if `cap` is too small. */
-void achkit_read(AchState *st, const char *text);
+ * [Achievements], and last "check=" with a checksum of the lines above it (the user, 2026-12-14: no unlocking by
+ * editing the file). The checksum only stops casual edits: ReJet is open source and offline, so it can't stop more.
+ * Reading skips lines it doesn't know and blank lines, and doesn't mind CRLF or LF; writing returns the length, or -1
+ * if `cap` is too small. */
+enum { ACH_FILE_CHANGED = -1, ACH_FILE_NONE = 0, ACH_FILE_OK = 1 };
+/* ACH_FILE_OK: read. ACH_FILE_NONE: empty or no file. ACH_FILE_CHANGED: edited outside ReJet (no checksum or a wrong
+ * one); `st` is left empty, to be rebuilt from the save. */
+int achkit_read(AchState *st, const char *text);
 int achkit_write(const AchState *st, char *out, int cap);
+/* The checksum of `text`'s lines up to a "check=" line (blank lines and CRs left out). */
+unsigned achkit_check(const char *text);
