@@ -144,7 +144,7 @@ void achievements_frame(void)
         if (test < 0)
             test = env_flag("REJET_ACHTEST");
         if (test && d3d_frame() % 900 == 0) {
-            menu_ach_banner("Shibuya Terminal: every tag");
+            menu_ach_banner("Shibuya Takeover");
             if (g_have_sound)
                 dsound_play_ui(&g_sound);
         }
