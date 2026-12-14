@@ -98,7 +98,7 @@ static float ease_back(float t) /* overshoots a little, then settles */
 
 /* ------------------------------------------------------------------ font atlas */
 
-enum { FONT_TITLE, FONT_ITEM, FONT_SMALL, FONT_BIG, FONT_COUNT }; /* FONT_BIG: rows on short pages (2026-12-14) */
+enum { FONT_TITLE, FONT_ITEM, FONT_SMALL, FONT_COUNT };
 #define ATLAS 2048
 #define FIRST_CHAR 32
 #define LAST_CHAR 255 /* Latin-1 (the game's European text) in the small font; ASCII to 126 in the others */
@@ -419,7 +419,6 @@ static int build_atlas(UINT bw, UINT bh)
         {L"Bahnschrift", 64, FW_BOLD, 0},
         {L"Bahnschrift SemiBold Condensed", 34, FW_NORMAL, 0},
         {L"Bahnschrift", 24, FW_NORMAL, 0},
-        {L"Bahnschrift SemiBold Condensed", 44, FW_NORMAL, 0},
     };
     HDC dc = CreateCompatibleDC(NULL);
     BITMAPINFO bi;
@@ -1339,7 +1338,7 @@ typedef struct Item {
     signed char pad[2]; /* info rows: controller buttons shown as icons (BTN_* + 1; 0 = none) */
 } Item;
 
-static int g_page, g_sel[PAGE_COUNT];
+static int g_page, g_sel[PAGE_COUNT], g_first[PAGE_COUNT]; /* g_first: a long page's first row shown */
 static int g_win_i;
 
 /* Rows that don't apply right now: greyed, skipped by the selection. */
@@ -2285,11 +2284,11 @@ static void draw_menu(void)
     int sel = g_sel[g_page] < n ? g_sel[g_page] : 0, main_page = g_page == PAGE_MAIN;
     /* sub-pages: the Display board's rows, 42 + 8 px apart, shrinking to fit long pages; pages of a few rows
      * get bigger rows and text, so they don't sit small at the top of an empty field (the user, 2026-12-14) */
-    int big = !main_page && n <= 5;
-    float y0 = DY(168), row = big ? DY(66) : n * DY(50) <= DY(424) ? DY(50) : DY(424) / (float)n,
-          rh = row - DY(big ? 10 : 8);
-    float fs = big ? 44.0f / 34.0f : 1, LH = 46 * fs; /* the row font's size against FONT_ITEM, its line */
-    int IF = big ? FONT_BIG : FONT_ITEM;
+    /* one row height on every page (the user, 2026-12-14: short pages had bigger rows, and on the Steam Deck the
+     * values overflowed their tags); a page with more rows than fit scrolls */
+    float y0 = DY(168), row = DY(50), rh = row - DY(8);
+    float fs = 1, LH = g_font_px[FONT_ITEM] / g_scale; /* text placed by the font's own measurements */
+    int IF = FONT_ITEM, vis = (int)(DY(424) / row), first;
     float X0 = DX(64), X1 = DX(904);
     double t = now_ms();
     float o = openness(), slide = 1 - o;
@@ -2348,11 +2347,24 @@ static void draw_menu(void)
         list_end = DY(400);
     }
     else
-        list_end = y0 + row * n + DY(24);
-    for (int i = 0; i < n && !main_page; i++) {
+        list_end = y0 + row * (n < vis ? n : vis) + DY(24);
+    first = g_first[g_page] = hudkit_list_first(sel, n, vis, g_first[g_page]);
+    if (!main_page && n > vis) { /* more rows above or below: small chevrons at the list's right edge */
+        float cx = X1 + 22, h = 16;
+        if (first > 0) {
+            stroke(cx - h * 0.55f, y0 + 14, cx, y0 + 14 - h * 0.5f, 4, C_INK);
+            stroke(cx + h * 0.55f, y0 + 14, cx, y0 + 14 - h * 0.5f, 4, C_INK);
+        }
+        if (first + vis < n) {
+            float by = y0 + row * vis - DY(8) - 14;
+            stroke(cx - h * 0.55f, by, cx, by + h * 0.5f, 4, C_INK);
+            stroke(cx + h * 0.55f, by, cx, by + h * 0.5f, 4, C_INK);
+        }
+    }
+    for (int i = first; i < n && i < first + vis && !main_page; i++) {
         const Item *it = &items[i];
-        float rp = progress(g_t_page + 18.0 * i, 160);
-        float rx = 40 * (float)g_page_dir * (1 - ease_out(rp)) - 120 * slide, y = y0 + row * i;
+        float rp = progress(g_t_page + 18.0 * (i - first), 160);
+        float rx = 40 * (float)g_page_dir * (1 - ease_out(rp)) - 120 * slide, y = y0 + row * (i - first);
         float ty = y + (rh - LH) * 0.5f, right = X1 - 18 + rx, cy;
         int on = i == sel;
         DWORD fg = item_disabled(it) ? 0xFF6B5A20u : C_INK; /* info rows (Controls) in ink: dimmed reads as disabled */
@@ -2376,7 +2388,7 @@ static void draw_menu(void)
         }
         upper(label, sizeof label, it->label);
         text(IF, X0 + 26 + rx - (on ? 6 : 0), ty, 0, fg, label);
-        cy = ty + 23 * fs; /* the row's middle, for tags and arrows */
+        cy = ty + LH * 0.5f; /* the row's middle, for tags and arrows */
         switch (it->type) {
         case IT_CHOICE:
         case IT_TOGGLE:
@@ -2416,7 +2428,8 @@ static void draw_menu(void)
             restart_note = 1;
         if (val[0]) {
             int tag = it->type == IT_CHOICE || it->type == IT_TOGGLE;
-            int font = it->type == IT_TEXT || it->type == IT_INFO ? FONT_SMALL : IF;
+            /* values in the small font: the row's own filled its tag to the edges, and past them on the Deck */
+            int font = it->type == IT_SLIDER ? IF : FONT_SMALL;
             float maxw = it->type == IT_TEXT ? 440.0f : 360.0f, w = text_width(font, val);
             float nudge = on ? 12.0f * (float)g_value_dir * (1 - ease_out(progress(g_t_value, 140))) : 0;
             const char *v = val;
@@ -2437,7 +2450,7 @@ static void draw_menu(void)
                 float x1 = right - (on ? 34 : 0) + nudge, x0 = x1 - w - 28;
                 /* unselected: a solid pale tag (half-white over the ink outline read as muddy grey, 2026-12-14) */
                 outlined(x0, cy - 17 * fs, x1, cy + 17 * fs, 3, on ? C_CYAN : 0xFFFFF3D6u); /* even margins in the row */
-                text(font, x1 - 14, ty, 2, C_INK, v);
+                text(font, x1 - 14, cy - g_font_px[font] / g_scale / 2, 2, C_INK, v);
                 if (on) { /* the pause page's chevrons, small, either side of the value */
                     chevron(x0 - 12 - 10 * fs, cy, 18 * fs, -1, 4.5f * fs, C_INK);
                     chevron(right + 2, cy, 18 * fs, 1, 4.5f * fs, C_INK);

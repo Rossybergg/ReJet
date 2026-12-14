@@ -396,4 +396,14 @@ void test_hudkit(void)
         CHECK(strcmp(hudkit_test_name(HUDTEST_RACE), "Race") == 0);
         CHECK(strcmp(hudkit_test_name(99), "Off") == 0);
     }
+    { /* a long menu page scrolls just enough to keep the selected row in view (hudkit_list_first) */
+        CHECK_EQ(hudkit_list_first(5, 6, 8, 0), 0);   /* it all fits */
+        CHECK_EQ(hudkit_list_first(7, 11, 8, 0), 0);  /* the last row shown: no scroll yet */
+        CHECK_EQ(hudkit_list_first(8, 11, 8, 0), 1);  /* one past: down by one */
+        CHECK_EQ(hudkit_list_first(10, 11, 8, 1), 3); /* the end: as far as it goes */
+        CHECK_EQ(hudkit_list_first(5, 11, 8, 3), 3);  /* moving up inside the view: stays */
+        CHECK_EQ(hudkit_list_first(2, 11, 8, 3), 2);  /* above it: up to the row */
+        CHECK_EQ(hudkit_list_first(0, 11, 8, 3), 0);  /* wrapped round to the top */
+        CHECK_EQ(hudkit_list_first(4, 11, 8, 9), 3);  /* a stale start past the end: pulled back */
+    }
 }

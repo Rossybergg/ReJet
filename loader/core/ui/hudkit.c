@@ -525,3 +525,16 @@ void hudkit_test_state(struct HudValues *v, int test, float t)
         break;
     }
 }
+
+int hudkit_list_first(int sel, int n, int vis, int first)
+{
+    if (vis <= 0 || n <= vis)
+        return 0;
+    if (sel < first)
+        first = sel;
+    if (sel >= first + vis)
+        first = sel - vis + 1;
+    if (first > n - vis)
+        first = n - vis;
+    return first < 0 ? 0 : first;
+}

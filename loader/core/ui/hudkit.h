@@ -160,3 +160,8 @@ enum {
 struct HudValues;
 const char *hudkit_test_name(int test);
 void hudkit_test_state(struct HudValues *v, int test, float t);
+
+/* A menu page's first row shown, when it has more rows (n) than fit (vis): the list scrolls only as far as keeps the
+ * selected row in view, from where it was (first), and never past its end. Every page has rows of one height (the
+ * user, 2026-12-14), so a long page scrolls rather than squeezing its rows. */
+int hudkit_list_first(int sel, int n, int vis, int first);
