@@ -33,6 +33,8 @@ static volatile LONG g_jump_to;
 static int g_logging;
 static const char *volatile g_waiting = "";
 static DWORD g_last_run;
+static volatile DWORD g_cur_mission; /* the current object's mission, kept as its update ran: the object itself may be
+                                      * freed by the time flow_status asks (a crash when achievements asked in play) */
 
 static void note_mission(DWORD packed)
 {
@@ -62,6 +64,7 @@ static void after(int table, unsigned char *self, DWORD before)
         return;
     }
     g_last_run = frame;
+    g_cur_mission = *(const DWORD *)(self + 0x58);
     if (before == 0)
         note_mission(*(const DWORD *)(self + 0x58));
     if (now != g_cur_state) {
@@ -143,7 +146,7 @@ void flow_status(FlowStatus *out)
     unsigned char *cur = g_cur;
     out->known = cur != NULL;
     out->state = cur ? g_cur_state : 0;
-    out->mission = cur ? *(const DWORD *)(cur + 0x58) : 0;
+    out->mission = cur ? g_cur_mission : 0;
     out->stable = cur ? frame - g_state_frame : 0;
     out->jump_pending = g_jump_pending != 0;
     out->waiting = g_jump_pending ? g_waiting : "";
