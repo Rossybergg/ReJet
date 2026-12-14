@@ -1,0 +1,154 @@
+/* Achievements: reads the game's progress and the HUD's numbers, unlocks, and keeps them (achievements.h). */
+#include <windows.h>
+#include <stdio.h>
+#include <string.h>
+#include "d3d/d3d.h"
+#include "flow.h"
+#include "kernel.h"
+#include "settings.h"
+#include "ui/achievements.h"
+#include "ui/hud.h"
+#include "ui/menu.h"
+
+/* The game's progress object (FUN_0003B090 loads a save slot into it, FUN_0003B2D0 saves it; docs/ACHIEVEMENTS.md):
+ * +0x08 the story's mission (its file's number), +0x14 the characters unlocked, +0xF8 the graffiti designs owned. */
+#define PROGRESS 0x1F5C50u
+#define SOUL_AREAS 0x1FE900u /* each design's area, -1 for those that aren't a soul's */
+#define EVERY 10             /* frames between reads (the combo popups hold 120) */
+
+static CRITICAL_SECTION g_lock;
+static AchState g_state;
+static AchSnapshot g_snap;
+static WCHAR g_file[MAX_PATH];
+static int g_ready;
+
+static void save(void)
+{
+    char text[4096];
+    int n = achkit_write(&g_state, text, sizeof text);
+    HANDLE h;
+    DWORD wrote;
+    if (n < 0 || !g_file[0])
+        return;
+    h = CreateFileW(g_file, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        log_printf("achievements: can't write the file (error %lu)\n", GetLastError());
+        return;
+    }
+    WriteFile(h, text, (DWORD)n, &wrote, NULL);
+    CloseHandle(h);
+}
+
+void achievements_init(void)
+{
+    char text[4096] = {0};
+    DWORD got = 0;
+    HANDLE h;
+    InitializeCriticalSection(&g_lock);
+    settings_file_beside(L"achievements.ini", g_file, MAX_PATH);
+    h = g_file[0] ? CreateFileW(g_file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL)
+                  : INVALID_HANDLE_VALUE;
+    if (h != INVALID_HANDLE_VALUE) {
+        ReadFile(h, text, sizeof text - 1, &got, NULL);
+        CloseHandle(h);
+    }
+    text[got] = 0;
+    achkit_read(&g_state, text);
+    g_snap.stage = -1;
+    flow_install(); /* which mission is playing: achievements count in the story only */
+    g_ready = 1;
+    log_printf("achievements: %d of %d unlocked\n", achkit_unlocked(&g_state), achkit_count());
+}
+
+static void read_game(AchSnapshot *s)
+{
+    const unsigned char *p = (const unsigned char *)(UINT_PTR)PROGRESS;
+    HudValues v;
+    FlowStatus f;
+    memset(s, 0, sizeof *s);
+    s->stage = -1;
+    s->characters = *(const unsigned *)(p + 0x14);
+    s->have_save = (s->characters & ((1u << ACH_CHARACTERS) - 1)) != 0; /* a new game starts with 3: 0 is none */
+    if (s->have_save) {
+        s->mission = *(const int *)(p + 0x08);
+        memcpy(s->graffiti, p + 0xF8, sizeof s->graffiti);
+        s->soul_area = (const int *)(UINT_PTR)SOUL_AREAS;
+    }
+    flow_status(&f);
+    /* a story mission (chapters 1-9; versus and Test Runs are 20 and up) that is running now and past loading */
+    s->in_story = f.known && f.last_run < 60 && (f.mission >> 16) >= 1 && (f.mission >> 16) <= 9 && f.state >= 15;
+    if (hud_values(&v)) {
+        s->stage = v.stage;
+        s->tags_done = v.tags_done;
+        s->tags_total = v.tags_total;
+        s->combo_mult = v.trick_mult;
+        s->combo_tricks = v.tricks;
+        s->combo_points = v.trick_total;
+    }
+}
+
+void achievements_frame(void)
+{
+    AchSnapshot s;
+    int got[ACH_MAX], n, changed;
+    AchState before;
+    char name[96], desc[160];
+    if (!g_ready || d3d_frame() % EVERY)
+        return;
+    if (io_saves_blocked()) /* the debug menu's area jump: nothing earned until ReJet restarts */
+        return;
+    read_game(&s);
+    { /* what the save says, whenever it changes: for play-checks and bug reports */
+        static AchSnapshot last;
+        static int seen;
+        if (!seen || s.have_save != last.have_save || s.mission != last.mission || s.characters != last.characters ||
+            memcmp(s.graffiti, last.graffiti, sizeof s.graffiti) || s.in_story != last.in_story ||
+            (s.stage >= 0 && (s.stage != last.stage || s.tags_done != last.tags_done || s.tags_total != last.tags_total))) {
+            int souls = 0, all = 0;
+            for (int i = 0; s.soul_area && i < ACH_SOULS_MAX; i++)
+                if (s.soul_area[i] >= 0) {
+                    all++;
+                    souls += (int)(s.graffiti[i >> 5] >> (i & 31) & 1);
+                }
+            log_printf("achievements: read: save %d, mission %04d, characters %08X, souls %d/%d, story %d, stage %d, "
+                       "tags %d/%d, frame %lu\n", s.have_save, s.mission, s.characters, souls, all, s.in_story, s.stage,
+                       s.tags_done, s.tags_total, d3d_frame());
+            last = s;
+            seen = 1;
+        }
+    }
+    EnterCriticalSection(&g_lock);
+    before = g_state;
+    n = achkit_update(&g_state, &s, got, ACH_MAX);
+    changed = achkit_changed(&before, &g_state);
+    g_snap = s;
+    LeaveCriticalSection(&g_lock);
+    if (changed) /* a new tag count too: the list shows it after a restart (the play-check kept 22 of 24, 2026-12-14) */
+        save();
+    if (n <= 0)
+        return;
+    for (int i = 0; i < n && i < ACH_MAX; i++) {
+        achkit_text(got[i], name, sizeof name, desc, sizeof desc);
+        log_printf("achievements: unlocked \"%s\" (%s), frame %lu\n", name, achkit_def(got[i])->key, d3d_frame());
+    }
+    if (!g_settings.ach_popups)
+        return;
+    if (n == 1) {
+        achkit_text(got[0], name, sizeof name, desc, sizeof desc);
+        menu_toast("Achievement unlocked: %s", name);
+    } else /* a save's progress counted at once: one banner, not a queue of them */
+        menu_toast("%d achievements unlocked (see the ReJet menu)", n);
+}
+
+void achievements_view(AchState *st, AchSnapshot *s)
+{
+    if (!g_ready) {
+        memset(st, 0, sizeof *st);
+        memset(s, 0, sizeof *s);
+        return;
+    }
+    EnterCriticalSection(&g_lock);
+    *st = g_state;
+    *s = g_snap;
+    LeaveCriticalSection(&g_lock);
+}

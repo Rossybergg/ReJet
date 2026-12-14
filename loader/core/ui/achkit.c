@@ -1,0 +1,413 @@
+/* Achievements: the list, what each needs, and their file (achkit.h; docs/ACHIEVEMENTS.md). Pure, for the tests. */
+#include "achkit.h"
+#include <stddef.h>
+#include "hudkit.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Keys never change once released: they are what achievements.ini remembers. */
+static const AchDef DEFS[] = {
+    /* every tag in each city area (2-15) */
+    {"tags_shibuya_terminal", ACH_AREA_TAGS, 2, 0},
+    {"tags_chuo_street", ACH_AREA_TAGS, 3, 0},
+    {"tags_dogenzaka_hill", ACH_AREA_TAGS, 4, 0},
+    {"tags_hikage_street", ACH_AREA_TAGS, 5, 0},
+    {"tags_rokkaku_dai", ACH_AREA_TAGS, 6, 0},
+    {"tags_sewage_facility", ACH_AREA_TAGS, 7, 0},
+    {"tags_kibogaoka_hill", ACH_AREA_TAGS, 8, 0},
+    {"tags_sewage_bottom", ACH_AREA_TAGS, 9, 0},
+    {"tags_fortified_zone", ACH_AREA_TAGS, 10, 0},
+    {"tags_99th_street", ACH_AREA_TAGS, 11, 0},
+    {"tags_dinosaurian_square", ACH_AREA_TAGS, 12, 0},
+    {"tags_expo_stadium", ACH_AREA_TAGS, 13, 0},
+    {"tags_highway_zero", ACH_AREA_TAGS, 14, 0},
+    {"tags_skyscraper_district", ACH_AREA_TAGS, 15, 0},
+    {"tags_all", ACH_ALL_TAGS, 0, ACH_CITY_AREAS},
+    /* every soul in each area that has some (the game's table gives area 13 none) */
+    {"souls_shibuya_terminal", ACH_AREA_SOULS, 2, 0},
+    {"souls_chuo_street", ACH_AREA_SOULS, 3, 0},
+    {"souls_dogenzaka_hill", ACH_AREA_SOULS, 4, 0},
+    {"souls_hikage_street", ACH_AREA_SOULS, 5, 0},
+    {"souls_rokkaku_dai", ACH_AREA_SOULS, 6, 0},
+    {"souls_sewage_facility", ACH_AREA_SOULS, 7, 0},
+    {"souls_kibogaoka_hill", ACH_AREA_SOULS, 8, 0},
+    {"souls_sewage_bottom", ACH_AREA_SOULS, 9, 0},
+    {"souls_fortified_zone", ACH_AREA_SOULS, 10, 0},
+    {"souls_99th_street", ACH_AREA_SOULS, 11, 0},
+    {"souls_dinosaurian_square", ACH_AREA_SOULS, 12, 0},
+    {"souls_highway_zero", ACH_AREA_SOULS, 14, 0},
+    {"souls_skyscraper_district", ACH_AREA_SOULS, 15, 0},
+    {"souls_first", ACH_SOULS, 0, 1},
+    {"souls_50", ACH_SOULS, 0, 50},
+    {"souls_all", ACH_SOULS, 0, 0},
+    /* each character you unlock, by their bit; none for Corn (1), Gum (2) and Yo-yo (6), who are there from the start
+     * (the user, 2026-12-14: what's yours from the start isn't an achievement); then all of them */
+    {"char_beat", ACH_CHARACTER, 0, 0},
+    {"char_combo", ACH_CHARACTER, 3, 0},
+    {"char_rhyth", ACH_CHARACTER, 4, 0},
+    {"char_soda", ACH_CHARACTER, 5, 0},
+    {"char_nt3000", ACH_CHARACTER, 7, 0},
+    {"char_garam", ACH_CHARACTER, 8, 0},
+    {"char_boogie", ACH_CHARACTER, 9, 0},
+    {"char_cube", ACH_CHARACTER, 10, 0},
+    {"char_love_shockers", ACH_CHARACTER, 11, 0},
+    {"char_poison_jam", ACH_CHARACTER, 12, 0},
+    {"char_noise_tank", ACH_CHARACTER, 13, 0},
+    {"char_immortals", ACH_CHARACTER, 14, 0},
+    {"char_doom_riders", ACH_CHARACTER, 15, 0},
+    {"char_rapid_99", ACH_CHARACTER, 16, 0},
+    {"char_pots", ACH_CHARACTER, 17, 0},
+    {"char_gouji", ACH_CHARACTER, 18, 0},
+    {"char_roboy", ACH_CHARACTER, 19, 0},
+    {"char_clutch", ACH_CHARACTER, 20, 0},
+    {"char_jazz", ACH_CHARACTER, 21, 0},
+    {"char_akumu", ACH_CHARACTER, 22, 0},
+    {"char_zero_beat", ACH_CHARACTER, 23, 0},
+    {"crew_all", ACH_CHARACTERS_N, 0, ACH_CHARACTERS},
+    /* the story's chapters */
+    {"chapter_1", ACH_CHAPTER, 1, 0},
+    {"chapter_2", ACH_CHAPTER, 2, 0},
+    {"chapter_3", ACH_CHAPTER, 3, 0},
+    {"chapter_4", ACH_CHAPTER, 4, 0},
+    {"chapter_5", ACH_CHAPTER, 5, 0},
+    {"chapter_6", ACH_CHAPTER, 6, 0},
+    {"chapter_7", ACH_CHAPTER, 7, 0},
+    {"chapter_8", ACH_CHAPTER, 8, 0},
+    {"chapter_9", ACH_CHAPTER, 9, 0},
+    /* skill */
+    {"combo_x8", ACH_COMBO_MULT, 0, 8},
+    {"combo_20_tricks", ACH_COMBO_TRICKS, 0, 20},
+    {"combo_50k", ACH_COMBO_POINTS, 0, 50000},
+    {"combo_250k", ACH_COMBO_POINTS, 0, 250000},
+};
+#define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
+typedef char ach_fits[NDEFS <= (int)sizeof(((AchState *)0)->unlocked) ? 1 : -1];
+
+int achkit_count(void) { return NDEFS; }
+const AchDef *achkit_def(int i) { return i >= 0 && i < NDEFS ? &DEFS[i] : 0; }
+
+/* The game's English names by character bit (0x221630; its internal names at 0x1F5B90 are the same order: Bis is
+ * Rhyth, YoyoB NT-3000, Sugar Boogie, TypeA Roboy, TypeB A.KU.MU). */
+static const char *const CHARACTER[ACH_CHARACTERS] = {
+    "Beat",      "Corn",      "Gum",         "Combo",          "Rhyth",       "Soda",
+    "Yo-yo",     "NT-3000",   "Garam",       "Boogie",         "Cube",        "Love Shockers",
+    "Poison Jam", "Noise Tank", "Immortals", "Doom Riders",    "Rapid 99",    "Pots",
+    "Gouji",     "Roboy",     "Clutch",      "Jazz",           "A.KU.MU",     "Zero Beat",
+};
+/* Who joins in the story; the rest come with Jet ranks in Test Runs after it (walkthroughs agree; docs/ACHIEVEMENTS.md) */
+static const unsigned STORY_CHARACTERS = 1u << 0 | 1u << 1 | 1u << 2 | 1u << 3 | 1u << 4 | 1u << 5 | 1u << 6 | 1u << 8 |
+                                         1u << 9 | 1u << 10 | 1u << 20 | 1u << 21;
+
+const char *achkit_character_name(int id) { return id >= 0 && id < ACH_CHARACTERS ? CHARACTER[id] : 0; }
+int achkit_character_in_story(int id) { return id >= 0 && id < ACH_CHARACTERS && (STORY_CHARACTERS >> id & 1); }
+
+/* The game's own mapping (0x1F5928): (stage / 10 % 10) * 10 + stage % 10 indexes it; these are its entries. */
+int achkit_area_of_stage(int stage)
+{
+    if (stage == 0)
+        return 1;
+    if (stage >= 10 && stage <= 13)
+        return stage - 8; /* 2-5 */
+    if (stage >= 20 && stage <= 24)
+        return stage - 14; /* 6-10 */
+    if (stage >= 30 && stage <= 34)
+        return stage - 19; /* 11-15 */
+    return -1;
+}
+
+int achkit_stage_of_area(int area)
+{
+    if (area >= 2 && area <= 5)
+        return area + 8;
+    if (area >= 6 && area <= 10)
+        return area + 14;
+    if (area >= 11 && area <= 15)
+        return area + 19;
+    return -1;
+}
+
+/* "DOGENZAKA HILL" as "Dogenzaka Hill"; "of", "the" and "and" stay lower case after the first word. */
+static void title_case(const char *in, char *out, int cap)
+{
+    int o = 0, start = 1;
+    for (const char *p = in; *p && o < cap - 1; p++) {
+        char c = *p;
+        if (c >= 'A' && c <= 'Z' && !start)
+            c = (char)(c - 'A' + 'a');
+        if (start && c >= 'a' && c <= 'z')
+            c = (char)(c - 'a' + 'A');
+        out[o++] = c;
+        start = c == ' ' || c == '-';
+        if (c == ' ' && o > 1 && (!strncmp(p + 1, "OF ", 3) || !strncmp(p + 1, "THE ", 4) || !strncmp(p + 1, "AND ", 4)))
+            start = 0;
+    }
+    out[o] = 0;
+}
+
+static void area_name(int area, char *out, int cap)
+{
+    const char *n = hudkit_area_name(achkit_stage_of_area(area));
+    title_case(n ? n : "AN AREA", out, cap);
+}
+
+void achkit_text(int i, char *name, int nc, char *desc, int dc)
+{
+    const AchDef *d = achkit_def(i);
+    char a[64];
+    name[0] = desc[0] = 0;
+    if (!d)
+        return;
+    switch (d->kind) {
+    case ACH_AREA_TAGS:
+        area_name(d->arg, a, sizeof a);
+        snprintf(name, nc, "%s: every tag", a);
+        snprintf(desc, dc, "Spray every tag in %s. The HUD counts them as you go.", a);
+        break;
+    case ACH_AREA_SOULS:
+        area_name(d->arg, a, sizeof a);
+        snprintf(name, nc, "%s: every soul", a);
+        snprintf(desc, dc, "Find every graffiti soul in %s. Some only appear after its street challenges.", a);
+        break;
+    case ACH_ALL_TAGS:
+        snprintf(name, nc, "All city");
+        snprintf(desc, dc, "Spray every tag in all %d areas of the city.", ACH_CITY_AREAS);
+        break;
+    case ACH_SOULS:
+        if (d->goal == 1) {
+            snprintf(name, nc, "First soul");
+            snprintf(desc, dc, "Find a graffiti soul.");
+        } else if (d->goal) {
+            snprintf(name, nc, "Soul collector");
+            snprintf(desc, dc, "Find %d graffiti souls.", d->goal);
+        } else {
+            snprintf(name, nc, "Every soul");
+            snprintf(desc, dc, "Find every graffiti soul in the city.");
+        }
+        break;
+    case ACH_CHARACTER: {
+        const char *c = achkit_character_name(d->arg);
+        snprintf(name, nc, "Unlock %s", c ? c : "?");
+        if (achkit_character_in_story(d->arg))
+            snprintf(desc, dc, "Recruit %s to the GGs during the story.", c ? c : "?");
+        else
+            snprintf(desc, dc, "Earn a Jet rank in a Test Run to unlock %s. Test Runs open after the story.", c ? c : "?");
+        break;
+    }
+    case ACH_CHARACTERS_N:
+        snprintf(name, nc, "Full crew");
+        snprintf(desc, dc, "Unlock all %d characters, including those won with Jet ranks in Test Runs.", d->goal);
+        break;
+    case ACH_CHAPTER:
+        if (d->arg == 9) {
+            snprintf(name, nc, "The end");
+            snprintf(desc, dc, "Finish the story.");
+        } else {
+            snprintf(name, nc, "Chapter %d", d->arg);
+            snprintf(desc, dc, "Finish chapter %d of the story.", d->arg);
+        }
+        break;
+    case ACH_COMBO_MULT:
+        snprintf(name, nc, "Times %d", d->goal);
+        snprintf(desc, dc, "Reach the x%d multiplier, the game's highest, in one combo: keep chaining tricks.", d->goal);
+        break;
+    case ACH_COMBO_TRICKS:
+        snprintf(name, nc, "%d-trick combo", d->goal);
+        snprintf(desc, dc, "Land %d tricks in one combo.", d->goal);
+        break;
+    case ACH_COMBO_POINTS: {
+        char n[24];
+        hudkit_group_digits(d->goal, 0, n, sizeof n);
+        snprintf(name, nc, "%s points", n);
+        snprintf(desc, dc, "Score %s points in one combo.", n);
+        break;
+    }
+    }
+}
+
+static int popcount(unsigned v)
+{
+    int n = 0;
+    for (; v; v &= v - 1)
+        n++;
+    return n;
+}
+
+/* Souls owned and in all, in `area` (-1: anywhere). */
+static void souls(const AchSnapshot *s, int area, int *got, int *all)
+{
+    *got = *all = 0;
+    if (!s || !s->soul_area)
+        return;
+    for (int i = 0; i < ACH_SOULS_MAX; i++) {
+        int a = s->soul_area[i];
+        if (a < 0 || (area >= 0 && a != area))
+            continue;
+        (*all)++;
+        if (s->graffiti[i >> 5] >> (i & 31) & 1)
+            (*got)++;
+    }
+}
+
+/* Chapter N is finished once the story reaches its closing missions (N94-N97, before the next chapter's N+1 00). */
+static int chapter_done(int mission, int chapter)
+{
+    return mission >= chapter * 100 + 94 && mission < 1000;
+}
+
+static int areas_tagged(const AchState *st)
+{
+    int n = 0;
+    for (int a = 2; a <= 15; a++)
+        n += st->tags_total[a] > 0 && st->tags_done[a] >= st->tags_total[a];
+    return n;
+}
+
+void achkit_progress(int i, const AchState *st, const AchSnapshot *s, int *cur, int *goal)
+{
+    const AchDef *d = achkit_def(i);
+    int have = s && s->have_save;
+    *cur = *goal = 0;
+    if (!d)
+        return;
+    switch (d->kind) {
+    case ACH_AREA_TAGS:
+        *cur = st->tags_done[d->arg];
+        *goal = st->tags_total[d->arg];
+        break;
+    case ACH_ALL_TAGS:
+        *cur = areas_tagged(st);
+        *goal = d->goal;
+        break;
+    case ACH_AREA_SOULS:
+        if (have)
+            souls(s, d->arg, cur, goal);
+        break;
+    case ACH_SOULS: {
+        int all;
+        if (!have)
+            break;
+        souls(s, -1, cur, &all);
+        *goal = d->goal ? d->goal : all;
+        break;
+    }
+    case ACH_CHARACTER:
+        if (have)
+            *cur = (int)(s->characters >> d->arg & 1), *goal = 1;
+        break;
+    case ACH_CHARACTERS_N:
+        if (have)
+            *cur = popcount(s->characters & ((1u << ACH_CHARACTERS) - 1)), *goal = d->goal;
+        break;
+    case ACH_CHAPTER:
+        if (have)
+            *cur = chapter_done(s->mission, d->arg), *goal = 1;
+        break;
+    case ACH_COMBO_MULT:
+    case ACH_COMBO_TRICKS:
+    case ACH_COMBO_POINTS:
+        break; /* earned in one go: no progress to show */
+    }
+    if (*goal && *cur > *goal)
+        *cur = *goal;
+}
+
+static int done(int i, const AchState *st, const AchSnapshot *s)
+{
+    const AchDef *d = &DEFS[i];
+    int cur, goal;
+    switch (d->kind) {
+    case ACH_COMBO_MULT:
+        return s->combo_mult >= d->goal;
+    case ACH_COMBO_TRICKS:
+        return s->combo_tricks >= d->goal;
+    case ACH_COMBO_POINTS:
+        return s->combo_points >= d->goal;
+    default:
+        achkit_progress(i, st, s, &cur, &goal);
+        return goal > 0 && cur >= goal;
+    }
+}
+
+int achkit_update(AchState *st, const AchSnapshot *s, int *out, int cap)
+{
+    int n = 0, area;
+    if (!s)
+        return 0;
+    if (s->in_story && (area = achkit_area_of_stage(s->stage)) >= 2 && s->tags_total > 0 &&
+        s->tags_done >= 0 && s->tags_done <= s->tags_total && s->tags_total < 1000) {
+        if (st->tags_total[area] != s->tags_total) { /* a new count (another visit can have other tags) */
+            st->tags_total[area] = (short)s->tags_total;
+            st->tags_done[area] = (short)s->tags_done;
+        } else if (s->tags_done > st->tags_done[area])
+            st->tags_done[area] = (short)s->tags_done;
+    }
+    for (int i = 0; i < NDEFS; i++) {
+        if (st->unlocked[i])
+            continue;
+        if (!s->in_story && DEFS[i].kind >= ACH_COMBO_MULT)
+            continue; /* skill counts in the story only (versus and test runs are other rules) */
+        if (done(i, st, s)) {
+            st->unlocked[i] = 1;
+            if (n < cap)
+                out[n] = i;
+            n++;
+        }
+    }
+    return n;
+}
+
+int achkit_changed(const AchState *a, const AchState *b)
+{
+    return memcmp(a->unlocked, b->unlocked, sizeof a->unlocked) || memcmp(a->tags_done, b->tags_done, sizeof a->tags_done) ||
+           memcmp(a->tags_total, b->tags_total, sizeof a->tags_total);
+}
+
+int achkit_unlocked(const AchState *st)
+{
+    int n = 0;
+    for (int i = 0; i < NDEFS; i++)
+        n += st->unlocked[i] != 0;
+    return n;
+}
+
+void achkit_read(AchState *st, const char *text)
+{
+    memset(st, 0, sizeof *st);
+    for (const char *p = text; p && *p;) {
+        const char *e = strchr(p, '\n'), *eq;
+        int len = e ? (int)(e - p) : (int)strlen(p);
+        char line[128];
+        if (len > 0 && len < (int)sizeof line) {
+            memcpy(line, p, (size_t)len);
+            line[len] = 0;
+            if (len && line[len - 1] == '\r')
+                line[--len] = 0;
+            if ((eq = strchr(line, '=')) != 0) {
+                int k = (int)(eq - line), a, dn, tt;
+                if (sscanf(line, "tags%d=%d/%d", &a, &dn, &tt) == 3 && a >= 0 && a < ACH_AREAS && tt > 0 && tt < 1000 &&
+                    dn >= 0 && dn <= tt) {
+                    st->tags_done[a] = (short)dn;
+                    st->tags_total[a] = (short)tt;
+                } else if (atoi(eq + 1) == 1) {
+                    for (int i = 0; i < NDEFS; i++)
+                        if ((int)strlen(DEFS[i].key) == k && !strncmp(DEFS[i].key, line, (size_t)k))
+                            st->unlocked[i] = 1;
+                }
+            }
+        }
+        p = e ? e + 1 : 0;
+    }
+}
+
+int achkit_write(const AchState *st, char *out, int cap)
+{
+    int o = snprintf(out, (size_t)cap, "[Achievements]\r\n");
+    for (int i = 0; i < NDEFS && o >= 0 && o < cap; i++)
+        if (st->unlocked[i])
+            o += snprintf(out + o, (size_t)(cap - o), "%s=1\r\n", DEFS[i].key);
+    for (int a = 0; a < ACH_AREAS && o >= 0 && o < cap; a++)
+        if (st->tags_total[a] > 0)
+            o += snprintf(out + o, (size_t)(cap - o), "tags%d=%d/%d\r\n", a, st->tags_done[a], st->tags_total[a]);
+    return o >= 0 && o < cap ? o : -1;
+}

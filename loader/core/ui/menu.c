@@ -27,6 +27,7 @@
 #include "settings.h"
 #include "ui/hud.h"
 #include "ui/hudkit.h"
+#include "ui/achievements.h"
 #include "ui/menu.h"
 #include "ui/fontmetrics.h"
 #include "ui/debugkit.h"
@@ -1332,7 +1333,7 @@ int menu_filter_pad(unsigned port, unsigned short *buttons)
 
 /* ------------------------------------------------------------------ pages */
 
-enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_DEBUG_TOOLS, PAGE_COUNT };
+enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_DEBUG_TOOLS, PAGE_ACH, PAGE_COUNT };
 enum { IT_ACTION, IT_CHOICE, IT_TOGGLE, IT_SLIDER, IT_TEXT, IT_INFO };
 
 typedef struct Item {
@@ -1346,6 +1347,7 @@ typedef struct Item {
     void (*changed)(void); /* after a change */
     const char *help;
     signed char pad[2]; /* info rows: controller buttons shown as icons (BTN_* + 1; 0 = none) */
+    const char *info;   /* info rows: the value on the right, when `help` is the help line's (Achievements) */
 } Item;
 
 static int g_page, g_sel[PAGE_COUNT], g_first[PAGE_COUNT]; /* g_first: a long page's first row shown */
@@ -1523,7 +1525,7 @@ static void quit_now(void);
 static const char *const PAGE_TITLE[PAGE_COUNT] = {
     [PAGE_MAIN] = "PAUSED",        [PAGE_DISPLAY] = "DISPLAY", [PAGE_GRAPHICS] = "GRAPHICS", [PAGE_AUDIO] = "AUDIO",
     [PAGE_GAME] = "GAME",          [PAGE_CONTROLS] = "CONTROLS", [PAGE_REPORT] = "REPORT A BUG", [PAGE_QUIT] = "QUIT",
-    [PAGE_DEBUG] = "DEBUG",        [PAGE_DEBUG_TOOLS] = "PLAYER, HUD, LOGS",
+    [PAGE_DEBUG] = "DEBUG",        [PAGE_DEBUG_TOOLS] = "PLAYER, HUD, LOGS", [PAGE_ACH] = "ACHIEVEMENTS",
 };
 static const char *page_title(int page)
 {
@@ -1537,6 +1539,7 @@ static Item g_main[] = {
     ACTION("Audio", PAGE_AUDIO, NULL, "Volume."),
     ACTION("Game", PAGE_GAME, NULL, "HUD, language and game files."),
     ACTION("Controls", PAGE_CONTROLS, NULL, "Controller and keyboard layout."),
+    ACTION("Achievements", PAGE_ACH, NULL, "ReJet's achievements: what you've earned, and how to earn the rest."),
     /* last but Quit: rarely needed, so not in the second place after Resume (the user, 2026-12-14) */
     ACTION("Report a bug", PAGE_REPORT, NULL, "Save a capture of this moment with a note, for the developers."),
     ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game, or restart it to get back to the title. Save in the game first."),
@@ -1864,6 +1867,8 @@ static Item g_game[] = {
     CHOICE("HUD", g_settings.hud_style, HUD_NAMES, 0, changed_save,
            "Classic: the game's own HUD. Refined: the game's HUD, redrawn sharp and clean. ReJet: our own HUD."),
     CHOICE("Language", g_settings.language, LANG_NAMES, 1, changed_save, "Text and voice language."),
+    TOGGLE("Achievement pop-ups", g_settings.ach_popups, 0, changed_save,
+           "A banner when you earn an achievement. Off, they still count: see Achievements."),
     {IT_INFO, "Game files", NULL, NULL, 0, 0, -1, NULL, g_folder_text},
     ACTION("Choose other game files", -2, setup_again,
            "Next time ReJet starts it asks for your disc image or game folder again."),
@@ -1901,6 +1906,29 @@ static Item g_quit[] = {
     ACTION("Yes, quit", -1, quit_now, "Unsaved progress is lost."),
 };
 
+/* The Achievements page: one row each, its name and Unlocked or its progress; the help line says how to earn it.
+ * Built each time it opens (achievements.c has the state). */
+static Item g_ach[ACH_MAX];
+static char g_ach_name[ACH_MAX][96], g_ach_desc[ACH_MAX][192], g_ach_val[ACH_MAX][24];
+static void ach_page_build(void)
+{
+    AchState st;
+    AchSnapshot s;
+    int n = achkit_count(), cur, goal;
+    achievements_view(&st, &s);
+    for (int i = 0; i < n && i < ACH_MAX; i++) {
+        achkit_text(i, g_ach_name[i], sizeof g_ach_name[i], g_ach_desc[i], sizeof g_ach_desc[i]);
+        achkit_progress(i, &st, &s, &cur, &goal);
+        if (st.unlocked[i])
+            snprintf(g_ach_val[i], sizeof g_ach_val[i], "Unlocked");
+        else if (goal > 1)
+            snprintf(g_ach_val[i], sizeof g_ach_val[i], "%d / %d", cur, goal);
+        else
+            snprintf(g_ach_val[i], sizeof g_ach_val[i], "Locked");
+        g_ach[i] = (Item){IT_INFO, g_ach_name[i], NULL, NULL, 0, 0, -1, NULL, g_ach_desc[i], {0, 0}, g_ach_val[i]};
+    }
+}
+
 static Item *page_items(int page, int *n)
 {
     switch (page) {
@@ -1918,6 +1946,9 @@ static Item *page_items(int page, int *n)
     case PAGE_GAME: P(g_game);
     case PAGE_CONTROLS: P(g_controls);
     case PAGE_REPORT: P(g_report);
+    case PAGE_ACH:
+        *n = achkit_count() < ACH_MAX ? achkit_count() : ACH_MAX;
+        return g_ach;
     default: P(g_quit);
 #undef P
     }
@@ -1939,6 +1970,22 @@ static void open_page(int page, int dir)
         debug_missions();
         g_debug[0].nchoices = g_dbg_area_count ? g_dbg_area_count : 1;
         g_debug[2].nchoices = g_dbg_count ? g_dbg_count : 1;
+    }
+    if (page == PAGE_ACH)
+        ach_page_build();
+    if (page == PAGE_MAIN) { /* the Achievements row's help: how many so far */
+        static char help[96];
+        AchState st;
+        AchSnapshot s;
+        achievements_view(&st, &s);
+        snprintf(help, sizeof help, "%d of %d earned. What each one needs, and your progress.", achkit_unlocked(&st),
+                 achkit_count());
+        for (unsigned i = 0; i < sizeof g_main / sizeof g_main[0]; i++)
+            if (g_main[i].target == PAGE_ACH)
+                g_main[i].help = help;
+        for (unsigned i = 0; i < sizeof g_main_debug / sizeof g_main_debug[0]; i++)
+            if (g_main_debug[i].target == PAGE_ACH)
+                g_main_debug[i].help = help;
     }
     g_page = page;
     g_page_dir = dir;
@@ -2419,7 +2466,7 @@ static void draw_menu(void)
                      on && fmod(t, 1000.0) < 500.0 ? "_" : "");
             break;
         case IT_INFO:
-            snprintf(val, sizeof val, it->pad[0] ? "/   %s" : "%s", it->help);
+            snprintf(val, sizeof val, it->pad[0] ? "/   %s" : "%s", it->info ? it->info : it->help);
             break;
         default:
             if (on) /* opens a page or acts: the pause page's arrow, small */
@@ -2493,7 +2540,7 @@ static void draw_menu(void)
         float y = list_end, h = DY(main_page ? 52 : 44), right = main_page ? DX(72 + 760) : DX(64 + 1152);
         float x = main_page ? DX(72) : DX(64);
         static char with_note[300];
-        const char *line = it->help && it->type != IT_INFO ? it->help
+        const char *line = it->help && (it->type != IT_INFO || it->info) ? it->help
                            : restart_note                 ? HUDKIT_RESTART_NOTE
                                                           : NULL;
         if (line == it->help && it->restart) { /* explain the row's star */
@@ -3499,6 +3546,7 @@ void menu_frame(unsigned long frame_draws)
     if (!DEV || !ready())
         return;
     draw_splash(frame_draws);
+    achievements_frame();
     if (g_swallow && !any_input_held())
         InterlockedExchange(&g_swallow, 0);
     {
@@ -3523,6 +3571,7 @@ void menu_init(const MenuHost *host)
         InitializeCriticalSection(&g_event_lock);
         if (!g_logo_px)
             load_logo();
+        achievements_init();
         once = 1;
     }
     g_host = *host;
