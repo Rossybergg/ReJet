@@ -30,7 +30,6 @@ typedef void (*MatrixFn)(void);
 static int g_hide = -1; /* REJET_HUDHIDE=1: leave out the original HUD; =cycle: one method at a time */
 static const DWORD HUD_METHODS[] = {0x1080A0, 0x10DEA0, 0x106AD0, 0x105A90, 0x10E680, 0x10A590};
 volatile int g_hud_in_draw;
-static HudValues g_values;
 
 /* The HUD-visibility flags of the player a HUD node belongs to, as its draw method reads them:
  * player = *(manager + 0x98 + index * 4), manager at 0x236580 (FUN_00012890); flags at player
@@ -107,19 +106,46 @@ static void log_stats(int index)
         memcpy(last, now, sizeof now);
     }
 }
-static ULONG g_values_frame = (ULONG)-10; /* when the health node last drew */
-static ULONG g_combo_frame = (ULONG)-10, g_tricks_frame = (ULONG)-10, g_tag_frame = (ULONG)-10; /* popups */
-static ULONG g_race_frame = (ULONG)-10;
-static ULONG g_place_frame = (ULONG)-10, g_lap_frame = (ULONG)-10, g_item_frame = (ULONG)-10;
 static ULONG g_talk_frame = (ULONG)-10; /* a talk box (the message window without its banner flag) last showing */
 #define SOUL_HOLD 0 /* the soul popup lasts as long as the game's, then fades over 20 frames */
 /* The game's soul popups seen lately, one per node: two pickups close together leave two alive (the
  * first paused by its spin), and ReJet shows only the newest. state is +0x128: 3 holding (paused
  * while not drawn), 5 fading, 6 done. */
-static struct { const void *node; ULONG first, last; int soul, state, retired; } g_souls[4];
+typedef struct { const void *node; ULONG first, last; int soul, state, retired; } HudSoul;
 /* Trick names (0x104FF0), one node per name on screen (the game stacks up to three): ReJet shows the
  * newest. first: when the node started showing; name: its text, converted (hudkit_trick_ascii). */
-static struct { const void *node; ULONG first, last; float fade, slide; char name[64]; } g_tricks[4];
+typedef struct { const void *node; ULONG first, last; float fade, slide; char name[64]; } HudTrick;
+
+/* Each player's HUD, as their own HUD tree draws it. In split screen the game walks one tree per player, each while
+ * that player's viewport is set (2026-12-14); hud_draw_tree picks the slot from the viewport (hudkit_viewport_player). */
+typedef struct {
+    HudValues values;
+    ULONG values_frame;                          /* when the health node last drew */
+    ULONG combo_frame, tricks_frame, tag_frame;  /* popups */
+    ULONG race_frame, place_frame, lap_frame, item_frame;
+    HudSoul souls[4];
+    HudTrick tricks[4];
+    unsigned long vp_x, vp_y, vp_w, vp_h;        /* the viewport it drew in (Xbox pixels) */
+    ULONG seen_frame;                            /* when its tree last drew */
+    int logged_item;                             /* the item slot's icon last logged (0: none yet) */
+    int index;                                   /* the game's player index (from the health node), -1 unknown */
+    int held;                                    /* the item held at the last look (stat 0xC), when no slot is seen */
+    ULONG pickup_frame;                          /* when that item was picked up (ReJet's own spin) */
+} PlayerHud;
+static PlayerHud g_players[HUD_PLAYERS + 1] = {{.index = -1}, {.index = -1}, {.index = -1}, {.index = -1}, {.index = -1}};
+/* the last: the shared tree drawn over the whole screen in split screen */
+static PlayerHud *g_pl = &g_players[0]; /* the player whose tree is drawing */
+#define g_values (g_pl->values)
+#define g_values_frame (g_pl->values_frame)
+#define g_combo_frame (g_pl->combo_frame)
+#define g_tricks_frame (g_pl->tricks_frame)
+#define g_tag_frame (g_pl->tag_frame)
+#define g_race_frame (g_pl->race_frame)
+#define g_place_frame (g_pl->place_frame)
+#define g_lap_frame (g_pl->lap_frame)
+#define g_item_frame (g_pl->item_frame)
+#define g_souls (g_pl->souls)
+#define g_tricks (g_pl->tricks)
 
 /* The name a trick-name node shows, as its draw method (0x104FF0) looks it up: the language
  * (*(int *)0x258818), the trick (+0x44) and its kind (+0x4C): 3 a wall trick (table 0x2233C4), below 0
@@ -323,7 +349,35 @@ static void log_soul_nodes(DWORD draw, const unsigned char *node)
     log_printf("hud: soul-time node %p draw %08lX flags %08lX\n", (const void *)node, draw, *(const DWORD *)(node + 4));
 }
 
+static void __fastcall hud_draw_tree_walk(unsigned char *node);
+
+/* The game's HUD walker (0x11220): the tree is walked once per player per frame, in that player's viewport. */
 static void __fastcall hud_draw_tree(unsigned char *node)
+{
+    static int depth;
+    if (depth++ == 0) {
+        unsigned long x, y, w, h, sw, sh;
+        g_hide_game_item_slot = hud_style_now() == 2;
+        int p;
+        static int logged[HUD_PLAYERS + 1];
+        d3d_viewport(&x, &y, &w, &h, &sw, &sh);
+        /* in split screen a tree also draws over the whole screen (the race's shared pieces): not player 1's */
+        p = hudkit_hud_slot(d3d_split_screen(), x, y, w, h, sw, sh, HUD_PLAYERS);
+        g_pl = &g_players[p];
+        if (!logged[p]) {
+            logged[p] = 1;
+            log_printf("hud: %s%d's HUD drawn in viewport %lu,%lu %lux%lu, frame %lu\n", p < HUD_PLAYERS ? "player " : "shared ",
+                       p + 1, x, y, w, h, d3d_frame());
+        }
+        g_pl->vp_x = x, g_pl->vp_y = y, g_pl->vp_w = w, g_pl->vp_h = h;
+        g_pl->seen_frame = d3d_frame();
+    }
+    hud_draw_tree_walk(node);
+    if (--depth == 0)
+        g_pl = &g_players[0];
+}
+
+static void __fastcall hud_draw_tree_walk(unsigned char *node)
 {
     if (g_hide < 0) {
         int ch = env_char("REJET_HUDHIDE");
@@ -357,6 +411,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 g_values_frame = d3d_frame();
                 {
                     int index = *(const int *)(node + 0x2B4);
+                    g_pl->index = index;
                     log_stats(index);
                     if (hud_style_now() >= 1) { /* only ReJet's HUDs use these */
                         g_values.score = player_stat(index, 6);
@@ -485,7 +540,6 @@ static void __fastcall hud_draw_tree(unsigned char *node)
             /* 0x10A590: the item slot; its boost icon (from 10 cans) is in ReJet's cans meter, a pickup is the game's */
             int item_hidden = 1;
             if (draw == 0x10A590) { /* the item slot: 0 boost, 1-8 the pickups (hudkit_item_icon) */
-                static int logged_item = -2;
                 int state = *(const int *)(node + 0x8C), shown = *(const int *)(node + 0x7C);
                 float fade = *(const float *)(node + 0x94);
                 g_values.item = hudkit_item_icon(state, *(const int *)(node + 0x74), shown, *(const int *)(node + 0x80));
@@ -495,9 +549,9 @@ static void __fastcall hud_draw_tree(unsigned char *node)
                 /* Velocity draws it itself; Refined shows boost in its own meter and leaves a pickup to the game */
                 item_hidden = (hud_style_now() == 2 && (state == 8 || hud_item_drawn(g_values.item))) ||
                               hudkit_item_slot_hidden(state, shown); /* the spin is always ReJet's */
-                if (!g_values.item_spinning && g_values.item != logged_item && g_values.item > 0)
+                if (!g_values.item_spinning && g_values.item != g_pl->logged_item && g_values.item > 0)
                     log_printf("hud: item slot shows pickup %d, frame %lu\n", g_values.item, d3d_frame());
-                logged_item = g_values.item_spinning ? -2 : g_values.item;
+                g_pl->logged_item = g_values.item_spinning ? -2 : g_values.item;
             }
             else if (draw == 0x1037D0) { /* the race position: stat 8 at +0x48, 1 = first */
                 int place = *(const int *)(node + 0x48);
@@ -565,14 +619,48 @@ void hud_stage_opened(const char *xbox_path, const wchar_t *host_path)
     }
 }
 
+static int hud_values_of(HudValues *out, ULONG f);
+
 int hud_style_now(void)
 {
-    return d3d_split_screen() ? 0 : g_settings.hud_style;
+    /* Refined only knows player 1: Classic in split screen. ReJet draws each player in their own viewport. */
+    return d3d_split_screen() && g_settings.hud_style == 1 ? 0 : g_settings.hud_style;
+}
+
+int hud_players(void)
+{
+    ULONG f = d3d_frame();
+    int n = 0;
+    for (int p = 0; p < HUD_PLAYERS; p++)
+        if (f - g_players[p].seen_frame <= 2)
+            n = p + 1;
+    return n;
+}
+
+void hud_player_viewport(int player, unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h)
+{
+    const PlayerHud *q = &g_players[player >= 0 && player <= HUD_PLAYERS ? player : 0];
+    *x = q->vp_x, *y = q->vp_y, *w = q->vp_w, *h = q->vp_h;
 }
 
 int hud_values(HudValues *out)
 {
+    return hud_values_for(0, out);
+}
+
+int hud_values_for(int player, HudValues *out)
+{
     ULONG f = d3d_frame();
+    PlayerHud *saved = g_pl;
+    int shown;
+    g_pl = &g_players[player >= 0 && player <= HUD_PLAYERS ? player : 0];
+    shown = hud_values_of(out, f);
+    g_pl = saved;
+    return shown;
+}
+
+static int hud_values_of(HudValues *out, ULONG f)
+{
     *out = g_values;
     if (f - g_combo_frame > 2)
         out->combo_fade = out->combo_total_fade = 0;
@@ -586,8 +674,16 @@ int hud_values(HudValues *out)
         out->race_place = -1;
     if (f - g_lap_frame > 2)
         out->race_lap = out->race_laps = -1;
-    if (f - g_item_frame > 2)
-        out->item = -1;
+    if (f - g_item_frame > 2) { /* no item slot seen for this player: in split screen player 1's is drawn only through
+                                 * a deferred list outside the HUD walk (2026-12-14). Its item, from the same stat */
+        int held = g_pl->index >= 0 ? player_stat(g_pl->index, 0xC) : -1, spinning;
+        if (held > 0 && held != g_pl->held)
+            g_pl->pickup_frame = f;
+        g_pl->held = held;
+        out->item = hudkit_item_from_stat(held, f - g_pl->pickup_frame, &spinning);
+        out->item_spinning = spinning;
+        out->item_fade = 1;
+    }
     { /* the newest popup still showing: full while the game's lives, then a 20-frame fade. Its timer stops
        * while the pickup's camera spin hides it, so while it was last seen holding (state < 5) it stays up (10 s cap) */
         int best = -1;

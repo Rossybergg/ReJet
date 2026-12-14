@@ -39,6 +39,7 @@
 #include "settings.h"
 #include "tex.h"
 #include "ui/hud.h"
+#include "ui/hudkit.h"
 #include "ui/menu.h"
 #include "version.gen.h"
 #include "vsh.h"
@@ -2536,9 +2537,31 @@ static void apply_lazy_states(void)
 
 /* Bind the current vertex program (or FVF), constants, textures and pixel shader (ReWhacked).
  * Returns 0 to skip the draw. */
+static int after_call(DWORD a);
+
+/* The game's item slot (FUN_0010A590, to 0x10A9A8) among the nearest game-code callers of this draw. */
+static int drawn_by_item_slot(void)
+{
+    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress();
+    int n = 0;
+    for (int i = 0; i < 2048 && n < 6; i++) /* real return addresses only, as find_game_callers */
+        if (sp[i] >= 0x11005 && sp[i] < GAME_CODE_END && after_call(sp[i])) {
+            if (hudkit_item_slot_code(sp[i]))
+                return 1;
+            n++;
+        }
+    return 0;
+}
+
+volatile int g_hide_game_item_slot;
+
 static int prepare_draw(void)
 {
     if (!g_dev)
+        return 0;
+    /* The ReJet HUD draws every item itself. In split screen player 1's slot is drawn only through a deferred 3D list
+     * (0x5F0D0 -> 0x1080A0 -> 0x46EF0), outside the HUD walk that leaves it out, so its draws are dropped here. */
+    if (g_hide_game_item_slot && drawn_by_item_slot())
         return 0;
     if (!g_in_scene) {
         IDirect3DDevice9Ex_BeginScene(g_dev);
@@ -3456,3 +3479,10 @@ const HlePatch g_d3d_patches[] = {
 };
 #undef P
 const unsigned g_d3d_patch_count = sizeof g_d3d_patches / sizeof g_d3d_patches[0];
+
+void d3d_viewport(unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h, unsigned long *sw,
+                  unsigned long *sh)
+{
+    *x = g_xvp.X, *y = g_xvp.Y, *w = g_xvp.Width, *h = g_xvp.Height;
+    *sw = g_tw, *sh = g_th;
+}

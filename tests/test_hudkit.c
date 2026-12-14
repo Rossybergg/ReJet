@@ -280,8 +280,37 @@ static void race_and_items(void)
     CHECK_EQ(hudkit_item_icon(2, 0, 0, -1), 0); /* boost from 10 cans */
 }
 
+/* Split screen: each viewport's player (2026-12-14). */
+static void viewport_players(void)
+{
+    CHECK_EQ(hudkit_viewport_player(0, 0, 640, 480, 640, 480), 0);     /* single player */
+    CHECK_EQ(hudkit_viewport_player(0, 0, 320, 480, 640, 480), 0);     /* two players, left */
+    CHECK_EQ(hudkit_viewport_player(320, 0, 320, 480, 640, 480), 1);   /* two players, right */
+    CHECK_EQ(hudkit_viewport_player(0, 0, 640, 240, 640, 480), 0);     /* two players stacked, top */
+    CHECK_EQ(hudkit_viewport_player(0, 240, 640, 240, 640, 480), 1);   /* stacked, bottom */
+    CHECK_EQ(hudkit_viewport_player(320, 240, 320, 240, 640, 480), 3); /* four players, bottom right */
+    CHECK_EQ(hudkit_viewport_player(0, 240, 320, 240, 640, 480), 2);   /* four players, bottom left */
+    CHECK_EQ(hudkit_hud_slot(1, 0, 0, 640, 480, 640, 480, 4), 4);      /* split: the whole-screen tree is shared */
+    CHECK_EQ(hudkit_hud_slot(1, 320, 0, 320, 480, 640, 480, 4), 1);    /* split: the right half is player 2 */
+    CHECK_EQ(hudkit_hud_slot(0, 0, 0, 640, 480, 640, 480, 4), 0);      /* single player: player 1 */
+    CHECK(hudkit_item_slot_code(0x10A613));  /* inside the item slot's draw (a split-screen capture's caller) */
+    CHECK(hudkit_item_slot_code(0x10A970));
+    CHECK(!hudkit_item_slot_code(0x10A9A8)); /* past it */
+    CHECK(!hudkit_item_slot_code(0x1081D2)); /* the deferred list that calls it */
+    {
+        int spin;
+        CHECK_EQ(hudkit_item_from_stat(-1, 500, &spin), -1); /* nothing held */
+        CHECK_EQ(hudkit_item_from_stat(0, 500, &spin), -1);  /* boost ready: the arrows, no tile */
+        CHECK_EQ(hudkit_item_from_stat(1, 500, &spin), 1);   /* can x20, settled */
+        CHECK(!spin);
+        CHECK_EQ(hudkit_item_from_stat(1, 13, &spin), 2);    /* just picked up: spinning */
+        CHECK(spin);
+    }
+}
+
 void test_hudkit(void)
 {
+    viewport_players();
     race_and_items();
     item_slot();
     area_strip();

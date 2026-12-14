@@ -100,9 +100,9 @@ Press **F1**, or **Back and Start together** on a controller, at any time. The g
 - **Volume control**, mute while you're in another window, an FPS counter, VSync.
 - **Smooth frame pacing**: on 60, 120 and 240 Hz displays every frame lines up with the screen's refresh, so motion stays even.
 - **Always 60 Hz**: the European disc's 50 Hz mode is gone, so the game always runs at full speed.
-- **A choice of HUD** (Game > HUD, single player for now):
-  - *ReJet* (the default): our own HUD, built from the game's look. Everything leans into the direction of travel; trick names in ReJet's own lettering; one boost arrow per 10 cans your character can carry; a health bar that shows each hit; a speed meter that lights up while you boost; scores with thousands separated; how many of the stage's tags are done, with ReJet's own tag marker; the area's name as you enter it (every area); and the current goal on a line under it, in your language. The bottom-left strips slide out of the way while someone calls you.
-  - *Refined*: the game's own HUD redrawn in a cleaner cel-shaded style, with new artwork that stays sharp at any resolution.
+- **A choice of HUD** (Game > HUD):
+  - *ReJet* (the default): our own HUD, built from the game's look. Everything leans into the direction of travel; trick names in ReJet's own lettering; one boost arrow per 10 cans your character can carry; a health bar that shows each hit; a speed meter that lights up while you boost; scores with thousands separated; how many of the stage's tags are done, with ReJet's own tag marker; the area's name as you enter it (every area); and the current goal on a line under it, in your language. The bottom-left strips slide out of the way while someone calls you. In races: your position, a lap counter and your item. In split screen each player gets their own, smaller copy in their half of the screen.
+  - *Refined*: the game's own HUD redrawn in a cleaner cel-shaded style, with new artwork that stays sharp at any resolution. Single player only; split screen uses Classic.
   - *Classic*: the game's own HUD, unchanged.
 - **Skip the graffiti warning** at start-up with Start or A, like the logo movies.
 - **First-time setup** that finds and checks your game for you.
@@ -122,7 +122,7 @@ The same frame of the intro fly-through, rendered by ReJet with the original loo
 
 ## What's planned
 
-- **The rest of the ReJet HUD**: the yellow sign's other states, races with laps and positions, then split screen.
+- **The rest of the ReJet HUD**: the yellow sign's other states.
 - **Right-stick camera control** and **button remapping**.
 - **Your own music**: the Xbox let Jet Set Radio Future play songs from its hard drive, and ReJet could map that to a folder on your PC.
 - **Fixes from play:** camera clipping, and the last Garage icon that flickers on the Steam Deck.
@@ -141,7 +141,6 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 - 60 fps only, as on the Xbox.
 - On a Steam Deck, the middle icon on the Garage's Graffiti page can lose its picture while it's selected.
 - With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
-- The ReJet HUD is single player only for now. In local multiplayer (split screen), use the Classic HUD; ReJet's will come once the single-player HUD is finished.
 
 ### The original game's own behaviour
 

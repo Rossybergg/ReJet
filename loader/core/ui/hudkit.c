@@ -363,3 +363,37 @@ int hudkit_ordinal(int place)
         return 3;
     return n % 10 == 1 ? 0 : n % 10 == 2 ? 1 : n % 10 == 3 ? 2 : 3;
 }
+
+int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
+                           unsigned long sh)
+{
+    int col = w && sw && w * 2 <= sw + 2 && x * 2 >= sw - 2 ? 1 : 0;
+    int row = h && sh && h * 2 <= sh + 2 && y * 2 >= sh - 2 ? 1 : 0;
+    int cols = w && sw && w * 2 <= sw + 2 ? 2 : 1;
+    return row * cols + col;
+}
+
+int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
+                    unsigned long sh, int shared)
+{
+    if (split && w >= sw && h >= sh)
+        return shared;
+    return hudkit_viewport_player(x, y, w, h, sw, sh);
+}
+
+int hudkit_item_slot_code(unsigned long addr)
+{
+    return addr >= 0x0010A590ul && addr < 0x0010A9A8ul;
+}
+
+int hudkit_item_from_stat(int held, unsigned long since, int *spinning)
+{
+    *spinning = 0;
+    if (held <= 0 || held > 8)
+        return -1;
+    if (since < 180) {
+        *spinning = 1;
+        return (int)(since / 6 % 9);
+    }
+    return held;
+}

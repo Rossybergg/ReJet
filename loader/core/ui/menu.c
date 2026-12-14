@@ -275,7 +275,7 @@ enum {
     SPR_CAN_FULL, SPR_CAN_EMPTY, SPR_TILE, SPR_TILE_WHITE, SPR_DIGITS,
     /* pictograms for the tile (black, drawn over SPR_TILE) */
     SPR_PICT_BOOST, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3, SPR_PICT_SKULL,
-    SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL, SPR_PICT_TAG, SPR_PICT_TUBE, SPR_PICT_CANX1,
+    SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL, SPR_PICT_TAG, SPR_PICT_TUBE, SPR_PICT_CANX1, SPR_PICT_CANX20,
     /* words, in the digits' style */
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
     /* the menu's tile icons (white, tinted when drawn) */
@@ -291,7 +291,7 @@ static struct {
     {L"HUD_CAN_FULL", 64}, {L"HUD_CAN_EMPTY", 64}, {L"HUD_TILE", 60}, {L"HUD_TILE_WHITE", 60}, {L"HUD_DIGITS", 44},
     {L"HUD_PICT_BOOST", 60}, {L"HUD_PICT_ALERT", 60}, {L"HUD_PICT_BOLT", 60}, {L"HUD_PICT_BOMB1", 60},
     {L"HUD_PICT_BOMB2", 60}, {L"HUD_PICT_BOMB3", 60}, {L"HUD_PICT_SKULL", 60}, {L"HUD_PICT_SPRAY", 60},
-    {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60}, {L"HUD_PICT_TUBE", 60}, {L"HUD_PICT_CANX1", 60},
+    {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60}, {L"HUD_PICT_TUBE", 60}, {L"HUD_PICT_CANX1", 60}, {L"HUD_PICT_CANX20", 60},
     {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
     {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_AUDIO", 64},
     {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64},
@@ -608,10 +608,13 @@ static float g_italic;      /* slant for text drawn next: the top of each glyph 
 
 static float X(float x) { return g_ox + x * g_scale; }
 /* The screen's edges on the canvas (beyond 0..1280 on wide screens). */
-static float canvas_left(void) { return -g_ox / g_scale; }
-static float canvas_right(void) { return 1280.0f + g_ox / g_scale; }
-static float canvas_top(void) { return -g_oy / g_scale; }
-static float canvas_bottom(void) { return 960.0f + g_oy / g_scale; }
+/* While one player's split-screen HUD draws, the "screen" is their viewport (back-buffer pixels, draw_split_hud). */
+static int g_view_on;
+static float g_view_x0, g_view_y0, g_view_x1, g_view_y1;
+static float canvas_left(void) { return g_view_on ? (g_view_x0 - g_ox) / g_scale : -g_ox / g_scale; }
+static float canvas_right(void) { return g_view_on ? (g_view_x1 - g_ox) / g_scale : 1280.0f + g_ox / g_scale; }
+static float canvas_top(void) { return g_view_on ? (g_view_y0 - g_oy) / g_scale : -g_oy / g_scale; }
+static float canvas_bottom(void) { return g_view_on ? (g_view_y1 - g_oy) / g_scale : 960.0f + g_oy / g_scale; }
 static float Y(float y) { return g_oy + y * g_scale; }
 
 #define MAX_SPR_VERTS 1200
@@ -2595,16 +2598,18 @@ static float hud_colon(float x, float y, float h, DWORD c)
 
 /* The race timer: minutes and seconds large, hundredths small and raised as the game's, centred on cx, fixed-width
  * digits so the ticking hundredths don't shift it. Returns its width. */
-static float draw_race_timer(float t, DWORD colour, float cx, float y)
+static float draw_race_timer_at(float t, DWORD colour, float cx, float y, float bh, int draw)
 {
     char mm[8], ss[8], hh[8];
-    float bh = 52, sh = 32, w, x, ys = y + 0.34f * (bh - sh); /* small: top-aligned */
+    float sh = bh * 32.0f / 52.0f, w, x, ys = y + 0.34f * (bh - sh); /* small: top-aligned */
     unsigned whole = (unsigned)t, hund = (unsigned)((t - (float)whole) * 100.0f);
     snprintf(mm, sizeof mm, "%02u", whole / 60 % 100);
     snprintf(ss, sizeof ss, "%02u", whole % 60);
     snprintf(hh, sizeof hh, "%02u", hund % 100);
     w = hud_number_fixed(mm, 0, 0, bh, 0, 0) + hud_number_fixed(ss, 0, 0, bh, 0, 0) + hud_number_fixed(hh, 0, 0, sh, 0, 0) +
         2 * bh * 0.06f + hud_colon_width(bh) + hud_colon_width(sh);
+    if (!draw)
+        return w;
     x = cx - w / 2;
     x += hud_number_fixed(mm, x, y, bh, colour, 1) + bh * 0.06f;
     x += hud_colon(x, y, bh, colour);
@@ -2612,6 +2617,11 @@ static float draw_race_timer(float t, DWORD colour, float cx, float y)
     x += hud_colon(x, ys, sh, colour);
     hud_number_fixed(hh, x, ys, sh, colour, 1); /* raised to the big digits' top, as the game's */
     return w;
+}
+
+static float draw_race_timer(float t, DWORD colour, float cx, float y)
+{
+    return draw_race_timer_at(t, colour, cx, y, 52, 1);
 }
 
 /* ------------------------------------------------------------------ the ReJet HUD (HUD: ReJet; the "Velocity" design)
@@ -2707,20 +2717,28 @@ static void varrow(float x, float y, float w, float h, float fill)
     }
 }
 
-static struct {
+typedef struct {
     HudTrail trail;
     double last_ms, boost_ms, ready_ms, mult_ms;
     int boosting, ready, mult;
     float away; /* 0..1: the area and objective strips slid out of the way of a talk box (the DJ's call) */
     double item_ms; /* the item slot's spin ended (its tile kicks) */
     int item_spin;  /* it was spinning last frame */
-} g_vel = {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0, -1e9, 0};
+} VelState;
+#define VEL_INIT {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0, -1e9, 0}
+/* Each player's HUD animations (split screen draws one HUD per player). */
+static VelState g_vels[HUD_PLAYERS] = {VEL_INIT, VEL_INIT, VEL_INIT, VEL_INIT};
+static VelState *g_velp = &g_vels[0];
+#define g_vel (*g_velp)
+static int g_split_hud; /* drawing one player's HUD in split screen: compact, no area, objective or shared timer */
 
 /* The item slot's icons by the game's item number (0 boost, 1-8 the pickups), as ReJet's pictograms; -1 where ReJet has
  * no pictogram yet, and the game's own slot is drawn instead (hud.c, hud_item_drawn). Matched in play against the
- * Classic HUD (2026-12-14): 2 bolt, 3 skull, 4 one bomb, 5 two, 6 three, 7 the test tube, 8 a can with "x1"; 1 not
- * yet seen. The slot's constructor (FUN_0010A320) gives each its sprite: 0x41 0x3E 0x3F 0x40 0x42 0x43 0x44 0x3D 0x45. */
-static const int ITEM_PICT[9] = {SPR_PICT_BOOST, -1, SPR_PICT_BOLT, SPR_PICT_SKULL, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3,
+ * Classic HUD (2026-12-14): 2 bolt, 3 skull, 4 one bomb, 5 two, 6 three, 7 the test tube, 8 a can with "x1". 0 is
+ * boost ready (the game's slot draws it in versus as a can with "x20"; the user, 2026-12-14): ReJet shows it with the
+ * arrows and BOOST READY, so it gets no tile. 1 is still unseen:
+ * ReJet's "!" stands in (the game's slot is never drawn under the ReJet HUD, d3d.c drawn_by_item_slot). The slot's constructor (FUN_0010A320) gives each its sprite: 0x41 0x3E 0x3F 0x40 0x42 0x43 0x44 0x3D 0x45. */
+static const int ITEM_PICT[9] = {SPR_PICT_CANX20, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_SKULL, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3,
                                  SPR_PICT_TUBE, SPR_PICT_CANX1};
 
 int hud_item_drawn(int item)
@@ -2787,6 +2805,13 @@ static float draw_race_place(HudValues v, float L, float T)
                   i < v.race_lap ? V_CYAN : V_TRACK);
         y += VS(6) + VS(10);
     }
+    if (g_split_hud && v.race_time >= 0) { /* split screen: the race time in each half, on a strip under the lap (the top
+                                            * centre is where the halves meet; user, 2026-12-14) */
+        float h = VS(26), dh = VS(22), x, w = draw_race_timer_at(v.race_time, V_IVORY, 0, 0, dh, 0);
+        x = vstrip(L, y, L + VS(46) + w + VS(18), h);
+        draw_race_timer_at(v.race_time, V_IVORY, x + w / 2, y + h / 2 - dh * 0.645f + VS(1), dh, 1); /* as LAP's */
+        y += h + VS(10);
+    }
     return y;
 }
 
@@ -2795,6 +2820,8 @@ static void draw_velocity_hud(HudValues v)
     double now = now_ms();
     float dt = g_vel.last_ms > 0 ? (float)((now - g_vel.last_ms) / 1000.0) : 0;
     float L = DX(32), R = DX(1280 - 32), T = DY(26), B = DY(720 - 30);
+    if (g_split_hud) /* this player's viewport: its own top and bottom */
+        T = canvas_top() + DY(20), B = canvas_bottom() - DY(24);
     int boosting = v.show_speed && d3d_boosting(); /* the game is drawing its boost effect: really boosting, not just fast */
     g_vel.last_ms = now;
     if (dt > 0.1f)
@@ -2969,7 +2996,7 @@ static void draw_velocity_hud(HudValues v)
     g_vel.away += (v.talking ? 1 : -1) * dt / 0.2f;
     g_vel.away = clamp01(g_vel.away);
     away = ease_out(g_vel.away); /* 0..1; each strip goes by its own width (hudkit_slide_away) */
-    if (v.show_cans && v.objective[0]) { /* bottom left, under the area name: the mission's objective, in the game's
+    if (v.show_cans && v.objective[0] && !g_split_hud) { /* bottom left, under the area name: the mission's objective, in the game's
                                           * own words (its centre banner, left out), on a thin strip with a yellow tab */
         float in = ease_out(clamp01(v.objective_age / 0.2f)), h = VS(20);
         float tw = text_width(FONT_SMALL, v.objective), tab = h * 0.45f;
@@ -2983,7 +3010,7 @@ static void draw_velocity_hud(HudValues v)
         above_tags = y - VS(4);
     }
 
-    if (v.show_cans && hudkit_area_strip_shown(v.stage, v.race_time)) { /* bottom left, above the tags (and the objective):
+    if (v.show_cans && hudkit_area_strip_shown(v.stage, v.race_time) && !g_split_hud) { /* bottom left, above the tags (and the objective):
                                         * the area, on the black strip; large for two seconds on entering it, then
                                         * small. Only areas confirmed in play are named (hudkit.c); the others show
                                         * nothing */
@@ -3053,7 +3080,7 @@ static void draw_velocity_hud(HudValues v)
         g_fade = 1;
     }
 
-    if (v.race_time >= 0) { /* races only: a small RACE strip and the time, top centre */
+    if (v.race_time >= 0 && !g_split_hud) { /* races only: a small RACE strip and the time, top centre */
         float cx = (DX(0) + DX(1280)) / 2, w = draw_race_timer(v.race_time, V_IVORY, cx + VS(44), T - VS(6));
         float sx1 = cx + VS(44) - w / 2 - VS(10), h = VS(24), y = T - VS(6) + VS(14);
         float tx = vstrip(sx1 - VS(84), y, sx1, h);
@@ -3066,6 +3093,51 @@ static void draw_velocity_hud(HudValues v)
  * count and speed meter, redrawn cleanly at the screen's edges. Flat cel-shaded colour with a
  * light top and shaded bottom, thin dark outlines and soft shadows, close to the game's own
  * shapes. Only while the game draws its gameplay HUD. */
+/* Split screen (the ReJet HUD, 2026-12-14, the user's sign-off): each player's HUD in their own viewport at 80% of the
+ * single-player size, with their own values and animations; the race time once, top centre of the whole screen. */
+static void draw_split_hud(HudValues first)
+{
+    unsigned long sw, sh, x, y, w, h, cx, cy, cw, ch;
+    float scale = g_scale, ox = g_ox, oy = g_oy, race_time = first.race_time;
+    int n = hud_players();
+    d3d_viewport(&cx, &cy, &cw, &ch, &sw, &sh);
+    { /* the race time can come from the shared tree drawn over the whole screen */
+        HudValues sv;
+        hud_values_for(HUD_PLAYERS, &sv);
+        if (sv.race_time > race_time)
+            race_time = sv.race_time;
+    }
+    for (int p = 0; p < n; p++) { /* the time first, so every player shows it */
+        HudValues v;
+        hud_values_for(p, &v);
+        if (v.race_time > race_time)
+            race_time = v.race_time;
+    }
+    for (int p = 0; p < n; p++) {
+        HudValues v;
+        float bx = (float)g_bw / (float)sw, by = (float)g_bh / (float)sh;
+        if (!hud_values_for(p, &v))
+            continue;
+        hud_player_viewport(p, &x, &y, &w, &h);
+        if (!w || !h)
+            continue;
+        v.race_time = race_time;
+        g_view_on = 1;
+        g_view_x0 = (float)x * bx, g_view_x1 = (float)(x + w) * bx;
+        g_view_y0 = (float)y * by, g_view_y1 = (float)(y + h) * by;
+        g_scale = scale * 0.8f;
+        g_ox = g_view_x0;
+        g_oy = g_view_y0;
+        g_velp = &g_vels[p];
+        g_split_hud = 1;
+        draw_velocity_hud(v);
+        g_split_hud = 0;
+        g_view_on = 0;
+        g_scale = scale, g_ox = ox, g_oy = oy;
+    }
+    g_velp = &g_vels[0];
+}
+
 static void draw_rejet_hud(void)
 {
     HudValues v;
@@ -3080,7 +3152,10 @@ static void draw_rejet_hud(void)
             return;
     }
     if (hud_style_now() == 2) {
-        draw_velocity_hud(v);
+        if (hud_players() >= 2)
+            draw_split_hud(v);
+        else
+            draw_velocity_hud(v);
         g_fade = saved;
         return;
     }

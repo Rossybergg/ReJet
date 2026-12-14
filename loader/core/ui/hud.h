@@ -45,12 +45,19 @@ typedef struct HudValues {
 /* The file layer (kernel/io.c) calls this when the game opens a stage's file: the area you're in. */
 void hud_stage_opened(const char *xbox_path, const wchar_t *host_path);
 
-/* The values, and 1 while the game is drawing its gameplay HUD (not on the map or in cutscenes). */
+/* The values, and 1 while the game is drawing its gameplay HUD (not on the map or in cutscenes): player 1's, or
+ * player `player`'s (0-3) in split screen. */
 int hud_values(HudValues *out);
+int hud_values_for(int player, HudValues *out); /* player HUD_PLAYERS: the shared tree drawn over the whole screen */
+
+#define HUD_PLAYERS 4
+/* How many players' HUDs drew lately (1 single player, 2-4 split screen), and the viewport each drew in (Xbox px). */
+int hud_players(void);
+void hud_player_viewport(int player, unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h);
 
 /* 1 when the ReJet HUD has its own picture for item slot icon `item` (menu.c); otherwise the game draws its slot. */
 int hud_item_drawn(int item);
 
-/* The HUD style in use: the setting (0 Classic, 1 Refined, 2 ReJet), but Classic in split screen, where the ReJet HUDs
- * only know player 1 (user, 2026-12-14; a split-screen ReJet HUD is for later). */
+/* The HUD style in use: the setting (0 Classic, 1 Refined, 2 ReJet), but Classic in split screen for Refined, which
+ * only knows player 1. The ReJet HUD draws every player in their own viewport (2026-12-14). */
 int hud_style_now(void);

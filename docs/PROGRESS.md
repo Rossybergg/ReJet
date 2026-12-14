@@ -376,3 +376,11 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 - The ReJet HUDs only know player 1, so split screen falls back to Classic (`hud_style_now`, `d3d_split_screen`) until the split-screen ReJet HUD (now in alpha 8, ROADMAP).
 - In split screen the game walks each player's HUD tree through the single-player walker in turn (the race position alternates 1, 2 within a frame); the per-viewport walkers' slots are empty for most pieces.
 - Play-checked (user): the Classic HUD lines up in both halves.
+
+## 2026-12-14 — Alpha 8: the ReJet HUD in split screen
+
+- Each player now has their own ReJet HUD in their half, at 80% size: their values come from their own walk of the HUD tree, told apart by the viewport the game set (`hudkit_hud_slot`). A tree the game also walks over the whole screen is kept apart (player 1's cans and health had shown in player 2's half). The race time sits under each player's lap strip, as the centre timer covered player 2's lap.
+- Player 1's item slot is drawn only through a deferred 3D list outside the HUD walk (0x5F0D0, 0x1080A0, 0x46EF0), so it showed the game's icon. Draws whose nearest real callers include the slot are dropped while the ReJet HUD is on (`drawn_by_item_slot`, return addresses only), and a player whose slot isn't seen gets their item from stat 0xC with ReJet's own spin (`hudkit_item_from_stat`).
+- The versus "can x20" icon is the game's boost-ready icon (item 0, play-checked by the user): ReJet's arrows and BOOST READY show it, no tile. The can x20 pictogram (ComfyUI, edited from the x1 can, user's pick) is a frame of the spin.
+- Bug captures also save `screen_hud.bmp`, the screen with the ReJet HUD on it (user: F1 captures should show the HUD).
+- Tests: viewport players, the shared slot, the item slot's code range, items from the stat; each fails without its fix. Play-checked (user): both halves, timers, items.
