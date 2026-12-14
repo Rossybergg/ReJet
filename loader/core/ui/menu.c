@@ -115,6 +115,7 @@ typedef struct Glyph {
 static Glyph g_glyph[FONT_COUNT][LAST_CHAR - FIRST_CHAR + 1];
 static float g_font_px[FONT_COUNT]; /* line height in back-buffer pixels */
 static float g_font_base[FONT_COUNT], g_font_cap[FONT_COUNT]; /* baseline below the cell top, capital height (pixels) */
+static float g_font_shift[FONT_COUNT]; /* glyphs drawn this much lower, to centre capitals in the line (fontmetrics.h) */
 static float g_tscale = 1;         /* text() and text_width() draw this much larger */
 static float g_white_u, g_white_v;  /* a white texel, for solid shapes */
 
@@ -506,7 +507,9 @@ static int build_atlas(UINT bw, UINT bh)
         }
         g_font_px[f] = (float)tm.tmHeight;
         g_font_base[f] = (float)tm.tmAscent;
-        g_font_cap[f] = font_cap_height(dc, (float)px * 0.7f); /* GDI's own figure is wrong for Bahnschrift */
+        g_font_cap[f] = font_cap_height(dc, (float)px * 0.7f); /* GDI's own figure is wrong for some faces */
+        g_font_shift[f] = font_centre_shift((float)tm.tmHeight, (float)tm.tmAscent, g_font_cap[f]);
+        g_font_base[f] += g_font_shift[f];
         for (int c = FIRST_CHAR; c <= (f == FONT_SMALL ? LAST_CHAR : LAST_ASCII); c++) {
             WCHAR wc = (WCHAR)c; /* Latin-1 is Unicode's first 256 */
             SIZE sz;
@@ -854,7 +857,7 @@ static float text_width(int font, const char *s)
  * drop shadow; dark text (ink on the yellow field) none, where it would only smear the letters. */
 static void text(int font, float x, float y, int align, DWORD c, const char *s)
 {
-    float px, py = Y(y), w = text_width(font, s);
+    float px, py = Y(y) + g_font_shift[font] * g_tscale, w = text_width(font, s);
     int light = ((c >> 16 & 0xFF) * 3 + (c >> 8 & 0xFF) * 6 + (c & 0xFF)) / 10 > 128;
     if (align == 1)
         x -= w * 0.5f;
@@ -1133,7 +1136,7 @@ static void draw_toasts(void)
         box(24 + dx, y, 24 + dx + w + 44, y + 40, 8, C_INK);
         box(27 + dx, y + 3, 21 + dx + w + 44, y + 37, 8, C_FIELD);
         box(24 + dx, y, 38 + dx, y + 40, 8, C_ORANGE); /* the darker orange diagonal: black would vanish on dark scenes */
-        rich_text(46 + dx, y + 6, 30, g_toasts[i].text, 1, C_INK);
+        rich_text(46 + dx, y + (40 - g_font_px[FONT_SMALL] / g_scale) / 2, 30, g_toasts[i].text, 1, C_INK); /* centred */
         g_fade = saved;
         y += 48 * (age < 200 ? ease_out(age / 200) : 1);
     }
@@ -1166,7 +1169,7 @@ static void draw_fps(void)
         return;
     snprintf(s, sizeof s, "%.0f FPS", fps);
     box(24, 18, 24 + text_width(FONT_SMALL, s) + 32, 56, 8, C_INK); /* black tag; cyan at full speed */
-    text(FONT_SMALL, 40, 24, 0, fps >= 58.5f ? C_CYAN : C_ORANGE, s);
+    text(FONT_SMALL, 40, 37 - g_font_px[FONT_SMALL] / g_scale / 2, 0, fps >= 58.5f ? C_CYAN : C_ORANGE, s); /* centred in 18..56 */
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1786,7 +1789,7 @@ static void draw_debug(void)
         const char *tag = "DEBUG  -  saving is off until ReJet closes";
         w = text_width(FONT_SMALL, tag) + 32;
         box(cx - w / 2, y, cx + w / 2, y + 38, 8, C_INK);
-        text(FONT_SMALL, cx, y + 6, 1, C_ORANGE, tag);
+        text(FONT_SMALL, cx, y + 19 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_ORANGE, tag);
         y += 46;
     }
     if (g_dbg_info) {
@@ -1801,7 +1804,7 @@ static void draw_debug(void)
                  v.tags_done, v.tags_total);
         w = text_width(FONT_SMALL, line) + 32;
         box(cx - w / 2, y, cx + w / 2, y + 38, 8, C_INK);
-        text(FONT_SMALL, cx, y + 6, 1, C_CYAN, line);
+        text(FONT_SMALL, cx, y + 19 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_CYAN, line);
         if (st.jump_pending) { /* why a jump hasn't gone yet */
             y += 46;
             if (st.last_run > 60)
@@ -1811,7 +1814,7 @@ static void draw_debug(void)
                 snprintf(line, sizeof line, "jump waiting: %s", *st.waiting ? st.waiting : "about to go");
             w = text_width(FONT_SMALL, line) + 32;
             box(cx - w / 2, y, cx + w / 2, y + 38, 8, C_INK);
-            text(FONT_SMALL, cx, y + 6, 1, C_ORANGE, line);
+            text(FONT_SMALL, cx, y + 19 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_ORANGE, line);
         }
     }
 }
@@ -2338,7 +2341,7 @@ static void draw_menu(void)
             float ty = ly + lh - 46 - 12 * (1 - ease_out(pg));
             box(tx, ty, tx + tw, ty + 46, -6, C_INK);
             box(tx + 4, ty + 4, tx + tw - 4, ty + 42, -6, main_page ? C_WHITE : C_CYAN);
-            text(FONT_SMALL, tx + tw / 2 - 3, ty + 9, 1, C_INK, page_title(g_page));
+            text(FONT_SMALL, tx + tw / 2 - 3, ty + 23 - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_INK, page_title(g_page));
         }
         g_fade = o;
     }
