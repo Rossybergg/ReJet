@@ -1,7 +1,7 @@
 /* Less building pop-in, the game side (popin.h). FUN_0006B1C0 (thiscall, this 0x212408, one argument: the camera's
  * position) picks the zone holding the camera and sets its scenery groups in the mask at 0x212410, which the draw
  * passes (0x6BEF0, 0x6C140, 0x6C2D0, 0x6CBB0) read. Its 11 callers (every camera) are pointed at select_zone below,
- * which runs the game's own choice unchanged and then, with Display > Draw distance above Original, adds the groups
+ * which runs the game's own choice unchanged and then, with Graphics > Draw distance above Original, adds the groups
  * of the zones near the camera. The game's code is not changed: only where its calls go. */
 #include <windows.h>
 
@@ -133,6 +133,6 @@ int popin_install(void)
         items = redirect(ITEM_SITES, sizeof ITEM_SITES / sizeof ITEM_SITES[0], ITEM_IN_RANGE, (void *)item_in_range,
                          "item range check");
     }
-    log_printf("popin: %d zone picks and %d item range checks go through ReJet (Display > Draw distance)\n", n, items);
+    log_printf("popin: %d zone picks and %d item range checks go through ReJet (Graphics > Draw distance)\n", n, items);
     return n + items;
 }

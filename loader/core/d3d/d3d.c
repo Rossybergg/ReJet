@@ -62,7 +62,7 @@ static ULONG g_frame;
 ULONG d3d_frame(void) { return g_frame; }
 struct IDirect3DDevice9Ex *d3d_device(void) { return g_dev; }
 /* The last frame the game drew its boost composite (boost_composite): it only does while a boost is on, whatever
- * the Boost trails setting. The Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
+ * the clear boost. The Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
 static ULONG g_boost_frame = (ULONG)-10;
 int d3d_boosting(void) { return g_frame - g_boost_frame <= 2; }
 static ULONG g_split_frame = (ULONG)-10; /* the last frame a viewport narrower than the screen was set */
@@ -2063,14 +2063,14 @@ static void set_target_metrics(UINT w, UINT h, float sx, float sy)
 
 /* The boost draws the scene into its 512x512 target and its 128x128 one on alternate frames,
  * and its full-screen picture always shows the 512x512: the picture moves at 30 fps while the
- * game runs at 60 (the user: "like half animation speed"). With Boost trails off, the 128x128
+ * game runs at 60 (the user: "like half animation speed"). ReJet draws the 128x128
  * frames are drawn into the 512x512 target too and shrunk into the small one afterwards, for
  * the blur that samples it: a new picture every frame. */
 static const RenderTarget *g_rt_shrink_to; /* the small target being drawn through the big one */
 
 static const RenderTarget *boost_big_target(const RenderTarget *r)
 {
-    if (!boost_small_target(g_settings.boost_trails, d3d_boosting(), r->w, r->h))
+    if (!boost_small_target(d3d_boosting(), r->w, r->h))
         return NULL;
     for (unsigned i = 0; i < g_rt_count; i++)
         if (g_rt[i].w == 512 && g_rt[i].h == 512 && g_rt[i].format == r->format)
@@ -3074,7 +3074,7 @@ static void find_game_callers(const void *frame)
  * lays it over the previous frame at half opacity as one full-screen pre-transformed quad
  * (FVF 0x1C4). Half of each frame is the last one, so motion smears (the user: it makes the
  * boost look slower), and the half that should be the last frame comes out darker here. With
- * Boost trails off (the default) that quad is drawn opaque: the plain scene. */
+ * ReJet draws that quad opaque: the plain scene. */
 static int boost_composite(const BYTE *verts, UINT count, UINT stride, const WORD *idx)
 {
     float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
@@ -3095,7 +3095,7 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
 {
     D3DPRIMITIVETYPE pt;
     UINT prims, lo = 0, hi = 0;
-    int boost_trails_off;
+    int boost_clear;
     /* quad batches for inset_quad_texcoords: triangle-list pairs, or quad lists */
     UINT group = idx ? 0 : (xprim == 5 && count % 6 == 0) ? 6 : (xprim == 8 && count % 4 == 0) ? 4 : 0;
     int quads;
@@ -3140,17 +3140,16 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
             IDirect3DDevice9Ex_SetPixelShader(g_dev, NULL);
         }
     }
-    if (!g_settings.boost_trails && !g_cur_rt) /* the boost's blur overlay, drawn from the small target */
+    if (!g_cur_rt) /* the boost's blur overlay, drawn from the small target */
         for (int s = 0; s < 4; s++) {
             const RenderTarget *r = g_textures[s] ? rt_find(g_textures[s]->Resource.Data) : NULL;
             if (r && boost_big_target(r))
                 return;
         }
-    boost_trails_off = boost_composite(verts, count, stride, idx);
-    if (boost_trails_off)
+    boost_clear = boost_composite(verts, count, stride, idx);
+    if (boost_clear)
         g_boost_frame = g_frame;
-    boost_trails_off = boost_trails_off && !g_settings.boost_trails;
-    if (boost_trails_off)
+    if (boost_clear)
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, FALSE);
     if (quads) {
         UINT q = count / 4;
@@ -3185,7 +3184,7 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
         verts = fix_ff_vertices(verts, 0, count - 1, stride);
         IDirect3DDevice9Ex_DrawPrimitiveUP(g_dev, pt, prims, verts, stride);
     }
-    if (boost_trails_off)
+    if (boost_clear)
         IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, g_rs[D3DRS_ALPHABLENDENABLE]);
     perf_end(PERF_DRAW, t0);
 }

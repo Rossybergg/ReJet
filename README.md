@@ -95,8 +95,8 @@ Press **F1**, or **Back and Start together** on a controller, at any time. The g
 - **Anti-aliasing** (2x, 4x or 8x MSAA) for smooth edges on the outlines and the city.
 - **Sharper textures** with anisotropic filtering (great on floors and roads at an angle).
 - **Cleaner 2D**: no dark fringes or stray lines around text and menus at high resolutions.
-- **A smoother, clearer boost**: on the Xbox the boost picture only changes every other frame and ghosts over the last one; ReJet shows a fresh, clear picture every frame (Display > Boost trails brings the original back).
-- **Less building pop-in** (Display > Draw distance): the buildings of the nearest zones are drawn as well as the game's own pick, so groups of buildings no longer appear all at once as you skate, and items such as spray cans show from further away.
+- **A smoother, clearer boost**: on the Xbox the boost picture only changes every other frame and ghosts over the last one; ReJet shows a fresh, clear picture every frame.
+- **Less building pop-in** (Graphics > Draw distance): the buildings of the nearest zones are drawn as well as the game's own pick, so groups of buildings no longer appear all at once as you skate, and items such as spray cans show from further away.
 - **Set up for your machine**: the first start picks full screen at your screen's resolution with everything on; on a Steam Deck, settings that hold a steady 60 fps.
 - **Volume control**, mute while you're in another window, an FPS counter, VSync.
 - **Smooth frame pacing**: on 60, 120 and 240 Hz displays every frame lines up with the screen's refresh, so motion stays even.
@@ -148,7 +148,7 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 
 ReJet runs the game's original code as it is, so a few things happen exactly as they did on the Xbox. These aren't ReJet bugs, and ReJet doesn't change the game's own code (at least not until ReJet itself runs as well as we want). Where ReJet can help from the outside, it's planned as a setting you can switch off.
 
-- **Buildings popping in:** each area is split into zones, and each zone has a list of buildings to draw, picked by the original developers to keep the Xbox fast. Crossing into a new zone can make a group of buildings in the distance appear at once. **Display > Draw distance** (Nearby or Far) also draws the buildings of the zones around you, so they no longer pop in; Original draws only what the Xbox did. On the Steam Deck it starts on Original: Far drops it to 20 to 30 fps there, and even Nearby dips to 45 when you turn quickly.
+- **Buildings popping in:** each area is split into zones, and each zone has a list of buildings to draw, picked by the original developers to keep the Xbox fast. Crossing into a new zone can make a group of buildings in the distance appear at once. **Graphics > Draw distance** (Nearby or Far) also draws the buildings of the zones around you, so they no longer pop in; Original draws only what the Xbox did. On the Steam Deck it starts on Original: Far drops it to 20 to 30 fps there, and even Nearby dips to 45 when you turn quickly.
 
 The current list is in [docs/KNOWN_BUGS.md](docs/KNOWN_BUGS.md).
 

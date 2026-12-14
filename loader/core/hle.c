@@ -110,7 +110,7 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
     n += patch_table(g_hud_patches, g_hud_patch_count);
     if (gametext_wanted())
         n += patch_table(g_text_patches, g_text_patch_count);
-    n += (unsigned)popin_install(); /* Display > Draw distance; Original leaves the game's choice alone */
+    n += (unsigned)popin_install(); /* Graphics > Draw distance; Original leaves the game's choice alone */
     if (stagetrace_wanted())
         n += (unsigned)stagetrace_install();
     if (adx_lock_wanted()) { /* CRI ADX's priority lock can let two threads in (audio/adx_lock.c) */

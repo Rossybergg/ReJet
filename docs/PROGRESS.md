@@ -406,3 +406,11 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 ## 2026-12-14 — Alpha 8: Draw distance on the Steam Deck
 
 - Measured on the Deck (user): Far tanks the frame rate (20 to 30 fps); Nearby is better but still drops frames when turning 180 (45 to 60 fps). Draw distance stays Original on the Deck, by default and in the recommended settings (as built); players can still turn it on.
+
+## 2026-12-14 — Alpha 8: menu tidy-up
+
+- The Display page had grown to 12 items. Split (agreed with the user): **Display** keeps the screen (the two presets, internal resolution, aspect ratio, window size, full screen, VSync, Show FPS); a new **Graphics** page has how it looks and what it costs (anti-aliasing, texture filtering, draw distance). Anything on trial goes at the bottom of Graphics marked "(experimental)" until it's proven. The Game page stays as it is (HUD, language, game files).
+- **Boost trails removed** (the user: keep ReJet's): the boost always shows ReJet's clear picture; `[Display] BoostTrails` in old rejet.ini files is ignored.
+- Help lines tidied: the presets say what they change (the recommended one listed only "all of ReJet's improvements").
+- **Long help lines scroll** across their strip (the user's idea): wait 1.5 s, scroll to the end, wait, scroll back, repeat; restarts on each new item (`hudkit_marquee`, tested). Glyphs are cut at the strip's edges (`g_clip_x0/1` in `quad_px`).
+- Page titles are named by page (`[PAGE_GRAPHICS] = "GRAPHICS"`): the new page first crashed ReJet, its title missing from a list kept in order.

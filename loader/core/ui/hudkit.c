@@ -397,3 +397,23 @@ int hudkit_item_from_stat(int held, unsigned long since, int *spinning)
     }
     return held;
 }
+
+float hudkit_marquee(float text_w, float box_w, float speed, double ms)
+{
+    double travel = text_w - box_w, move, cycle, t;
+    if (travel <= 0 || speed <= 0 || ms <= 0)
+        return 0;
+    move = travel / speed * 1000.0;
+    cycle = 2 * (HUDKIT_MARQUEE_WAIT + move); /* wait, forward, wait, back */
+    t = ms - (double)(long long)(ms / cycle) * cycle; /* fmod without the CRT's */
+    if (t <= HUDKIT_MARQUEE_WAIT) /* at the start */
+        return 0;
+    t -= HUDKIT_MARQUEE_WAIT;
+    if (t < move) /* forward */
+        return (float)(t / 1000.0 * speed);
+    t -= move;
+    if (t <= HUDKIT_MARQUEE_WAIT) /* at the end */
+        return (float)travel;
+    t -= HUDKIT_MARQUEE_WAIT; /* back */
+    return (float)(travel - t / 1000.0 * speed);
+}

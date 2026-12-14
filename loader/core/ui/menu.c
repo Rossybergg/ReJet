@@ -279,7 +279,7 @@ enum {
     /* words, in the digits' style */
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
     /* the menu's tile icons (white, tinted when drawn) */
-    SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT,
+    SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT,
     SPR_COUNT
 };
 static struct {
@@ -293,7 +293,7 @@ static struct {
     {L"HUD_PICT_BOMB2", 60}, {L"HUD_PICT_BOMB3", 60}, {L"HUD_PICT_SKULL", 60}, {L"HUD_PICT_SPRAY", 60},
     {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60}, {L"HUD_PICT_TUBE", 60}, {L"HUD_PICT_CANX1", 60}, {L"HUD_PICT_CANX20", 60},
     {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
-    {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_AUDIO", 64},
+    {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_GRAPHICS", 64}, {L"MENU_AUDIO", 64},
     {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64},
 };
 #define SPR_TEX 2048
@@ -759,11 +759,25 @@ static float hud_number_width(const char *s, float h)
 }
 
 /* A quad in back-buffer pixels; `skew` shifts the top edge right (parallelograms). */
+static float g_clip_x0, g_clip_x1; /* when x1 > x0: quads are cut to these back-buffer columns (the scrolling help) */
+
 static void quad_px(float x0, float y0, float x1, float y1, float skew, DWORD c, float u0, float v0, float u1, float v1)
 {
     Vertex *v = g_v + g_nv;
     if (g_nv + 6 > MAX_VERTS)
         return;
+    if (g_clip_x1 > g_clip_x0) {
+        if (x1 <= g_clip_x0 || x0 >= g_clip_x1)
+            return;
+        if (x0 < g_clip_x0) { /* cut the left, its texture with it */
+            u0 += (u1 - u0) * (g_clip_x0 - x0) / (x1 - x0);
+            x0 = g_clip_x0;
+        }
+        if (x1 > g_clip_x1) {
+            u1 -= (u1 - u0) * (x1 - g_clip_x1) / (x1 - x0);
+            x1 = g_clip_x1;
+        }
+    }
     x0 -= 0.5f; x1 -= 0.5f; y0 -= 0.5f; y1 -= 0.5f;
     v[0] = (Vertex){x0 + skew, y0, 0, 1, c, u0, v0};
     v[1] = (Vertex){x1 + skew, y0, 0, 1, c, u1, v0};
@@ -1306,7 +1320,7 @@ int menu_filter_pad(unsigned port, unsigned short *buttons)
 
 /* ------------------------------------------------------------------ pages */
 
-enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_COUNT };
+enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_COUNT };
 enum { IT_ACTION, IT_CHOICE, IT_TOGGLE, IT_SLIDER, IT_TEXT, IT_INFO };
 
 typedef struct Item {
@@ -1493,15 +1507,24 @@ static void quit_now(void);
 #define INFO(label, value) {IT_INFO, label, NULL, NULL, 0, 0, -1, NULL, value, {0, 0}}
 #define PAD(label, b1, b2, keys) {IT_INFO, label, NULL, NULL, 0, 0, -1, NULL, keys, {(b1) + 1, (b2) + 1}}
 
-static const char *const PAGE_TITLE[PAGE_COUNT] = {"PAUSED", "DISPLAY", "AUDIO", "GAME", "CONTROLS", "REPORT A BUG",
-                                                   "QUIT", "DEBUG"};
+/* Named by page: a page left out shows no title rather than crashing (Graphics did, 2026-12-14). */
+static const char *const PAGE_TITLE[PAGE_COUNT] = {
+    [PAGE_MAIN] = "PAUSED",        [PAGE_DISPLAY] = "DISPLAY", [PAGE_GRAPHICS] = "GRAPHICS", [PAGE_AUDIO] = "AUDIO",
+    [PAGE_GAME] = "GAME",          [PAGE_CONTROLS] = "CONTROLS", [PAGE_REPORT] = "REPORT A BUG", [PAGE_QUIT] = "QUIT",
+    [PAGE_DEBUG] = "DEBUG",
+};
+static const char *page_title(int page)
+{
+    return page >= 0 && page < PAGE_COUNT && PAGE_TITLE[page] ? PAGE_TITLE[page] : "";
+}
 
 static Item g_main[] = {
     ACTION("Resume", -1, NULL, "Back to the game."),
     ACTION("Report a bug", PAGE_REPORT, NULL, "Save a capture of this moment with a note, for the developers."),
-    ACTION("Display", PAGE_DISPLAY, NULL, "Resolution, widescreen, full screen and more."),
+    ACTION("Display", PAGE_DISPLAY, NULL, "Resolution, screen shape, window and full screen."),
+    ACTION("Graphics", PAGE_GRAPHICS, NULL, "Smooth edges, sharp textures and how far you can see."),
     ACTION("Audio", PAGE_AUDIO, NULL, "Volume."),
-    ACTION("Game", PAGE_GAME, NULL, "Language."),
+    ACTION("Game", PAGE_GAME, NULL, "HUD, language and game files."),
     ACTION("Controls", PAGE_CONTROLS, NULL, "Controller and keyboard layout."),
     ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game. Save in the game first."),
 };
@@ -1719,27 +1742,28 @@ static void debug_input(int code)
 }
 static Item g_display[] = {
     ACTION(NULL, -2, use_recommended, /* label: display_items_update */
-           "Full screen at your screen's own resolution, with all of ReJet's improvements."),
+           "Full screen at your screen's resolution, widescreen, the ReJet HUD, smoothing and more draw distance."),
     ACTION("Use original settings", -2, use_original,
-           "The Xbox's look: 4:3, the Classic HUD, boost trails, no smoothing. Keeps the resolution."),
+           "The Xbox's look: 4:3, the Classic HUD, no smoothing, the Xbox's draw distance. Keeps the resolution."),
     CHOICE("Internal resolution", g_res_i, RES_NAMES, 0, changed_display,
            "How sharp the game looks. Higher is clearer but needs a faster graphics card."),
     CHOICE("Aspect ratio", g_settings.aspect, ASPECT_NAMES, 0, changed_display,
            "Wider shapes show more of the world at the sides."),
     CHOICE("Window size", g_win_i, WIN_NAMES, 0, changed_window, "The size of the game window."),
     TOGGLE("Full screen", g_settings.fullscreen, 0, NULL, "Fill the whole screen."),
+    TOGGLE("VSync", g_settings.vsync, 0, changed_display,
+           "Matches frames to your monitor to stop screen tearing. Off can feel more responsive."),
+    TOGGLE("Show FPS", g_settings.show_fps, 0, changed_save, "Shows the frame rate in the top left corner."),
+};
+/* How the game looks and what it costs. Anything still on trial goes at the bottom, with "(experimental)" in its
+ * label and help, until it's proven (the user, 2026-12-14). */
+static Item g_graphics[] = {
     CHOICE("Anti-aliasing", g_aa_i, AA_NAMES, 0, changed_aa,
-           "Smooths jagged edges on outlines, buildings and rails. Higher settings cost more graphics card time."),
+           "Smooths jagged edges on outlines, buildings and rails. Higher costs more graphics card time."),
     CHOICE("Texture filtering", g_aniso_i, ANISO_NAMES, 0, changed_aniso,
            "Keeps textures sharp on surfaces seen at an angle, like floors and roads."),
     CHOICE("Draw distance", g_settings.draw_distance, DRAW_NAMES, 0, changed_save,
-           "Draws buildings from the areas around you as well, so fewer pop in as you move. Original draws only what "
-           "the Xbox did."),
-    TOGGLE("Boost trails", g_settings.boost_trails, 0, changed_save,
-           "The ghostly trails behind everything while you boost, as on the Xbox. Off shows a clear picture."),
-    TOGGLE("Show FPS", g_settings.show_fps, 0, changed_save, "Shows the frame rate in the top left corner."),
-    TOGGLE("VSync", g_settings.vsync, 0, changed_display,
-           "Matches frames to your monitor to stop screen tearing. Off can feel more responsive."),
+           "Shows buildings and items from further away, so fewer pop in. Original is the Xbox's. Costly on a Steam Deck."),
 };
 static void display_items_update(void)
 {
@@ -1795,6 +1819,7 @@ static Item *page_items(int page, int *n)
         P(g_main);
     case PAGE_DEBUG: P(g_debug);
     case PAGE_DISPLAY: P(g_display);
+    case PAGE_GRAPHICS: P(g_graphics);
     case PAGE_AUDIO: P(g_audio);
     case PAGE_GAME: P(g_game);
     case PAGE_CONTROLS: P(g_controls);
@@ -2058,6 +2083,7 @@ static void icon(int page, int target, float x, float y, DWORD bg)
     int id = target == -1             ? SPR_MENU_RESUME
              : target == PAGE_REPORT  ? SPR_MENU_REPORT
              : target == PAGE_DISPLAY ? SPR_MENU_DISPLAY
+             : target == PAGE_GRAPHICS ? SPR_MENU_GRAPHICS /* three sliders (ComfyUI, the user's pick) */
              : target == PAGE_AUDIO   ? SPR_MENU_AUDIO
              : target == PAGE_GAME    ? SPR_MENU_GAME
              : target == PAGE_CONTROLS ? SPR_MENU_CONTROLS
@@ -2195,11 +2221,11 @@ static void draw_menu(void)
         }
         g_fade = o * ease_out(pg);
         {
-            float tw = text_width(FONT_SMALL, PAGE_TITLE[g_page]) + 36, tx = x + lw + DW(18);
+            float tw = text_width(FONT_SMALL, page_title(g_page)) + 36, tx = x + lw + DW(18);
             float ty = ly + lh - 46 - 12 * (1 - ease_out(pg));
             box(tx, ty, tx + tw, ty + 46, -6, C_INK);
             box(tx + 4, ty + 4, tx + tw - 4, ty + 42, -6, main_page ? C_WHITE : C_CYAN);
-            text(FONT_SMALL, tx + tw / 2 - 3, ty + 9, 1, C_INK, PAGE_TITLE[g_page]);
+            text(FONT_SMALL, tx + tw / 2 - 3, ty + 9, 1, C_INK, page_title(g_page));
         }
         g_fade = o;
     }
@@ -2332,7 +2358,16 @@ static void draw_menu(void)
             box(x + 26, y, x + 39, y + h, 0, C_INK);
             box(x + 39, y, right, y + h, 0, C_INK);
             g_fade = o * ease_out(progress(g_t_sel, 140));
-            text(FONT_SMALL, x + 64, y + (h - 34) / 2, 0, line == it->help ? C_WHITE : 0xFFC9C9C9u, line);
+            { /* too long for the strip: it scrolls across, from its start each time an item is picked */
+                float tx = x + 64, room = right - DW(16) - tx,
+                      shift = hudkit_marquee(text_width(FONT_SMALL, line), room, 70, now_ms() - g_t_sel);
+                if (shift > 0 || text_width(FONT_SMALL, line) > room) {
+                    g_clip_x0 = X(tx);
+                    g_clip_x1 = X(tx + room);
+                }
+                text(FONT_SMALL, tx - shift, y + (h - 34) / 2, 0, line == it->help ? C_WHITE : 0xFFC9C9C9u, line);
+                g_clip_x0 = g_clip_x1 = 0;
+            }
             g_fade = o;
         }
     }

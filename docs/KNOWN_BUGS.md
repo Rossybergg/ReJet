@@ -23,4 +23,4 @@ Not ReJet bugs: the original game does the same, because ReJet runs its code unc
 
 | Seen | Where | What | Notes |
 |---|---|---|---|
-| 2026-12-14 | Dogenzaka Hill (any area) | A group of distant buildings appears at once (issue 6) | The game's own visibility lists: 0x6B1C0 finds the first zone (a 6-plane volume, 0x4AE80) containing the camera point and sets that zone's list of scenery groups in 0x212410; the draw passes 0x6BEF0, 0x6C140, 0x6C2D0 and 0x6CBB0 draw only those groups. Crossing into a zone switches its list on. ReJet's Display > Draw distance (Nearby, Far) adds the nearest zones' lists (popin.c); Original keeps the game's. |
+| 2026-12-14 | Dogenzaka Hill (any area) | A group of distant buildings appears at once (issue 6) | The game's own visibility lists: 0x6B1C0 finds the first zone (a 6-plane volume, 0x4AE80) containing the camera point and sets that zone's list of scenery groups in 0x212410; the draw passes 0x6BEF0, 0x6C140, 0x6C2D0 and 0x6CBB0 draw only those groups. Crossing into a zone switches its list on. ReJet's Graphics > Draw distance (Nearby, Far) adds the nearest zones' lists (popin.c); Original keeps the game's. |

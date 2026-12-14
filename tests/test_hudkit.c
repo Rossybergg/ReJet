@@ -306,6 +306,15 @@ static void viewport_players(void)
         CHECK_EQ(hudkit_item_from_stat(1, 13, &spin), 2);    /* just picked up: spinning */
         CHECK(spin);
     }
+    /* the help strip's scrolling line: 300 wide in a 200 box at 50 a second (2 s to cross) */
+    CHECK(hudkit_marquee(150, 200, 50, 5000) == 0);  /* fits: never moves */
+    CHECK(hudkit_marquee(300, 200, 50, 1000) == 0);  /* waiting at the start */
+    CHECK(hudkit_marquee(300, 200, 50, 2500) > 49.9f && hudkit_marquee(300, 200, 50, 2500) < 50.1f); /* halfway */
+    CHECK(hudkit_marquee(300, 200, 50, 4000) == 100); /* waiting at the end */
+    CHECK(hudkit_marquee(300, 200, 50, 4500) > 99.9f && hudkit_marquee(300, 200, 50, 4500) < 100.1f); /* end wait over */
+    CHECK(hudkit_marquee(300, 200, 50, 6000) > 49.9f && hudkit_marquee(300, 200, 50, 6000) < 50.1f); /* scrolling back, not a jump */
+    CHECK(hudkit_marquee(300, 200, 50, 7000 + 500) == 0);  /* back at the start, waiting */
+    CHECK(hudkit_marquee(300, 200, 50, 7000 + 1000) == 0); /* and round again */
 }
 
 void test_hudkit(void)

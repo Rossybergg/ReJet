@@ -26,7 +26,6 @@ typedef struct Settings {
     int show_fps;      /* frame-rate counter in the corner */
     int antialiasing;  /* MSAA samples: 1 = off (default, as the Xbox), 2, 4 or 8 */
     int hud_style;     /* 0 = Classic (the game's own), 1 = Refined (the game's, redrawn), 2 = ReJet (ours; docs/HUD.md) */
-    int boost_trails;  /* 1 = the boost's half-opacity speed trails (the Xbox's); 0 = the plain scene (default, the user's choice) */
     int draw_distance; /* scenery beyond the camera's zone: 0 Original (the zone's own list), 1 Nearby zones, 2 Far (popin.h) */
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */
@@ -61,7 +60,7 @@ typedef struct Machine {
  * for the tests. */
 void settings_recommended(Settings *s, const Machine *m);
 
-/* The Xbox's look: 4:3, the Classic HUD, the boost trails, no filtering or anti-aliasing. Keeps
+/* The Xbox's look: 4:3, the Classic HUD, the Xbox's draw distance, no filtering or anti-aliasing. Keeps
  * the resolution, window and full screen, language and audio. */
 void settings_original(Settings *s);
 

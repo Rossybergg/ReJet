@@ -101,6 +101,13 @@ int hudkit_item_slot_code(unsigned long addr);
  * (nothing, or boost ready, which is the arrows). */
 int hudkit_item_from_stat(int held, unsigned long since, int *spinning);
 
+/* A line too long for its box scrolls across (the menu's help strip, the user, 2026-12-14): how far it has moved
+ * left, `ms` after it was shown. It waits HUDKIT_MARQUEE_WAIT ms, moves at `speed` units a second until its end
+ * reaches the box's, waits again, then scrolls back to its start the same way (no jump: the user, 2026-12-14)
+ * and starts over. 0 when it fits. */
+#define HUDKIT_MARQUEE_WAIT 1500.0
+float hudkit_marquee(float text_w, float box_w, float speed, double ms);
+
 int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
                     unsigned long sh, int shared);
 
