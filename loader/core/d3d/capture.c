@@ -174,6 +174,11 @@ static void start_capture(ULONG frame)
     save_note(&t);
 }
 
+/* A capture's second picture, as the player saw it (with ReJet's HUD and messages), saved after the overlay draws:
+ * screen.bmp is the game's picture alone, before it (user, 2026-12-14: reports of the ReJet HUD had no HUD in them). */
+static char g_overlay_shot[MAX_PATH];
+static char g_capture_done[MAX_PATH];
+
 static void finish_capture(void)
 {
     char path[MAX_PATH];
@@ -190,7 +195,8 @@ static void finish_capture(void)
     if (info)
         fclose(info);
     log_printf("==================== CAPTURE done: %s ====================\n", g_capture_dir);
-    menu_toast("Bug capture saved: %s", slash ? slash + 1 : g_capture_dir);
+    snprintf(g_overlay_shot, sizeof g_overlay_shot, "%s\\screen_hud.bmp", g_capture_dir);
+    snprintf(g_capture_done, sizeof g_capture_done, "%s", slash ? slash + 1 : g_capture_dir); /* toast after that shot */
     g_capture_frame = NOT_CAPTURING;
 }
 
@@ -287,6 +293,11 @@ void capture_after_overlay(void)
     ULONG frame = d3d_frame();
     if (!d3d_device())
         return;
+    if (g_overlay_shot[0]) {
+        save_backbuffer(g_overlay_shot);
+        g_overlay_shot[0] = 0;
+        menu_toast("Bug capture saved: %s", g_capture_done);
+    }
     capture_f12_screenshot();
     burst_screenshots(frame);
     if (shots_include_overlay())
