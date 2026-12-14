@@ -69,10 +69,14 @@ static void player_set_stat(int index, int id, int value)
 }
 
 static int hud_logging(void);
+/* Full health and Full cans: the frame each was asked for (0 never), and the ask each player last carried out
+ * (debugkit_request_due: every player in split screen, once). */
 static volatile LONG g_want_health, g_want_cans, g_no_damage, g_tools_env_read;
+static ULONG g_health_done[HUD_PLAYERS], g_cans_done[HUD_PLAYERS];
 
-void hud_player_full_health(void) { InterlockedExchange(&g_want_health, 1); }
-void hud_player_full_cans(void) { InterlockedExchange(&g_want_cans, 1); }
+static LONG ask_frame(void) { return (LONG)(d3d_frame() ? d3d_frame() : 1); }
+void hud_player_full_health(void) { InterlockedExchange(&g_want_health, ask_frame()); }
+void hud_player_full_cans(void) { InterlockedExchange(&g_want_cans, ask_frame()); }
 void hud_player_no_damage(int on) { InterlockedExchange(&g_no_damage, on ? 1 : 0); }
 int hud_player_no_damage_on(void) { return g_no_damage != 0; }
 
@@ -86,19 +90,23 @@ static void player_tools(int index)
         g_tools_env_read = 1;
         if (env_get("REJET_PLAYERTOOLS", v, sizeof v) && *v) {
             if (strstr(v, "health"))
-                g_want_health = 1;
+                g_want_health = ask_frame();
             if (strstr(v, "cans"))
-                g_want_cans = 1;
+                g_want_cans = ask_frame();
             if (strstr(v, "nodamage"))
                 g_no_damage = 1;
             io_block_saves();
             log_printf("hud: REJET_PLAYERTOOLS=%s: saving blocked\n", v);
         }
     }
-    if (!g_want_health && !g_want_cans && !g_no_damage)
+    if ((!g_want_health && !g_want_cans && !g_no_damage) || index < 0 || index >= HUD_PLAYERS)
         return;
-    want_health = InterlockedExchange(&g_want_health, 0) != 0;
-    want_cans = InterlockedExchange(&g_want_cans, 0) != 0;
+    want_health = debugkit_request_due((ULONG)g_want_health, g_health_done[index], d3d_frame());
+    want_cans = debugkit_request_due((ULONG)g_want_cans, g_cans_done[index], d3d_frame());
+    if (want_health)
+        g_health_done[index] = (ULONG)g_want_health;
+    if (want_cans)
+        g_cans_done[index] = (ULONG)g_want_cans;
     {
         int health = player_stat(index, 1), health_max = player_stat(index, 0);
         int cans = player_stat(index, 5), cans_max = player_stat(index, 4);
@@ -108,8 +116,8 @@ static void player_tools(int index)
         if (fix.set_cans)
             player_set_stat(index, 5, fix.cans);
         if (want_health || want_cans || (fix.set_health && hud_logging()))
-            log_printf("debug: player tools: health %d of %d%s, cans %d of %d%s, frame %lu\n", health, health_max,
-                       fix.set_health ? " (filled)" : "", cans, cans_max, fix.set_cans ? " (filled)" : "",
+            log_printf("debug: player tools, player %d: health %d of %d%s, cans %d of %d%s, frame %lu\n", index + 1,
+                       health, health_max, fix.set_health ? " (filled)" : "", cans, cans_max, fix.set_cans ? " (filled)" : "",
                        (unsigned long)d3d_frame());
     }
 }

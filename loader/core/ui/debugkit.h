@@ -55,3 +55,10 @@ typedef struct DebugPlayerFix {
 } DebugPlayerFix;
 DebugPlayerFix debugkit_player_fix(int health, int health_max, int cans, int cans_max, int want_health, int want_cans,
                                    int no_damage);
+
+/* Whether a player tool asked for at frame `asked` (0: never) is still to be done for a player last done at frame
+ * `done`, at frame `now`: once per player, within DEBUG_REQUEST_FRAMES of the ask (every player's HUD draws within a
+ * frame, so all of them are reached; one that joins later isn't filled by an old ask). Full health and Full cans
+ * filled only the first player drawn in split screen (review 2026-12-14). */
+#define DEBUG_REQUEST_FRAMES 30u
+int debugkit_request_due(unsigned long asked, unsigned long done, unsigned long now);

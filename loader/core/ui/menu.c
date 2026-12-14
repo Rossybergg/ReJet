@@ -3313,12 +3313,15 @@ static void draw_split_hud(HudValues first)
     for (int p = 0; p < n; p++) {
         HudValues v;
         float bx = (float)g_bw / (float)sw, by = (float)g_bh / (float)sh;
-        if (!hud_values_for(p, &v))
+        if (!hud_values_for(p, &v) && !g_dbg_hudtest)
             continue;
+        if (g_dbg_hudtest) /* the debug menu's HUD test, on every player's HUD */
+            hudkit_test_state(&v, g_dbg_hudtest, (float)((now_ms() - g_dbg_hudtest_ms) / 1000.0));
         hud_player_viewport(p, &x, &y, &w, &h);
         if (!w || !h)
             continue;
-        v.race_time = race_time;
+        if (v.race_time < race_time) /* the race time is shared: the latest any tree shows (or the test's own) */
+            v.race_time = race_time;
         g_view_on = 1;
         g_view_x0 = (float)x * bx, g_view_x1 = (float)(x + w) * bx;
         g_view_y0 = (float)y * by, g_view_y1 = (float)(y + h) * by;

@@ -123,3 +123,8 @@ DebugPlayerFix debugkit_player_fix(int health, int health_max, int cans, int can
     }
     return fix;
 }
+
+int debugkit_request_due(unsigned long asked, unsigned long done, unsigned long now)
+{
+    return asked && done != asked && now - asked < DEBUG_REQUEST_FRAMES;
+}
