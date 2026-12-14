@@ -1855,7 +1855,7 @@ static HRESULT XBAPI hle_D3DDevice_SetTransform(DWORD State, const D3DMATRIX *pM
                 }
             capture_printf("\n");
         }
-        if (menu_on_stack()) {
+        if (ws_counts_as_menu(!g_hud_in_draw && menu_on_stack(), g_hud_in_draw)) {
             if (g_frame - g_menu_frame > 60)
                 log_printf("widescreen: menu screen at frame %lu (code %08X): stretched 4:3\n", g_frame,
                            (unsigned)g_menu_code);

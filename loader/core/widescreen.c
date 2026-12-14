@@ -24,6 +24,11 @@ int ws_is_flat_menu_code(DWORD addr)
     return addr >= 0x001383D0u && addr < 0x0013B010u;
 }
 
+int ws_counts_as_menu(int menu_code_near, int drawing_hud_piece)
+{
+    return menu_code_near && !drawing_hud_piece;
+}
+
 float ws_k(unsigned w, unsigned h)
 {
     return ((float)w / (float)h) / (4.0f / 3.0f);

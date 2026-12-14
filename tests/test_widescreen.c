@@ -125,8 +125,17 @@ static void flat_menu_code(void)
     CHECK(!ws_is_flat_menu_code(0x00011220u)); /* the HUD */
 }
 
+/* Drawing the game's item slot from ReJet's HUD flicked races to 4:3: those cameras never mark a menu (12-14). */
+static void hud_piece_cameras(void)
+{
+    CHECK(ws_counts_as_menu(1, 0)); /* a menu screen's own camera */
+    CHECK(!ws_counts_as_menu(1, 1)); /* menu code seen while a HUD piece draws: stale, not a menu */
+    CHECK(!ws_counts_as_menu(0, 0));
+}
+
 void test_widescreen(void)
 {
+    hud_piece_cameras();
     flat_menu_code();
     fit_in_window();
     projection_patched_once();

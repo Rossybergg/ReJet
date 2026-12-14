@@ -31,6 +31,11 @@ int ws_is_menu_code(DWORD addr);
  * dimming boxes were squeezed while its frame was stretched (12-14). */
 int ws_is_flat_menu_code(DWORD addr);
 
+/* Whether a camera set with menu code near the top of the stack marks a menu screen. Not while ReJet itself draws
+ * one of the game's HUD pieces (the item slot showing a pickup): the stack then runs through ReJet's own frames, where
+ * old menu-code addresses linger, and races flicked to stretched 4:3 every few seconds (user, 2026-12-14). */
+int ws_counts_as_menu(int menu_code_near, int drawing_hud_piece);
+
 /* Where a rw x rh picture goes in a cw x ch window, keeping its shape (centred, black bars
  * around it), into *out. Returns 1 when it fills the window, 0 when there are bars: then
  * d3d.c presents a window-sized frame instead of a destination rectangle (issue 5: under
