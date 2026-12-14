@@ -1,0 +1,18 @@
+/* The ReJet menu's controller button (loader/core/input/padkit.c). */
+#include "test.h"
+#include "input/padkit.h"
+
+void test_padkit(void)
+{
+    /* Back alone opens it, once per press: Back + Start was a Steam Input chord that brought up Steam's keyboard on a
+     * PC (2026-12-14), and Start alone is the game's map and pause. */
+    CHECK(padkit_menu_pressed(0, PADKIT_BACK));
+    CHECK(!padkit_menu_pressed(PADKIT_BACK, PADKIT_BACK));             /* held: not again every frame */
+    CHECK(!padkit_menu_pressed(0, PADKIT_START));                      /* Start stays the game's */
+    CHECK(padkit_menu_pressed(PADKIT_START, PADKIT_START | PADKIT_BACK)); /* Back with anything else held */
+    CHECK(!padkit_menu_pressed(PADKIT_BACK, 0));
+    /* the game never sees Back, and everything else is left alone */
+    CHECK_EQ(padkit_game_buttons(PADKIT_BACK), 0);
+    CHECK_EQ(padkit_game_buttons(0xFF), 0xDF);
+    CHECK_EQ(padkit_game_buttons(PADKIT_START), PADKIT_START); /* up to 0.7, Start was hidden while Back was held */
+}

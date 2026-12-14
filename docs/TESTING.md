@@ -11,7 +11,7 @@ How to play-test and report problems so they can be found and fixed quickly. Eve
 
 ## The ReJet menu
 
-Press **F1**, or **Back + Start** on any controller, to pause the game and open the ReJet menu. Move with the d-pad, left stick or arrow keys; A / Enter selects, B / Esc goes back, Start / F1 resumes. Settings are saved at once and kept for the next session. Resolution sets how sharp the game is drawn, aspect ratio its shape (widescreen shows more at the sides) and window size how big the window is; all change live. Only the language (marked *) waits for the next start.
+Press **F1**, or **Back** on any controller, to pause the game and open the ReJet menu (Back + Start up to 0.7; the game never sees Back: `input/padkit.h`). Move with the d-pad, left stick or arrow keys; A / Enter selects, B / Esc goes back, Start, Back or F1 resumes. Settings are saved at once and kept for the next session. Resolution sets how sharp the game is drawn, aspect ratio its shape (widescreen shows more at the sides) and window size how big the window is; all change live. Only the language (marked *) waits for the next start.
 
 **Report a bug** in the menu is the easiest way to report a problem: pick what went wrong, optionally type a note, and save. It makes a bug capture (below) of the game screen with your note in `note.txt`.
 
@@ -63,7 +63,7 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 `python tools/release_check.py` covers crashes, regressions in the tested code, newly reached unimplemented functions and performance (tests/README.md). These need a person, about 15 minutes:
 
 1. **First run:** copy ReJet.exe and rejet.dll into an empty folder, run it, and set up from a disc image. The progress bar finishes and the game starts.
-2. **Controller and keyboard:** open the ReJet menu with Back + Start and with F1; move through every page with each.
+2. **Controller and keyboard:** open the ReJet menu with Back and with F1 (and close it with Back); move through every page with each.
 3. **Display:** change the internal resolution, the aspect and full screen from the menu while playing. The picture is right after each change, with no stretching and the HUD in place.
 4. **Play for 10 minutes** with `REJET_PERFLOG=1`: the Garage, a street stage, a cutscene, the map, spraying graffiti. Nothing looks wrong (the known bugs aside), and `python tools/perf_report.py` shows no new stutters.
 5. **Sound:** music, effects and voices play; the menu's volume works.

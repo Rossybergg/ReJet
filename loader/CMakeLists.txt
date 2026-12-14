@@ -54,6 +54,7 @@ add_library(rejet SHARED
   core/audio/adx_lock.c
   core/ui/menu.c
   core/ui/fonts.c
+  core/input/padkit.c
   core/ui/hud.c
   core/ui/debugkit.c
   core/ui/fontmetrics.c
@@ -108,6 +109,8 @@ add_executable(rejet_tests
   ../tests/test_debugkit.c
   ../tests/test_inputscript.c
   core/input/inputscript.c
+  ../tests/test_padkit.c
+  core/input/padkit.c
   core/ui/debugkit.c
   core/ui/fontmetrics.c
   core/d3d/xstate.c

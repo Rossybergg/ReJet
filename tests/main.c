@@ -49,6 +49,7 @@ static const struct {
     {"boost targets", test_boost},
     {"font metrics", test_fontmetrics},
     {"debug menu", test_debugkit},
+    {"menu button", test_padkit},
     {"texture-stage state", test_xstate},
     {"scripted input", test_inputscript},
 };

@@ -31,6 +31,7 @@
 #include "ui/fontmetrics.h"
 #include "ui/debugkit.h"
 #include "ui/fonts.h"
+#include "input/padkit.h"
 #include "flow.h"
 #include "stagetrace.h"
 #include "ui/gametext.h"
@@ -1239,8 +1240,8 @@ int menu_is_open(void)
     return g_open != 0;
 }
 
-/* Controllers, read directly from the host: Back + Start opens the menu from any controller;
- * inside, the d-pad or left stick moves (with repeat), A selects, B goes back, Start closes. */
+/* Controllers, read directly from the host: Back opens the menu from any controller (input/padkit.h);
+ * inside, the d-pad or left stick moves (with repeat), A selects, B goes back, Start or Back closes. */
 static WORD g_pad_prev[4];
 static int g_pad_dir_prev[4];
 static ULONGLONG g_repeat_at[4];
@@ -1288,7 +1289,7 @@ static void poll_pads(void)
             push_event(IN_OK, 0);
         if (pressed & XINPUT_GAMEPAD_B)
             push_event(IN_BACK, 0);
-        if (pressed & XINPUT_GAMEPAD_START)
+        if (pressed & (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_BACK))
             push_event(IN_CLOSE, 0);
         if (pressed & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_Y |
                        XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_X))
@@ -1305,15 +1306,14 @@ static void poll_pads(void)
     }
 }
 
-/* Back + Start on any controller (checked every frame while the game runs). */
+/* Back on any controller (checked every frame while the game runs). */
 static int pad_open_combo(void)
 {
     int open = 0;
     for (DWORD p = 0; p < 4; p++) {
         int dir;
         WORD b = pad_buttons(p, &dir);
-        WORD both = XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START;
-        if ((b & both) == both && (g_pad_prev[p] & both) != both)
+        if (padkit_menu_pressed(g_pad_prev[p], b))
             open = 1;
         g_pad_prev[p] = b;
         g_pad_dir_prev[p] = dir;
@@ -1326,8 +1326,7 @@ int menu_filter_pad(unsigned port, unsigned short *buttons)
     (void)port;
     if (g_open || g_swallow)
         return 1;
-    if (*buttons & 0x20) /* Back held: Start belongs to the menu */
-        *buttons &= (unsigned short)~0x10;
+    *buttons = padkit_game_buttons(*buttons); /* Back is ReJet's menu button; the game never reads it */
     return 0;
 }
 
@@ -1870,7 +1869,7 @@ static Item g_game[] = {
            "Next time ReJet starts it asks for your disc image or game folder again."),
 };
 static Item g_controls[] = { /* the game's own layout (its manual); controller icons, then the keys */
-    PAD("ReJet menu", BTN_BACK, BTN_START, "F1"),
+    PAD("ReJet menu", BTN_BACK, -1, "F1"),
     INFO("Move", "Left stick  /  W A S D"),
     PAD("Jump", BTN_A, -1, "Space or Z"),
     PAD("Boost dash (10 cans)", BTN_B, -1, "X"),
@@ -2051,7 +2050,7 @@ static void handle(int ev, char ch)
         go_back();
         break;
     case IN_CLOSE:
-        start_close("Start / F1");
+        start_close("Start, Back or F1");
         break;
     case IN_CHAR:
         if (it->type == IT_TEXT && strlen(g_note) + 1 < sizeof g_note) {
@@ -2731,9 +2730,9 @@ static void draw_splash(unsigned long frame_draws)
         if (progress(g_splash_end, 500) >= 1) {
             g_splash_done = 1;
             if (pad_connected())
-                toast_for(8000, "ReJet %s   -   Menu:  [Back] + [Start]   or   F1", REJET_VERSION);
+                toast_for(8000, "ReJet %s   -   Menu:  [Back]   or   F1", REJET_VERSION);
             else
-                toast_for(8000, "ReJet %s   -   Menu:  F1   (or Back + Start on a controller)", REJET_VERSION);
+                toast_for(8000, "ReJet %s   -   Menu:  F1   (or Back on a controller)", REJET_VERSION);
             if (g_start_notice[0])
                 toast_for(8000, "%s", g_start_notice);
             return;
@@ -3502,7 +3501,7 @@ void menu_frame(unsigned long frame_draws)
     {
         int key = InterlockedExchange(&g_open_request, 0) != 0, pad = pad_open_combo();
         if (key || pad) {
-            log_printf("menu: open (%s)\n", key ? "F1" : "Back + Start");
+            log_printf("menu: open (%s)\n", key ? "F1" : "Back");
             run_menu();
         }
     }

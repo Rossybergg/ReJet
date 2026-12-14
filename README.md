@@ -62,7 +62,7 @@ Your saves and settings are kept between sessions. **Updating from an older vers
 3. Right-click ReJet in your library: **Properties > Compatibility**, tick **Force the use of a specific Steam Play compatibility tool**, and choose a **Proton** version.
 4. Back in **Game mode**, start ReJet. The first time, it asks for your game like on a PC.
 
-ReJet spots the Deck and picks settings made for it: full screen on its own screen, running at a smooth 60 fps. To quit, use **Quit ReJet** in the ReJet menu (**Back + Start** together, the Deck's two buttons either side of the screen). To type a bug report note, open the on-screen keyboard with **Steam + X**.
+ReJet spots the Deck and picks settings made for it: full screen on its own screen, running at a smooth 60 fps. To quit, use **Quit ReJet** in the ReJet menu (**Back**, the Deck's button with two squares, left of the screen). To type a bug report note, open the on-screen keyboard with **Steam + X**.
 
 Want artwork in your library? The source code has `tools/art/make_steam_art.ps1`, which makes a cover and banners with ReJet's logo on a PC; set them with **right-click > Manage > Set custom artwork**.
 
@@ -80,12 +80,14 @@ Want artwork in your library? The source code has `tools/art/make_steam_art.ps1`
 | Shuffle | Left stick click | Shift |
 | Map | Start | Enter |
 | Menus | D-pad | Arrow keys |
-| **ReJet menu** | **Back + Start** | **F1** |
+| **ReJet menu** | **Back** | **F1** |
 | Full screen on or off | | Alt + Enter |
 
 ## The ReJet menu
 
-Press **F1**, or **Back and Start together** on a controller, at any time. The game pauses and the ReJet menu slides in, styled after the game's own Garage screens: a row of tiles on the pause page, and a picture of the paused game beside the settings. It works with a controller (with proper button icons) or the keyboard, and everything you change is saved straight away.
+Press **F1**, or **Back** on a controller (the View button on newer Xbox pads), at any time; press it again, or Start, to carry on. The game pauses and the ReJet menu slides in, styled after the game's own Garage screens: a row of tiles on the pause page, and a picture of the paused game beside the settings. It works with a controller (with proper button icons) or the keyboard, and everything you change is saved straight away.
+
+**Changed in 0.8:** the controller button is now **Back** on its own. Up to 0.7 it was Back and Start together, which Steam also uses (on a PC it brought up Steam's on-screen keyboard when ReJet was added to a Steam library). The game itself never uses Back, so nothing is lost: ReJet keeps the button for its menu and the game never sees it.
 
 ## What's new compared with the Xbox
 
@@ -156,7 +158,7 @@ The current list is in [docs/KNOWN_BUGS.md](docs/KNOWN_BUGS.md).
 
 Thank you! ReJet can gather everything for you:
 
-1. While the problem is on screen, open the ReJet menu (F1, or Back + Start) and choose **Report a bug**. Pick what went wrong and add a short note if you like.
+1. While the problem is on screen, open the ReJet menu (F1, or Back) and choose **Report a bug**. Pick what went wrong and add a short note if you like.
 2. ReJet saves a folder in `captures\` next to `ReJet.exe`. Zip it up (right-click it, then *Send to* → *Compressed (zipped) folder*).
 3. [Open an issue](../../issues/new/choose) and drag in the zip and `loader.log` from the ReJet folder. `loader.log` is the session you just played; the `logs\` folder only holds older ones.
 

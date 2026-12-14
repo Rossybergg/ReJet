@@ -39,6 +39,7 @@ extern int g_test_failures, g_test_checks;
 void test_texconv(void);
 void test_fontmetrics(void);
 void test_debugkit(void);
+void test_padkit(void);
 void test_psh(void);
 void test_widescreen(void);
 void test_popin(void);
