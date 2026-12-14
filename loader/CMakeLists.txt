@@ -61,6 +61,11 @@ add_library(rejet SHARED
   core/ui/hudkit.c
   core/ui/setup.c
   res/rejet.rc)
+# The resource script embeds the art (res/hud/*.png, fonts): rebuild it when any of them change, not only when
+# rejet.rc does (a replaced menu icon was left out of a build, 2026-12-14).
+file(GLOB REJET_RES_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/hud/* ${CMAKE_CURRENT_SOURCE_DIR}/res/*.png
+     ${CMAKE_CURRENT_SOURCE_DIR}/res/*.ttf ${CMAKE_CURRENT_SOURCE_DIR}/res/*.otf)
+set_source_files_properties(res/rejet.rc PROPERTIES OBJECT_DEPENDS "${REJET_RES_FILES}")
 target_include_directories(rejet PRIVATE core ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 target_compile_options(rejet PRIVATE /W4 /arch:IA32)
 target_link_libraries(rejet PRIVATE shell32 gdi32 comdlg32 windowscodecs d3d9 d3dcompiler xinput xaudio2 ole32 dbghelp psapi winmm dwmapi)
