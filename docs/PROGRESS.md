@@ -414,3 +414,11 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 - Help lines tidied: the presets say what they change (the recommended one listed only "all of ReJet's improvements").
 - **Long help lines scroll** across their strip (the user's idea): wait 1.5 s, scroll to the end, wait, scroll back, repeat; restarts on each new item (`hudkit_marquee`, tested). Glyphs are cut at the strip's edges (`g_clip_x0/1` in `quad_px`).
 - Page titles are named by page (`[PAGE_GRAPHICS] = "GRAPHICS"`): the new page first crashed ReJet, its title missing from a list kept in order.
+
+## 2026-12-14 — Alpha 8: menu polish (from the user's screenshots)
+
+- **Fixes:** Report a bug moved next to Quit (it sat second, after Resume); the Game files path is cut at a folder with "..." (`hudkit_path_cut`, tested), not mid-word; values on rows that aren't selected sit in solid pale tags (half-white over the ink outline read as muddy grey); a setting marked "*" says why in its help line (`hudkit_help_line`, tested); the "Change" hint shows only on pages with values to change.
+- **Icons:** Game is a disc (the gamepad read as Controls) and Audio a plain speaker (the user's picks from ComfyUI options).
+- **Design, closer to JSRF's tilted panels:** the selected row leans like the page tag; pages of up to 5 rows use taller rows and a larger font (`FONT_BIG`, Bahnschrift SemiBold Condensed 44) instead of sitting small at the top; the value and page arrows are small chevrons like the pause page's.
+- **Build:** the resource script now rebuilds when any embedded art changes (a replaced icon was left out of a build).
+- Looked at and dropped: refreshing the paused game picture after Graphics changes (too small to see the difference; the user).

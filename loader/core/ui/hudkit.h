@@ -108,6 +108,15 @@ int hudkit_item_from_stat(int held, unsigned long since, int *spinning);
 #define HUDKIT_MARQUEE_WAIT 1500.0
 float hudkit_marquee(float text_w, float box_w, float speed, double ms);
 
+/* A folder path too long for its row is shown from a folder onwards (the user, 2026-12-14: it was cut mid-word):
+ * the first '\\' or '/' at or after `from`, or `from` itself when no folder follows. */
+const char *hudkit_path_cut(const char *path, size_t from);
+
+/* The help line of a setting that needs a restart (marked " *"): its help with the note after it, so the star is
+ * explained (the note used to show only on rows without help, and every row has some). */
+#define HUDKIT_RESTART_NOTE "* applies the next time ReJet starts."
+void hudkit_help_line(char *out, size_t size, const char *help, int restart);
+
 int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
                     unsigned long sh, int shared);
 

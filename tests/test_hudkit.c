@@ -315,6 +315,25 @@ static void viewport_players(void)
     CHECK(hudkit_marquee(300, 200, 50, 6000) > 49.9f && hudkit_marquee(300, 200, 50, 6000) < 50.1f); /* scrolling back, not a jump */
     CHECK(hudkit_marquee(300, 200, 50, 7000 + 500) == 0);  /* back at the start, waiting */
     CHECK(hudkit_marquee(300, 200, 50, 7000 + 1000) == 0); /* and round again */
+    /* a long folder path starts at a folder, not mid-word (invented path) */
+    {
+        const char *p = "D:\\Games\\Skating\\Disc";
+        CHECK(strcmp(hudkit_path_cut(p, 4), "\\Skating\\Disc") == 0); /* "mes\\Skating..." would be mid-word */
+        CHECK(strcmp(hudkit_path_cut(p, 8), "\\Skating\\Disc") == 0);  /* at a folder already */
+        CHECK(strcmp(hudkit_path_cut(p, 9), "\\Disc") == 0);            /* just past one: the next */
+        CHECK(strcmp(hudkit_path_cut(p, 18), "isc") == 0);              /* no folder left: as asked */
+        CHECK(strcmp(hudkit_path_cut(p, 99), "") == 0);
+    }
+    /* a restart setting's help explains its star */
+    {
+        char line[128];
+        hudkit_help_line(line, sizeof line, "Pick a language.", 1);
+        CHECK(strstr(line, "Pick a language.") == line && strstr(line, HUDKIT_RESTART_NOTE));
+        hudkit_help_line(line, sizeof line, "Pick a colour.", 0);
+        CHECK(strcmp(line, "Pick a colour.") == 0);
+        hudkit_help_line(line, sizeof line, NULL, 1);
+        CHECK(strcmp(line, HUDKIT_RESTART_NOTE) == 0);
+    }
 }
 
 void test_hudkit(void)

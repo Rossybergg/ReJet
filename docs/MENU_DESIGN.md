@@ -45,3 +45,7 @@ F9 bursts of the game's Load and Garage screens show they never stand still. The
 - a light band sweeps down the screen and loops;
 - the arrows slide right with fading trails, next to a slowly turning crossed circle;
 - the selected tile (and the selected row) pulses with a soft cyan glow.
+
+## Polish after alpha 7 (2026-12-14)
+
+From screenshots of every page: the selected row leans like the page tag (JSRF's tilted panels); short pages (up to 5 rows) use taller rows and a larger face rather than leaving the field empty; small chevrons, like the pause page's arrows, replace "<" and ">"; values on unselected rows sit in solid pale tags for contrast. Magenta and lime are kept back for an "(experimental)" sticker when the first experimental setting arrives.

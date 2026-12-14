@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 /* The pure parts of the Velocity HUD (see hudkit.h; drawn by menu.c, docs/HUD.md). */
 #include "ui/hudkit.h"
@@ -416,4 +417,25 @@ float hudkit_marquee(float text_w, float box_w, float speed, double ms)
         return (float)travel;
     t -= HUDKIT_MARQUEE_WAIT; /* back */
     return (float)(travel - t / 1000.0 * speed);
+}
+
+const char *hudkit_path_cut(const char *path, size_t from)
+{
+    size_t len = strlen(path);
+    if (from >= len)
+        return path + len;
+    for (size_t i = from; i < len; i++)
+        if (path[i] == '\\' || path[i] == '/')
+            return path + i;
+    return path + from;
+}
+
+void hudkit_help_line(char *out, size_t size, const char *help, int restart)
+{
+    if (!size)
+        return;
+    if (!help || !help[0])
+        snprintf(out, size, "%s", restart ? HUDKIT_RESTART_NOTE : "");
+    else
+        snprintf(out, size, restart ? "%s   " HUDKIT_RESTART_NOTE : "%s", help);
 }

@@ -96,7 +96,7 @@ static float ease_back(float t) /* overshoots a little, then settles */
 
 /* ------------------------------------------------------------------ font atlas */
 
-enum { FONT_TITLE, FONT_ITEM, FONT_SMALL, FONT_COUNT };
+enum { FONT_TITLE, FONT_ITEM, FONT_SMALL, FONT_BIG, FONT_COUNT }; /* FONT_BIG: rows on short pages (2026-12-14) */
 #define ATLAS 2048
 #define FIRST_CHAR 32
 #define LAST_CHAR 255 /* Latin-1 (the game's European text) in the small font; ASCII to 126 in the others */
@@ -417,6 +417,7 @@ static int build_atlas(UINT bw, UINT bh)
         {L"Bahnschrift", 64, FW_BOLD, 0},
         {L"Bahnschrift SemiBold Condensed", 34, FW_NORMAL, 0},
         {L"Bahnschrift", 24, FW_NORMAL, 0},
+        {L"Bahnschrift SemiBold Condensed", 44, FW_NORMAL, 0},
     };
     HDC dc = CreateCompatibleDC(NULL);
     BITMAPINFO bi;
@@ -1520,12 +1521,13 @@ static const char *page_title(int page)
 
 static Item g_main[] = {
     ACTION("Resume", -1, NULL, "Back to the game."),
-    ACTION("Report a bug", PAGE_REPORT, NULL, "Save a capture of this moment with a note, for the developers."),
     ACTION("Display", PAGE_DISPLAY, NULL, "Resolution, screen shape, window and full screen."),
     ACTION("Graphics", PAGE_GRAPHICS, NULL, "Smooth edges, sharp textures and how far you can see."),
     ACTION("Audio", PAGE_AUDIO, NULL, "Volume."),
     ACTION("Game", PAGE_GAME, NULL, "HUD, language and game files."),
     ACTION("Controls", PAGE_CONTROLS, NULL, "Controller and keyboard layout."),
+    /* last but Quit: rarely needed, so not in the second place after Resume (the user, 2026-12-14) */
+    ACTION("Report a bug", PAGE_REPORT, NULL, "Save a capture of this moment with a note, for the developers."),
     ACTION("Quit ReJet", PAGE_QUIT, NULL, "Close the game. Save in the game first."),
 };
 /* The same with Debug before Quit, once the debug menu is unlocked (this session only). */
@@ -2077,6 +2079,14 @@ static void outlined(float x0, float y0, float x1, float y1, float o, DWORD fill
     box(x0 + o, y0 + o, x1 - o, y1 - o, 0, fill);
 }
 
+/* The same leaning: the top edge `skew` units right of the bottom, the outline even all round. */
+static void outlined_lean(float x0, float y0, float x1, float y1, float o, float skew, DWORD fill)
+{
+    float h = y1 - y0, s = h > 0 ? skew / h : 0; /* the slope: x moves s per unit up */
+    box(x0, y0, x1, y1, skew, C_INK);
+    box(x0 + o + s * o, y0 + o, x1 - o + s * o, y1 - o, s * (h - 2 * o), fill);
+}
+
 /* The pause page's icons, in a 64-unit cell at (x, y), drawn in ink with 5-unit strokes. */
 static void icon(int page, int target, float x, float y, DWORD bg)
 {
@@ -2085,7 +2095,7 @@ static void icon(int page, int target, float x, float y, DWORD bg)
              : target == PAGE_DISPLAY ? SPR_MENU_DISPLAY
              : target == PAGE_GRAPHICS ? SPR_MENU_GRAPHICS /* three sliders (ComfyUI, the user's pick) */
              : target == PAGE_AUDIO   ? SPR_MENU_AUDIO
-             : target == PAGE_GAME    ? SPR_MENU_GAME
+             : target == PAGE_GAME    ? SPR_MENU_GAME /* a disc (the user, 2026-12-14: the gamepad read as Controls) */
              : target == PAGE_CONTROLS ? SPR_MENU_CONTROLS
              : target == PAGE_DEBUG    ? SPR_MENU_REPORT
                                        : SPR_MENU_QUIT; /* quit: a door and an arrow out */
@@ -2140,6 +2150,14 @@ static void arrow(float x, float y, float w, DWORD c)
     stroke(x + w - hh * 1.25f, y + hh, x + w, y, t, c);
 }
 
+/* A chevron (the pause page's arrows, small): its tip at (x, y), `h` tall, pointing right (dir 1) or left (-1). */
+static void chevron(float x, float y, float h, int dir, float t, DWORD c)
+{
+    float back = x - (float)dir * h * 0.55f;
+    stroke(back, y - h / 2, x, y, t, c);
+    stroke(back, y + h / 2, x, y, t, c);
+}
+
 /* The pause page: a row of cyan tiles with icons (the design's Main board); the selected tile
  * lifts onto white with a black drop shadow. */
 static void draw_tiles(const Item *items, int n, int sel, float slide)
@@ -2182,8 +2200,13 @@ static void draw_menu(void)
     int n;
     Item *items = page_items(g_page, &n);
     int sel = g_sel[g_page] < n ? g_sel[g_page] : 0, main_page = g_page == PAGE_MAIN;
-    /* sub-pages: the Display board's rows, 42 + 8 px apart, shrinking to fit long pages */
-    float y0 = DY(168), row = n * DY(50) <= DY(424) ? DY(50) : DY(424) / (float)n, rh = row - DY(8);
+    /* sub-pages: the Display board's rows, 42 + 8 px apart, shrinking to fit long pages; pages of a few rows
+     * get bigger rows and text, so they don't sit small at the top of an empty field (the user, 2026-12-14) */
+    int big = !main_page && n <= 5;
+    float y0 = DY(168), row = big ? DY(66) : n * DY(50) <= DY(424) ? DY(50) : DY(424) / (float)n,
+          rh = row - DY(big ? 10 : 8);
+    float fs = big ? 44.0f / 34.0f : 1, LH = 46 * fs; /* the row font's size against FONT_ITEM, its line */
+    int IF = big ? FONT_BIG : FONT_ITEM;
     float X0 = DX(64), X1 = DX(904);
     double t = now_ms();
     float o = openness(), slide = 1 - o;
@@ -2247,20 +2270,20 @@ static void draw_menu(void)
         const Item *it = &items[i];
         float rp = progress(g_t_page + 18.0 * i, 160);
         float rx = 40 * (float)g_page_dir * (1 - ease_out(rp)) - 120 * slide, y = y0 + row * i;
-        float ty = y + (rh - 46) * 0.5f, right = X1 - 18 + rx;
+        float ty = y + (rh - LH) * 0.5f, right = X1 - 18 + rx, cy;
         int on = i == sel;
         DWORD fg = item_disabled(it) ? 0xFF6B5A20u : C_INK; /* info rows (Controls) in ink: dimmed reads as disabled */
         char label[96], val[200] = "";
         g_fade = o * ease_out(rp);
-        if (on) { /* lifted: white with a black drop shadow */
-            float lift = 6 * ease_out(progress(g_t_sel, 120));
-            box(X0 + rx + 8, y + 8 - lift, X1 + rx + 8, y + rh + 8 - lift, 0, C_INK);
+        if (on) { /* lifted and leaning, as the game's tilted panels: white with a black drop shadow */
+            float lift = 6 * ease_out(progress(g_t_sel, 120)), lean = -0.16f * rh;
+            box(X0 + rx + 8, y + 8 - lift, X1 + rx + 8, y + rh + 8 - lift, lean, C_INK);
             {
                 float pulse = 0.5f + 0.5f * sinf((float)(t / 1000.0) * 6.2831853f / 0.55f);
-                box(X0 + rx - lift - 6, y - lift - 6, X1 + rx - lift + 6, y + rh - lift + 6, 0,
+                box(X0 + rx - lift - 6, y - lift - 6, X1 + rx - lift + 6, y + rh - lift + 6, lean * (rh + 12) / rh,
                     (DWORD)(80 * pulse) << 24 | 0x0037B8C8u);
             }
-            outlined(X0 + rx - lift, y - lift, X1 + rx - lift, y + rh - lift, 3.5f, C_WHITE);
+            outlined_lean(X0 + rx - lift, y - lift, X1 + rx - lift, y + rh - lift, 3.5f, lean, C_WHITE);
             ty -= lift;
             right -= lift;
         }
@@ -2269,7 +2292,8 @@ static void draw_menu(void)
             box(X0 + rx, y, X0 + 8 + rx, y + rh, 0, C_INK);
         }
         upper(label, sizeof label, it->label);
-        text(FONT_ITEM, X0 + 26 + rx - (on ? 6 : 0), ty, 0, fg, label);
+        text(IF, X0 + 26 + rx - (on ? 6 : 0), ty, 0, fg, label);
+        cy = ty + 23 * fs; /* the row's middle, for tags and arrows */
         switch (it->type) {
         case IT_CHOICE:
         case IT_TOGGLE:
@@ -2277,10 +2301,10 @@ static void draw_menu(void)
             break;
         case IT_SLIDER: {
             float x0 = right - 300, x1 = right - 80, f = (float)*it->value / 100.0f;
-            outlined(x0, ty + 14, x1, ty + 34, 3, 0x66FFFFFFu);
-            box(x0 + 3, ty + 17, x0 + 3 + (x1 - x0 - 6) * f, ty + 31, 0, on ? C_CYAN : C_INK);
+            outlined(x0, cy - 10 * fs, x1, cy + 10 * fs, 3, 0x66FFFFFFu);
+            box(x0 + 3, cy - 10 * fs + 3, x0 + 3 + (x1 - x0 - 6) * f, cy + 10 * fs - 3, 0, on ? C_CYAN : C_INK);
             snprintf(val, sizeof val, "%d", *it->value);
-            text(FONT_ITEM, right, ty, 2, C_INK, val);
+            text(IF, right, ty, 2, C_INK, val);
             val[0] = 0;
             break;
         }
@@ -2292,8 +2316,8 @@ static void draw_menu(void)
             snprintf(val, sizeof val, it->pad[0] ? "/   %s" : "%s", it->help);
             break;
         default:
-            if (on)
-                snprintf(val, sizeof val, ">");
+            if (on) /* opens a page or acts: the pause page's arrow, small */
+                chevron(right + 2, cy, 18 * fs, 1, 4.5f * fs, C_INK);
             break;
         }
         if (it->type == IT_INFO && it->pad[0]) { /* controller icons left of the keys */
@@ -2301,7 +2325,7 @@ static void draw_menu(void)
             for (int b = 1; b >= 0; b--)
                 if (it->pad[b]) {
                     ix -= button_width(it->pad[b] - 1, h);
-                    button_icon(it->pad[b] - 1, ix, ty + 6, h);
+                    button_icon(it->pad[b] - 1, ix, cy - h / 2, h);
                     ix -= 8;
                 }
         }
@@ -2309,23 +2333,35 @@ static void draw_menu(void)
             restart_note = 1;
         if (val[0]) {
             int tag = it->type == IT_CHOICE || it->type == IT_TOGGLE;
-            int font = it->type == IT_TEXT || it->type == IT_INFO ? FONT_SMALL : FONT_ITEM;
+            int font = it->type == IT_TEXT || it->type == IT_INFO ? FONT_SMALL : IF;
             float maxw = it->type == IT_TEXT ? 440.0f : 360.0f, w = text_width(font, val);
             float nudge = on ? 12.0f * (float)g_value_dir * (1 - ease_out(progress(g_t_value, 140))) : 0;
             const char *v = val;
             while (w > maxw && *v) /* long notes: show the end */
                 w -= text_width(font, (char[]){*v++, 0});
+            if (v != val && it->type == IT_INFO && !it->pad[0]) { /* a long folder: from a folder on, marked */
+                static char cut[200];
+                const char *from = hudkit_path_cut(val, (size_t)(v - val));
+                do {
+                    snprintf(cut, sizeof cut, "...%s", from);
+                    w = text_width(font, cut);
+                    if (w > maxw && *from)
+                        from = hudkit_path_cut(val, (size_t)(from - val) + 1);
+                } while (w > maxw && *from);
+                v = cut;
+            }
             if (tag) { /* the value in a tag: cyan when selected, with arrows */
                 float x1 = right - (on ? 34 : 0) + nudge, x0 = x1 - w - 28;
-                outlined(x0, ty + 6, x1, ty + 40, 3, on ? C_CYAN : 0x80FFFFFFu); /* even margins in the row */
+                /* unselected: a solid pale tag (half-white over the ink outline read as muddy grey, 2026-12-14) */
+                outlined(x0, cy - 17 * fs, x1, cy + 17 * fs, 3, on ? C_CYAN : 0xFFFFF3D6u); /* even margins in the row */
                 text(font, x1 - 14, ty, 2, C_INK, v);
-                if (on) {
-                    text(FONT_ITEM, x0 - 12, ty, 2, C_INK, "<");
-                    text(FONT_ITEM, right + 4, ty, 2, C_INK, ">");
+                if (on) { /* the pause page's chevrons, small, either side of the value */
+                    chevron(x0 - 12 - 10 * fs, cy, 18 * fs, -1, 4.5f * fs, C_INK);
+                    chevron(right + 2, cy, 18 * fs, 1, 4.5f * fs, C_INK);
                 }
             }
             else
-                text(font, right + nudge, ty + (font == FONT_SMALL ? 10 : 0), 2, fg, v);
+                text(font, right + nudge, font == FONT_SMALL ? cy - g_font_px[FONT_SMALL] / g_scale / 2 : ty, 2, fg, v);
         }
     }
     g_fade = o;
@@ -2348,9 +2384,14 @@ static void draw_menu(void)
         const Item *it = &items[sel];
         float y = list_end, h = DY(main_page ? 52 : 44), right = main_page ? DX(72 + 760) : DX(64 + 1152);
         float x = main_page ? DX(72) : DX(64);
+        static char with_note[300];
         const char *line = it->help && it->type != IT_INFO ? it->help
-                           : restart_note                 ? "* applies the next time ReJet starts"
+                           : restart_note                 ? HUDKIT_RESTART_NOTE
                                                           : NULL;
+        if (line == it->help && it->restart) { /* explain the row's star */
+            hudkit_help_line(with_note, sizeof with_note, it->help, 1);
+            line = with_note;
+        }
         if (!main_page && y < g_preview[3] + 24) /* short pages: stop short of the preview */
             right = DX(904);
         if (line) { /* no empty strip on pages without help (Controls) */
@@ -2365,7 +2406,7 @@ static void draw_menu(void)
                     g_clip_x0 = X(tx);
                     g_clip_x1 = X(tx + room);
                 }
-                text(FONT_SMALL, tx - shift, y + (h - 34) / 2, 0, line == it->help ? C_WHITE : 0xFFC9C9C9u, line);
+                text(FONT_SMALL, tx - shift, y + (h - 34) / 2, 0, it->help && line != NULL && (line == it->help || line == with_note) ? C_WHITE : 0xFFC9C9C9u, line);
                 g_clip_x0 = g_clip_x1 = 0;
             }
             g_fade = o;
@@ -2398,6 +2439,9 @@ static void draw_menu(void)
 
     /* the button bar, with the build for bug reports */
     {
+        int changeable = 0;
+        for (int i = 0; i < n; i++)
+            changeable |= items[i].type == IT_CHOICE || items[i].type == IT_TOGGLE || items[i].type == IT_SLIDER;
         float dy = 80 * slide, top = canvas_bottom() - DY(60); /* on the screen's bottom */
         box(canvas_left(), top + dy, canvas_right(), canvas_bottom() + dy, 0, C_INK);
         text(FONT_SMALL, canvas_right() - 28, top + 22 + dy, 2, 0xFFC9C9C9u, "ReJet " REJET_BUILD);
@@ -2408,9 +2452,12 @@ static void draw_menu(void)
                 {BTN_A, "Select"}, {BTN_B, "Back"}, {BTN_DPAD, "Change"}, {BTN_START, "Resume"}};
             float h = 34, total = 0, x;
             for (int i = 0; i < 4; i++)
-                total += button_width(hints[i].button, h) + 10 + text_width(FONT_SMALL, hints[i].label) + 36;
+                if (i != 2 || changeable)
+                    total += button_width(hints[i].button, h) + 10 + text_width(FONT_SMALL, hints[i].label) + 36;
             x = 640 - (total - 36) / 2;
             for (int i = 0; i < 4; i++) {
+                if (i == 2 && !changeable) /* "Change" only where a value can change (the user, 2026-12-14) */
+                    continue;
                 x += button_icon(hints[i].button, x, top + 19 + dy, h) + 10;
                 text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, hints[i].label);
                 x += text_width(FONT_SMALL, hints[i].label) + 36;
@@ -2418,7 +2465,8 @@ static void draw_menu(void)
         }
         else
             text(FONT_SMALL, 640, top + 22 + dy, 1, C_WHITE,
-                 "Enter  select     Esc  back     Left / Right  change     F1  resume");
+                 changeable ? "Enter  select     Esc  back     Left / Right  change     F1  resume"
+                            : "Enter  select     Esc  back     F1  resume");
     }
     g_fade = saved_fade;
 }
