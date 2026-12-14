@@ -30,6 +30,7 @@
 #include "ui/menu.h"
 #include "ui/fontmetrics.h"
 #include "ui/debugkit.h"
+#include "ui/fonts.h"
 #include "flow.h"
 #include "stagetrace.h"
 #include "ui/gametext.h"
@@ -415,10 +416,10 @@ static void build_sprites(void)
 static int build_atlas(UINT bw, UINT bh)
 {
     static const struct { const WCHAR *face; int size, weight, italic; } fonts[FONT_COUNT] = {
-        /* Bahnschrift: Windows' own condensed DIN face (Windows 10 and later), nothing to ship */
-        {L"Bahnschrift", 64, FW_BOLD, 0},
-        {L"Bahnschrift SemiBold Condensed", 34, FW_NORMAL, 0},
-        {L"Bahnschrift", 24, FW_NORMAL, 0},
+        /* Barlow, embedded (ui/fonts.c): the same on Windows and the Steam Deck, which has no Bahnschrift */
+        {FONT_FACE_TITLE, 64, FW_BOLD, 0},
+        {FONT_FACE_LABEL, 36, FW_NORMAL, 0}, /* 36: Barlow Condensed's capitals match Bahnschrift's at 34 */
+        {FONT_FACE_TEXT, 24, FW_NORMAL, 0},
     };
     HDC dc = CreateCompatibleDC(NULL);
     BITMAPINFO bi;
@@ -488,6 +489,7 @@ static int build_atlas(UINT bw, UINT bh)
         if (top - 4 < logo_top)
             logo_top = top - 4; /* fonts stop above them too */
     }
+    fonts_load(); /* Barlow, from rejet.dll */
     for (int f = 0; f < FONT_COUNT; f++) {
         int px = (int)((float)fonts[f].size * g_scale + 0.5f);
         HFONT h = CreateFontW(-px, 0, 0, 0, fonts[f].weight, fonts[f].italic, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS,
@@ -496,6 +498,12 @@ static int build_atlas(UINT bw, UINT bh)
         TEXTMETRICW tm;
         int pad = (fonts[f].italic ? px / 3 : px / 8) + 3; /* margin both sides: overhangs and filtering */
         GetTextMetricsW(dc, &tm);
+        {
+            WCHAR got[64];
+            GetTextFaceW(dc, 64, got);
+            if (wcscmp(got, fonts[f].face))
+                log_printf("menu: font %ls not found; using %ls\n", fonts[f].face, got);
+        }
         g_font_px[f] = (float)tm.tmHeight;
         g_font_base[f] = (float)tm.tmAscent;
         g_font_cap[f] = font_cap_height(dc, (float)px * 0.7f); /* GDI's own figure is wrong for Bahnschrift */

@@ -2,6 +2,10 @@
  * and setup windows (the exe's own resources are gone once the XBE is mapped over its image)
  * and the version. */
 REJET_LOGO RCDATA "rejet_logo.png"
+/* Barlow (SIL Open Font License, fonts/OFL.txt) for the menu, HUD words and setup (ui/fonts.c). */
+FONT_BARLOW_BOLD RCDATA "fonts/Barlow-Bold.ttf"
+FONT_BARLOW_CONDENSED_SEMIBOLD RCDATA "fonts/BarlowCondensed-SemiBold.ttf"
+FONT_BARLOW_MEDIUM RCDATA "fonts/Barlow-Medium.ttf"
 /* The ReJet HUD's artwork (HUD: ReJet; ui/menu.c draw_rejet_hud), made for ReJet in the game's
  * style, not taken from it. */
 HUD_CAN_FULL RCDATA "hud/hud_can_full.png"

@@ -183,7 +183,7 @@ Versions follow [semantic versioning](https://semver.org/) (the `VERSION` file);
 
 ## Licence
 
-ReJet is free software under the [GNU General Public License v3.0](LICENSE): you can use, share and change it, and if you share a modified version, you share its source code under the same licence too. The licence covers ReJet's own code and files only, never the game.
+ReJet is free software under the [GNU General Public License v3.0](LICENSE): you can use, share and change it, and if you share a modified version, you share its source code under the same licence too. The licence covers ReJet's own code and files only, never the game. The menu and HUD use the [Barlow](https://github.com/jpt/barlow) font, under the SIL Open Font License 1.1 ([loader/res/fonts/OFL.txt](loader/res/fonts/OFL.txt)).
 
 ## Thanks
 

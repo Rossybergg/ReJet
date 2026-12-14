@@ -53,6 +53,7 @@ add_library(rejet SHARED
   core/audio/dsound.c
   core/audio/adx_lock.c
   core/ui/menu.c
+  core/ui/fonts.c
   core/ui/hud.c
   core/ui/debugkit.c
   core/ui/fontmetrics.c
@@ -64,7 +65,7 @@ add_library(rejet SHARED
   res/rejet.rc)
 # The resource script embeds the art (res/hud/*.png, fonts): rebuild it when any of them change, not only when
 # rejet.rc does (a replaced menu icon was left out of a build, 2026-12-14).
-file(GLOB REJET_RES_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/hud/* ${CMAKE_CURRENT_SOURCE_DIR}/res/*.png
+file(GLOB REJET_RES_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/hud/* ${CMAKE_CURRENT_SOURCE_DIR}/res/fonts/* ${CMAKE_CURRENT_SOURCE_DIR}/res/*.png
      ${CMAKE_CURRENT_SOURCE_DIR}/res/*.ttf ${CMAKE_CURRENT_SOURCE_DIR}/res/*.otf)
 set_source_files_properties(res/rejet.rc PROPERTIES OBJECT_DEPENDS "${REJET_RES_FILES}")
 target_include_directories(rejet PRIVATE core ${CMAKE_CURRENT_SOURCE_DIR}/../include)
