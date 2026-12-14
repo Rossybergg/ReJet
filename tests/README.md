@@ -22,6 +22,7 @@ python tools/release_check.py
 | platform | the Steam Deck rule: Wine plus Steam's marker or the Deck's screen, never Windows |
 | CRI ADX lock | the Steam Deck freezes (issue 2): the lock nests, "unlock all" frees it for others, any thread's unlock counts, it's released while its holder waits, and two threads are never inside at once. The Windows freeze (issue 4): ReJet's lock is the default everywhere, `AudioLock=0` in rejet.ini or `REJET_ADXLOCK=0` goes back, and the environment wins over the ini |
 | HUD (Velocity) | trick names drawn as garbage (only ASCII and full-width letters convert; anything else is left to the game); boost arrows assuming 30 cans (caps run 20 to 35); the damage trail draining below the health or trailing a heal; speed segments past full; the score without thousands grouped; area names from other files than a stage's; objective lines keeping their markup, losing accents or showing Japanese as garbage; mission numbers from other files |
+| scripted input | the release gate's route dropped whole for being too long (it held 128 presses and 4,096 characters; the route is about 820 and 9,300), and a too-long script ignored without a word |
 | texture-stage state | Xbox texture-stage values mapped wrongly for Direct3D 9; texture transforms off for fixed-function draws (the graffiti stamp preview stuck on the first stamp) |
 | boost targets | The clear boost taking other 128x128 render targets for the boost's (the graffiti editor's canvas below size L went invisible) |
 | font metrics | HUD words scaled by GDI's capital height, which is wrong (half the em for every face: BOOST READY overflowed its plate) |
@@ -29,9 +30,10 @@ python tools/release_check.py
 | REJET_* switches | a debugging switch read wrongly: unset taken for set, a value too long for its buffer taken as set, `=0` taken as on, a number's fallback used when it is set |
 | vertex programs | Garage icons losing their picture or tile (issue 3): programs with the XDK screen-space ending hand their depth to the GPU undivided, so it is rounded once |
 
-2. **A scripted run** of about three minutes: the logos, the title, a new game, the opening cutscene, then skating in the Garage. It uses fixed settings (1080p 16:9 in a window) and fails on:
+2. **A scripted run** of about three minutes: the logos, the title, a new game, then the debug menu's area jump to Dogenzaka Hill (`REJET_JUMP=110`) and skating there, a busy area where pop-in and frame time show. It uses fixed settings: 1080p 16:9 in a window, otherwise a PC's recommended settings (the ReJet HUD, 4x anti-aliasing, 16x texture filtering, Nearby draw distance) and an empty hard disk of its own (`tests/local/gate_appdata`, emptied every run), so it never sees or changes the player's saves; saving is blocked from the jump on. Frames are measured from 30 s, once the area has loaded. It fails on:
    - a crash, a fatal fault or a hang;
-   - not reaching 3D gameplay;
+   - the scripted presses not reaching the game (until 2026-12-14 the route was longer than `REJET_INPUT` could hold, so the gate only ever saw the title's attract demo);
+   - not reaching Dogenzaka Hill and 3D gameplay;
    - a D3D function or render state ReJet ignores that isn't listed in `baseline_unimplemented.txt` (a new code path reached it: look at it before adding it to the list);
    - performance worse than this machine's baseline: CPU time per frame (median and worst 1%), and stutters a minute.
 3. **First-run setup**, as a new player gets it: a fresh folder with only `ReJet.exe` and `rejet.dll`, the disc image (the `.iso` in the repository root, or `--iso`) fed to the setup screen. It fails unless setup extracts the game, saves the folder in the settings and the game then boots. A release can play fine on this machine and still ship a broken setup, so this runs whenever the setup path (`setup.c`, `iso.c`, `settings.c`, `loader.c`) changed since the last release tag, or with `--setup`; it extracts the whole disc (about 2.5 GB, a few minutes) into a temporary folder that is deleted afterwards.

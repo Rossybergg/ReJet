@@ -4,10 +4,12 @@
                                   [--setup | --no-setup] [--iso <disc image>]
 
 1. Builds the loader and runs the unit tests (rejet_tests.exe).
-2. Runs the game for about three minutes on a scripted route (logos, title, a new game, the
-   opening cutscene, skating in the Garage) with fixed settings and REJET_PERFLOG, and fails on:
+2. Runs the game for about three minutes on a scripted route (logos, title, a new game, then the
+   debug menu's area jump to Dogenzaka Hill, REJET_JUMP, and skating there) with fixed settings,
+   REJET_PERFLOG and an empty hard disk of its own (tests/local/gate_appdata, so it never touches the
+   player's saves; saving is blocked from the jump on), and fails on:
    - a crash, a fatal fault or a hang (frames stop before the run ends);
-   - the route not reaching 3D gameplay;
+   - the route not reaching 3D gameplay on Dogenzaka Hill (measured from MEASURE_FROM_S on);
    - an unimplemented D3D function or render state not in tests/baseline_unimplemented.txt
      (a new code path reached something ReJet ignores);
    - performance worse than this machine's baseline (tests/local/perf_baseline.json, made with
@@ -27,6 +29,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,10 +40,15 @@ LOCAL = os.path.join(ROOT, "tests", "local")
 BASELINE = os.path.join(LOCAL, "perf_baseline.json")
 BADGES = os.path.join(ROOT, "docs", "badges")
 UNIMPLEMENTED = os.path.join(ROOT, "tests", "baseline_unimplemented.txt")
+GATE_APPDATA = os.path.join(LOCAL, "gate_appdata")  # the run's own %LOCALAPPDATA%: hard disk and saves
 RUN_SECONDS = 175
+JUMP_MISSION = "110"  # Dogenzaka Hill (stage 12): busy streets, the pop-in and letterbox work's test area
+JUMP_STAGE = "12"
+MEASURE_FROM_S = 50  # on Dogenzaka Hill by about 21 s, its tutorial dialogue A-pressed away by about 45 (2026-12-14)
 FRAME = 1000.0 / 60.0
 
-# Fixed settings, so runs compare: 1080p 16:9 in a window, ReJet's defaults otherwise.
+# Fixed settings, so runs compare: 1080p 16:9 in a window with a PC's recommended settings otherwise (settings.c,
+# settings_recommended: the ReJet HUD, 4x anti-aliasing, 16x filtering, Nearby draw distance; the user, 2026-12-14).
 SETTINGS = """[Display]
 Width=1920
 Height=1080
@@ -49,6 +57,9 @@ Aspect=2
 VSync=0
 Fullscreen=0
 Anisotropy=16
+Antialiasing=4
+DrawDistance=1
+Hud=2
 ShowFPS=0
 [Audio]
 Volume=0
@@ -64,17 +75,18 @@ STUTTER_SLACK = 2.0  # per minute: baseline * this + 1
 
 
 def route():
-    """Start on the title, A through the opening, then skate around (0.2 s presses)."""
-    ev = [f"{t}:start" for t in (36, 38, 40, 42)]
-    t = 45.0
-    while t < 90:
-        ev.append(f"{t:g}:a")
-        t += 1.5
+    """Start and A in turn every 0.5 s through the logos and the title (New Game is the first item), then A
+    alone (Start in play opens the map), then skate from arrival, A every 0.5 s through the area's tutorial
+    dialogue (moving starts it) and every 3 s after. Timed with screenshots (REJET_SHOTS) on 2026-12-14: the
+    title menu at 16 s, Dogenzaka Hill at 20 s. Until then the route was longer than REJET_INPUT could
+    hold, so none of it reached the game."""
+    ev = [f"{t / 2:g}:{'start' if t % 2 == 0 else 'a'}" for t in range(2, 34)]
+    ev += [f"{t / 2:g}:a" for t in range(34, 48)]
     dirs = ["ls_up"] * 20 + ["ls_left"] * 3 + ["ls_up"] * 10 + ["ls_right"] * 3
-    t, i = 90.0, 0
+    t, i = 24.0, 0
     while t < 170:
         ev.append(f"{t:.1f}:{dirs[i % len(dirs)]}")
-        if int(t * 5) % 15 == 0:
+        if (t < 60 and int(round(t * 5)) % 5 == 0) or int(round(t * 5)) % 15 == 0:
             ev.append(f"{t:.1f}:a")
         t += 0.2
         i += 1
@@ -108,7 +120,7 @@ def metrics(csv_path):
         r["shown"] = prev["t_ms"] + r["wait_ms"]
     for prev, r in zip(rows[1:], rows[2:]):
         r["display"] = r["shown"] - prev["shown"]
-    play = [r for r in rows[2:] if not r["menu"] and r["t_ms"] > 5000]
+    play = [r for r in rows[2:] if not r["menu"] and r["t_ms"] > MEASURE_FROM_S * 1000]
     work = sorted(r["work_ms"] for r in play)
     minutes = (play[-1]["t_ms"] - play[0]["t_ms"]) / 60000.0
     stutters = sum(1 for r in play if FRAME * 1.5 < r["display"] <= 100)  # loading stalls are separate
@@ -231,11 +243,14 @@ def main():
 
     game = find_game(args.game)
     os.makedirs(LOCAL, exist_ok=True)
+    shutil.rmtree(GATE_APPDATA, ignore_errors=True)  # a new player's empty hard disk, every run
+    os.makedirs(GATE_APPDATA)
     with tempfile.TemporaryDirectory() as tmp:
         ini = os.path.join(tmp, "rejet.ini")
         with open(ini, "w") as f:
             f.write(SETTINGS)
-        env = dict(os.environ, REJET_INI=ini, REJET_PERFLOG="1", REJET_INPUT=route())
+        env = dict(os.environ, REJET_INI=ini, REJET_PERFLOG="1", REJET_INPUT=route(), REJET_JUMP=JUMP_MISSION,
+                   REJET_SKIPWARNING="1", LOCALAPPDATA=GATE_APPDATA)
         before = set(glob.glob(os.path.join(BUILD, "logs", "perf_*.csv")))
         print(f"  ....  scripted run ({RUN_SECONDS} s; a game window opens)")
         r = subprocess.run([os.path.join(BUILD, "ReJet.exe"), os.path.join(game, "default.xbe"), str(RUN_SECONDS)],
@@ -250,6 +265,11 @@ def main():
         return 1
     m = metrics(new_csv[-1])
     ok &= step("no hang", m["last_ms"] > (RUN_SECONDS - 10) * 1000, f"frames until {m['last_ms'] / 1000:.0f} s")
+    presses = route().count(",") + 1
+    ok &= step("scripted input reached the game", f"input: script with {presses} presses" in log,
+               f"{presses} presses expected in the log")  # the whole route was once ignored, unnoticed
+    ok &= step("reached Dogenzaka Hill", f"area jump to mission {int(JUMP_MISSION):04d}" in log and
+               f"hud: area: stage {JUMP_STAGE}" in log, "the jump and the area's load are in the log")
     ok &= step("reached 3D gameplay", m["max_draws"] >= 150, f"up to {m['max_draws']:.0f} draws a frame")
 
     with open(UNIMPLEMENTED) as f:
@@ -259,7 +279,9 @@ def main():
 
     print(f"        this run: work median {m['work_median_ms']} ms, worst 1% {m['work_p99_ms']} ms, "
           f"{m['stutters_per_min']} stutters a minute, {m['loading_stalls']} loading stalls")
-    if args.update_baseline:
+    if args.update_baseline and not ok:  # a failed run's numbers aren't a baseline (one was saved, 2026-12-14)
+        ok &= step("baseline saved", False, "not saved: the run failed a check above")
+    elif args.update_baseline:
         with open(BASELINE, "w") as f:
             json.dump(m, f, indent=1)
         step("baseline saved", True, os.path.relpath(BASELINE, ROOT))
@@ -281,7 +303,8 @@ def main():
         else:
             ok &= step("first-run setup", False, "setup code changed but no disc image found: pass --iso")
     else:
-        step("first-run setup", True, "skipped: setup code unchanged since the last release")
+        step("first-run setup", True, "skipped (--no-setup)" if args.no_setup else
+             "skipped: setup code unchanged since the last release")
     print("RELEASE CHECK PASSED" if ok else "RELEASE CHECK FAILED")
     if ok:
         write_badges(unit_line)
