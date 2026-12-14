@@ -106,7 +106,7 @@ static void recommended_for_machines(void)
         CHECK_EQ(g_settings.fullscreen, 1);
         CHECK_EQ(g_settings.hud_style, 2); /* the ReJet HUD (Velocity design) since 2026-12-13 */
         CHECK_EQ(g_settings.boost_trails, 0);
-        CHECK_EQ(g_settings.draw_distance, CASES[i].m.steam_deck ? 0 : 1); /* off on the Deck until measured */
+        CHECK_EQ(g_settings.draw_distance, CASES[i].m.steam_deck ? 0 : 1); /* off on the Deck: too costly there */
         CHECK_EQ(g_settings.vsync, defaults.vsync); /* unchanged: ReJet paces frames itself */
     }
     /* and the original look is one switch away, keeping the resolution */

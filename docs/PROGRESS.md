@@ -402,3 +402,7 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 
 - Spray cans still popped in (user). Two captures (before and after they appeared) showed the item draw 0x44640 only in the second. It checks each item's zone group in the same mask (0x6B460) and its own range in FUN_00043EC0: the item's depth past 500 units hides it, from 450 it fades (alpha (500 - depth) * 0.02). Those constants (0x1CB2E8, 0x1CB2E4, 0x1CB2E0) are shared with other code, so the 8 calls to 0x43EC0 (from 0x44640, 0x44B80, 0x44D20) go through ReJet, which sets the setting's range for the check alone and restores the game's: Nearby 750, Far 1000, fading over the last tenth.
 - Tests: the ranges, failing without the change. Play-checked (user): "much better".
+
+## 2026-12-14 — Alpha 8: Draw distance on the Steam Deck
+
+- Measured on the Deck (user): Far tanks the frame rate; Nearby is better but still drops frames when turning 180. Draw distance stays Original on the Deck, by default and in the recommended settings (as built); players can still turn it on.

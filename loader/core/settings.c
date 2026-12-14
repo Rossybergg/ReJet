@@ -66,7 +66,7 @@ void settings_recommended(Settings *s, const Machine *m)
         s->window_height = 800;
         s->antialiasing = 1;
         s->anisotropy = 2;
-        s->draw_distance = 0; /* until its cost on the Deck is measured (ROADMAP) */
+        s->draw_distance = 0; /* Far tanks the Deck's frame rate, Nearby drops frames on a quick turn (user, 2026-12-14) */
     }
 }
 

@@ -148,7 +148,7 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 
 ReJet runs the game's original code as it is, so a few things happen exactly as they did on the Xbox. These aren't ReJet bugs, and ReJet doesn't change the game's own code (at least not until ReJet itself runs as well as we want). Where ReJet can help from the outside, it's planned as a setting you can switch off.
 
-- **Buildings popping in:** each area is split into zones, and each zone has a list of buildings to draw, picked by the original developers to keep the Xbox fast. Crossing into a new zone can make a group of buildings in the distance appear at once. **Display > Draw distance** (Nearby or Far) also draws the buildings of the zones around you, so they no longer pop in; Original draws only what the Xbox did. It starts on Original on the Steam Deck until its cost there is measured.
+- **Buildings popping in:** each area is split into zones, and each zone has a list of buildings to draw, picked by the original developers to keep the Xbox fast. Crossing into a new zone can make a group of buildings in the distance appear at once. **Display > Draw distance** (Nearby or Far) also draws the buildings of the zones around you, so they no longer pop in; Original draws only what the Xbox did. On the Steam Deck it starts on Original: Far costs a lot of frame rate there, and even Nearby drops frames when you turn quickly.
 
 The current list is in [docs/KNOWN_BUGS.md](docs/KNOWN_BUGS.md).
 
