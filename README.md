@@ -96,7 +96,7 @@ Press **F1**, or **Back and Start together** on a controller, at any time. The g
 - **Sharper textures** with anisotropic filtering (great on floors and roads at an angle).
 - **Cleaner 2D**: no dark fringes or stray lines around text and menus at high resolutions.
 - **A smoother, clearer boost**: on the Xbox the boost picture only changes every other frame and ghosts over the last one; ReJet shows a fresh, clear picture every frame (Display > Boost trails brings the original back).
-- **Less building pop-in** (Display > Draw distance): the buildings of the nearest zones are drawn as well as the game's own pick, so groups of buildings no longer appear all at once as you skate.
+- **Less building pop-in** (Display > Draw distance): the buildings of the nearest zones are drawn as well as the game's own pick, so groups of buildings no longer appear all at once as you skate, and items such as spray cans show from further away.
 - **Set up for your machine**: the first start picks full screen at your screen's resolution with everything on; on a Steam Deck, settings that hold a steady 60 fps.
 - **Volume control**, mute while you're in another window, an FPS counter, VSync.
 - **Smooth frame pacing**: on 60, 120 and 240 Hz displays every frame lines up with the screen's refresh, so motion stays even.

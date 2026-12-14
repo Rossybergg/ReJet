@@ -397,3 +397,8 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 - New setting, Display > Draw distance (Original, Nearby, Far): the 11 calls to the picker are pointed at ReJet's, which runs the game's pick unchanged, then adds the groups of the 3 or 6 nearest zones. A first try grew each zone by a margin from its size; plane points gave tiny sizes, so nothing was added, and the normals had been read the wrong way round. The log checks ReJet's test against the game's pick (they match, bar moments in two overlapping zones).
 - In Dogenzaka Hill Far draws 16 to 23 groups where the game draws 9 to 11; Nearby 13. Play-checked (user): the reported pop-in is gone on both; no misdrawn effects seen. Recommended: Nearby on PC, Original on the Deck until measured; Use original settings sets Original.
 - Tests: the plane test, distances, nearest zones, the setting's defaults; each fails without its fix.
+
+## 2026-12-14 — Alpha 8: items pop in later too
+
+- Spray cans still popped in (user). Two captures (before and after they appeared) showed the item draw 0x44640 only in the second. It checks each item's zone group in the same mask (0x6B460) and its own range in FUN_00043EC0: the item's depth past 500 units hides it, from 450 it fades (alpha (500 - depth) * 0.02). Those constants (0x1CB2E8, 0x1CB2E4, 0x1CB2E0) are shared with other code, so the 8 calls to 0x43EC0 (from 0x44640, 0x44B80, 0x44D20) go through ReJet, which sets the setting's range for the check alone and restores the game's: Nearby 750, Far 1000, fading over the last tenth.
+- Tests: the ranges, failing without the change. Play-checked (user): "much better".

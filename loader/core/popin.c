@@ -120,3 +120,14 @@ int popin_zone_count(int level)
 {
     return level <= 0 ? 0 : level == 1 ? 3 : 6;
 }
+
+PopinItemRange popin_item_range(int level)
+{
+    PopinItemRange r = {500.0f, 450.0f, 0.02f}; /* the game's own (0x1CB2E8, 0x1CB2E4, 0x1CB2E0) */
+    if (level > 0) {
+        r.limit = level == 1 ? 750.0f : 1000.0f;
+        r.fade_start = r.limit * 0.9f;
+        r.scale = 1.0f / (r.limit - r.fade_start);
+    }
+    return r;
+}

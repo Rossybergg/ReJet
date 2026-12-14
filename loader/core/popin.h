@@ -38,5 +38,13 @@ int popin_add_nearest(unsigned long mask[POPIN_GROUPS / 32], const unsigned char
 /* The zones a setting adds: 0 (Original) none, 1 (Nearby) the 3 nearest, 2 (Far) the 6 nearest. */
 int popin_zone_count(int level);
 
+/* Items (spray cans and the like) have their own range, in FUN_00043EC0: hidden beyond `limit` units from the camera,
+ * fading in from `fade_start`, alpha = (limit - depth) * scale. The game's is 500, 450 and 0.02; Nearby makes it 750,
+ * Far 1000, fading over the last tenth. */
+typedef struct {
+    float limit, fade_start, scale;
+} PopinItemRange;
+PopinItemRange popin_item_range(int level);
+
 /* Points the game's zone-picker calls at ReJet's (popin_game.c); returns the calls redirected. */
 int popin_install(void);

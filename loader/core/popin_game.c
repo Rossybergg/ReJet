@@ -73,21 +73,66 @@ static void __fastcall select_zone(unsigned char *self, void *edx, const float *
     }
 }
 
-int popin_install(void)
+/* Items: FUN_00043EC0 (stdcall, one argument: where it writes the item's alpha) reads its range from three constants
+ * that other code shares. For its own calls only, ReJet sets them to the setting's range and puts the game's back. */
+#define ITEM_IN_RANGE 0x00043EC0u
+#define ITEM_FAR 0x001CB2E8u
+#define ITEM_FADE_START 0x001CB2E4u
+#define ITEM_FADE_SCALE 0x001CB2E0u
+static const DWORD ITEM_SITES[] = {0x447D2, 0x44820, 0x44862, 0x448B0, 0x448F2, 0x44939, 0x44BCF, 0x44D69};
+
+typedef int(__stdcall *ItemInRangeFn)(float *alpha);
+
+static int __stdcall item_in_range(float *alpha)
+{
+    float *limit = (float *)(UINT_PTR)ITEM_FAR, *start = (float *)(UINT_PTR)ITEM_FADE_START,
+          *scale = (float *)(UINT_PTR)ITEM_FADE_SCALE;
+    float old_limit = *limit, old_start = *start, old_scale = *scale;
+    PopinItemRange r;
+    int in;
+    if (g_settings.draw_distance <= 0)
+        return ((ItemInRangeFn)(UINT_PTR)ITEM_IN_RANGE)(alpha);
+    r = popin_item_range(g_settings.draw_distance);
+    *limit = r.limit;
+    *start = r.fade_start;
+    *scale = r.scale;
+    in = ((ItemInRangeFn)(UINT_PTR)ITEM_IN_RANGE)(alpha);
+    *limit = old_limit;
+    *start = old_start;
+    *scale = old_scale;
+    return in;
+}
+
+static int redirect(const DWORD *sites, size_t count, DWORD target, void *to, const char *what)
 {
     int n = 0;
-    for (size_t i = 0; i < sizeof CALL_SITES / sizeof CALL_SITES[0]; i++) {
-        unsigned char *site = (unsigned char *)(UINT_PTR)CALL_SITES[i];
+    for (size_t i = 0; i < count; i++) {
+        unsigned char *site = (unsigned char *)(UINT_PTR)sites[i];
         LONG rel;
         memcpy(&rel, site + 1, 4);
-        if (site[0] != 0xE8 || CALL_SITES[i] + 5 + (DWORD)rel != SELECT_ZONE) {
-            log_printf("popin: call at %08lX isn't to the zone picker; left alone\n", CALL_SITES[i]);
+        if (site[0] != 0xE8 || sites[i] + 5 + (DWORD)rel != target) {
+            log_printf("popin: call at %08lX isn't to the %s; left alone\n", sites[i], what);
             continue;
         }
-        rel = (LONG)((DWORD)(UINT_PTR)select_zone - (CALL_SITES[i] + 5));
+        rel = (LONG)((DWORD)(UINT_PTR)to - (sites[i] + 5));
         memcpy(site + 1, &rel, 4);
         n++;
     }
-    log_printf("popin: %d zone picks go through ReJet (Display > Draw distance)\n", n);
     return n;
+}
+
+int popin_install(void)
+{
+    int n = redirect(CALL_SITES, sizeof CALL_SITES / sizeof CALL_SITES[0], SELECT_ZONE, (void *)select_zone,
+                     "zone picker"),
+        items;
+    if (*(const float *)(UINT_PTR)ITEM_FAR != 500.0f || *(const float *)(UINT_PTR)ITEM_FADE_START != 450.0f) {
+        log_printf("popin: the item range constants aren't as expected; items keep the game's range\n");
+        items = 0;
+    } else {
+        items = redirect(ITEM_SITES, sizeof ITEM_SITES / sizeof ITEM_SITES[0], ITEM_IN_RANGE, (void *)item_in_range,
+                         "item range check");
+    }
+    log_printf("popin: %d zone picks and %d item range checks go through ReJet (Display > Draw distance)\n", n, items);
+    return n + items;
 }

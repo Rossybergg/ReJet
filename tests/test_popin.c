@@ -61,6 +61,13 @@ void test_popin(void)
     CHECK_EQ(popin_zone_count(1), 3);
     CHECK_EQ(popin_zone_count(2), 6);
     {
+        PopinItemRange o = popin_item_range(0), n = popin_item_range(1), f = popin_item_range(2);
+        CHECK(o.limit == 500.0f && o.fade_start == 450.0f); /* the game's own */
+        CHECK(n.limit == 750.0f && f.limit == 1000.0f);
+        CHECK(f.fade_start > 899.0f && f.fade_start < 901.0f);
+        CHECK((f.limit - f.fade_start) * f.scale > 0.999f && (f.limit - f.fade_start) * f.scale < 1.001f); /* reaches 1 */
+    }
+    {
         /* two zones side by side in x; the camera in the first, 10 from the second */
         static Zone zones[2];
         static PopinVolume subs[2];
