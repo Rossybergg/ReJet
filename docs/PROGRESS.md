@@ -384,3 +384,9 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 - The versus "can x20" icon is the game's boost-ready icon (item 0, play-checked by the user): ReJet's arrows and BOOST READY show it, no tile. The can x20 pictogram (ComfyUI, edited from the x1 can, user's pick) is a frame of the spin.
 - Bug captures also save `screen_hud.bmp`, the screen with the ReJet HUD on it (user: F1 captures should show the HUD).
 - Tests: viewport players, the shared slot, the item slot's code range, items from the stat; each fails without its fix. Play-checked (user): both halves, timers, items.
+
+## 2026-12-14 — Alpha 8: the 4:3 flicker in Flag
+
+- In Flag (versus and practice) the picture flicked between widescreen and 4:3 every few seconds (user): menu-code values on the stack within the nearest callers made gameplay's camera look like a menu screen's. Most were not return addresses at all; the rest were return addresses left over from finished calls (0x11E4C7, after a call to the getter 0x67B40).
+- Menu detection now takes only return addresses (`ws_after_call`), and each must come from a call into the function holding the next one down (`ws_call_links`). Versus Flag went from about 20 hits a match to none; practice Flag has 2 left in about 40 s, through calls via a pointer (KNOWN_BUGS). Menus, Now Loading and Garage pages are still found.
+- Tests: return addresses and linked calls, each failing without its fix. Play-checked (user): versus and practice Flag, single player. The split-screen ReJet HUD entry leaves KNOWN_BUGS (done earlier today).
