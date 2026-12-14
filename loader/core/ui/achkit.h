@@ -27,12 +27,13 @@ typedef struct AchDef {
     const char *key; /* in achievements.ini; never changes once released */
     AchKind kind;
     int arg, goal;
+    const char *title, *desc; /* as the page and the banner show them (the user's wording, 2026-12-14) */
 } AchDef;
 
 int achkit_count(void);
 const AchDef *achkit_def(int i);
 
-/* The Achievements page's groups (its tabs), in order: Tags, Souls, Crew, Story, Skill. */
+/* The Achievements page's groups (its tabs), in order: Graffiti, Graffiti Souls, Characters, Story, Skill. */
 #define ACH_GROUPS 5
 int achkit_group(int i);
 const char *achkit_group_name(int group);

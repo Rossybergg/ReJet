@@ -2,7 +2,7 @@
 
 ReJet's own achievements (alpha 8, the user's idea, 2026-12-14). They are earned from the game's progress as you play, counted from an existing save too, and kept per install: once earned, they stay, even after a new game. They change nothing in the game.
 
-- **The page** (the ReJet menu's Achievements tile, with its trophy icon): a trophy wall, the layout the user picked. A tab per group (Tags, Souls, Crew, Story, Skill, each with its count; LB / RB or Page Up / Page Down), a grid of trophies (earned in cyan, the rest pale with a faint trophy and a bar when partly done), and a panel with the selected one's name, progress and how to earn it. The overall count sits top right, apart from the panel.
+- **The page** (the ReJet menu's Achievements tile, with its trophy icon): a trophy wall, the layout the user picked. A tab per group (Graffiti, Graffiti Souls, Characters, Story, Skill, each with its count; LB / RB or Page Up / Page Down), a grid of trophies (earned in cyan, the rest pale with a faint trophy and a bar when partly done), and a panel with the selected one's name, progress and how to earn it. The overall count sits top right, apart from the panel.
 - **The banner**: in play, on the right, in the style of the HUD's objective strip (black, ivory italic text) with a cyan "ACHIEVEMENT UNLOCKED" header and a trophy tab; 5.5 s, over any HUD style. Several at once: one banner with their number. Game > Achievement pop-ups.
 - **The sound**: the radio DJ's "goal" call, the game's own (sound 3 of `Media\Sounds\SE\se_djk.dat`, the user's pick), read from the player's game at start-up and never shipped. ReJet's mixer plays it on a voice of its own, not the game's buffers or CRI ADX, so the game's sound and the ADX lock are untouched. Game > Achievement sound.
 - Use original settings turns off the banner and the sound; achievements still count.
@@ -12,13 +12,15 @@ Code: the list, its rules, the groups, the grid's moves and the file are pure, i
 
 ## The list (66)
 
+Every title and description is the user's wording (2026-12-14), written out in `achkit.c`'s table; the keys in `achievements.ini` are unchanged. Descriptions say what to do, not how: finding out is part of the game.
+
 | Group | Achievements | Unlocked when |
 |---|---|---|
-| Tags | "*Area*: every tag" for the city's 14 areas; **All city** for all 14 | the HUD's count of the area's tags (done / total, FUN_0004DC00) is complete in a story mission. An area already complete counts when you next enter it. |
-| Souls | "*Area*: every soul" for the 13 areas that have souls; **First soul**, **Soul collector** (50), **Every soul** (105) | the souls' designs are owned in the save (below) |
-| Characters | "Unlock *name*" for the 21 characters you unlock; **Full crew** for all 24 | the character's bit in the save. None for Corn, Gum and Yo-yo, who are yours from the start (the user: what's yours from the start isn't an achievement). |
-| Story | **Chapter 1** to **Chapter 8**, and **The end** (chapter 9) | the saved story mission reaches the chapter's closing missions (N94-N97) |
-| Skill | **Times 8** (the x8 multiplier), **20-trick combo**, **50,000 points** and **250,000 points** in one combo | the combo on screen, in a story mission |
+| Graffiti | one per city area (**Shibuya Takeover** ... **Above It All**); **All City** for all 14 | the HUD's count of the area's tags (done / total, FUN_0004DC00) is complete in a story mission. An area already complete counts when you next enter it. |
+| Graffiti Souls | one per area with souls (**The Soul of Shibuya** ... **Stairway to Heaven**); **Got Soul?** (1), **Soul Survivor** (50), **Heart and Soul** (105) | the souls' designs are owned in the save (below) |
+| Characters | one per character you unlock (**Back to the Beat** ... **Absolute Zero**); **Everyone's Here** for all 24 | the character's bit in the save. None for Corn, Gum and Yo-yo, who are yours from the start (the user: what's yours from the start isn't an achievement). |
+| Story | **Welcome to Tokyo** (chapter 1) ... **One Last Ride** (chapter 8), **The Future Is Now** (the end) | the saved story mission reaches the chapter's closing missions (N94-N97) |
+| Skill | **Maxed Out** (the x8 multiplier), **Smooth Operator** (20 tricks), **Style Points** (50,000) and **Jet Set Legend** (250,000) in one combo | the combo on screen, in a story mission |
 
 Keys in `achievements.ini` never change once released. Nothing unlocks after a debug tool that blocks saving (the area jump) until ReJet restarts, nor in versus, practice or Test Runs (missions outside chapters 1-9).
 

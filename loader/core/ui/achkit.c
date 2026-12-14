@@ -9,77 +9,77 @@
 /* Keys never change once released: they are what achievements.ini remembers. */
 static const AchDef DEFS[] = {
     /* every tag in each city area (2-15) */
-    {"tags_shibuya_terminal", ACH_AREA_TAGS, 2, 0},
-    {"tags_chuo_street", ACH_AREA_TAGS, 3, 0},
-    {"tags_dogenzaka_hill", ACH_AREA_TAGS, 4, 0},
-    {"tags_hikage_street", ACH_AREA_TAGS, 5, 0},
-    {"tags_rokkaku_dai", ACH_AREA_TAGS, 6, 0},
-    {"tags_sewage_facility", ACH_AREA_TAGS, 7, 0},
-    {"tags_kibogaoka_hill", ACH_AREA_TAGS, 8, 0},
-    {"tags_sewage_bottom", ACH_AREA_TAGS, 9, 0},
-    {"tags_fortified_zone", ACH_AREA_TAGS, 10, 0},
-    {"tags_99th_street", ACH_AREA_TAGS, 11, 0},
-    {"tags_dinosaurian_square", ACH_AREA_TAGS, 12, 0},
-    {"tags_expo_stadium", ACH_AREA_TAGS, 13, 0},
-    {"tags_highway_zero", ACH_AREA_TAGS, 14, 0},
-    {"tags_skyscraper_district", ACH_AREA_TAGS, 15, 0},
-    {"tags_all", ACH_ALL_TAGS, 0, ACH_CITY_AREAS},
+    {"tags_shibuya_terminal", ACH_AREA_TAGS, 2, 0, "Shibuya Takeover", "Spray every tag in Shibuya Terminal."},
+    {"tags_chuo_street", ACH_AREA_TAGS, 3, 0, "Chuo Makeover", "Spray every tag in Chuo Street."},
+    {"tags_dogenzaka_hill", ACH_AREA_TAGS, 4, 0, "King of the Hill", "Spray every tag in Dogenzaka Hill."},
+    {"tags_hikage_street", ACH_AREA_TAGS, 5, 0, "Out of the Shadows", "Spray every tag in Hikage Street."},
+    {"tags_rokkaku_dai", ACH_AREA_TAGS, 6, 0, "New Heights", "Spray every tag in Rokkaku-Dai Heights."},
+    {"tags_sewage_facility", ACH_AREA_TAGS, 7, 0, "Underground Artist", "Spray every tag in Tokyo Underground Sewage Facility."},
+    {"tags_kibogaoka_hill", ACH_AREA_TAGS, 8, 0, "A Splash of Colour", "Spray every tag in Kibogaoka Hill."},
+    {"tags_sewage_bottom", ACH_AREA_TAGS, 9, 0, "Rock Bottom", "Spray every tag in Bottom of the Sewage Facility."},
+    {"tags_fortified_zone", ACH_AREA_TAGS, 10, 0, "No Trespassing", "Spray every tag in Fortified Residential Zone."},
+    {"tags_99th_street", ACH_AREA_TAGS, 11, 0, "99 Problems", "Spray every tag in 99th Street."},
+    {"tags_dinosaurian_square", ACH_AREA_TAGS, 12, 0, "Jurassic Art", "Spray every tag in Sky Dinosaurian Square."},
+    {"tags_expo_stadium", ACH_AREA_TAGS, 13, 0, "Work in Progress", "Spray every tag in Future Site of Rokkaku Expo Stadium."},
+    {"tags_highway_zero", ACH_AREA_TAGS, 14, 0, "Road Work", "Spray every tag in Highway Zero."},
+    {"tags_skyscraper_district", ACH_AREA_TAGS, 15, 0, "Above It All", "Spray every tag in Skyscraper District and Pharaoh Park."},
+    {"tags_all", ACH_ALL_TAGS, 0, ACH_CITY_AREAS, "All City", "Spray every tag across all 14 areas of Tokyo."},
     /* every soul in each area that has some (the game's table gives area 13 none) */
-    {"souls_shibuya_terminal", ACH_AREA_SOULS, 2, 0},
-    {"souls_chuo_street", ACH_AREA_SOULS, 3, 0},
-    {"souls_dogenzaka_hill", ACH_AREA_SOULS, 4, 0},
-    {"souls_hikage_street", ACH_AREA_SOULS, 5, 0},
-    {"souls_rokkaku_dai", ACH_AREA_SOULS, 6, 0},
-    {"souls_sewage_facility", ACH_AREA_SOULS, 7, 0},
-    {"souls_kibogaoka_hill", ACH_AREA_SOULS, 8, 0},
-    {"souls_sewage_bottom", ACH_AREA_SOULS, 9, 0},
-    {"souls_fortified_zone", ACH_AREA_SOULS, 10, 0},
-    {"souls_99th_street", ACH_AREA_SOULS, 11, 0},
-    {"souls_dinosaurian_square", ACH_AREA_SOULS, 12, 0},
-    {"souls_highway_zero", ACH_AREA_SOULS, 14, 0},
-    {"souls_skyscraper_district", ACH_AREA_SOULS, 15, 0},
-    {"souls_first", ACH_SOULS, 0, 1},
-    {"souls_50", ACH_SOULS, 0, 50},
-    {"souls_all", ACH_SOULS, 0, 0},
+    {"souls_shibuya_terminal", ACH_AREA_SOULS, 2, 0, "The Soul of Shibuya", "Collect every Graffiti Soul in Shibuya Terminal."},
+    {"souls_chuo_street", ACH_AREA_SOULS, 3, 0, "Hidden in Plain Sight", "Collect every Graffiti Soul in Chuo Street."},
+    {"souls_dogenzaka_hill", ACH_AREA_SOULS, 4, 0, "Uphill Struggle", "Collect every Graffiti Soul in Dogenzaka Hill."},
+    {"souls_hikage_street", ACH_AREA_SOULS, 5, 0, "Street Secrets", "Collect every Graffiti Soul in Hikage Street."},
+    {"souls_rokkaku_dai", ACH_AREA_SOULS, 6, 0, "High Spirits", "Collect every Graffiti Soul in Rokkaku-Dai Heights."},
+    {"souls_sewage_facility", ACH_AREA_SOULS, 7, 0, "Beneath the Surface", "Collect every Graffiti Soul in Tokyo Underground Sewage Facility."},
+    {"souls_kibogaoka_hill", ACH_AREA_SOULS, 8, 0, "Lost and Found", "Collect every Graffiti Soul in Kibogaoka Hill."},
+    {"souls_sewage_bottom", ACH_AREA_SOULS, 9, 0, "Soul Searching", "Collect every Graffiti Soul in Bottom of the Sewage Facility."},
+    {"souls_fortified_zone", ACH_AREA_SOULS, 10, 0, "Restricted Access", "Collect every Graffiti Soul in Fortified Residential Zone."},
+    {"souls_99th_street", ACH_AREA_SOULS, 11, 0, "99 Secrets", "Collect every Graffiti Soul in 99th Street."},
+    {"souls_dinosaurian_square", ACH_AREA_SOULS, 12, 0, "Buried Treasure", "Collect every Graffiti Soul in Sky Dinosaurian Square."},
+    {"souls_highway_zero", ACH_AREA_SOULS, 14, 0, "The Road Less Travelled", "Collect every Graffiti Soul in Highway Zero."},
+    {"souls_skyscraper_district", ACH_AREA_SOULS, 15, 0, "Stairway to Heaven", "Collect every Graffiti Soul in Skyscraper District and Pharaoh Park."},
+    {"souls_first", ACH_SOULS, 0, 1, "Got Soul?", "Collect your first Graffiti Soul."},
+    {"souls_50", ACH_SOULS, 0, 50, "Soul Survivor", "Collect 50 Graffiti Souls."},
+    {"souls_all", ACH_SOULS, 0, 0, "Heart and Soul", "Collect every Graffiti Soul in Tokyo."},
     /* each character you unlock, by their bit; none for Corn (1), Gum (2) and Yo-yo (6), who are there from the start
      * (the user, 2026-12-14: what's yours from the start isn't an achievement); then all of them */
-    {"char_beat", ACH_CHARACTER, 0, 0},
-    {"char_combo", ACH_CHARACTER, 3, 0},
-    {"char_rhyth", ACH_CHARACTER, 4, 0},
-    {"char_soda", ACH_CHARACTER, 5, 0},
-    {"char_nt3000", ACH_CHARACTER, 7, 0},
-    {"char_garam", ACH_CHARACTER, 8, 0},
-    {"char_boogie", ACH_CHARACTER, 9, 0},
-    {"char_cube", ACH_CHARACTER, 10, 0},
-    {"char_love_shockers", ACH_CHARACTER, 11, 0},
-    {"char_poison_jam", ACH_CHARACTER, 12, 0},
-    {"char_noise_tank", ACH_CHARACTER, 13, 0},
-    {"char_immortals", ACH_CHARACTER, 14, 0},
-    {"char_doom_riders", ACH_CHARACTER, 15, 0},
-    {"char_rapid_99", ACH_CHARACTER, 16, 0},
-    {"char_pots", ACH_CHARACTER, 17, 0},
-    {"char_gouji", ACH_CHARACTER, 18, 0},
-    {"char_roboy", ACH_CHARACTER, 19, 0},
-    {"char_clutch", ACH_CHARACTER, 20, 0},
-    {"char_jazz", ACH_CHARACTER, 21, 0},
-    {"char_akumu", ACH_CHARACTER, 22, 0},
-    {"char_zero_beat", ACH_CHARACTER, 23, 0},
-    {"crew_all", ACH_CHARACTERS_N, 0, ACH_CHARACTERS},
+    {"char_beat", ACH_CHARACTER, 0, 0, "Back to the Beat", "Recruit Beat to the GGs."},
+    {"char_combo", ACH_CHARACTER, 3, 0, "The Perfect Combo", "Recruit Combo to the GGs."},
+    {"char_rhyth", ACH_CHARACTER, 4, 0, "Find Your Rhyth", "Recruit Rhyth to the GGs."},
+    {"char_soda", ACH_CHARACTER, 5, 0, "Pop the Top", "Recruit Soda to the GGs."},
+    {"char_nt3000", ACH_CHARACTER, 7, 0, "System Online", "Unlock NT-3000 as a playable character."},
+    {"char_garam", ACH_CHARACTER, 8, 0, "Feel the Heat", "Recruit Garam to the GGs."},
+    {"char_boogie", ACH_CHARACTER, 9, 0, "Boogie Nights", "Recruit Boogie to the GGs."},
+    {"char_cube", ACH_CHARACTER, 10, 0, "Think Outside the Cube", "Recruit Cube to the GGs."},
+    {"char_love_shockers", ACH_CHARACTER, 11, 0, "Love at First Fright", "Unlock Love Shockers as playable characters."},
+    {"char_poison_jam", ACH_CHARACTER, 12, 0, "Toxic Friends", "Unlock Poison Jam as playable characters."},
+    {"char_noise_tank", ACH_CHARACTER, 13, 0, "Make Some Noise", "Unlock Noise Tank as a playable character."},
+    {"char_immortals", ACH_CHARACTER, 14, 0, "Legends Never Die", "Unlock Immortals as playable characters."},
+    {"char_doom_riders", ACH_CHARACTER, 15, 0, "Ride or Die", "Unlock Doom Riders as playable characters."},
+    {"char_rapid_99", ACH_CHARACTER, 16, 0, "Rapid Response", "Unlock Rapid 99 as playable characters."},
+    {"char_pots", ACH_CHARACTER, 17, 0, "Who Let the Dog Out?", "Unlock Pots as a playable character."},
+    {"char_gouji", ACH_CHARACTER, 18, 0, "The Man Behind It All", "Unlock Gouji as a playable character."},
+    {"char_roboy", ACH_CHARACTER, 19, 0, "Robot Rock", "Unlock Roboy as a playable character."},
+    {"char_clutch", ACH_CHARACTER, 20, 0, "Coming in Clutch", "Recruit Clutch to the GGs."},
+    {"char_jazz", ACH_CHARACTER, 21, 0, "All That Jazz", "Recruit Jazz to the GGs."},
+    {"char_akumu", ACH_CHARACTER, 22, 0, "The Devil You Know", "Unlock A.KU.MU as a playable character."},
+    {"char_zero_beat", ACH_CHARACTER, 23, 0, "Absolute Zero", "Unlock Zero Beat as a playable character."},
+    {"crew_all", ACH_CHARACTERS_N, 0, ACH_CHARACTERS, "Everyone's Here", "Unlock all 24 playable characters."},
     /* the story's chapters */
-    {"chapter_1", ACH_CHAPTER, 1, 0},
-    {"chapter_2", ACH_CHAPTER, 2, 0},
-    {"chapter_3", ACH_CHAPTER, 3, 0},
-    {"chapter_4", ACH_CHAPTER, 4, 0},
-    {"chapter_5", ACH_CHAPTER, 5, 0},
-    {"chapter_6", ACH_CHAPTER, 6, 0},
-    {"chapter_7", ACH_CHAPTER, 7, 0},
-    {"chapter_8", ACH_CHAPTER, 8, 0},
-    {"chapter_9", ACH_CHAPTER, 9, 0},
+    {"chapter_1", ACH_CHAPTER, 1, 0, "Welcome to Tokyo", "Complete Chapter 1."},
+    {"chapter_2", ACH_CHAPTER, 2, 0, "Making a Name", "Complete Chapter 2."},
+    {"chapter_3", ACH_CHAPTER, 3, 0, "Taking Back the Streets", "Complete Chapter 3."},
+    {"chapter_4", ACH_CHAPTER, 4, 0, "Turning Up the Heat", "Complete Chapter 4."},
+    {"chapter_5", ACH_CHAPTER, 5, 0, "No Turning Back", "Complete Chapter 5."},
+    {"chapter_6", ACH_CHAPTER, 6, 0, "Against the System", "Complete Chapter 6."},
+    {"chapter_7", ACH_CHAPTER, 7, 0, "The City Is Ours", "Complete Chapter 7."},
+    {"chapter_8", ACH_CHAPTER, 8, 0, "One Last Ride", "Complete Chapter 8."},
+    {"chapter_9", ACH_CHAPTER, 9, 0, "The Future Is Now", "Complete the main story of Jet Set Radio Future."},
     /* skill */
-    {"combo_x8", ACH_COMBO_MULT, 0, 8},
-    {"combo_20_tricks", ACH_COMBO_TRICKS, 0, 20},
-    {"combo_50k", ACH_COMBO_POINTS, 0, 50000},
-    {"combo_250k", ACH_COMBO_POINTS, 0, 250000},
+    {"combo_x8", ACH_COMBO_MULT, 0, 8, "Maxed Out", "Reach an x8 multiplier in a single combo."},
+    {"combo_20_tricks", ACH_COMBO_TRICKS, 0, 20, "Smooth Operator", "Perform 20 tricks in a single combo."},
+    {"combo_50k", ACH_COMBO_POINTS, 0, 50000, "Style Points", "Score 50,000 points in a single combo."},
+    {"combo_250k", ACH_COMBO_POINTS, 0, 250000, "Jet Set Legend", "Score 250,000 points in a single combo."},
 };
 #define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
 typedef char ach_fits[NDEFS <= (int)sizeof(((AchState *)0)->unlocked) ? 1 : -1];
@@ -127,102 +127,14 @@ int achkit_stage_of_area(int area)
     return -1;
 }
 
-/* "DOGENZAKA HILL" as "Dogenzaka Hill"; "of", "the" and "and" stay lower case after the first word. */
-static void title_case(const char *in, char *out, int cap)
-{
-    int o = 0, start = 1;
-    for (const char *p = in; *p && o < cap - 1; p++) {
-        char c = *p;
-        if (c >= 'A' && c <= 'Z' && !start)
-            c = (char)(c - 'A' + 'a');
-        if (start && c >= 'a' && c <= 'z')
-            c = (char)(c - 'a' + 'A');
-        out[o++] = c;
-        start = c == ' ' || c == '-';
-        if (c == ' ' && o > 1 && (!strncmp(p + 1, "OF ", 3) || !strncmp(p + 1, "THE ", 4) || !strncmp(p + 1, "AND ", 4)))
-            start = 0;
-    }
-    out[o] = 0;
-}
-
-static void area_name(int area, char *out, int cap)
-{
-    const char *n = hudkit_area_name(achkit_stage_of_area(area));
-    title_case(n ? n : "AN AREA", out, cap);
-}
-
 void achkit_text(int i, char *name, int nc, char *desc, int dc)
 {
     const AchDef *d = achkit_def(i);
-    char a[64];
     name[0] = desc[0] = 0;
     if (!d)
         return;
-    switch (d->kind) {
-    case ACH_AREA_TAGS:
-        area_name(d->arg, a, sizeof a);
-        snprintf(name, nc, "%s: every tag", a);
-        snprintf(desc, dc, "Spray every tag in %s. The HUD counts them as you go.", a);
-        break;
-    case ACH_AREA_SOULS:
-        area_name(d->arg, a, sizeof a);
-        snprintf(name, nc, "%s: every soul", a);
-        snprintf(desc, dc, "Find every graffiti soul in %s. Some only appear after its street challenges.", a);
-        break;
-    case ACH_ALL_TAGS:
-        snprintf(name, nc, "All city");
-        snprintf(desc, dc, "Spray every tag in all %d areas of the city.", ACH_CITY_AREAS);
-        break;
-    case ACH_SOULS:
-        if (d->goal == 1) {
-            snprintf(name, nc, "First soul");
-            snprintf(desc, dc, "Find a graffiti soul.");
-        } else if (d->goal) {
-            snprintf(name, nc, "Soul collector");
-            snprintf(desc, dc, "Find %d graffiti souls.", d->goal);
-        } else {
-            snprintf(name, nc, "Every soul");
-            snprintf(desc, dc, "Find every graffiti soul in the city.");
-        }
-        break;
-    case ACH_CHARACTER: {
-        const char *c = achkit_character_name(d->arg);
-        snprintf(name, nc, "Unlock %s", c ? c : "?");
-        if (achkit_character_in_story(d->arg))
-            snprintf(desc, dc, "Recruit %s to the GGs during the story.", c ? c : "?");
-        else
-            snprintf(desc, dc, "Earn a Jet rank in a Test Run to unlock %s. Test Runs open after the story.", c ? c : "?");
-        break;
-    }
-    case ACH_CHARACTERS_N:
-        snprintf(name, nc, "Full crew");
-        snprintf(desc, dc, "Unlock all %d characters, including those won with Jet ranks in Test Runs.", d->goal);
-        break;
-    case ACH_CHAPTER:
-        if (d->arg == 9) {
-            snprintf(name, nc, "The end");
-            snprintf(desc, dc, "Finish the story.");
-        } else {
-            snprintf(name, nc, "Chapter %d", d->arg);
-            snprintf(desc, dc, "Finish chapter %d of the story.", d->arg);
-        }
-        break;
-    case ACH_COMBO_MULT:
-        snprintf(name, nc, "Times %d", d->goal);
-        snprintf(desc, dc, "Reach the x%d multiplier, the game's highest, in one combo: keep chaining tricks.", d->goal);
-        break;
-    case ACH_COMBO_TRICKS:
-        snprintf(name, nc, "%d-trick combo", d->goal);
-        snprintf(desc, dc, "Land %d tricks in one combo.", d->goal);
-        break;
-    case ACH_COMBO_POINTS: {
-        char n[24];
-        hudkit_group_digits(d->goal, 0, n, sizeof n);
-        snprintf(name, nc, "%s points", n);
-        snprintf(desc, dc, "Score %s points in one combo.", n);
-        break;
-    }
-    }
+    snprintf(name, nc, "%s", d->title);
+    snprintf(desc, dc, "%s", d->desc);
 }
 
 static int popcount(unsigned v)
@@ -431,7 +343,7 @@ int achkit_group(int i)
 
 const char *achkit_group_name(int group)
 {
-    static const char *const names[ACH_GROUPS] = {"Tags", "Souls", "Crew", "Story", "Skill"};
+    static const char *const names[ACH_GROUPS] = {"Graffiti", "Graffiti Souls", "Characters", "Story", "Skill"};
     return group >= 0 && group < ACH_GROUPS ? names[group] : "";
 }
 

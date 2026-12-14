@@ -44,13 +44,23 @@ void test_achkit(void)
     for (int a = 2; a <= 15; a++)
         CHECK_EQ(achkit_area_of_stage(achkit_stage_of_area(a)), a);
 
-    /* names from the HUD's area names, in title case */
+    /* every one has a title and a description (the user's wording), and no two share a title */
+    for (int i = 0; i < achkit_count(); i++) {
+        char other[96], od[128];
+        achkit_text(i, name, sizeof name, desc, sizeof desc);
+        CHECK(name[0] && desc[0]);
+        CHECK(strlen(desc) < sizeof desc - 1); /* not cut short */
+        for (int j = i + 1; j < achkit_count(); j++) {
+            achkit_text(j, other, sizeof other, od, sizeof od);
+            CHECK(strcmp(name, other));
+        }
+    }
     achkit_text(find("tags_dogenzaka_hill"), name, sizeof name, desc, sizeof desc);
-    CHECK(!strcmp(name, "Dogenzaka Hill: every tag"));
-    achkit_text(find("souls_skyscraper_district"), name, sizeof name, desc, sizeof desc);
-    CHECK(!strncmp(desc, "Find every graffiti soul in Skyscraper District and Pharaoh Park.", 64));
+    CHECK(!strcmp(name, "King of the Hill") && !strcmp(desc, "Spray every tag in Dogenzaka Hill."));
     achkit_text(find("combo_50k"), name, sizeof name, desc, sizeof desc);
-    CHECK(!strcmp(name, "50,000 points"));
+    CHECK(!strcmp(name, "Style Points"));
+    achkit_text(-1, name, sizeof name, desc, sizeof desc);
+    CHECK(!name[0] && !desc[0]);
 
     /* nothing without a save or a story; an invented soul table: designs 10-12 in area 4, 20 in area 6 */
     for (int i = 0; i < ACH_SOULS_MAX; i++)
@@ -92,13 +102,7 @@ void test_achkit(void)
     s.mission = 193;                             /* a chapter's earlier mission isn't its end */
     CHECK(!st.unlocked[find("chapter_2")]);
 
-    /* named from the game's table, the story's recruits apart from the Test Runs' */
-    achkit_text(find("char_rhyth"), name, sizeof name, desc, sizeof desc);
-    CHECK(!strcmp(name, "Unlock Rhyth"));
-    CHECK(!strncmp(desc, "Recruit Rhyth", 13));
-    achkit_text(find("char_akumu"), name, sizeof name, desc, sizeof desc);
-    CHECK(!strcmp(name, "Unlock A.KU.MU"));
-    CHECK(!strncmp(desc, "Earn a Jet rank", 15));
+    /* the game's names for the characters */
     CHECK(!strcmp(achkit_character_name(7), "NT-3000"));
     CHECK(achkit_character_name(24) == 0);
     for (int c = 0; c < ACH_CHARACTERS; c++) { /* every one you unlock has its own; none you start with */
@@ -192,7 +196,8 @@ void test_achkit(void)
         CHECK(achkit_group(find("chapter_1")) == 3);
         CHECK(achkit_group(find("combo_x8")) == 4);
         CHECK(achkit_group(-1) == -1);
-        CHECK(!strcmp(achkit_group_name(0), "Tags") && !strcmp(achkit_group_name(4), "Skill"));
+        CHECK(!strcmp(achkit_group_name(0), "Graffiti") && !strcmp(achkit_group_name(1), "Graffiti Souls"));
+        CHECK(!strcmp(achkit_group_name(2), "Characters") && !strcmp(achkit_group_name(4), "Skill"));
         CHECK(!strcmp(achkit_group_name(5), ""));
     }
 
