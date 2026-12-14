@@ -83,6 +83,8 @@ int popin_add_nearest(unsigned long mask[POPIN_GROUPS / 32], const unsigned char
     enum { MAXN = 16 };
     int pick[MAXN], n = 0;
     float pd[MAXN];
+    if (nearest <= 0) /* none wanted: the insertion below would index pd[-1] (review 2026-12-14) */
+        return 0;
     if (nearest > MAXN)
         nearest = MAXN;
     for (unsigned z = 0; z < count; z++) { /* keep the `nearest` closest, sorted */

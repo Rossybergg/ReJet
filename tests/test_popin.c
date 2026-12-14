@@ -100,5 +100,8 @@ void test_popin(void)
         CHECK(dist[0] == 0);
         CHECK(dist[1] > 49.9f && dist[1] < 50.1f); /* 50 to the next zone's face */
         CHECK_EQ(popin_add_nearest(mask, zones[0].rec, 4, eye, 0, NULL, 0), 0); /* Original: none */
+        CHECK_EQ(mask[0], (1ul << 1) | (1ul << 2)); /* and nothing added (it read and wrote pd[-1]) */
+        CHECK_EQ(popin_add_nearest(mask, zones[0].rec, 4, eye, -3, dist, 2), 0);
+        CHECK_EQ(mask[0], (1ul << 1) | (1ul << 2));
     }
 }
