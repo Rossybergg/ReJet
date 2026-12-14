@@ -10,7 +10,7 @@ body:
         1. When the problem is on screen, open the **ReJet menu**: **F1** on the keyboard, or **Back + Start** on a controller.
         2. Choose **Report a bug**, pick what went wrong and type a short note.
         3. ReJet saves a folder in `captures\` next to `ReJet.exe` (it's named after the date and time). Right-click it → *Send to* → *Compressed (zipped) folder*.
-        4. Attach that zip and `loader.log` (also next to `ReJet.exe`) below.
+        4. Attach that zip and `loader.log` (also next to `ReJet.exe`) below. `loader.log` is the session you just played.
 
         If ReJet crashed or froze, `loader.log` is enough; logs from earlier sessions are in the `logs\` folder.
         Please don't attach game files or disc images.
@@ -62,8 +62,14 @@ body:
     id: system
     attributes:
       label: Your PC
-      description: Windows version and graphics card, and your ReJet display settings if it's a graphics problem.
+      description: Windows version and graphics card, or Steam Deck. If it's a graphics problem, add your ReJet display settings too.
       placeholder: Windows 11, RTX 4070, 2560x1440 16:9 full screen
+  - type: input
+    id: proton
+    attributes:
+      label: Proton version (Steam Deck or Linux only)
+      description: In Steam, open ReJet's Properties, then Compatibility, to see which Proton it uses. If nothing is picked there, write "default". Leave this empty on Windows.
+      placeholder: Proton 9.0-4
   - type: checkboxes
     id: checks
     attributes:
