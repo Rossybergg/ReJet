@@ -113,8 +113,21 @@ static void fit_in_window(void)
     CHECK(ws_fit(0, 0, 1280, 720, &r)); /* minimised: nothing to fit, the plain present */
 }
 
+/* The versus setup screen sets no camera of its own; its 2D is recognised by who draws it. */
+static void flat_menu_code(void)
+{
+    CHECK(ws_is_flat_menu_code(0x00139CD3u)); /* the dimming boxes */
+    CHECK(ws_is_flat_menu_code(0x0013ADA8u)); /* the screen's draw function */
+    CHECK(ws_is_flat_menu_code(0x001383D0u)); /* the block's first function */
+    CHECK(!ws_is_flat_menu_code(0x001383C0u)); /* shared with gameplay code: not part of it */
+    CHECK(!ws_is_flat_menu_code(0x0013B010u)); /* the next block, called from elsewhere */
+    CHECK(!ws_is_flat_menu_code(0x00135BF7u)); /* the shared code that sets the camera there */
+    CHECK(!ws_is_flat_menu_code(0x00011220u)); /* the HUD */
+}
+
 void test_widescreen(void)
 {
+    flat_menu_code();
     fit_in_window();
     projection_patched_once();
     other_matrices_untouched();

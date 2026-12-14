@@ -1843,6 +1843,18 @@ static void widescreen_projection(D3DMATRIX *m)
 static HRESULT XBAPI hle_D3DDevice_SetTransform(DWORD State, const D3DMATRIX *pMatrix)
 {
     if (State == 1 && pMatrix) {
+        if (capture_active()) { /* who set the camera: finds the code of a menu screen to stretch */
+            const DWORD *sp = (const DWORD *)_AddressOfReturnAddress();
+            int n = 0;
+            capture_printf("projection %.3f %.3f %.3f %.3f, game code on the stack:", pMatrix->_11, pMatrix->_22,
+                           pMatrix->_34, pMatrix->_44);
+            for (int i = 0; i < 512 && n < 8; i++)
+                if (sp[i] >= GAME_CODE_START && sp[i] < GAME_CODE_END) {
+                    capture_printf(" %08X", (unsigned)sp[i]);
+                    n++;
+                }
+            capture_printf("\n");
+        }
         if (menu_on_stack()) {
             if (g_frame - g_menu_frame > 60)
                 log_printf("widescreen: menu screen at frame %lu (code %08X): stretched 4:3\n", g_frame,
@@ -2747,6 +2759,22 @@ static int fvf_texcoord_offset(DWORD fvf, unsigned set)
  * an orthographic projection (a narrowed host projection). Render targets aren't touched. */
 static float g_squeeze = 1.0f; /* this draw's squeeze for pre-transformed vertices (1 = none) */
 
+/* A 2D draw from a menu screen that sets no camera of its own (ws_is_flat_menu_code): stretched
+ * like its frame. Only the nearest few game-code callers count (a shared text or sprite routine
+ * first, then the screen), and only for draws that would otherwise be squeezed. */
+static int drawn_by_flat_menu(void)
+{
+    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress();
+    int n = 0;
+    for (int i = 0; i < 1024 && n < 3; i++)
+        if (sp[i] >= GAME_CODE_START && sp[i] < GAME_CODE_END) {
+            if (ws_is_flat_menu_code(sp[i]))
+                return 1;
+            n++;
+        }
+    return 0;
+}
+
 static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride)
 {
     float k = widescreen_k(), mn = 1e30f, mx = -1e30f, sq, c[4] = {1.0f, 0.0f, 0.0f, 1.0f}; /* 2D scale, then unused */
@@ -2760,7 +2788,7 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
                 mn = x < mn ? x : mn;
                 mx = x > mx ? x : mx;
             }
-            if (!(mn <= 2.0f && mx >= (float)g_xw - 2.0f))
+            if (!(mn <= 2.0f && mx >= (float)g_xw - 2.0f) && !drawn_by_flat_menu())
                 c[0] = 1.0f / k;
         }
         IDirect3DDevice9Ex_SetVertexShaderConstantF(g_dev, VSH_C_2D, c, 1);
@@ -2774,7 +2802,7 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
             mn = x < mn ? x : mn;
             mx = x > mx ? x : mx;
         }
-        if (!(mn <= 2.0f && mx >= (float)g_xw - 2.0f))
+        if (!(mn <= 2.0f && mx >= (float)g_xw - 2.0f) && !drawn_by_flat_menu())
             g_squeeze = 1.0f / k;
         return g_squeeze != 1.0f;
     }
@@ -2797,7 +2825,7 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
                 mn = x < mn ? x : mn;
                 mx = x > mx ? x : mx;
             }
-            if (!(mn <= -0.98f && mx >= 0.98f))
+            if (!(mn <= -0.98f && mx >= 0.98f) && !drawn_by_flat_menu())
                 sq = 1.0f / k;
         }
         if (sq != 1.0f) { /* x' = (x - pivot) * sq + pivot, in clip space */

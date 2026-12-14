@@ -17,6 +17,13 @@ int ws_is_menu_code(DWORD addr)
     return 0;
 }
 
+int ws_is_flat_menu_code(DWORD addr)
+{
+    /* the versus setup screen: FUN_0013ADE0, FUN_0013ACE0 and the panels they draw; nothing
+     * outside calls into it (2026-12-14) */
+    return addr >= 0x001383D0u && addr < 0x0013B010u;
+}
+
 float ws_k(unsigned w, unsigned h)
 {
     return ((float)w / (float)h) / (4.0f / 3.0f);

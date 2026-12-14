@@ -25,6 +25,12 @@ void ws_patch_projection(WsProjection *st, D3DMATRIX *m, float k);
  * FUN_00120B50 just past the block (issue 3, 12-07). */
 int ws_is_menu_code(DWORD addr);
 
+/* Game code that draws a 2D menu screen without setting a camera of its own, so ws_is_menu_code
+ * never sees it: its 2D is stretched with its full-screen frame instead of squeezed to 4:3
+ * (d3d.c, drawn_by_flat_menu). The versus setup screen, 0x1383D0-0x13B010: its text, icons and
+ * dimming boxes were squeezed while its frame was stretched (12-14). */
+int ws_is_flat_menu_code(DWORD addr);
+
 /* Where a rw x rh picture goes in a cw x ch window, keeping its shape (centred, black bars
  * around it), into *out. Returns 1 when it fills the window, 0 when there are bars: then
  * d3d.c presents a window-sized frame instead of a destination rectangle (issue 5: under
