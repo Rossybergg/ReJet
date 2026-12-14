@@ -55,6 +55,7 @@ void settings_recommended(Settings *s, const Machine *m)
     s->fullscreen = 1;
     s->hud_style = 2; /* the ReJet HUD (the user, 2026-12-13) */
     s->boost_trails = 0;
+    s->draw_distance = 1;
     s->anisotropy = 16;
     s->antialiasing = 4;
     s->language = game_language(m->ui_lang);
@@ -65,6 +66,7 @@ void settings_recommended(Settings *s, const Machine *m)
         s->window_height = 800;
         s->antialiasing = 1;
         s->anisotropy = 2;
+        s->draw_distance = 0; /* until its cost on the Deck is measured (ROADMAP) */
     }
 }
 
@@ -74,6 +76,7 @@ void settings_original(Settings *s)
     s->width = ((int)(s->height * settings_aspect_ratio(ASPECT_4_3) + 0.5f) + 1) & ~1;
     s->hud_style = 0;
     s->boost_trails = 1;
+    s->draw_distance = 0;
     s->anisotropy = 1;
     s->antialiasing = 1;
 }
@@ -121,6 +124,7 @@ void settings_load(void)
     GET("Display", "Antialiasing", antialiasing, 1, 8);
     GET("Display", "Hud", hud_style, 0, 2);
     GET("Display", "BoostTrails", boost_trails, 0, 1);
+    GET("Display", "DrawDistance", draw_distance, 0, 2);
     GET("Audio", "Volume", volume, 0, 100);
     GET("Audio", "MuteInBackground", mute_in_background, 0, 1);
     GET("Console", "Language", language, GAME_LANG_JAPANESE, GAME_LANG_ITALIAN);
@@ -151,6 +155,7 @@ void settings_save(void)
     PUT("Display", "Antialiasing", antialiasing);
     PUT("Display", "Hud", hud_style);
     PUT("Display", "BoostTrails", boost_trails);
+    PUT("Display", "DrawDistance", draw_distance);
     PUT("Audio", "Volume", volume);
     PUT("Audio", "MuteInBackground", mute_in_background);
     PUT("Console", "Language", language);

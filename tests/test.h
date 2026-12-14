@@ -41,6 +41,7 @@ void test_fontmetrics(void);
 void test_debugkit(void);
 void test_psh(void);
 void test_widescreen(void);
+void test_popin(void);
 void test_iso(void);
 void test_settings(void);
 void test_platform(void);

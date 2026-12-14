@@ -1348,6 +1348,7 @@ static char g_res_text[SIZE_COUNT + 1][32], g_win_text[SIZE_COUNT][16];
 static const char *RES_NAMES[SIZE_COUNT + 1], *WIN_NAMES[SIZE_COUNT];
 static char g_recommended_label[48]; /* "Use recommended settings (Steam Deck)" */
 static void display_items_update(void);
+static const char *const DRAW_NAMES[] = {"Original", "Nearby", "Far"};
 static const char *const ASPECT_NAMES[] = {"4:3 (original)", "16:10", "16:9", "21:9"};
 static const int ANISO[] = {1, 2, 4, 8, 16};
 static const char *const ANISO_NAMES[] = {"Original", "2x", "4x", "8x", "16x"};
@@ -1731,6 +1732,9 @@ static Item g_display[] = {
            "Smooths jagged edges on outlines, buildings and rails. Higher settings cost more graphics card time."),
     CHOICE("Texture filtering", g_aniso_i, ANISO_NAMES, 0, changed_aniso,
            "Keeps textures sharp on surfaces seen at an angle, like floors and roads."),
+    CHOICE("Draw distance", g_settings.draw_distance, DRAW_NAMES, 0, changed_save,
+           "Draws buildings from the areas around you as well, so fewer pop in as you move. Original draws only what "
+           "the Xbox did."),
     TOGGLE("Boost trails", g_settings.boost_trails, 0, changed_save,
            "The ghostly trails behind everything while you boost, as on the Xbox. Off shows a clear picture."),
     TOGGLE("Show FPS", g_settings.show_fps, 0, changed_save, "Shows the frame rate in the top left corner."),

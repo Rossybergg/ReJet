@@ -38,6 +38,7 @@ static const struct {
     {"texture conversion", test_texconv},
     {"pixel shader constants", test_psh},
     {"widescreen", test_widescreen},
+    {"draw distance", test_popin},
     {"disc images", test_iso},
     {"settings", test_settings},
     {"platform", test_platform},

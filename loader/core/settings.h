@@ -27,6 +27,7 @@ typedef struct Settings {
     int antialiasing;  /* MSAA samples: 1 = off (default, as the Xbox), 2, 4 or 8 */
     int hud_style;     /* 0 = Classic (the game's own), 1 = Refined (the game's, redrawn), 2 = ReJet (ours; docs/HUD.md) */
     int boost_trails;  /* 1 = the boost's half-opacity speed trails (the Xbox's); 0 = the plain scene (default, the user's choice) */
+    int draw_distance; /* scenery beyond the camera's zone: 0 Original (the zone's own list), 1 Nearby zones, 2 Far (popin.h) */
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */
     int mute_in_background; /* silent while another program has the focus */

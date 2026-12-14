@@ -25,6 +25,8 @@ add_library(rejet SHARED
   core/iso.c
   core/memdump.c
   core/widescreen.c
+  core/popin.c
+  core/popin_game.c
   core/fs_patches.gen.c
   core/kernel_imports.gen.c
   core/kernel/common.c
@@ -84,6 +86,7 @@ add_executable(rejet_tests
   ../tests/test_texconv.c
   ../tests/test_psh.c
   ../tests/test_widescreen.c
+  ../tests/test_popin.c
   ../tests/test_iso.c
   ../tests/test_settings.c
   ../tests/test_platform.c
@@ -103,6 +106,7 @@ add_executable(rejet_tests
   core/d3d/texconv.c
   core/d3d/psh.c
   core/widescreen.c
+  core/popin.c
   core/iso.c
   core/settings.c
   core/platform.c
