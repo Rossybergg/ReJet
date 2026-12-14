@@ -788,13 +788,70 @@ static void XBAPI hle_D3DDevice_SetVerticalBlankCallback(void *cb)
     log_printf("d3d: vertical blank callback %p\n", cb);
 }
 
+/* A window-sized frame for a picture that doesn't fill the window (issue 5). Presenting the
+ * render-sized back buffer with a destination rectangle ran in slow motion under Proton on the
+ * Steam Deck, and the bars around it, painted with GDI, never reached DXVK's Vulkan swap chain,
+ * so they kept old screens. Instead: an additional swap chain the size of the window, cleared
+ * black, with the picture copied into its middle. Presenting it doesn't touch the device's own
+ * back buffer, so the boost trails (which read it back) are unaffected. */
+static IDirect3DSwapChain9 *g_win_sc;
+static IDirect3DSurface9 *g_win_bb;
+static LONG g_win_w, g_win_h;
+static UINT g_win_interval;
+static int g_win_failed;
+
+static void winframe_release(void)
+{
+    if (g_win_bb)
+        IDirect3DSurface9_Release(g_win_bb);
+    if (g_win_sc)
+        IDirect3DSwapChain9_Release(g_win_sc);
+    g_win_bb = NULL;
+    g_win_sc = NULL;
+    g_win_w = g_win_h = 0;
+}
+
+static int winframe_ready(LONG cw, LONG ch)
+{
+    D3DPRESENT_PARAMETERS p = g_hp;
+    HRESULT hr;
+    if (g_win_sc && g_win_w == cw && g_win_h == ch && g_win_interval == g_hp.PresentationInterval)
+        return 1;
+    winframe_release();
+    if (g_win_failed)
+        return 0;
+    p.BackBufferWidth = (UINT)cw;
+    p.BackBufferHeight = (UINT)ch;
+    p.BackBufferCount = 1;
+    p.SwapEffect = D3DSWAPEFFECT_DISCARD; /* cleared and filled every frame */
+    p.MultiSampleType = D3DMULTISAMPLE_NONE;
+    p.MultiSampleQuality = 0;
+    p.EnableAutoDepthStencil = FALSE;
+    p.hDeviceWindow = g_wnd;
+    p.Windowed = TRUE;
+    hr = IDirect3DDevice9Ex_CreateAdditionalSwapChain(g_dev, &p, &g_win_sc);
+    if (SUCCEEDED(hr))
+        hr = IDirect3DSwapChain9_GetBackBuffer(g_win_sc, 0, D3DBACKBUFFER_TYPE_MONO, &g_win_bb);
+    if (FAILED(hr)) {
+        log_printf("d3d: window-sized frame %ldx%ld failed (%08lX); presenting with a rectangle\n", cw, ch, hr);
+        winframe_release();
+        g_win_failed = 1; /* don't retry every frame */
+        return 0;
+    }
+    g_win_w = cw;
+    g_win_h = ch;
+    g_win_interval = g_hp.PresentationInterval;
+    log_printf("d3d: picture %ux%u in a %ldx%ld window: presenting a window-sized frame\n", g_hw, g_hh, cw, ch);
+    return 1;
+}
+
 /* Present into the window keeping the render's aspect ratio (black bars around it). */
 static void present(void)
 {
     RECT c, d;
     if (menu_is_open())
         capture_f12_screenshot(); /* the menu presents here too, so F12 captures it */
-    LONG cw, ch, w, h;
+    LONG cw, ch;
     static LONG last_cw, last_ch;
     GetClientRect(g_wnd, &c);
     cw = c.right - c.left;
@@ -808,18 +865,14 @@ static void present(void)
         IDirect3DDevice9Ex_PresentEx(g_dev, NULL, NULL, NULL, NULL, 0);
         return;
     }
-    if ((LONGLONG)cw * g_hh > (LONGLONG)ch * g_hw) {
-        h = ch;
-        w = (LONG)((LONGLONG)ch * g_hw / g_hh);
+    if (!ws_fit(cw, ch, g_hw, g_hh, &d) && g_real_bb && winframe_ready(cw, ch)) {
+        IDirect3DDevice9Ex_ColorFill(g_dev, g_win_bb, NULL, D3DCOLOR_XRGB(0, 0, 0));
+        IDirect3DDevice9Ex_StretchRect(g_dev, g_real_bb, NULL, g_win_bb, &d, D3DTEXF_LINEAR);
+        IDirect3DSwapChain9_Present(g_win_sc, NULL, NULL, NULL, NULL, 0);
+        return;
     }
-    else {
-        w = cw;
-        h = (LONG)((LONGLONG)cw * g_hh / g_hw);
-    }
-    d.left = (cw - w) / 2;
-    d.top = (ch - h) / 2;
-    d.right = d.left + w;
-    d.bottom = d.top + h;
+    if (g_win_sc) /* fills the window again: back to the device's own present */
+        winframe_release();
     IDirect3DDevice9Ex_PresentEx(g_dev, NULL, &d, NULL, NULL, 0);
 }
 
@@ -2083,6 +2136,8 @@ static void change_display(void)
         hp.PresentationInterval == g_hp.PresentationInterval && msaa_wanted() == g_ms_type)
         return;
     msaa_release(); /* the scene surfaces are made again at the new size */
+    winframe_release(); /* and the window-sized frame at the next present */
+    g_win_failed = 0;
     hr = IDirect3DDevice9Ex_ResetEx(g_dev, &hp, NULL);
     if (FAILED(hr)) {
         log_printf("d3d: ResetEx to %ux%u failed (%08lX); keeping %ux%u\n", w, h, hr, g_hw, g_hh);

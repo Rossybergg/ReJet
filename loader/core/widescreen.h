@@ -24,3 +24,9 @@ void ws_patch_projection(WsProjection *st, D3DMATRIX *m, float k);
  * Now Loading's FUN_00066D10; and the Garage's Graffiti and System pages, FUN_00120880 and
  * FUN_00120B50 just past the block (issue 3, 12-07). */
 int ws_is_menu_code(DWORD addr);
+
+/* Where a rw x rh picture goes in a cw x ch window, keeping its shape (centred, black bars
+ * around it), into *out. Returns 1 when it fills the window, 0 when there are bars: then
+ * d3d.c presents a window-sized frame instead of a destination rectangle (issue 5: under
+ * Proton a picture smaller than the window ran slow and the bars kept old screens). */
+int ws_fit(long cw, long ch, unsigned rw, unsigned rh, RECT *out);

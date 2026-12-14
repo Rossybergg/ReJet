@@ -41,3 +41,21 @@ void ws_patch_projection(WsProjection *st, D3DMATRIX *m, float k)
     m->_11 = st->original / k;
     st->patched = m->_11;
 }
+
+int ws_fit(long cw, long ch, unsigned rw, unsigned rh, RECT *out)
+{
+    long w = cw, h = ch;
+    if (cw <= 0 || ch <= 0 || !rw || !rh) {
+        SetRect(out, 0, 0, cw > 0 ? cw : 0, ch > 0 ? ch : 0);
+        return 1;
+    }
+    if ((LONGLONG)cw * rh > (LONGLONG)ch * rw)
+        w = (long)((LONGLONG)ch * rw / rh);
+    else
+        h = (long)((LONGLONG)cw * rh / rw);
+    out->left = (cw - w) / 2;
+    out->top = (ch - h) / 2;
+    out->right = out->left + w;
+    out->bottom = out->top + h;
+    return w == cw && h == ch;
+}

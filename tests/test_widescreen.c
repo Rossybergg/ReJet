@@ -88,8 +88,34 @@ static void menu_code(void)
     CHECK(!ws_is_menu_code(0x000FF80Du));
 }
 
+/* Issue 5: on a 16:10 Steam Deck screen, 16:9 and 4:3 leave bars and must take the
+ * window-sized path; every 16:10 size fills the screen and keeps the old one. */
+static void fit_in_window(void)
+{
+    RECT r;
+    CHECK(!ws_fit(1280, 800, 1280, 720, &r)); /* 16:9 on the Deck: bars above and below */
+    CHECK_EQ(r.left, 0);
+    CHECK_EQ(r.top, 40);
+    CHECK_EQ(r.right, 1280);
+    CHECK_EQ(r.bottom, 760);
+    CHECK(!ws_fit(1280, 800, 960, 720, &r)); /* 4:3 on the Deck: bars left and right */
+    CHECK_EQ(r.left, 107);
+    CHECK_EQ(r.top, 0);
+    CHECK_EQ(r.right, 1173);
+    CHECK_EQ(r.bottom, 800);
+    CHECK(ws_fit(1280, 800, 1280, 800, &r)); /* the recommended setting */
+    CHECK(ws_fit(1280, 800, 1152, 720, &r)); /* 16:10 scaled up: fills, no bars */
+    CHECK_EQ(r.right - r.left, 1280);
+    CHECK_EQ(r.bottom - r.top, 800);
+    CHECK(ws_fit(1920, 1080, 1280, 720, &r)); /* 16:9 on a 16:9 monitor */
+    CHECK(!ws_fit(2560, 1080, 1920, 1080, &r)); /* 16:9 on an ultrawide: bars at the sides */
+    CHECK_EQ(r.left, 320);
+    CHECK(ws_fit(0, 0, 1280, 720, &r)); /* minimised: nothing to fit, the plain present */
+}
+
 void test_widescreen(void)
 {
+    fit_in_window();
     projection_patched_once();
     other_matrices_untouched();
     culling_planes();
