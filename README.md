@@ -142,6 +142,13 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 - On a Steam Deck, the middle icon on the Garage's Graffiti page can lose its picture while it's selected.
 - With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
 - The ReJet HUD is single player only for now. In local multiplayer (split screen), use the Classic HUD; ReJet's will come once the single-player HUD is finished.
+- On a Steam Deck, a 16:9 or 4:3 picture (one that doesn't fill the Deck's 16:10 screen) can run in slow motion in busy areas, and the bars above and below can keep leftovers of earlier screens. Use a 16:10 resolution, such as the recommended 1280x800 or 1152x720, until alpha 8 fixes it.
+
+### The original game's own behaviour
+
+ReJet runs the game's original code as it is, so a few things happen exactly as they did on the Xbox. These aren't ReJet bugs, and ReJet doesn't change the game's own code (at least not until ReJet itself runs as well as we want). Where ReJet can help from the outside, it's planned as a setting you can switch off.
+
+- **Buildings popping in:** each area is split into zones, and each zone has a list of buildings to draw, picked by the original developers to keep the Xbox fast. Crossing into a new zone can make a group of buildings in the distance appear at once. Drawing the nearby zones' buildings early is planned for alpha 8, as a setting.
 
 The current list is in [docs/KNOWN_BUGS.md](docs/KNOWN_BUGS.md).
 
@@ -151,7 +158,7 @@ Thank you! ReJet can gather everything for you:
 
 1. While the problem is on screen, open the ReJet menu (F1, or Back + Start) and choose **Report a bug**. Pick what went wrong and add a short note if you like.
 2. ReJet saves a folder in `captures\` next to `ReJet.exe`. Zip it up (right-click it, then *Send to* → *Compressed (zipped) folder*).
-3. [Open an issue](../../issues/new/choose) and drag in the zip and `loader.log` from the ReJet folder.
+3. [Open an issue](../../issues/new/choose) and drag in the zip and `loader.log` from the ReJet folder. `loader.log` is the session you just played; the `logs\` folder only holds older ones.
 
 If ReJet crashed or froze, just attach `loader.log`. Every log and capture records which ReJet version made it.
 

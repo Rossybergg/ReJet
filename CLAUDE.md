@@ -12,6 +12,12 @@ A native Windows version of the original Xbox game **Jet Set Radio Future** (Smi
 - **This will be a public repository** that others pull to test with their own discs (user, 2026-10-28). Commit nothing that shouldn't be public: no absolute paths from the user's machine (use `%USERPROFILE%`, `%LOCALAPPDATA%` or repo-relative paths), user names, email addresses or other personal info, no game data, screenshots, captures, logs or saves. Before each commit, grep the staged diff for them.
 - Keep test tooling (replays, differential harness, `tools/oracle/`) agent-read-only; ban inline asm / `__emit` / naked functions / raw byte arrays in rewritten game code.
 
+## The original game's code (user, 2026-12-14)
+- ReJet runs the game's original code unchanged and replaces only the Xbox-only parts (graphics, sound, controllers, kernel). We do **not** change or rewrite the game's own code until the user is happy with ReJet's performance and its compatibility with the original game.
+- Enhancements work from the outside: they adjust what the game reads or what it's told (widescreen's culling planes and projection, which scenery groups are switched on), always behind a setting that Display > Use original settings turns off.
+- Behaviour the original game has too is not a ReJet bug: say so plainly in docs and replies, list it in docs/KNOWN_BUGS.md under "The original game's own behaviour", and label the issue `original game`.
+- GitHub issue labels (2026-12-14): `investigating`, `needs info`, `planned` (name the alpha in the reply), `workaround`, `original game`, `can't fix`, `fixed in release` (name the version in the closing reply), plus GitHub's defaults. Replies are drafted for the user's approval, never posted unasked.
+
 ## Prior work: stay independent (user decision 2026-10-27)
 - A byte-matching JSRF decompilation exists (codeberg.org/xen486/JSRF-Decompilation, **North American** disc, VC++ 7.0). We do **not** use its code, symbols or notes: our own analysis of our own PAL disc only. Its addresses would not carry over anyway.
 - Fan "recomp" binaries circulating on download sites (e.g. "xrevive") are untrusted: never download or run them.
