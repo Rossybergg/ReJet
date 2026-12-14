@@ -101,7 +101,7 @@ Press **F1**, or **Back and Start together** on a controller, at any time. The g
 - **Smooth frame pacing**: on 60, 120 and 240 Hz displays every frame lines up with the screen's refresh, so motion stays even.
 - **Always 60 Hz**: the European disc's 50 Hz mode is gone, so the game always runs at full speed.
 - **A choice of HUD** (Game > HUD):
-  - *ReJet* (the default): our own HUD, built from the game's look. Everything leans into the direction of travel; trick names in ReJet's own lettering; one boost arrow per 10 cans your character can carry; a health bar that shows each hit; a speed meter that lights up while you boost; scores with thousands separated; how many of the stage's tags are done, with ReJet's own tag marker; the area's name as you enter it (every area); and the current goal on a line under it, in your language. The bottom-left strips slide out of the way while someone calls you. In races: your position, a lap counter and your item. In split screen each player gets their own, smaller copy in their half of the screen.
+  - *ReJet* (the default): our own HUD, built from the game's look. Everything leans into the direction of travel; trick names in ReJet's own lettering; one boost arrow per 10 cans your character can carry; a health bar that shows each hit; a speed meter that lights up while you boost; scores with thousands separated; how many of the stage's tags are done, with ReJet's own tag marker; the area's name as you enter it (every area); and the current goal on a line under it, in your language. The bottom-left strips slide out of the way while someone calls you. In races: your position, a lap counter and your item. In 2-player split screen each player gets their own, smaller copy in their half of the screen.
   - *Refined*: the game's own HUD redrawn in a cleaner cel-shaded style, with new artwork that stays sharp at any resolution. Single player only; split screen uses Classic.
   - *Classic*: the game's own HUD, unchanged.
 - **Skip the graffiti warning** at start-up with Start or A, like the logo movies.
@@ -140,6 +140,7 @@ The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the pla
 - Mostly tested in the first part of the game; later levels, local multiplayer and custom soundtracks haven't been tried yet.
 - 60 fps only, as on the Xbox.
 - On a Steam Deck, the middle icon on the Garage's Graffiti page can lose its picture while it's selected.
+- The ReJet HUD supports single player, practice and 2-player versus. 3- and 4-player versus are untested and probably not right yet; use the Classic HUD there. They will come once more important compatibility work is done.
 - With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
 
 ### The original game's own behaviour
