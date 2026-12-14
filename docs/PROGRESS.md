@@ -405,4 +405,4 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 
 ## 2026-12-14 — Alpha 8: Draw distance on the Steam Deck
 
-- Measured on the Deck (user): Far tanks the frame rate; Nearby is better but still drops frames when turning 180. Draw distance stays Original on the Deck, by default and in the recommended settings (as built); players can still turn it on.
+- Measured on the Deck (user): Far tanks the frame rate (20 to 30 fps); Nearby is better but still drops frames when turning 180 (45 to 60 fps). Draw distance stays Original on the Deck, by default and in the recommended settings (as built); players can still turn it on.
