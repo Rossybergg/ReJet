@@ -51,6 +51,7 @@ static const struct {
     {"debug menu", test_debugkit},
     {"menu button", test_padkit},
     {"achievements", test_achkit},
+    {"sound banks", test_sfxbank},
     {"texture-stage state", test_xstate},
     {"scripted input", test_inputscript},
 };

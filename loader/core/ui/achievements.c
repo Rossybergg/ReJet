@@ -1,6 +1,7 @@
 /* Achievements: reads the game's progress and the HUD's numbers, unlocks, and keeps them (achievements.h). */
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "d3d/d3d.h"
 #include "flow.h"
@@ -9,6 +10,7 @@
 #include "ui/achievements.h"
 #include "ui/hud.h"
 #include "ui/menu.h"
+#include "audio/dsound.h"
 
 /* The game's progress object (FUN_0003B090 loads a save slot into it, FUN_0003B2D0 saves it; docs/ACHIEVEMENTS.md):
  * +0x08 the story's mission (its file's number), +0x14 the characters unlocked, +0xF8 the graffiti designs owned. */
@@ -21,6 +23,33 @@ static AchState g_state;
 static AchSnapshot g_snap;
 static WCHAR g_file[MAX_PATH];
 static int g_ready;
+static unsigned char *g_bank; /* the radio DJ's sound bank, read from the player's own game; kept for the sound */
+static SfxWave g_sound;
+static int g_have_sound;
+
+/* The unlock sound: the DJ's "goal" call, sound 3 in Media\Sounds\SE\se_djk.dat (the user's pick, 2026-12-14). Read
+ * from the game the player installed, never shipped. Played by ReJet's mixer, not the game's buffers or CRI ADX. */
+#define SOUND_BANK L"\\Media\\Sounds\\SE\\se_djk.dat"
+#define SOUND_INDEX 3
+
+static void load_sound(void)
+{
+    WCHAR path[MAX_PATH];
+    HANDLE h;
+    DWORD size, got = 0;
+    swprintf(path, MAX_PATH, L"%ls" SOUND_BANK, io_disc_dir());
+    h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        log_printf("achievements: no unlock sound (can't open the DJ's sound bank)\n");
+        return;
+    }
+    size = GetFileSize(h, NULL);
+    if (size != INVALID_FILE_SIZE && size < (16u << 20) && (g_bank = (unsigned char *)malloc(size)) != NULL)
+        ReadFile(h, g_bank, size, &got, NULL);
+    CloseHandle(h);
+    g_have_sound = g_bank && got == size && sfxbank_find(g_bank, got, SOUND_INDEX, &g_sound);
+    log_printf("achievements: unlock sound %s\n", g_have_sound ? "ready" : "not found in the bank");
+}
 
 static void save(void)
 {
@@ -55,6 +84,7 @@ void achievements_init(void)
     text[got] = 0;
     achkit_read(&g_state, text);
     g_snap.stage = -1;
+    load_sound();
     flow_install(); /* which mission is playing: achievements count in the story only */
     g_ready = 1;
     log_printf("achievements: %d of %d unlocked\n", achkit_unlocked(&g_state), achkit_count());
@@ -131,13 +161,15 @@ void achievements_frame(void)
         achkit_text(got[i], name, sizeof name, desc, sizeof desc);
         log_printf("achievements: unlocked \"%s\" (%s), frame %lu\n", name, achkit_def(got[i])->key, d3d_frame());
     }
+    if (g_settings.ach_sound && g_have_sound)
+        dsound_play_ui(&g_sound);
     if (!g_settings.ach_popups)
         return;
     if (n == 1) {
         achkit_text(got[0], name, sizeof name, desc, sizeof desc);
         menu_toast("Achievement unlocked: %s", name);
     } else /* a save's progress counted at once: one banner, not a queue of them */
-        menu_toast("%d achievements unlocked (see the ReJet menu)", n);
+        menu_toast("%d achievements unlocked", n);
 }
 
 void achievements_view(AchState *st, AchSnapshot *s)

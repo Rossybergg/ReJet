@@ -1869,6 +1869,8 @@ static Item g_game[] = {
     CHOICE("Language", g_settings.language, LANG_NAMES, 1, changed_save, "Text and voice language."),
     TOGGLE("Achievement pop-ups", g_settings.ach_popups, 0, changed_save,
            "A banner when you earn an achievement. Off, they still count: see Achievements."),
+    TOGGLE("Achievement sound", g_settings.ach_sound, 0, changed_save,
+           "The radio DJ calls it when you earn an achievement (a sound from your game)."),
     {IT_INFO, "Game files", NULL, NULL, 0, 0, -1, NULL, g_folder_text},
     ACTION("Choose other game files", -2, setup_again,
            "Next time ReJet starts it asks for your disc image or game folder again."),

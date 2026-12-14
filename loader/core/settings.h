@@ -27,6 +27,7 @@ typedef struct Settings {
     int antialiasing;  /* MSAA samples: 1 = off (default, as the Xbox), 2, 4 or 8 */
     int hud_style;     /* 0 = Classic (the game's own), 1 = Refined (the game's, redrawn), 2 = ReJet (ours; docs/HUD.md) */
     int draw_distance; /* scenery beyond the camera's zone: 0 Original (the zone's own list), 1 Nearby zones, 2 Far (popin.h) */
+    int ach_sound;     /* [Game] 1 = the DJ's "goal" call (the game's own sound) with an unlock; Use original settings: 0 */
     int ach_popups;    /* [Game] 1 = a banner when an achievement unlocks (achievements.c); Use original settings: 0 */
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */

@@ -108,6 +108,7 @@ static void recommended_for_machines(void)
         CHECK_EQ(g_settings.draw_distance, CASES[i].m.steam_deck ? 0 : 1); /* off on the Deck: too costly there */
         CHECK_EQ(g_settings.vsync, defaults.vsync); /* unchanged: ReJet paces frames itself */
         CHECK_EQ(g_settings.ach_popups, 1);
+        CHECK_EQ(g_settings.ach_sound, 1);
     }
     /* and the original look is one switch away, keeping the resolution */
     settings_original(&g_settings);
@@ -116,6 +117,7 @@ static void recommended_for_machines(void)
     CHECK_EQ(g_settings.hud_style, 0);
     CHECK_EQ(g_settings.draw_distance, 0);
     CHECK_EQ(g_settings.ach_popups, 0); /* the original has no achievement banners */
+    CHECK_EQ(g_settings.ach_sound, 0);  /* nor their sound */
     CHECK_EQ(g_settings.antialiasing, 1);
     CHECK_EQ(g_settings.anisotropy, 1);
     g_settings = defaults;
