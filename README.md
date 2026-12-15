@@ -1,202 +1,345 @@
 <p align="center"><img src="docs/images/banner.png" alt="ReJet" width="600"></p>
 
-<p align="center"><b>Jet Set Radio Future on your PC, from your own disc, with a few modern upgrades.</b></p>
+<p align="center"><b>Jet Set Radio Future, brought to PC.</b></p>
 
 <p align="center">
   <a href="https://github.com/Rossybergg/ReJet/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Rossybergg/ReJet?include_prereleases&sort=semver&label=release"></a>
   <a href="https://github.com/Rossybergg/ReJet/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Rossybergg/ReJet/total"></a>
   <img alt="Platform: Windows and Steam Deck" src="https://img.shields.io/badge/platform-Windows%20%7C%20Steam%20Deck-0078D6">
-  <img alt="Needs your own PAL disc" src="https://img.shields.io/badge/needs-your%20own%20PAL%20disc-orange">
-  <br>
-  <a href="tests/README.md"><img alt="Unit tests" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Ftests.json"></a>
-  <a href="tests/README.md"><img alt="Release check" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Frelease-check.json"></a>
-  <a href="https://github.com/Rossybergg/ReJet/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/Rossybergg/ReJet"></a>
-  <a href="https://github.com/Rossybergg/ReJet/commits/feat/alpha9"><img alt="Last commit on alpha 9" src="https://img.shields.io/github/last-commit/Rossybergg/ReJet/feat%2Falpha9?label=alpha%209%20last%20commit"></a>
+  <img alt="Requires your own PAL copy" src="https://img.shields.io/badge/requires-your%20own%20PAL%20copy-orange">
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/Rossybergg/ReJet"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Rossybergg/ReJet/releases"><b>Download ReJet</b></a> &nbsp;•&nbsp;
+  <a href="#getting-started">Getting started</a> &nbsp;•&nbsp;
+  <a href="#features">Features</a> &nbsp;•&nbsp;
+  <a href="#found-a-bug">Report a bug</a>
 </p>
 
 ---
 
-Jet Set Radio Future never got a PC release. ReJet lets you play your own Xbox copy natively on Windows, at any resolution, in widescreen, with a controller or keyboard, without an emulator.
+Originally released for the Xbox in 2002, *Jet Set Radio Future* never made its way to PC. ReJet is a free, open-source fan project that lets you play the original game natively on Windows, without an emulator.
 
-It works a bit like a translator. Xbox games are 32-bit x86 programs, just like Windows programs, so ReJet loads the game's original code as it is and swaps out the parts that only exist on an Xbox (the graphics chip, the sound hardware, the controllers) for their PC equivalents. The game itself doesn't know the difference. Anything ReJet adds, like widescreen, is a setting you can turn off to get the original back.
+Explore the streets of Tokyo at 60 FPS with high-resolution graphics, widescreen support, a choice of HUDs, achievements and improved local multiplayer. ReJet also runs on Steam Deck through Proton.
 
-> **ReJet is in alpha.** It boots, plays smoothly at 60 fps with music and sound, and the opening chapters have been played through, but you'll find bugs. If you do, please [tell us about them](#found-a-bug): that's the most useful thing you can do right now.
+The aim is to bring JSRF to modern hardware while staying true to the game that made it special. Play with modern enhancements or keep things closer to the original Xbox experience.
 
-## Screenshots
+> [!IMPORTANT]
+> ReJet is currently in alpha and requires your own European (PAL) copy of Jet Set Radio Future. No game files are included. The opening chapters and two-player versus have received the most testing so far; bugs and compatibility issues are still to be expected. [Player feedback](#found-a-bug) is always welcome.
 
-| | |
+![Jet Set Radio Future running in widescreen with the ReJet HUD](docs/images/gameplay.png)
+
+| Local multiplayer | Achievements |
 |---|---|
-| ![Skating in widescreen with the ReJet HUD](docs/images/gameplay.png) | ![A cutscene with a speech bubble](docs/images/dialogue.png) |
-| ![The title menu](docs/images/title.png) | ![The map screen](docs/images/map.png) |
-| ![2-player versus in split screen with the ReJet HUD](docs/images/versus-race.png) | ![Versus character select](docs/images/versus-select.png) |
-| ![An achievement banner in play](docs/images/achievement-banner.png) | ![The achievements wall](docs/images/achievements.png) |
-| ![The ReJet menu](docs/images/rejet-menu.png) | ![The ReJet menu's display settings](docs/images/rejet-display.png) |
-| ![The ReJet menu's graphics settings](docs/images/rejet-graphics.png) | ![First-time setup](docs/images/setup.png) |
+| ![Two-player split-screen race](docs/images/versus-race.png) | ![ReJet achievement gallery](docs/images/achievements.png) |
 
-## What you need
+## Features
 
-- **Windows 10 or 11** (64-bit) and pretty much any graphics card from the last 15 years.
-- **About 2.5 GB** of free space.
-- **Steam Deck and Linux** work too, through Steam's Proton: see [Playing on a Steam Deck](#playing-on-a-steam-deck). Tested now and then, not for every release.
-- **Your own copy of Jet Set Radio Future**, as a disc image (`.iso`) or a folder you've already extracted it to. ReJet doesn't include any part of the game, and never will.
+### Modern visuals
 
-### Which version of the game?
+- **High-resolution rendering:** play at resolutions up to 4K, rather than the original Xbox's 640×480.
+- **Widescreen and ultrawide:** support for 16:10, 16:9 and 21:9, with an expanded field of view and correctly proportioned gameplay HUDs. Original 4:3 menus and loading screens are stretched to fill the screen.
+- **Anti-aliasing:** 2x, 4x and 8x MSAA for smoother edges.
+- **Anisotropic filtering:** sharper textures, particularly on roads and surfaces viewed at an angle.
+- **Adjustable draw distance:** reduce building pop-in and see spray cans and other items from further away.
+- **Cleaner presentation:** improved 2D rendering at high resolutions and smoother boost effects.
+- **Fullscreen and resizable windowed modes**, with support for high-DPI displays.
 
-Right now ReJet supports **one version: the European (PAL) Xbox release** of Jet Set Radio Future, the disc sold in Europe and Australia with PAL on the case. The US (NTSC) and Japanese releases lay their game code out differently, so each needs its own support; that's planned but not done yet.
+### Three HUD styles
 
-You don't need to work out which version you have: ReJet checks your disc image when you set it up and tells you if it isn't the one it supports. Both trimmed and full-size disc images work.
+Choose your preferred HUD under **Game > HUD** in the ReJet menu.
+
+| HUD | Description |
+|---|---|
+| **ReJet** (default) | An original HUD inspired by JSRF's visual style, with a speed meter, health and boost indicators, trick names, graffiti progress, area names and current objectives. Supports single-player, practice and two-player versus, including race positions, lap counters and items. |
+| **Refined** | A cel-shaded redraw of the original HUD, with new artwork designed to stay sharp at modern resolutions. Available in single-player; split-screen uses Classic. |
+| **Classic** | The original Xbox HUD, unchanged. |
+
+The ReJet HUD adapts to gameplay, moving area and objective information out of the way during radio calls. Objectives are displayed in the game's selected language.
+
+### Achievements
+
+There's another reason to explore every corner of Tokyo. Earn **66 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
+
+- Browse your trophy collection and track progress in the ReJet menu's **Achievements** page.
+- Celebrate unlocks with an in-game notification and Professor K's familiar radio call, taken from your own copy of the game.
+- Receive credit for progress already recorded in your save, without starting over.
+- Keep earned achievements across playthroughs.
+
+Notifications and sound can be toggled separately under **Game > Achievement pop-ups** and **Achievement sound**.
+
+![An achievement notification during gameplay](docs/images/achievement-banner.png)
+
+See the [achievement documentation](docs/ACHIEVEMENTS.md) for more information.
+
+### Local multiplayer
+
+Enjoy local versus in widescreen, with improved setup screens, correctly positioned split-screen HUDs and full ReJet HUD support for two-player matches. Flag matches also have improved aspect ratio handling.
+
+Three- and four-player matches currently use the Classic HUD.
+
+### Gameplay and quality of life
+
+- **60 FPS gameplay**, with even frame pacing on 60, 120 and 240 Hz displays. The PAL release's 50 Hz mode is replaced by 60 Hz gameplay.
+- Controller and keyboard support.
+- Recommended settings automatically selected for your system, including Steam Deck.
+- Volume controls, mute when the game loses focus, VSync and an FPS counter.
+- Skippable graffiti warning and introductory logos using Start or A.
+- Simple first-time setup and built-in bug reporting.
+
+## System requirements
+
+| | Requirement |
+|---|---|
+| **Windows** | Windows 10 or 11 (64-bit) |
+| **Steam Deck / Linux** | Steam with Proton; compatibility is tested periodically rather than with every release |
+| **Storage** | Approximately 2.5 GB of free space |
+| **Game** | Your own European (PAL) copy of Jet Set Radio Future, as an ISO or extracted game folder |
+
+### Supported game versions
+
+ReJet currently supports the **European (PAL) Xbox release**, sold in Europe and Australia. Support for the North American (NTSC) and Japanese releases is planned.
+
+Both trimmed and full-size disc images are supported. ReJet checks your game during setup and will let you know if it is an unsupported version.
 
 ## Getting started
 
-1. Download the latest release from the [Releases](../../releases) page and unzip it somewhere you can write to, like your Documents folder.
-2. Run **ReJet.exe**.
-3. The first time, ReJet asks for your game. Pick your disc image and it copies the game files into `%LOCALAPPDATA%\rejet\Game` (you'll see a progress bar), or pick a folder where you've already extracted the game. That's done once: newer versions of ReJet find the game there, next to your saves.
-4. That's it. ReJet starts full screen at your screen's own resolution and shape, with all of its improvements on (widescreen, the ReJet HUD, sharp textures and smooth edges) and the game in your Windows language if it has it. Change anything in the ReJet menu; **Display > Use original settings** gives you the Xbox's look, and **Use recommended settings** brings these back.
-5. From then on, ReJet.exe goes straight into the game.
+1. Download the latest version from the [Releases page](https://github.com/Rossybergg/ReJet/releases).
+2. Extract the ZIP to a writable folder, such as your Documents folder.
+3. Run `ReJet.exe`.
+4. When prompted, select your game ISO or an already extracted game folder.
+5. You're ready to skate!
 
-Your saves and settings are kept between sessions. **Updating from an older version?** ReJet keeps your settings as they were; choose **Display > Use recommended settings** once to get the new ones.
+If you select an ISO, ReJet extracts the game files to `%LOCALAPPDATA%\rejet\Game`. This is a one-time setup; subsequent launches and newer versions will locate the game automatically.
+
+ReJet starts in fullscreen at your display's native resolution and aspect ratio, with recommended enhancements enabled. It also selects your Windows language if supported by the game.
+
+Your saves and settings are retained between sessions. To switch back to the original visual style, select **Display > Use original settings** in the ReJet menu. **Use recommended settings** restores ReJet's recommended configuration.
+
+![First-time setup](docs/images/setup.png)
+
+### Updating ReJet
+
+Download the latest release and replace your existing ReJet files. Your saves, achievements and settings are retained.
+
+Existing settings are preserved rather than automatically overwritten. To apply the latest defaults, select **Display > Use recommended settings** after updating.
 
 ### Playing on a Steam Deck
 
-1. In **Desktop mode**, unzip ReJet somewhere with room for the game (the SD card is fine), and copy your disc image there too.
-2. In Steam, choose **Add a Game > Add a Non-Steam Game**, and pick **ReJet.exe**.
-3. Right-click ReJet in your library: **Properties > Compatibility**, tick **Force the use of a specific Steam Play compatibility tool**, and choose a **Proton** version.
-4. Back in **Game mode**, start ReJet. The first time, it asks for your game like on a PC.
+1. In **Desktop mode**, extract ReJet to a folder with enough space for the game. An SD card is fine. Copy your game ISO there too.
+2. Open Steam and choose **Add a Game > Add a Non-Steam Game**, then select `ReJet.exe`.
+3. Right-click ReJet in your Steam library and open **Properties > Compatibility**.
+4. Enable **Force the use of a specific Steam Play compatibility tool** and select a Proton version.
+5. Return to **Game mode**, launch ReJet and complete the first-time setup.
 
-ReJet spots the Deck and picks settings made for it: full screen on its own screen, running at a smooth 60 fps. To quit, use **Quit ReJet** in the ReJet menu (**Back**, the Deck's button with two squares, left of the screen). To type a bug report note, open the on-screen keyboard with **Steam + X**.
+ReJet detects the Steam Deck and selects settings aimed at maintaining 60 FPS on its built-in display. Higher draw distance settings can reduce performance.
 
-Want artwork in your library? The source code has `tools/art/make_steam_art.ps1`, which makes a cover and banners with ReJet's logo on a PC; set them with **right-click > Manage > Set custom artwork**.
+Use the **View** button (the two overlapping squares to the left of the screen) to open the ReJet menu, and **Quit ReJet** to exit. Press **Steam + X** to bring up the on-screen keyboard when entering a bug report.
 
-### Controls
+For custom Steam library artwork, the repository includes `tools/art/make_steam_art.ps1`, which generates covers and banners on a PC. Apply them through **Manage > Set custom artwork** in Steam.
 
-| | Controller | Keyboard |
+## Controls
+
+| Action | Controller | Keyboard |
 |---|---|---|
 | Move | Left stick | W A S D |
 | Jump | A | Space or Z |
-| Boost dash (needs 10 cans) | B | X |
+| Boost dash (10 cans) | B | X |
 | Tricks | X / Y | C / V |
-| Spray graffiti, talk | RT | E |
-| Camera behind you | LT | Q |
-| Look around (standing still) | Right stick | I J K L |
+| Spray graffiti / talk | RT | E |
+| Recentre camera | LT | Q |
+| Look around (while stationary) | Right stick | I J K L |
 | Shuffle | Left stick click | Shift |
 | Map | Start | Enter |
-| Menus | D-pad | Arrow keys |
-| **ReJet menu** | **Back** | **F1** |
-| Full screen on or off | | Alt + Enter |
+| Navigate menus | D-pad | Arrow keys |
+| **ReJet menu** | **Back / View** | **F1** |
+| Toggle fullscreen | | Alt + Enter |
 
 ## The ReJet menu
 
-Press **F1**, or **Back** on a controller (the View button on newer Xbox pads), at any time; press it again, or Start, to carry on. The game pauses and the ReJet menu slides in, styled after the game's own Garage screens: a row of tiles on the pause page, and a picture of the paused game beside the settings. It works with a controller (with proper button icons) or the keyboard, and everything you change is saved straight away. Its pause page also leads to the Achievements wall, and the Quit page has **Restart ReJet** to get back to the title screen after a wrong pick.
+Press **F1** on your keyboard or **Back / View** on your controller to pause the game and open the ReJet menu. Press the same button again, or Start on a controller, to resume playing.
 
-**Changed in 0.8:** the controller button is now **Back** on its own. Up to 0.7 it was Back and Start together, which Steam also uses (on a PC it brought up Steam's on-screen keyboard when ReJet was added to a Steam library). The game itself never uses Back, so nothing is lost: ReJet keeps the button for its menu and the game never sees it.
+Inspired by JSRF's Garage interface, the menu supports both controller and keyboard navigation. Settings are saved automatically as you change them.
 
-## What's new compared with the Xbox
+Access display and graphics options, game and audio settings, your achievements, and built-in bug reporting without leaving the game. **Restart ReJet** on the Quit page takes you back to the title screen.
 
-- **Any resolution**, up to 4K: much sharper than the Xbox's 640×480, changed live from the menu.
-- **Widescreen** in 16:10, 16:9 or 21:9. You see more of the city at the sides rather than a stretched picture, and the HUD keeps its proper shape. Menu and loading screens, built only for 4:3, are stretched to fill the screen.
-- **Full screen or a window**, at whatever size you like, sharp on high-DPI screens.
-- **Anti-aliasing** (2x, 4x or 8x MSAA) for smooth edges on the outlines and the city.
-- **Sharper textures** with anisotropic filtering (great on floors and roads at an angle).
-- **Cleaner 2D**: no dark fringes or stray lines around text and menus at high resolutions.
-- **A smoother, clearer boost**: on the Xbox the boost picture only changes every other frame and ghosts over the last one; ReJet shows a fresh, clear picture every frame.
-- **Less building pop-in** (new in 0.8, Graphics > Draw distance): the buildings of the nearest zones are drawn as well as the game's own pick, so groups of buildings no longer appear all at once as you skate, and items such as spray cans show from further away.
-- **Set up for your machine**: the first start picks full screen at your screen's resolution with everything on; on a Steam Deck, settings that hold a steady 60 fps.
-- **Volume control**, mute while you're in another window, an FPS counter, VSync.
-- **Smooth frame pacing**: on 60, 120 and 240 Hz displays every frame lines up with the screen's refresh, so motion stays even.
-- **Always 60 Hz**: the European disc's 50 Hz mode is gone, so the game always runs at full speed.
-- **A choice of HUD** (Game > HUD):
-  - *ReJet* (the default): our own HUD, built from the game's look. Everything leans into the direction of travel; trick names in ReJet's own lettering; one boost arrow per 10 cans your character can carry; a health bar that shows each hit; a speed meter that lights up while you boost; scores with thousands separated; how many of the stage's tags are done, with ReJet's own tag marker; the area's name as you enter it (every area); and the current goal on a line under it, in your language. The bottom-left strips slide out of the way while someone calls you. In races: your position, a lap counter and your item. In 2-player split screen (new in 0.8) each player gets their own, smaller copy in their half of the screen.
-  - *Refined*: the game's own HUD redrawn in a cleaner cel-shaded style, with new artwork that stays sharp at any resolution. Single player only; split screen uses Classic.
-  - *Classic*: the game's own HUD, unchanged.
-- **Achievements** (new in 0.8): 66 of ReJet's own, for every area's tags and souls, every character you unlock, each chapter and some big combos. They count what your save already has and stay earned even after a new game. The ReJet menu's Achievements page is a wall of trophies by group that says how to earn each one and how far along you are, and when you earn one a banner slides in on the right with the radio DJ's "goal" call, taken from your own game (Game > Achievement pop-ups and Achievement sound). Details: [docs/ACHIEVEMENTS.md](docs/ACHIEVEMENTS.md).
-- **Local versus in widescreen** (new in 0.8): the versus setup screen and 2-player split screen line up in widescreen, each half keeps its HUD in its own place, and Flag matches no longer flick to 4:3.
-- **Skip the graffiti warning** at start-up with Start or A, like the logo movies.
-- **First-time setup** that finds and checks your game for you.
-- **Built-in bug reporting**: one menu option saves everything needed to look into a problem.
+| ReJet menu | Graphics settings |
+|---|---|
+| ![ReJet pause menu](docs/images/rejet-menu.png) | ![Graphics settings](docs/images/rejet-graphics.png) |
 
-### Sharper picture: before and after
+> **Upgrading from Alpha 7 or earlier?** The controller shortcut changed from Back + Start to Back on its own in Alpha 8 to avoid triggering Steam's on-screen keyboard.
 
-The same frame of the intro fly-through, rendered by ReJet with the original look and with its enhancements (zoomed 2x so the pixels show).
+### Draw distance
 
-**Anti-aliasing** smooths the jagged edges on rails, outlines and buildings:
+The original Xbox game can show noticeable building pop-in as you move between areas within a level. ReJet offers three settings under **Graphics > Draw distance**:
 
-![Without and with 8x MSAA](docs/images/compare-antialiasing.png)
+| Setting | Description |
+|---|---|
+| **Original** | Preserves the original Xbox draw distance. Default on Steam Deck. |
+| **Nearby** | Draws more of the surrounding environment and makes items visible from further away. Recommended on PC. |
+| **Far** | Extends the draw distance further, at a greater performance cost. |
 
-**Texture filtering** keeps surfaces at an angle, like roofs and roads, crisp instead of smearing:
+On Steam Deck, Nearby can dip to around 45 FPS during quick turns, while Far has been observed dropping to 20–30 FPS. Original is recommended if maintaining 60 FPS is your priority.
 
-![Original and 16x texture filtering](docs/images/compare-filtering.png)
+## Visual comparisons
 
-## What's planned
+The following comparisons show the same frame of the intro fly-through with original and enhanced rendering settings, enlarged 2x to highlight the differences.
 
-- **The rest of the ReJet HUD**: the yellow sign's other states.
-- **Right-stick camera control** and **button remapping**.
-- **Your own music**: the Xbox let Jet Set Radio Future play songs from its hard drive, and ReJet could map that to a folder on your PC.
-- **Fixes from play:** camera clipping, and the last Garage icon that flickers on the Steam Deck.
-- Controller rumble on/off.
-- **The US and Japanese releases** of the game.
-- Further out: HD texture packs, and an experimental smooth-motion mode for high-refresh monitors. The game's logic runs at exactly 60 updates a second, so going above 60 fps means generating in-between frames; [here's why](docs/HIGH_FRAME_RATE.md).
+### Anti-aliasing
 
-The full list lives in [docs/ENHANCEMENTS.md](docs/ENHANCEMENTS.md), and the plan for the next alpha in [docs/ROADMAP.md](docs/ROADMAP.md).
+Smooths jagged edges on rails, buildings and character outlines.
+
+![Original rendering compared with 8x MSAA](docs/images/compare-antialiasing.png)
+
+### Texture filtering
+
+Keeps textures sharp when viewed at an angle, particularly on roads and rooftops.
+
+![Original rendering compared with 16x anisotropic filtering](docs/images/compare-filtering.png)
+
+<details>
+<summary>More screenshots</summary>
+
+| | |
+|---|---|
+| ![Dialogue and cutscenes](docs/images/dialogue.png) | ![Title screen](docs/images/title.png) |
+| ![Map screen](docs/images/map.png) | ![Versus character selection](docs/images/versus-select.png) |
+| ![Display settings](docs/images/rejet-display.png) | ![First-time setup](docs/images/setup.png) |
+
+</details>
+
+## Roadmap
+
+ReJet's priority is making the original game as stable and compatible as possible while continuing to improve the PC experience.
+
+**Planned improvements:**
+
+- Complete the remaining ReJet HUD elements.
+- Right-stick camera controls and button remapping.
+- Custom soundtracks using music from your PC, based on the original Xbox feature.
+- Controller rumble settings.
+- Camera clipping and remaining Steam Deck visual fixes.
+- Support for the North American and Japanese releases.
+
+**Longer-term ideas:**
+
+- HD texture pack support.
+- Experimental smooth-motion support for high-refresh-rate displays. The original game logic runs at 60 updates per second, so higher displayed frame rates would require interpolation. [Read more about high frame rates](docs/HIGH_FRAME_RATE.md).
+
+See the [full enhancement list](docs/ENHANCEMENTS.md) and [development roadmap](docs/ROADMAP.md) for more details.
 
 ## Known issues
 
-- The game could occasionally freeze while the music kept playing. 0.6.2 should fix it; if you still get freezes, please report them. If 0.6.2 makes the sound worse for you, open `rejet.ini` next to `ReJet.exe` and add `AudioLock=0` under `[Audio]` to go back to how 0.6.1 handled it (and please tell us).
-- The player's shadow on the ground is missing (shadows on the environment are fine).
-- A few flickering dark patches on grind rails in the intro fly-through.
-- Mostly tested in the first part of the game and in 2-player versus; later levels, 3- and 4-player games and custom soundtracks haven't been tried much yet.
-- 60 fps only, as on the Xbox.
-- On a Steam Deck, the middle icon on the Garage's Graffiti page can lose its picture while it's selected.
-- The ReJet HUD supports single player, practice and 2-player versus. 3- and 4-player versus aren't supported yet, so ReJet shows the Classic HUD there by itself. They will come once more important compatibility work is done.
-- With anti-aliasing on, OBS's **Game Capture** records the game without the ReJet HUD (it shows on screen and in screenshots). Use **Window Capture**, or turn anti-aliasing off, for now.
-- Some fine textures shimmer as you move (the blinds near the burger shop in Shibuya, and lots in 99th Street).
-- In practice Flag the picture can, rarely, flick to 4:3 for a moment.
-- With the ReJet HUD, the game's own "GET No." text for a graffiti soul may sometimes still show alongside ReJet's. If you see it, please report it (ReJet menu > Report a bug) while it's on screen.
+ReJet is still in development. The following limitations are currently worth being aware of:
 
-### The original game's own behaviour
+- Character ground shadows are missing; environmental shadows still render.
+- Some textures shimmer during movement, particularly in 99th Street, and some grind rails show flickering dark patches during the intro.
+- On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected.
+- Three- and four-player versus use the Classic HUD. Later story areas, three- and four-player matches and custom soundtracks need further testing.
+- OBS Game Capture may omit the ReJet HUD when anti-aliasing is enabled. Use Window Capture or disable anti-aliasing as a workaround.
+- Practice Flag matches may briefly switch to 4:3.
+- The original Graffiti Soul pickup text may occasionally appear alongside the ReJet notification. Please report this while it is visible if you encounter it.
+- Gameplay is currently limited to 60 FPS, as on the original Xbox at 60 Hz.
 
-ReJet runs the game's original code as it is, so a few things happen exactly as they did on the Xbox. These aren't ReJet bugs, and ReJet doesn't change the game's own code (at least not until ReJet itself runs as well as we want). Where ReJet can help from the outside, it's planned as a setting you can switch off.
+Some quirks, including environmental pop-in, are inherited from the original game rather than introduced by ReJet. Where possible, ReJet offers optional improvements without changing the original gameplay.
 
-- **Buildings popping in:** each area is split into zones, and each zone has a list of buildings to draw, picked by the original developers to keep the Xbox fast. Crossing into a new zone can make a group of buildings in the distance appear at once. **Graphics > Draw distance** (Nearby or Far) also draws the buildings of the zones around you, so they no longer pop in; Original draws only what the Xbox did. On the Steam Deck it starts on Original: Far drops it to 20 to 30 fps there, and even Nearby dips to 45 when you turn quickly.
+See the [full known issues list](docs/KNOWN_BUGS.md) for ongoing bug tracking.
 
-The current list is in [docs/KNOWN_BUGS.md](docs/KNOWN_BUGS.md).
+<details>
+<summary>Audio troubleshooting</summary>
+
+Version 0.6.2 introduced a fix for occasional freezes where music continued playing. If you still encounter freezes, please report them. If you experience worse audio behaviour with the fix, add `AudioLock=0` under `[Audio]` in `rejet.ini`, next to `ReJet.exe`, to restore the previous behaviour and let us know.
+
+</details>
 
 ## Found a bug?
 
-Thank you! ReJet can gather everything for you:
+Community reports are a huge help in improving ReJet. The built-in reporting tool makes it easier to capture the information needed to investigate an issue.
 
-1. While the problem is on screen, open the ReJet menu (F1, or Back) and choose **Report a bug**. Pick what went wrong and add a short note if you like.
-2. ReJet saves a folder in `captures\` next to `ReJet.exe`. Zip it up (right-click it, then *Send to* → *Compressed (zipped) folder*).
-3. [Open an issue](../../issues/new/choose) and drag in the zip and `loader.log` from the ReJet folder. `loader.log` is the session you just played; the `logs\` folder only holds older ones.
+1. While the problem is visible, open the ReJet menu with **F1** or **Back / View** and select **Report a bug**.
+2. Select the type of issue and add a short note if you can.
+3. ReJet saves a report folder in `captures\`, next to `ReJet.exe`. Compress the folder into a ZIP file.
+4. [Open a GitHub issue](https://github.com/Rossybergg/ReJet/issues/new/choose) and attach the ZIP and `loader.log` from the ReJet folder.
 
-If ReJet crashed or froze, just attach `loader.log`. Every log and capture records which ReJet version made it.
+If the game crashes or freezes, attaching `loader.log` is enough. This file contains your most recent session; the `logs\` folder contains older sessions. Logs and captures automatically include the ReJet version.
 
-## Building it yourself
+Thanks to everyone who has played ReJet, reported issues and shared feedback.
 
-You'll need Visual Studio (2026 is what's tested) with **Desktop development with C++**, and Python 3. Then run:
+## How ReJet works
 
-```
+ReJet is neither an emulator nor a recreation of Jet Set Radio Future. It runs the game's original 32-bit x86 code natively, providing PC equivalents for the Xbox-specific graphics, audio and input systems.
+
+This approach preserves the original game logic while allowing improvements to rendering, presentation and compatibility with modern hardware. The focus is on running the original game reliably, rather than rewriting its gameplay.
+
+ReJet was developed independently and does not use code from other JSRF decompilation or port projects. All original game code and assets are supplied by the player from their own copy of the game.
+
+## Development
+
+<p>
+  <a href="tests/README.md"><img alt="Unit tests" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Ftests.json"></a>
+  <a href="tests/README.md"><img alt="Release check" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Frelease-check.json"></a>
+  <a href="https://github.com/Rossybergg/ReJet/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/Rossybergg/ReJet"></a>
+  <a href="https://github.com/Rossybergg/ReJet/commits/feat/alpha9"><img alt="Last commit on alpha 9" src="https://img.shields.io/github/last-commit/Rossybergg/ReJet/feat%2Falpha9?label=alpha%209%20last%20commit"></a>
+</p>
+
+### Building from source
+
+Requirements:
+
+- Visual Studio with **Desktop development with C++** installed (Visual Studio 2026 is the tested version).
+- Python 3.
+
+From the repository root, run:
+
+```bat
 tools\loader\build.bat
 ```
 
-That puts `ReJet.exe` and `rejet.dll` in `build\loader`. Developers can also pass the game directly (`ReJet.exe <path to default.xbe> [seconds]`); the testing switches (scripted input, screenshots, captures) and the hidden debug menu (jump to any area, full health and cans, a HUD test, logs; saving is off for that session once a tool changes the game) are in [docs/TESTING.md](docs/TESTING.md). How the pieces fit together is in [docs/SUBSYSTEMS.md](docs/SUBSYSTEMS.md), and the day-by-day story is in [docs/PROGRESS.md](docs/PROGRESS.md).
+This builds `ReJet.exe` and `rejet.dll` in `build\loader`.
 
-Versions follow [semantic versioning](https://semver.org/) (the `VERSION` file); release zips are made with `python tools/make_release.py` from a committed tree.
+Developers can also launch the game directly:
 
-## The fine print
+```text
+ReJet.exe <path to default.xbe> [seconds]
+```
 
-- ReJet is a fan project and isn't affiliated with or endorsed by Sega, Smilebit or Microsoft. *Jet Set Radio Future* and *Jet Set Radio* are trademarks of their owners. Please support official releases.
-- ReJet contains no game code or assets. You need your own copy of the game, and ReJet checks it before using it.
-- ReJet was written independently; it doesn't use code from any other Jet Set Radio Future decompilation or port.
-- Most of ReJet's code and notes were written with [Claude Code](https://claude.com/claude-code) (Anthropic), with a human directing, reviewing and play testing.
+Developer tools include scripted input, screenshots, captures and a hidden debug menu for area navigation, health and spray can controls, HUD testing and logging. Saving is disabled for the session once a debug tool modifies the game.
+
+Versions follow [Semantic Versioning](https://semver.org/) using the `VERSION` file. Release ZIPs are created from a committed working tree with `python tools/make_release.py`.
+
+### Documentation
+
+| Document | Description |
+|---|---|
+| [Testing](docs/TESTING.md) | Testing tools, debug features and command-line options |
+| [Tests](tests/README.md) | Unit tests and release checks |
+| [Subsystems](docs/SUBSYSTEMS.md) | Technical architecture and implementation |
+| [Progress](docs/PROGRESS.md) | Development history |
+| [Enhancements](docs/ENHANCEMENTS.md) | Feature and enhancement tracking |
+| [Roadmap](docs/ROADMAP.md) | Plans for upcoming releases |
+| [Known bugs](docs/KNOWN_BUGS.md) | Current issues and limitations |
+| [Achievements](docs/ACHIEVEMENTS.md) | Achievement behaviour and details |
+
+### AI-assisted development
+
+ReJet is a human-led project developed with AI assistance. Most of its code and development notes were written with [Claude Code](https://claude.com/claude-code) (Anthropic), with human direction, review and hands-on playtesting.
+
+## Disclaimer
+
+ReJet is an unofficial fan project and is not affiliated with or endorsed by Sega, Smilebit or Microsoft. *Jet Set Radio Future* and *Jet Set Radio* are trademarks of their respective owners.
+
+ReJet contains no original game code or assets. You must supply your own copy of the game, which ReJet validates during setup. Please support official releases.
 
 ## Licence
 
-ReJet is free software under the [GNU General Public License v3.0](LICENSE): you can use, share and change it, and if you share a modified version, you share its source code under the same licence too. The licence covers ReJet's own code and files only, never the game. The menu and HUD use the [Barlow](https://github.com/jpt/barlow) font, under the SIL Open Font License 1.1 ([loader/res/fonts/OFL.txt](loader/res/fonts/OFL.txt)).
+ReJet is free and open-source software licensed under the [GNU General Public License v3.0](LICENSE). You are free to use, modify and redistribute ReJet under the terms of the licence, including its corresponding source code requirements. The licence applies to ReJet's own code and files, not to Jet Set Radio Future.
 
-## Thanks
+The menu and HUD use the [Barlow](https://github.com/jpt/barlow) font, licensed under the [SIL Open Font License 1.1](loader/res/fonts/OFL.txt).
 
-- **Smilebit and Sega**, for Jet Set Radio Future.
+## Credits & acknowledgements
+
+- **Smilebit and Sega**, for creating Jet Set Radio Future.
 - **ReWhacked**, ReJet's sister project, which proved this approach on *Whacked!*.
-- The tools that made the research possible: [Ghidra](https://github.com/NationalSecurityAgency/ghidra), [ghidra-xbe](https://github.com/XboxDev/ghidra-xbe) and the [XbSymbolDatabase](https://github.com/Cxbx-Reloaded/XbSymbolDatabase) it uses, and [Capstone](https://www.capstone-engine.org/).
-- The Xbox homebrew and preservation community, for documenting the console in public.
+- The research tools that helped make ReJet possible: [Ghidra](https://github.com/NationalSecurityAgency/ghidra), [ghidra-xbe](https://github.com/XboxDev/ghidra-xbe), [XbSymbolDatabase](https://github.com/Cxbx-Reloaded/XbSymbolDatabase) and [Capstone](https://www.capstone-engine.org/).
+- Everyone who has tested ReJet and helped improve it through feedback and bug reports.
