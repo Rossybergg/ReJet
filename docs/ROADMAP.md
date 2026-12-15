@@ -28,7 +28,14 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 
 
-## Alpha 9 (in progress, 0.9.0-dev)
+## Alpha 10 (in progress, 0.10.0-dev)
+
+From the user's picks (below), in this order:
+
+1. **Photo mode:** pause the game, move the camera freely, hide the HUD, save a PNG.
+2. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
+
+## Alpha 9 (released as 0.9.0, 2026-12-15)
 
 Done, play-checked (user, PC): **the player's ground shadow** (missing since the first builds), and **an icon for each achievement** (the user's request; art picked by the user). Then the user moved the quick wins and the camera in (2026-12-15), in this order:
 
@@ -57,7 +64,7 @@ Left for later: OBS's Game Capture (item 4; not planned, Window Capture works), 
 
 ## Planned: the user's picks (2026-12-15)
 
-Chosen by the user after a look at what other JSRF ports and recent recomps offer (their public feature lists only: no code, and anything they report is confirmed in our own play first). The quick wins and the camera went into alpha 9 (above); the rest, grouped by size:
+Chosen by the user after a look at what other JSRF ports and recent recomps offer (their public feature lists only: no code, and anything they report is confirmed in our own play first). The quick wins and the camera went into alpha 9, photo mode and the soundtrack into alpha 10 (above); the rest, grouped by size:
 
 **Alpha 10, things to make and keep:**
 5. **Photo mode:** pause the game, move the camera freely, hide the HUD, save a PNG.

@@ -284,7 +284,7 @@ ReJet was developed independently and does not use code from other JSRF decompil
   <a href="tests/README.md"><img alt="Unit tests" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Ftests.json"></a>
   <a href="tests/README.md"><img alt="Release check" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRossybergg%2FReJet%2Fmain%2Fdocs%2Fbadges%2Frelease-check.json"></a>
   <a href="https://github.com/Rossybergg/ReJet/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/Rossybergg/ReJet"></a>
-  <a href="https://github.com/Rossybergg/ReJet/commits/feat/alpha9"><img alt="Last commit on alpha 9" src="https://img.shields.io/github/last-commit/Rossybergg/ReJet/feat%2Falpha9?label=alpha%209%20last%20commit"></a>
+  <a href="https://github.com/Rossybergg/ReJet/commits/feat/alpha10"><img alt="Last commit on alpha 10" src="https://img.shields.io/github/last-commit/Rossybergg/ReJet/feat%2Falpha10?label=alpha%2010%20last%20commit"></a>
 </p>
 
 ### Building from source
