@@ -20,6 +20,7 @@
 #include "hle.h"
 #include "input/inputscript.h"
 #include "input/padkit.h"
+#include "input/xpp.h"
 #include "kernel.h"
 #include "settings.h"
 #include "ui/menu.h"
@@ -296,10 +297,16 @@ static HANDLE XBAPI hle_XInputOpen(const void *DeviceType, DWORD dwPort, DWORD d
     return (HANDLE)&g_ports[dwPort];
 }
 
+static void rumble_update(Port *p);
+
 static void XBAPI hle_XInputClose(HANDLE h)
 {
-    if (h)
-        ((Port *)h)->open = 0;
+    Port *p = (Port *)h;
+    if (p) { /* the motors stop with the handle */
+        p->open = 0;
+        p->want_l = p->want_r = 0;
+        rumble_update(p);
+    }
 }
 
 static DWORD XBAPI hle_XInputPoll(HANDLE h)
@@ -322,6 +329,13 @@ static void rumble_update(Port *p)
         XInputSetState((DWORD)(p - g_ports), &v);
         p->sent = now;
     }
+}
+
+void xpp_rumble_refresh(void)
+{
+    for (int i = 0; i < PORTS; i++)
+        if (g_ports[i].open || g_ports[i].sent)
+            rumble_update(&g_ports[i]);
 }
 
 static DWORD XBAPI hle_XInputGetState(HANDLE h, XB_INPUT_STATE *pState)

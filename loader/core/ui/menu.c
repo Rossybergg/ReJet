@@ -34,6 +34,7 @@
 #include "ui/debugkit.h"
 #include "ui/fonts.h"
 #include "input/padkit.h"
+#include "input/xpp.h"
 #include "flow.h"
 #include "stagetrace.h"
 #include "ui/gametext.h"
@@ -2956,6 +2957,7 @@ static void run_menu(void)
         g_repeat_at[p] = GetTickCount64() + 400;
     }
     InterlockedExchange(&g_open, 1);
+    xpp_rumble_refresh(); /* the motors stop while it's open */
     for (;;) {
         IDirect3DStateBlock9 *saved = NULL;
         poll_pads();
@@ -3014,6 +3016,7 @@ static void run_menu(void)
     }
     g_menu_fit = 0;
     InterlockedExchange(&g_open, 0);
+    xpp_rumble_refresh(); /* and start again as the game asks */
     InterlockedExchange(&g_swallow, 1);
     log_printf("menu: closed\n");
 }
