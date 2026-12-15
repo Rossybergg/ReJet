@@ -12,6 +12,8 @@
 #include "audio/adx_lock.h"
 #include "ui/gametext.h"
 #include "stagetrace.h"
+#include "camera.h"
+#include "cutscene.h"
 #include "popin.h"
 #include "ui/hud.h"
 #include "kernel.h"
@@ -125,6 +127,8 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
     if (gametext_wanted())
         n += (unsigned)gametext_set_logging(1, patch_table);
     n += (unsigned)popin_install(); /* Graphics > Draw distance; Original leaves the game's choice alone */
+    n += (unsigned)cutscene_install(); /* hold Start to skip a cutscene */
+    n += (unsigned)camera_install();   /* Controls > Right-stick camera */
     if (stagetrace_wanted())
         n += (unsigned)stagetrace_install();
     if (env_present("REJET_JUMP")) /* the scripted area jump needs the flow hooks, which otherwise wait for the debug

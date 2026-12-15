@@ -61,6 +61,9 @@ add_library(rejet SHARED
   core/ui/gametext.c
   core/stagetrace.c
   core/flow.c
+  core/cutscene.c
+  core/camera.c
+  core/camkit.c
   core/ui/achievements.c
   core/ui/achkit.c
   core/audio/sfxbank.c
@@ -117,6 +120,8 @@ add_executable(rejet_tests
   core/input/inputscript.c
   ../tests/test_padkit.c
   core/input/padkit.c
+  ../tests/test_camkit.c
+  core/camkit.c
   core/ui/debugkit.c
   core/ui/fontmetrics.c
   core/d3d/xstate.c

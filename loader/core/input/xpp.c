@@ -19,7 +19,10 @@
 #include "env.h"
 #include "hle.h"
 #include "input/inputscript.h"
+#include "input/padkit.h"
+#include "input/xpp.h"
 #include "kernel.h"
+#include "settings.h"
 #include "ui/menu.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
@@ -51,6 +54,8 @@ typedef struct Port {
     int open;
     DWORD packet;
     XB_GAMEPAD last;
+    WORD want_l, want_r; /* the motor speeds the game last asked for */
+    DWORD sent;          /* what the controller was last given (left << 16 | right) */
 } Port;
 
 static Port g_ports[PORTS];
@@ -123,8 +128,8 @@ static int autopress(XB_GAMEPAD *g)
 
 /* Test hook: REJET_INPUT="<seconds>[@<port 1-4>]:<button>,..." presses a button for 0.2 s at
  * that time (seconds from the first input poll), e.g. "3:start,5:down,6:a,9@2:start". Buttons:
- * a b x y black white start back up down left right lt rt, and ls_up/ls_down/ls_left/ls_right
- * (left stick pushed fully). Ports named in the script count as connected controllers, so split
+ * a b x y black white start back up down left right lt rt, ls_up/ls_down/ls_left/ls_right and rs_up/rs_down/
+ * rs_left/rs_right (a stick pushed fully). Ports named in the script count as connected controllers, so split
  * screen can be tested without real pads. */
 #define SCRIPT_MAX INPUTSCRIPT_MAX
 typedef InputPress ScriptPress;
@@ -186,6 +191,10 @@ static void script_apply(DWORD port, XB_GAMEPAD *g)
         else if (!strcmp(b, "ls_down")) g->sThumbLY = -32767;
         else if (!strcmp(b, "ls_left")) g->sThumbLX = -32767;
         else if (!strcmp(b, "ls_right")) g->sThumbLX = 32767;
+        else if (!strcmp(b, "rs_up")) g->sThumbRY = 32767;
+        else if (!strcmp(b, "rs_down")) g->sThumbRY = -32767;
+        else if (!strcmp(b, "rs_left")) g->sThumbRX = -32767;
+        else if (!strcmp(b, "rs_right")) g->sThumbRX = 32767;
     }
 }
 
@@ -288,10 +297,16 @@ static HANDLE XBAPI hle_XInputOpen(const void *DeviceType, DWORD dwPort, DWORD d
     return (HANDLE)&g_ports[dwPort];
 }
 
+static void rumble_update(Port *p);
+
 static void XBAPI hle_XInputClose(HANDLE h)
 {
-    if (h)
-        ((Port *)h)->open = 0;
+    Port *p = (Port *)h;
+    if (p) { /* the motors stop with the handle */
+        p->open = 0;
+        p->want_l = p->want_r = 0;
+        rumble_update(p);
+    }
 }
 
 static DWORD XBAPI hle_XInputPoll(HANDLE h)
@@ -300,12 +315,36 @@ static DWORD XBAPI hle_XInputPoll(HANDLE h)
     return ERROR_SUCCESS;
 }
 
+/* The motors at the Rumble setting, and still while the ReJet menu is open (the game is paused, and may have left them
+ * running); sent only when they change, so the menu closing or the setting changing takes effect on the next poll. */
+static void rumble_update(Port *p)
+{
+    int on = !menu_is_open();
+    WORD l = on ? padkit_rumble(p->want_l, g_settings.rumble) : 0, r = on ? padkit_rumble(p->want_r, g_settings.rumble) : 0;
+    DWORD now = (DWORD)l << 16 | r;
+    if (now != p->sent) {
+        XINPUT_VIBRATION v;
+        v.wLeftMotorSpeed = l;
+        v.wRightMotorSpeed = r;
+        XInputSetState((DWORD)(p - g_ports), &v);
+        p->sent = now;
+    }
+}
+
+void xpp_rumble_refresh(void)
+{
+    for (int i = 0; i < PORTS; i++)
+        if (g_ports[i].open || g_ports[i].sent)
+            rumble_update(&g_ports[i]);
+}
+
 static DWORD XBAPI hle_XInputGetState(HANDLE h, XB_INPUT_STATE *pState)
 {
     Port *p = (Port *)h;
     XB_GAMEPAD g;
     if (!p || !read_port((DWORD)(p - g_ports), &g))
         return ERROR_DEVICE_NOT_CONNECTED;
+    rumble_update(p);
     if (menu_filter_pad((unsigned)(p - g_ports), &g.wButtons)) /* ReJet menu open, or just closed */
         memset(&g, 0, sizeof g);
     if (memcmp(&g, &p->last, sizeof g)) {
@@ -321,10 +360,15 @@ static DWORD XBAPI hle_XInputSetState(HANDLE h, XB_FEEDBACK *pFeedback)
 {
     Port *p = (Port *)h;
     if (p) {
-        XINPUT_VIBRATION v;
-        v.wLeftMotorSpeed = pFeedback->wLeftMotorSpeed;
-        v.wRightMotorSpeed = pFeedback->wRightMotorSpeed;
-        XInputSetState((DWORD)(p - g_ports), &v);
+        static int logged;
+        if (!logged && (pFeedback->wLeftMotorSpeed || pFeedback->wRightMotorSpeed)) {
+            logged = 1;
+            log_printf("input: the game asks for rumble (port %d, %u / %u); Rumble %d%%\n", (int)(p - g_ports) + 1,
+                       pFeedback->wLeftMotorSpeed, pFeedback->wRightMotorSpeed, g_settings.rumble);
+        }
+        p->want_l = pFeedback->wLeftMotorSpeed;
+        p->want_r = pFeedback->wRightMotorSpeed;
+        rumble_update(p);
     }
     pFeedback->dwStatus = ERROR_SUCCESS; /* completes immediately */
     if (pFeedback->hEvent)

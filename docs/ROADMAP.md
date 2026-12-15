@@ -28,7 +28,18 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 
 
-## Alpha 8 (0.8.0, 2026-12-14)
+## Alpha 9 (in progress, 0.9.0-dev)
+
+Done, play-checked (user, PC): **the player's ground shadow** (missing since the first builds), and **an icon for each achievement** (the user's request; art picked by the user). Then the user moved the quick wins and the camera in (2026-12-15), in this order:
+
+1. **Done, play-checked (user, PC): HUD size:** a scale for the ReJet HUD (about 0.5x to 1.5x), live, on the Game page.
+2. **Done, checked from a play session's log (user, PC): Rumble:** on/off and strength (XInput vibration is passed through already).
+3. **Done, play-checked (user, PC): Hold Start to skip cutscenes** (story scenes and areas' fly-overs; no setting, at the user's request): find the game's own skip (if any) and the cutscene state, then a hold (not a tap, so nobody skips by accident).
+4. **Done, play-checked (user, PC): Right-stick camera** (off by default, the user's choice): orbit with the right stick, invert and sensitivity, and the camera kept out of walls (the camera clipping item below goes with it). ReWhacked's orbit camera is the model.
+
+**OBS's Game Capture** (alpha 8 item 4) is left out: recording the whole window works (the user), so it stays a known issue with that workaround.
+
+## Alpha 8 (released as 0.8.0, 2026-12-14)
 
 Agreed with the user 2026-12-14, in this order. Done: items 1, 2, 3, 5 and 6, plus achievements (the user's addition; docs/ACHIEVEMENTS.md), the Display / Graphics split and ReJet's own font. Item 4 (OBS) moved to alpha 9 (low priority, the user).
 
@@ -42,11 +53,25 @@ Agreed with the user 2026-12-14, in this order. Done: items 1, 2, 3, 5 and 6, pl
 5. **Less building pop-in** (issue 6, the original game's own behaviour): each zone has a hand-made list of scenery groups to draw (docs/KNOWN_BUGS.md, "The original game's own behaviour"). Try adding the lists of nearby zones (or the zones ahead) after the game picks its own, as a setting, off on the Deck if it costs too much. Watch for groups that are effects rather than buildings (stencil shapes, see-through layers) drawn outside their zone. Measure the cost on the Deck before deciding the default. An experiment: if it doesn't work out, it's dropped without holding up the release. **Done (2026-12-14):** Graphics > Draw distance adds the 3 (Nearby) or 6 (Far) nearest zones; both cured the reported pop-in (user). Items such as spray cans reach 750 or 1000 units instead of 500 (user: much better). On the Deck (user, 2026-12-14) Far tanks the frame rate (20 to 30 fps) and Nearby still drops frames on a quick 180 (45 to 60 fps), so it stays Original there, by default and in the recommended settings.
 6. **More debug tools** (the approved plan, 2026-12-13): player tools (full cans and health, no damage), a HUD test page, live log switches. **Done 2026-12-14** (PROGRESS), with Restart ReJet on the Quit page for the way back to the title.
 
-Left for alpha 9: OBS's Game Capture (item 4), and everything still under "To choose" below (precise depth needs an alpha of its own, since it changes every 3D draw).
+Left for later: OBS's Game Capture (item 4; not planned, Window Capture works), and everything still under "To choose" below (precise depth needs an alpha of its own, since it changes every 3D draw).
 
-## To choose: alpha 9 or later (open from alpha 7, 2026-12-13)
+## Planned: the user's picks (2026-12-15)
 
-Alpha 7 shipped without these; alpha 8 took the gate, OBS and debug-tool items (2026-12-14).
+Chosen by the user after a look at what other JSRF ports and recent recomps offer (their public feature lists only: no code, and anything they report is confirmed in our own play first). The quick wins and the camera went into alpha 9 (above); the rest, grouped by size:
+
+**Alpha 10, things to make and keep:**
+5. **Photo mode:** pause the game, move the camera freely, hide the HUD, save a PNG.
+6. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
+
+**Alpha 11 and later, larger:**
+7. **Import your own graffiti:** a PNG turned into a tag usable in the game (find how the graffiti editor stores a design first).
+8. **The US and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash.
+
+**To check (small): saves from a real Xbox or xemu.** ReJet keeps saves where the Xbox does, but Xbox saves carry a signature made with the console's signature key, which ReJet leaves zeroed (and can't ship). Copy a real save in and see whether the game accepts it; if it doesn't, look for a way that needs no key.
+
+## To choose: alpha 10 or later (open from alpha 7, 2026-12-13)
+
+Alpha 7 shipped without these; alpha 8 took the gate and debug-tool items (2026-12-14); alpha 9 took none of them.
 
 - **Camera clipping:** find where the camera clips through scenery, and fix it or explain it (compare with the original first).
 - **Precise depth:** a reversed float depth buffer (or equivalent), so layers a model puts less than 2 depth steps apart keep their order on every graphics chip. Test case: the middle icon on the Garage's Graffiti page on a Steam Deck (0.6.1 fixed it on PC). It changes every 3D draw's depth test, so check stages, cutscenes and shadows too.

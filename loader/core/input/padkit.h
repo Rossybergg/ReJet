@@ -12,3 +12,20 @@ int padkit_menu_pressed(unsigned short before, unsigned short now);
 
 /* The buttons the game gets: everything but Back. */
 unsigned short padkit_game_buttons(unsigned short buttons);
+
+/* A rumble motor's speed at the Rumble setting (percent, 0 = off, 100 = as the game asks). */
+unsigned short padkit_rumble(unsigned short speed, int percent);
+
+/* Hold Start to skip a cutscene: frames Start has been held for, counted per game frame (60 a second) and back to 0
+ * when it's let go. A hold, not a press, so nobody skips by accident; it skips at PADKIT_SKIP_FRAMES. */
+#define PADKIT_SKIP_FRAMES 36 /* 0.6 s */
+int padkit_hold(int frames, int down);
+
+/* One hold skips one cutscene: a hold that has skipped one doesn't count toward the next (they can follow each other
+ * at once) until Start is let go. `fresh`: this frame belongs to a cutscene other than the last one counted. Returns
+ * 1 while this cutscene should be skipped. */
+typedef struct PadSkip {
+    int frames;  /* the hold, as padkit_hold counts it */
+    int spent;   /* the hold has skipped a cutscene: wait for Start to be let go */
+} PadSkip;
+int padkit_skip(PadSkip *s, int fresh, int down);

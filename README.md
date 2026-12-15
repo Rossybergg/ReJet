@@ -56,13 +56,15 @@ Choose your preferred HUD under **Game > HUD** in the ReJet menu.
 | **Refined** | A cel-shaded redraw of the original HUD, with new artwork designed to stay sharp at modern resolutions. Available in single-player; split-screen uses Classic. |
 | **Classic** | The original Xbox HUD, unchanged. |
 
+**Game > HUD size** makes the ReJet HUD smaller or bigger, from 50% to 150%.
+
 The ReJet HUD adapts to gameplay, moving area and objective information out of the way during radio calls. Objectives are displayed in the game's selected language.
 
 ### Achievements
 
 There's another reason to explore every corner of Tokyo. Earn **66 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
 
-- Browse your trophy collection and track progress in the ReJet menu's **Achievements** page.
+- Browse your collection, each achievement with its own hand-drawn icon, and track progress in the ReJet menu's **Achievements** page.
 - Celebrate unlocks with an in-game notification and Professor K's familiar radio call, taken from your own copy of the game.
 - Receive credit for progress already recorded in your save, without starting over.
 - Keep earned achievements across playthroughs.
@@ -82,10 +84,11 @@ Three- and four-player matches currently use the Classic HUD.
 ### Gameplay and quality of life
 
 - **60 FPS gameplay**, with even frame pacing on 60, 120 and 240 Hz displays. The PAL release's 50 Hz mode is replaced by 60 Hz gameplay.
-- Controller and keyboard support.
+- Controller and keyboard support, with rumble strength (or off) under **Controls > Rumble**. The game rumbles when you're hit.
 - Recommended settings automatically selected for your system, including Steam Deck.
 - Volume controls, mute when the game loses focus, VSync and an FPS counter.
 - Skippable graffiti warning and introductory logos using Start or A.
+- Hold Start (Enter on a keyboard) to skip a cutscene, even the first time you see it.
 - Simple first-time setup and built-in bug reporting.
 
 ## System requirements
@@ -150,6 +153,7 @@ For custom Steam library artwork, the repository includes `tools/art/make_steam_
 | Spray graffiti / talk | RT | E |
 | Recentre camera | LT | Q |
 | Look around (while stationary) | Right stick | I J K L |
+| Turn the camera while skating (optional: **Controls > Right-stick camera**) | Right stick | |
 | Shuffle | Left stick click | Shift |
 | Map | Start | Enter |
 | Navigate menus | D-pad | Arrow keys |
@@ -216,9 +220,10 @@ ReJet's priority is making the original game as stable and compatible as possibl
 **Planned improvements:**
 
 - Complete the remaining ReJet HUD elements.
-- Right-stick camera controls and button remapping.
+- Button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
-- Controller rumble settings.
+- A photo mode for screenshots of Tokyo.
+- Import your own graffiti designs from an image.
 - Camera clipping and remaining Steam Deck visual fixes.
 - Support for the North American and Japanese releases.
 
@@ -233,7 +238,6 @@ See the [full enhancement list](docs/ENHANCEMENTS.md) and [development roadmap](
 
 ReJet is still in development. The following limitations are currently worth being aware of:
 
-- Character ground shadows are missing; environmental shadows still render.
 - Some textures shimmer during movement, particularly in 99th Street, and some grind rails show flickering dark patches during the intro.
 - On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected.
 - Three- and four-player versus use the Classic HUD. Later story areas, three- and four-player matches and custom soundtracks need further testing.

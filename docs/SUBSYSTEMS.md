@@ -77,6 +77,7 @@ Game code (0x11000–0x13B010) never calls Direct3D and calls DirectSound only t
   - 4 digital buttons at +0x30C..+0x30F (0x80 when pressed): Start, Back, L3 and R3 (XInput bits 0x10–0x80);
   - the D-pad as a POV angle at +0x2F4 in hundredths of a degree (0 = up, 9000 = right, 18000 = down, 27000 = left, diagonals included, -1 = centred);
   - per-axis dead zones and ranges from 8 tables at +0x374.., previous state copied to +0x324.
+- **Rumble (2026-12-15):** the game asks for it through `0x677F0` (manager at 0x2587CC), which does nothing unless its Vibration option (`0x1F5C50+0x2980` = `0x1F85D0`, default on) is set, then `0x679E0` sets the pad's property `0x1E7514` (strengths 0–10000) and Poll sends it. Callers: the hit reaction (`0x93890` → `0xA2510`) and the Options toggle (`0x775C0`/`0x777F0`) only. ReJet scales it in `hle_XInputSetState` (Controls > Rumble).
 - Open `0x1677A0`: `XInputOpen(gamepad, port)`, capabilities, names the device ("Gamepad %ld", "Microsoft Xbox Standard game pad", wheel, arcade stick, ...).
 - Game code calls `XGetDevices` directly (9 sites) to check what is plugged in, and `XMountMUA`/`XUnmountMU` for memory units (0x136FF0, 0x137020).
 
@@ -136,7 +137,20 @@ XAPI wrappers around `ExQueryNonVolatileSetting`, named from their setting IDs:
   - Per-camera viewports are how split screen works.
   - +0x74 is where Hor+ widescreen and FOV options can act per camera (or globally on slot 31).
   - Modern camera control means changing eye/target before the LookAt in these apply methods.
-  - Which class is the gameplay camera is still unknown. Check at runtime, for example by logging which apply methods run in a stage.
+  - The gameplay camera is its own class (below), not one of these six.
+- **The gameplay camera (2026-12-15):** vtable `0x1CED08`; slot 2 (`0xA3150`) finishes each frame: it runs the mode's post step, then copies the eye (+0x20C) and target (+0x218) to +0x44 / +0x5C, which the draw handler (`0xA3200`, look-at `0xA3B00`) and the steering use, and works out the view's heading (+0x228).
+  - Mode at +0x208; handler tables: enter `0x21B034`, update `0x21B070`, post `0x21B0AC`. Mode 3 follows the skater (post `0xA69A0` → `0xA6400`); modes 13 and 14 are the standing look-around (`0xA5260`).
+  - Mode 3 is a tether (`0xA3C00`): the desired eye is 33–38 units from the skater (owner +0xCA4) along the line to the eye it kept (+0x1E4), and the eye and target (+0x1F0) move 20% of the way each frame. It ignores the skater's facing (owner +0xCC0).
+  - Walls: the segment from target to eye against the geometry it gathered (+0xBC), `0x18230` (thiscall on the area's collision 0x236588, mask 0x33B7), then `0x19480` for the nearest hit.
+  - The skater's dead-zoned right stick: `[[camera+0x24]+0x24]` +0x8CC (across), +0x8C8 (up and down). LT's recentre holds steering to the old heading (+0x234, set flag +0x238) until the stick is let go (`0xA8230`).
+
+## Cutscenes (2026-12-15)
+
+- The game plays a **cutscene** (a story scene, or the fly-over that opens an area) as a task object: vtable `0x1C5668`, update `0x23C20` at slot 4 (`0x1C5678`), the cutscene's number at +0x8C. It moves the camera with captions and narration while the flow waits. Entering an area, the flow (state 18, `0x52CA0`) starts its fly-over this way.
+- It ends at the end of its path, or early on A or Start pressed (`0x258788` & 5), **but only if the cutscene's seen bit is set**: the progress object `0x1F5C50+0x34CC` = `0x1F911C`, one bit per cutscene. A first viewing can't be skipped in the original.
+- Either way the end is `0x1E890`: it sets the seen bit, fades, frees the task and lets the flow go on.
+- The active controller's buttons: held at `0x258780`, pressed this frame `0x258788`, let go `0x25878C` (copies per port at `0x258680 + port*0x40`).
+- ReJet's hold-to-skip (`cutscene.c`) wraps slot 4 and uses the game's own skip, setting the seen bit first.
 
 ## Areas, stages and missions (2026-12-13, `REJET_STAGELOG`)
 
