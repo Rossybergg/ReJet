@@ -77,14 +77,14 @@ Set as environment variables before starting `ReJet.exe`:
 
 | Switch | Effect |
 |---|---|
-| `REJET_INPUT='<s>[@<port>]:<button>,...'` | Timed button presses (0.2 s each), e.g. `36:start,45:a,72:ls_up` |
+| `REJET_INPUT='<s>[@<port>]:<button>,...'` | Timed button presses (0.2 s each), e.g. `36:start,45:a,72:ls_up`. Sticks pushed fully: `ls_up`/`ls_down`/`ls_left`/`ls_right` and `rs_up`/`rs_down`/`rs_left`/`rs_right`; presses 0.2 s apart join into one hold |
 | `REJET_SHOTS=<n>` | `shot_NNNNN.bmp` every n frames (`tools/contact_sheet.py` makes a labelled sheet) |
 | `REJET_CAPTURE_AT=<frame>` | Bug capture of that frame (as F11) |
 | `REJET_DRAWLOG=<frame>` | That frame's draws in `loader.log` |
 | `REJET_TRACE=1` | Every kernel call in the log |
 | `REJET_TEXTLOG=1` | Each string the game prints through its 2D text functions (0x3DD60, 0x3DDA0), once per calling code, with position, scale and colour (`text:` lines; ui/gametext.c) |
 | `REJET_STAGELOG=1` | Each stage and mission load the world manager is asked for (vtable 0x1F1D08 slots 0, 3, 4), with the stage, the frame and the calling code (`stage:` lines; stagetrace.c): research for the debug menu's area jump |
-| `REJET_JUMP=<mission>` | The debug menu's area jump, asked for at start: it happens once the game is in play (for example `110` for Dogenzaka Hill, a stage-12 mission; the menu's Area list shows the others). Saving is blocked from the jump on (not before: the game writes its title files on the hard disk as it starts). Used by the release gate |
+| `REJET_JUMP=<mission>` | The debug menu's area jump, asked for at start: it happens once the game is in play (for example `110` for Dogenzaka Hill, a stage-12 mission; the menu's Area list shows the others; use an area's first mission, such as `230` for Chuo Street, which opens with its fly-over). Saving is blocked from the jump on (not before: the game writes its title files on the hard disk as it starts). Used by the release gate |
 | `REJET_PLAYERTOOLS=health,cans,nodamage` | The debug menu's player tools, asked for at start (any of the three, comma separated): done the first time the player's health is drawn, and logged (`debug: player tools: ...`). Saving is blocked. For scripted checks. |
 | `REJET_ACHTEST=1` | The achievement banner and sound every 15 s in play, to check them without earning anything (ui/achievements.c) |
 | `REJET_HUDTEST=<n>` | A HUD test state from the start (1 Boost ready, 2 Health, 3 Area name, 4 Objective, 5 Call, 6 Items, 7 Combo, 8 Soul, 9 Area done, 10 Race). `REJET_SHOTS` screenshots are taken before ReJet's HUD is drawn, so look at the window or use F12. |

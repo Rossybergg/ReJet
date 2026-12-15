@@ -123,8 +123,8 @@ static int autopress(XB_GAMEPAD *g)
 
 /* Test hook: REJET_INPUT="<seconds>[@<port 1-4>]:<button>,..." presses a button for 0.2 s at
  * that time (seconds from the first input poll), e.g. "3:start,5:down,6:a,9@2:start". Buttons:
- * a b x y black white start back up down left right lt rt, and ls_up/ls_down/ls_left/ls_right
- * (left stick pushed fully). Ports named in the script count as connected controllers, so split
+ * a b x y black white start back up down left right lt rt, ls_up/ls_down/ls_left/ls_right and rs_up/rs_down/
+ * rs_left/rs_right (a stick pushed fully). Ports named in the script count as connected controllers, so split
  * screen can be tested without real pads. */
 #define SCRIPT_MAX INPUTSCRIPT_MAX
 typedef InputPress ScriptPress;
@@ -186,6 +186,10 @@ static void script_apply(DWORD port, XB_GAMEPAD *g)
         else if (!strcmp(b, "ls_down")) g->sThumbLY = -32767;
         else if (!strcmp(b, "ls_left")) g->sThumbLX = -32767;
         else if (!strcmp(b, "ls_right")) g->sThumbLX = 32767;
+        else if (!strcmp(b, "rs_up")) g->sThumbRY = 32767;
+        else if (!strcmp(b, "rs_down")) g->sThumbRY = -32767;
+        else if (!strcmp(b, "rs_left")) g->sThumbRX = -32767;
+        else if (!strcmp(b, "rs_right")) g->sThumbRX = 32767;
     }
 }
 
