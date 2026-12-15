@@ -144,7 +144,7 @@ void achievements_frame(void)
         if (test < 0)
             test = env_flag("REJET_ACHTEST");
         if (test && d3d_frame() % 900 == 0) {
-            menu_ach_banner("Shibuya Takeover");
+            menu_ach_banner("Shibuya Takeover", 0);
             if (g_have_sound)
                 dsound_play_ui(&g_sound);
         }
@@ -191,11 +191,11 @@ void achievements_frame(void)
         return;
     if (n == 1) { /* the HUD-style banner on the right (menu.c) */
         achkit_text(got[0], name, sizeof name, desc, sizeof desc);
-        menu_ach_banner(name);
+        menu_ach_banner(name, got[0]);
     }
     else { /* a save's progress counted at once: one banner, not a queue of them */
         snprintf(name, sizeof name, "%d achievements", n);
-        menu_ach_banner(name);
+        menu_ach_banner(name, -1);
     }
 }
 

@@ -1,7 +1,10 @@
 /* Achievements (loader/core/ui/achkit.c): what unlocks them, and their file. Invented tables, not the game's. */
 #include "test.h"
 #include "../loader/core/ui/achkit.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 
 static int find(const char *key)
 {
@@ -19,6 +22,52 @@ static int has(const int *out, int n, const char *key)
     return 0;
 }
 
+/* The repository's loader/res, from the tests' place (build/loader/rejet_tests.exe). */
+static void res_path(char *out, int cap, const char *name)
+{
+    char exe[MAX_PATH], *slash;
+    GetModuleFileNameA(NULL, exe, sizeof exe);
+    for (int up = 0; up < 3 && (slash = strrchr(exe, '\\')) != NULL; up++)
+        *slash = 0;
+    snprintf(out, cap, "%s\\loader\\res\\%s", exe, name);
+}
+
+/* Every achievement has its icon: listed in rejet.rc as ACH_<its key> and there on disk (the menu falls back to the
+ * trophy without one, which nobody would notice). */
+static void icons(void)
+{
+    char rcpath[MAX_PATH], line[256], rel[MAX_PATH], png[MAX_PATH], *rc = NULL;
+    FILE *f;
+    long len = 0;
+    res_path(rcpath, sizeof rcpath, "rejet.rc");
+    f = fopen(rcpath, "rb");
+    CHECK(f != NULL);
+    if (!f)
+        return;
+    fseek(f, 0, SEEK_END);
+    len = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    rc = (char *)calloc(1, (size_t)len + 1);
+    if (rc)
+        fread(rc, 1, (size_t)len, f);
+    fclose(f);
+    CHECK(rc != NULL);
+    for (int i = 0; rc && i < achkit_count(); i++) {
+        const char *key = achkit_def(i)->key;
+        char upper[64];
+        int n = 0;
+        for (; key[n] && n < 63; n++)
+            upper[n] = (char)(key[n] >= 'a' && key[n] <= 'z' ? key[n] - 32 : key[n]);
+        upper[n] = 0;
+        snprintf(line, sizeof line, "ACH_%s RCDATA \"hud/ach/%s.png\"", upper, key);
+        CHECK(strstr(rc, line) != NULL);
+        snprintf(rel, sizeof rel, "hud\\ach\\%s.png", key);
+        res_path(png, sizeof png, rel);
+        CHECK(GetFileAttributesA(png) != INVALID_FILE_ATTRIBUTES);
+    }
+    free(rc);
+}
+
 void test_achkit(void)
 {
     static int soul_area[ACH_SOULS_MAX];
@@ -26,6 +75,8 @@ void test_achkit(void)
     AchSnapshot s;
     int out[ACH_MAX], n, cur, goal;
     char name[96], desc[128], file[4096];
+
+    icons();
 
     /* keys are unique: they are what the file remembers */
     for (int i = 0; i < achkit_count(); i++)

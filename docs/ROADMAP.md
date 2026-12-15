@@ -32,7 +32,7 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 Items to be agreed with the user. Carried over: **the ReJet HUD in OBS's Game Capture** (alpha 8 item 4, below). Candidates: "To choose" below.
 
-- Done 2026-12-15, play-checked (user, PC): **the player's ground shadow** (missing since the first builds).
+- Done 2026-12-15, play-checked (user, PC): **the player's ground shadow** (missing since the first builds), and **an icon for each achievement** (the user's request; art picked by the user).
 
 ## Alpha 8 (released as 0.8.0, 2026-12-14)
 

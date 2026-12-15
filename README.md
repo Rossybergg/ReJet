@@ -62,7 +62,7 @@ The ReJet HUD adapts to gameplay, moving area and objective information out of t
 
 There's another reason to explore every corner of Tokyo. Earn **66 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
 
-- Browse your trophy collection and track progress in the ReJet menu's **Achievements** page.
+- Browse your collection, each achievement with its own hand-drawn icon, and track progress in the ReJet menu's **Achievements** page.
 - Celebrate unlocks with an in-game notification and Professor K's familiar radio call, taken from your own copy of the game.
 - Receive credit for progress already recorded in your save, without starting over.
 - Keep earned achievements across playthroughs.

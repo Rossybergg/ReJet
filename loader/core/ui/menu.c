@@ -286,7 +286,9 @@ enum {
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
     /* the menu's tile icons (white, tinted when drawn) */
     SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT, SPR_MENU_ACH,
-    SPR_COUNT
+    /* each achievement's own icon (white, tinted when drawn), by its place in the list: resource ACH_<its key> */
+    SPR_ACH0,
+    SPR_COUNT = SPR_ACH0 + ACH_MAX
 };
 static struct {
     const WCHAR *res;
@@ -302,7 +304,11 @@ static struct {
     {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_GRAPHICS", 64}, {L"MENU_AUDIO", 64},
     {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64}, {L"MENU_ACHIEVEMENTS", 64},
 };
-#define SPR_TEX 2048
+/* The achievement icons' canvas height: the most any of them is drawn at (the panel's). */
+#define ACH_ICON_H 80
+static WCHAR g_ach_res[ACH_MAX][48];
+/* The sprite texture's size: 2048, or 4096 when the sprites don't fit at a large window's scale. */
+static UINT g_spr_size = 2048;
 static IDirect3DTexture9 *g_spr_tex;
 
 /* A PNG built into rejet.dll (RCDATA) as premultiplied BGRA. */
@@ -383,30 +389,46 @@ static void build_sprites(void)
         IDirect3DTexture9_Release(g_spr_tex);
         g_spr_tex = NULL;
     }
-    for (int i = 0; i < SPR_COUNT; i++) {
-        if (!g_spr[i].px)
-            g_spr[i].px = decode_png(g_spr[i].res, &g_spr[i].w, &g_spr[i].h);
-        g_spr[i].ah = g_spr[i].px ? (UINT)(g_spr[i].canvas_h * g_scale * 1.25f + 0.5f) : 0;
-        if (g_spr[i].ah > g_spr[i].h)
-            g_spr[i].ah = g_spr[i].h;
-        g_spr[i].aw = g_spr[i].px ? (UINT)((float)g_spr[i].ah * g_spr[i].w / g_spr[i].h + 0.5f) : 0;
-        if (x + g_spr[i].aw + 2 > SPR_TEX) {
-            x = 0;
-            y += row + 2;
-            row = 0;
+    for (int i = 0; i < achkit_count() && i < ACH_MAX; i++)
+        if (!g_spr[SPR_ACH0 + i].res) {
+            const char *key = achkit_def(i)->key;
+            int n = swprintf(g_ach_res[i], 48, L"ACH_");
+            for (int c = 0; key[c] && n < 47; c++)
+                g_ach_res[i][n++] = (WCHAR)(key[c] >= 'a' && key[c] <= 'z' ? key[c] - 32 : key[c]);
+            g_ach_res[i][n] = 0;
+            g_spr[SPR_ACH0 + i].res = g_ach_res[i];
+            g_spr[SPR_ACH0 + i].canvas_h = ACH_ICON_H;
         }
-        g_spr[i].ax = x;
-        g_spr[i].ay = y;
-        x += g_spr[i].aw + 2;
-        row = g_spr[i].ah > row ? g_spr[i].ah : row;
+    for (g_spr_size = 2048;; g_spr_size *= 2) { /* pack; a size up if they don't fit */
+        x = y = row = 0;
+        for (int i = 0; i < SPR_COUNT; i++) {
+            if (!g_spr[i].px && g_spr[i].res)
+                g_spr[i].px = decode_png(g_spr[i].res, &g_spr[i].w, &g_spr[i].h);
+            g_spr[i].ah = g_spr[i].px ? (UINT)(g_spr[i].canvas_h * g_scale * 1.25f + 0.5f) : 0;
+            if (g_spr[i].ah > g_spr[i].h)
+                g_spr[i].ah = g_spr[i].h;
+            g_spr[i].aw = g_spr[i].px ? (UINT)((float)g_spr[i].ah * g_spr[i].w / g_spr[i].h + 0.5f) : 0;
+            if (x + g_spr[i].aw + 2 > g_spr_size) {
+                x = 0;
+                y += row + 2;
+                row = 0;
+            }
+            g_spr[i].ax = x;
+            g_spr[i].ay = y;
+            x += g_spr[i].aw + 2;
+            row = g_spr[i].ah > row ? g_spr[i].ah : row;
+        }
+        if (y + row <= g_spr_size)
+            break;
+        if (g_spr_size >= 4096)
+            return;
     }
-    if (y + row > SPR_TEX ||
-        FAILED(IDirect3DDevice9Ex_CreateTexture(DEV, SPR_TEX, SPR_TEX, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
+    if (FAILED(IDirect3DDevice9Ex_CreateTexture(DEV, g_spr_size, g_spr_size, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
                                                 D3DPOOL_DEFAULT, &g_spr_tex, NULL)))
         return;
     if (SUCCEEDED(IDirect3DTexture9_LockRect(g_spr_tex, 0, &lr, NULL, D3DLOCK_DISCARD))) {
-        for (int j = 0; j < SPR_TEX; j++)
-            memset((BYTE *)lr.pBits + (size_t)j * lr.Pitch, 0, SPR_TEX * 4);
+        for (UINT j = 0; j < g_spr_size; j++)
+            memset((BYTE *)lr.pBits + (size_t)j * lr.Pitch, 0, g_spr_size * 4);
         for (int i = 0; i < SPR_COUNT; i++)
             if (g_spr[i].px && g_spr[i].aw)
                 scale_box(g_spr[i].px, g_spr[i].w, g_spr[i].h,
@@ -644,10 +666,10 @@ static float sprite_part(int id, float x, float y, float h, float u0, float u1, 
     if (id < 0 || id >= SPR_COUNT || !g_spr[id].aw || !g_spr_tex || g_nsv + 6 > MAX_SPR_VERTS)
         return 0;
     w = h * (float)g_spr[id].w / (float)g_spr[id].h * (u1 - u0);
-    tu0 = ((float)g_spr[id].ax + u0 * g_spr[id].aw) / SPR_TEX;
-    tu1 = ((float)g_spr[id].ax + u1 * g_spr[id].aw) / SPR_TEX;
-    tv0 = ((float)g_spr[id].ay + 0.5f) / SPR_TEX;
-    tv1 = ((float)(g_spr[id].ay + g_spr[id].ah) - 0.5f) / SPR_TEX;
+    tu0 = ((float)g_spr[id].ax + u0 * g_spr[id].aw) / g_spr_size;
+    tu1 = ((float)g_spr[id].ax + u1 * g_spr[id].aw) / g_spr_size;
+    tv0 = ((float)g_spr[id].ay + 0.5f) / g_spr_size;
+    tv1 = ((float)(g_spr[id].ay + g_spr[id].ah) - 0.5f) / g_spr_size;
     px0 = X(x) - 0.5f;
     py0 = Y(y) - 0.5f;
     px1 = X(x + w) - 0.5f;
@@ -672,6 +694,21 @@ static float sprite(int id, float x, float y, float h, DWORD c)
 static float sprite_width(int id, float h)
 {
     return id >= 0 && id < SPR_COUNT && g_spr[id].h ? h * (float)g_spr[id].w / (float)g_spr[id].h : 0;
+}
+
+/* Achievement `i`'s icon (-1: none in particular), or the trophy if it has none. */
+static int ach_icon(int i)
+{
+    return i >= 0 && i < ACH_MAX && g_spr[SPR_ACH0 + i].aw ? SPR_ACH0 + i : SPR_MENU_ACH;
+}
+
+/* Achievement `i`'s icon in a box h tall centred on cx, as the wall, the panel and the banner draw it. The icons share one
+ * canvas, sized and balanced in it, so they all go in at one height; the trophy stands in at its own size. */
+static void ach_icon_draw(int i, float cx, float y, float h, DWORD c)
+{
+    int id = ach_icon(i);
+    float ih = id == SPR_MENU_ACH ? h * 0.8f : h;
+    sprite(id, cx - sprite_width(id, ih) / 2, y + (h - ih) / 2, ih, c);
 }
 
 /* The width hud_number would draw s at, h tall. */
@@ -1920,7 +1957,7 @@ static Item g_quit[] = {
 #define ACH_COLS 6
 static Item g_ach[ACH_MAX];
 static char g_ach_name[ACH_MAX][96], g_ach_desc[ACH_MAX][192], g_ach_val[ACH_MAX][24];
-static int g_ach_done[ACH_MAX], g_ach_cur[ACH_MAX], g_ach_goal[ACH_MAX];
+static int g_ach_done[ACH_MAX], g_ach_cur[ACH_MAX], g_ach_goal[ACH_MAX], g_ach_idx[ACH_MAX]; /* idx: its place in achkit's list */
 static int g_ach_start[ACH_GROUPS], g_ach_n[ACH_GROUPS], g_ach_got[ACH_GROUPS], g_ach_tab, g_ach_total, g_ach_earned;
 static void ach_page_build(void)
 {
@@ -1938,6 +1975,7 @@ static void ach_page_build(void)
             achkit_text(i, g_ach_name[k], sizeof g_ach_name[k], g_ach_desc[k], sizeof g_ach_desc[k]);
             achkit_progress(i, &st, &s, &g_ach_cur[k], &g_ach_goal[k]);
             g_ach_done[k] = st.unlocked[i];
+            g_ach_idx[k] = i;
             if (st.unlocked[i])
                 snprintf(g_ach_val[k], sizeof g_ach_val[k], "Unlocked");
             else if (g_ach_goal[k] > 1)
@@ -2462,7 +2500,7 @@ static void draw_ach_wall(int sel, float o, float slide)
         int k = base + i, on = i == sel, col = i % ACH_COLS, row = i / ACH_COLS - first;
         float rp = progress(g_t_page + 14.0 * (row * ACH_COLS + col), 160);
         float x0 = gx0 + col * (tw + tgap) + 40 * (float)g_page_dir * (1 - ease_out(rp)) - 120 * slide;
-        float y0 = gy0 + row * pitch, ih = tileh * 0.62f;
+        float y0 = gy0 + row * pitch, ih = tileh * 0.78f; /* the icon box: the icons fill about 0.62 of the tile, as the trophy did */
         /* earned: cyan with the trophy in ink; still to earn: the pale tag colour with a faint trophy (a dark wash read
          * as black, as if the art hadn't loaded: the user, 2026-12-14) */
         DWORD fill = g_ach_done[k] ? C_CYAN : 0xFFFFF3D6u, ink = g_ach_done[k] ? C_INK : 0x40111111u;
@@ -2478,7 +2516,7 @@ static void draw_ach_wall(int sel, float o, float slide)
             ink = g_ach_done[k] ? C_INK : 0x66111111u;
         }
         outlined(x0, y0, x0 + tw, y0 + tileh, 3, fill);
-        sprite(SPR_MENU_ACH, x0 + tw / 2 - sprite_width(SPR_MENU_ACH, ih) / 2, y0 + (tileh - ih) / 2 - 4, ih, ink);
+        ach_icon_draw(g_ach_idx[k], x0 + tw / 2, y0 + (tileh - ih) / 2 - 3, ih, ink);
         if (!g_ach_done[k] && g_ach_goal[k] > 1 && g_ach_cur[k] > 0) { /* on the way: a bar along the bottom */
             float bx0 = x0 + 10, bx1 = x0 + tw - 10, by = y0 + tileh - 14;
             box(bx0, by, bx1, by + 6, 0, 0x33000000u);
@@ -2498,7 +2536,7 @@ static void draw_ach_wall(int sel, float o, float slide)
         box(px0 - 6, py0 - 6, px1 + 6, py1 + 6, 10, C_INK);
         box(px0, py0, px1, py1, 10, C_WHITE);
         y = py0 + 22;
-        sprite(SPR_MENU_ACH, px0 + 24, y, 88, g_ach_done[k] ? C_CYAN : 0x55111111u);
+        ach_icon_draw(g_ach_idx[k], px0 + 72, y + 4, ACH_ICON_H, g_ach_done[k] ? C_CYAN : 0x55111111u);
         nw = text_width(FONT_ITEM, g_ach_name[k]);
         if (nw > inner - 110) /* a long name shrinks to fit */
             g_tscale = ts * (inner - 110) / nw;
@@ -3598,6 +3636,7 @@ static CRITICAL_SECTION g_achb_lock;
 static INIT_ONCE g_achb_once = INIT_ONCE_STATIC_INIT;
 static char g_achb_name[128];
 static ULONGLONG g_achb_at;
+static int g_achb_icon = -1;
 
 static BOOL CALLBACK achb_init(PINIT_ONCE o, PVOID p, PVOID *c)
 {
@@ -3608,11 +3647,12 @@ static BOOL CALLBACK achb_init(PINIT_ONCE o, PVOID p, PVOID *c)
     return TRUE;
 }
 
-void menu_ach_banner(const char *name)
+void menu_ach_banner(const char *name, int icon)
 {
     InitOnceExecuteOnce(&g_achb_once, achb_init, NULL, NULL);
     EnterCriticalSection(&g_achb_lock);
     snprintf(g_achb_name, sizeof g_achb_name, "%s", name);
+    g_achb_icon = icon;
     g_achb_at = GetTickCount64();
     LeaveCriticalSection(&g_achb_lock);
 }
@@ -3620,12 +3660,14 @@ void menu_ach_banner(const char *name)
 static void draw_ach_banner(void)
 {
     char name[128];
+    int icon;
     float age, in, out, slide, h = VS(26), head = VS(15), tab, tw, hw, x1, x0, y, saved_t = g_tscale, saved_f = g_fade;
     const char *header = "ACHIEVEMENT UNLOCKED";
     InitOnceExecuteOnce(&g_achb_once, achb_init, NULL, NULL);
     EnterCriticalSection(&g_achb_lock);
     age = g_achb_at ? (float)(GetTickCount64() - g_achb_at) : -1;
     memcpy(name, g_achb_name, sizeof name);
+    icon = g_achb_icon;
     LeaveCriticalSection(&g_achb_lock);
     if (age < 0 || age > ACH_BANNER_MS)
         return;
@@ -3650,7 +3692,7 @@ static void draw_ach_banner(void)
     y += head + VS(3);
     pgram(x0, y, x1, y + h, 0.25f, C_INK);
     pgram(x1 - tab, y, x1, y + h, 0.25f, V_CYAN);
-    sprite(SPR_MENU_ACH, x1 - tab + (tab - h * 0.8f) / 2 + h * 0.1f, y + h * 0.1f, h * 0.8f, C_INK);
+    ach_icon_draw(icon, x1 - tab / 2 + h * 0.1f, y + h * 0.07f, h * 0.86f, C_INK);
     g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(12) * g_scale / g_font_cap[FONT_SMALL] : 1;
     g_italic = 0.18f;
     text(FONT_SMALL, x1 - tab - VS(12), y + h / 2 + VS(12) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2, V_IVORY,
