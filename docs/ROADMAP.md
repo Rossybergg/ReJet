@@ -28,9 +28,16 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 
 
-## Alpha 9 (released as 0.9.0)
+## Alpha 9 (in progress, 0.9.0-dev)
 
-A small alpha (the user, 2026-12-15): two items, both play-checked (user, PC): **the player's ground shadow** (missing since the first builds), and **an icon for each achievement** (the user's request; art picked by the user). **OBS's Game Capture** (alpha 8 item 4) is left out: recording the whole window works (the user), so it stays a known issue with that workaround.
+Done, play-checked (user, PC): **the player's ground shadow** (missing since the first builds), and **an icon for each achievement** (the user's request; art picked by the user). Then the user moved the quick wins and the camera in (2026-12-15), in this order:
+
+1. **HUD size:** a scale for the ReJet HUD (about 0.5x to 1.5x), live, on the Game page.
+2. **Rumble:** on/off and strength (XInput vibration is passed through already).
+3. **Hold Start to skip cutscenes:** find the game's own skip (if any) and the cutscene state, then a hold (not a tap, so nobody skips by accident).
+4. **Right-stick camera:** orbit with the right stick, invert and sensitivity, and the camera kept out of walls (the camera clipping item below goes with it). ReWhacked's orbit camera is the model.
+
+**OBS's Game Capture** (alpha 8 item 4) is left out: recording the whole window works (the user), so it stays a known issue with that workaround.
 
 ## Alpha 8 (released as 0.8.0, 2026-12-14)
 
@@ -50,19 +57,13 @@ Left for later: OBS's Game Capture (item 4; not planned, Window Capture works), 
 
 ## Planned: the user's picks (2026-12-15)
 
-Chosen by the user after a look at what other JSRF ports and recent recomps offer (their public feature lists only: no code, and anything they report is confirmed in our own play first). A proposed grouping by size; the order is the user's to agree.
+Chosen by the user after a look at what other JSRF ports and recent recomps offer (their public feature lists only: no code, and anything they report is confirmed in our own play first). The quick wins and the camera went into alpha 9 (above); the rest, grouped by size:
 
-**Alpha 10, quick wins and the camera:**
-1. **HUD size:** a scale for the ReJet HUD (about 0.5x to 1.5x), live, on the Game page.
-2. **Rumble:** on/off and strength (XInput vibration is passed through already).
-3. **Hold Start to skip cutscenes:** find the game's own skip (if any) and the cutscene state, then a hold (not a tap, so nobody skips by accident).
-4. **Right-stick camera:** orbit with the right stick, invert and sensitivity, and the camera kept out of walls (the camera clipping item below goes with it). ReWhacked's orbit camera is the model.
-
-**Alpha 11, things to make and keep:**
+**Alpha 10, things to make and keep:**
 5. **Photo mode:** pause the game, move the camera freely, hide the HUD, save a PNG.
 6. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
 
-**Alpha 12 and later, larger:**
+**Alpha 11 and later, larger:**
 7. **Import your own graffiti:** a PNG turned into a tag usable in the game (find how the graffiti editor stores a design first).
 8. **The US and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash.
 
@@ -105,7 +106,6 @@ Alpha 7 shipped without these; alpha 8 took the gate and debug-tool items (2026-
 | 0.7.0 | 2026-12-13 | 7 | The new ReJet HUD as the default (every area named, the goal on screen, out of the way of calls), the graffiti editor's small canvases and stamp preview fixed, a hidden debug menu for testers (jump to any area; saving off for that session). |
 | 0.7.1 | 2026-12-13 | 7 | Hotfix: a long objective shows in full on ReJet's strip (it stopped at the game's line wrap), and the tags counter no longer switches to the police count in a fight. |
 | 0.8.0 | 2026-12-14 | 8 | Achievements (66, a trophy wall, a banner with the DJ's call), local versus in widescreen with the ReJet HUD for 2 players, Graphics > Draw distance against pop-in (issue 6), the Deck's slowdown with black bars fixed (issue 5), Back alone opens the menu, ReJet's own font, Restart ReJet and more debug tools, a release gate that plays a real area. |
-| 0.9.0 | 2026-12-15 | 9 | The player's ground shadow, missing since the first builds, and a hand-drawn icon for each of the 66 achievements. |
 
 Decisions that still shape the work:
 - **Single player before split screen** (user, 2026-10-30).
