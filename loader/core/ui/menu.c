@@ -1430,6 +1430,7 @@ static const char *const HUD_NAMES[] = {"Classic", "Refined", "ReJet"}; /* rejet
 static const int HUD_SIZE[] = {50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}; /* [Game] HudSize, percent */
 static const int RUMBLE[] = {0, 25, 50, 75, 100}; /* [Game] Rumble, percent */
 static const char *const RUMBLE_NAMES[] = {"Off", "25%", "50%", "75%", "100% (original)"};
+static const char *const CAMERA_SPEED_NAMES[] = {"Slow", "Normal", "Fast"};
 static const char *const HUD_SIZE_NAMES[] = {"50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%"};
 static const char *const LANG_NAMES[] = {"Japanese", "English", "French", "German", "Spanish", "Italian"};
 static const char *const REPORT_KINDS[] = {"Graphics", "Audio", "Controls", "Gameplay", "Crash or freeze",
@@ -1940,6 +1941,13 @@ static Item g_game[] = {
 static Item g_controls[] = { /* the game's own layout (its manual); controller icons, then the keys */
     CHOICE("Rumble", g_rumble_i, RUMBLE_NAMES, 0, changed_rumble,
            "How strongly the controller shakes when the game asks it to. Off stops it."),
+    TOGGLE("Right-stick camera", g_settings.camera, 0, changed_save,
+           "Turn the camera round you with the right stick while skating. It stays where you put it. Off: the original."),
+    CHOICE("Camera speed", g_settings.camera_speed, CAMERA_SPEED_NAMES, 0, changed_save, "How fast the right stick turns the camera."),
+    TOGGLE("Auto recentre", g_settings.camera_recentre, 0, changed_save,
+           "After 3 s without the right stick the camera swings behind you. Holding a direction keeps you on course. LT recentres any time."),
+    TOGGLE("Invert camera left / right", g_settings.camera_invert_x, 0, changed_save, "Push right to turn the view left."),
+    TOGGLE("Invert camera up / down", g_settings.camera_invert_y, 0, changed_save, "Push up to look down."),
     PAD("ReJet menu", BTN_BACK, -1, "F1"),
     INFO("Move", "Left stick  /  W A S D"),
     PAD("Jump", BTN_A, -1, "Space or Z"),

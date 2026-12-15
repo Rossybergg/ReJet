@@ -153,6 +153,7 @@ For custom Steam library artwork, the repository includes `tools/art/make_steam_
 | Spray graffiti / talk | RT | E |
 | Recentre camera | LT | Q |
 | Look around (while stationary) | Right stick | I J K L |
+| Turn the camera while skating (optional: **Controls > Right-stick camera**) | Right stick | |
 | Shuffle | Left stick click | Shift |
 | Map | Start | Enter |
 | Navigate menus | D-pad | Arrow keys |
@@ -219,7 +220,7 @@ ReJet's priority is making the original game as stable and compatible as possibl
 **Planned improvements:**
 
 - Complete the remaining ReJet HUD elements.
-- Right-stick camera controls and button remapping.
+- Button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
 - A photo mode for screenshots of Tokyo.
 - Import your own graffiti designs from an image.

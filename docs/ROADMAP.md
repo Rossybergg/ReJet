@@ -35,7 +35,7 @@ Done, play-checked (user, PC): **the player's ground shadow** (missing since the
 1. **Done, play-checked (user, PC): HUD size:** a scale for the ReJet HUD (about 0.5x to 1.5x), live, on the Game page.
 2. **Done, checked from a play session's log (user, PC): Rumble:** on/off and strength (XInput vibration is passed through already).
 3. **Done, play-checked (user, PC): Hold Start to skip cutscenes** (the areas' fly-overs; no setting, at the user's request): find the game's own skip (if any) and the cutscene state, then a hold (not a tap, so nobody skips by accident).
-4. **Right-stick camera:** orbit with the right stick, invert and sensitivity, and the camera kept out of walls (the camera clipping item below goes with it). ReWhacked's orbit camera is the model.
+4. **Done, play-checked (user, PC): Right-stick camera** (off by default, the user's choice): orbit with the right stick, invert and sensitivity, and the camera kept out of walls (the camera clipping item below goes with it). ReWhacked's orbit camera is the model.
 
 **OBS's Game Capture** (alpha 8 item 4) is left out: recording the whole window works (the user), so it stays a known issue with that workaround.
 

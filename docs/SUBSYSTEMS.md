@@ -137,7 +137,12 @@ XAPI wrappers around `ExQueryNonVolatileSetting`, named from their setting IDs:
   - Per-camera viewports are how split screen works.
   - +0x74 is where Hor+ widescreen and FOV options can act per camera (or globally on slot 31).
   - Modern camera control means changing eye/target before the LookAt in these apply methods.
-  - Which class is the gameplay camera is still unknown. Check at runtime, for example by logging which apply methods run in a stage.
+  - The gameplay camera is its own class (below), not one of these six.
+- **The gameplay camera (2026-12-15):** vtable `0x1CED08`; slot 2 (`0xA3150`) finishes each frame: it runs the mode's post step, then copies the eye (+0x20C) and target (+0x218) to +0x44 / +0x5C, which the draw handler (`0xA3200`, look-at `0xA3B00`) and the steering use, and works out the view's heading (+0x228).
+  - Mode at +0x208; handler tables: enter `0x21B034`, update `0x21B070`, post `0x21B0AC`. Mode 3 follows the skater (post `0xA69A0` → `0xA6400`); modes 13 and 14 are the standing look-around (`0xA5260`).
+  - Mode 3 is a tether (`0xA3C00`): the desired eye is 33–38 units from the skater (owner +0xCA4) along the line to the eye it kept (+0x1E4), and the eye and target (+0x1F0) move 20% of the way each frame. It ignores the skater's facing (owner +0xCC0).
+  - Walls: the segment from target to eye against the geometry it gathered (+0xBC), `0x18230` (thiscall on the area's collision 0x236588, mask 0x33B7), then `0x19480` for the nearest hit.
+  - The skater's dead-zoned right stick: `[[camera+0x24]+0x24]` +0x8CC (across), +0x8C8 (up and down). LT's recentre holds steering to the old heading (+0x234, set flag +0x238) until the stick is let go (`0xA8230`).
 
 ## Area fly-overs (2026-12-15)
 

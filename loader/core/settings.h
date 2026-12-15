@@ -31,6 +31,10 @@ typedef struct Settings {
     int ach_popups;    /* [Game] 1 = a banner when an achievement unlocks (achievements.c); Use original settings: 0 */
     int hud_size;      /* [Game] the ReJet HUD's size in percent, 50-150 (default 100); split screen's is 80% of it */
     int rumble;        /* [Game] controller rumble in percent of what the game asks, 0 (off) - 100 (default, the original) */
+    int camera;        /* [Game] 1 = the right stick turns the camera while skating (camera.c), 0 (default) = the original */
+    int camera_speed;  /* [Game] how fast it turns: 0 slow, 1 normal (default), 2 fast */
+    int camera_recentre; /* [Game] 1 = the camera swings behind you after 3 s without the right stick; 0 (default) = never */
+    int camera_invert_x, camera_invert_y; /* [Game] 1 = turn the other way across / up and down */
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */
     int mute_in_background; /* silent while another program has the focus */

@@ -36,6 +36,10 @@ static void load_clamp_and_round_trip(void)
     CHECK_EQ(g_settings.language, defaults.language);
     CHECK_EQ(defaults.hud_size, 100); /* a fresh install: the HUD at its designed size */
     CHECK_EQ(defaults.rumble, 100);   /* and rumble as the game asks */
+    CHECK_EQ(defaults.camera, 0);     /* the right-stick camera off until chosen; normal speed, not inverted */
+    CHECK_EQ(defaults.camera_speed, 1);
+    CHECK_EQ(defaults.camera_recentre, 0); /* never moves the camera by itself */
+    CHECK_EQ(defaults.camera_invert_x + defaults.camera_invert_y, 0);
     g_settings.height = 1440;
     g_settings.show_fps = 1;
     g_settings.hud_size = 70;
@@ -108,6 +112,7 @@ static void recommended_for_machines(void)
         CHECK_EQ(g_settings.anisotropy, CASES[i].aniso);
         CHECK_EQ(g_settings.language, CASES[i].language);
         CHECK_EQ(g_settings.fullscreen, 1);
+        CHECK_EQ(g_settings.camera, 0); /* the right-stick camera stays the player's choice (the user, 2026-12-15) */
         CHECK_EQ(g_settings.hud_style, 2); /* the ReJet HUD (Velocity design) since 2026-12-13 */
         CHECK_EQ(g_settings.draw_distance, CASES[i].m.steam_deck ? 0 : 1); /* off on the Deck: too costly there */
         CHECK_EQ(g_settings.vsync, defaults.vsync); /* unchanged: ReJet paces frames itself */
@@ -116,6 +121,7 @@ static void recommended_for_machines(void)
     }
     /* and the original look is one switch away, keeping the resolution */
     g_settings.rumble = 0;
+    g_settings.camera = 1;
     settings_original(&g_settings);
     CHECK_EQ(g_settings.aspect, ASPECT_4_3);
     CHECK_EQ(g_settings.height, 800); /* the docked Deck case before */
@@ -124,6 +130,7 @@ static void recommended_for_machines(void)
     CHECK_EQ(g_settings.ach_popups, 0); /* the original has no achievement banners */
     CHECK_EQ(g_settings.ach_sound, 0);  /* nor their sound */
     CHECK_EQ(g_settings.rumble, 100);   /* the Xbox rumbled as the game asked */
+    CHECK_EQ(g_settings.camera, 0);     /* and its right stick only looked around standing still */
     CHECK_EQ(g_settings.antialiasing, 1);
     CHECK_EQ(g_settings.anisotropy, 1);
     g_settings = defaults;
