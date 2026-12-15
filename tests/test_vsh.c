@@ -55,7 +55,20 @@ static void xdk_depth_one_divide(void)
     CHECK(strstr(hlsl, "opos.z * w") != NULL);
 }
 
+/* The characters' shadow volumes (vertex program 31) write position only and draw with the alpha test on.
+ * NV2A leaves unwritten colours at (0, 0, 0, 1); with alpha 0 every pixel failed the alpha test, the
+ * volumes never reached the stencil, and the player had no ground shadow. */
+static void unwritten_colours_have_alpha_1(void)
+{
+    static char hlsl[16 * 1024];
+    CHECK(translate(1, hlsl, sizeof hlsl));
+    CHECK(strstr(hlsl, "od0 = float4(0, 0, 0, 1)") != NULL);
+    CHECK(strstr(hlsl, "od1 = float4(0, 0, 0, 1)") != NULL);
+    CHECK(strstr(hlsl, "od0 = 0") == NULL);
+}
+
 void test_vsh(void)
 {
     xdk_depth_one_divide();
+    unwritten_colours_have_alpha_1();
 }

@@ -217,8 +217,12 @@ int vsh_to_hlsl(const DWORD *program, const DWORD *decl, char *hlsl, size_t cap)
     }
     emit(&o, "    float4 r0 = 0, r1 = 0, r2 = 0, r3 = 0, r4 = 0, r5 = 0, r6 = 0, r7 = 0, r8 = 0, r9 = 0,"
              " r10 = 0, r11 = 0;\n");
-    /* NV2A defaults for unwritten outputs: texcoords (0, 0, 0, 1), so projective lookups divide by 1. */
-    emit(&o, "    float4 opos = float4(0, 0, 0, 1), od0 = 0, od1 = 0, ofog = 0, opts = 0, ob0 = 0, ob1 = 0,"
+    /* NV2A defaults for unwritten outputs: texcoords (0, 0, 0, 1), so projective lookups divide by 1, and colours
+     * (0, 0, 0, 1): alpha 1, so a program that writes no colour isn't thrown away by the alpha test. The
+     * characters' shadow volumes (vertex program 31) write none and draw with the alpha test on; with alpha 0
+     * they never reached the stencil, and the player had no shadow. */
+    emit(&o, "    float4 opos = float4(0, 0, 0, 1), od0 = float4(0, 0, 0, 1), od1 = float4(0, 0, 0, 1), ofog = 0,"
+             " opts = 0, ob0 = 0, ob1 = 0,"
              " ot0 = float4(0, 0, 0, 1), ot1 = float4(0, 0, 0, 1), ot2 = float4(0, 0, 0, 1),"
              " ot3 = float4(0, 0, 0, 1);\n");
     emit(&o, "    int a0 = 0;\n    float4 mac, ilu, clip = 0;\n");

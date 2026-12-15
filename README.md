@@ -233,7 +233,6 @@ See the [full enhancement list](docs/ENHANCEMENTS.md) and [development roadmap](
 
 ReJet is still in development. The following limitations are currently worth being aware of:
 
-- Character ground shadows are missing; environmental shadows still render.
 - Some textures shimmer during movement, particularly in 99th Street, and some grind rails show flickering dark patches during the intro.
 - On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected.
 - Three- and four-player versus use the Classic HUD. Later story areas, three- and four-player matches and custom soundtracks need further testing.

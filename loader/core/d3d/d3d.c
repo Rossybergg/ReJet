@@ -3120,32 +3120,6 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
         g_dl_verts = NULL; /* not the last draw's vertices with this draw's count */
     if (!verts || !stride || !convert_prim(xprim, count, &pt, &prims, &quads) || !prepare_draw())
         return;
-    { /* TEMPORARY shadow debugging: REJET_SHADOWDEBUG=1 draws the stencil-tested darkening quad red
-       * without the stencil test; =2 keeps the stencil test but makes it red */
-        static int dbg = -1;
-        if (dbg < 0) {
-            dbg = env_long("REJET_SHADOWDEBUG", 0);
-        }
-        if (dbg == 3 && g_cur_vs == 0x42 && g_rs[D3DRS_STENCILENABLE]) { /* =3: show the volumes */
-            IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_STENCILENABLE, FALSE);
-            IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZENABLE, FALSE);
-            IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, FALSE);
-            IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_FILLMODE, D3DFILL_WIREFRAME);
-            IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_LIGHTING, FALSE);
-            IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_TEXTUREFACTOR, 0xFFFF0000);
-            IDirect3DDevice9Ex_SetTextureStageState(g_dev, 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-            IDirect3DDevice9Ex_SetTextureStageState(g_dev, 0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
-        }
-        if (dbg && dbg < 3 && !(g_cur_vs & 1) && g_cur_vs == 0x1C4 && !g_textures[0] && g_rs[D3DRS_STENCILENABLE]) {
-            if (dbg == 1)
-                IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_STENCILENABLE, FALSE);
-            IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, FALSE);
-            IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_TEXTUREFACTOR, 0xFFFF0000);
-            IDirect3DDevice9Ex_SetTextureStageState(g_dev, 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-            IDirect3DDevice9Ex_SetTextureStageState(g_dev, 0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
-            IDirect3DDevice9Ex_SetPixelShader(g_dev, NULL);
-        }
-    }
     if (!g_cur_rt) /* the boost's blur overlay, drawn from the small target */
         for (int s = 0; s < 4; s++) {
             const RenderTarget *r = g_textures[s] ? rt_find(g_textures[s]->Resource.Data) : NULL;
