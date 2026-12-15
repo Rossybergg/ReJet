@@ -29,6 +29,7 @@
 #include "ui/hudkit.h"
 #include "ui/achievements.h"
 #include "ui/menu.h"
+#include "cutscene.h"
 #include "ui/fontmetrics.h"
 #include "ui/debugkit.h"
 #include "ui/fonts.h"
@@ -3682,6 +3683,34 @@ void menu_ach_banner(const char *name, int icon)
     LeaveCriticalSection(&g_achb_lock);
 }
 
+/* "Hold Start to skip" while an area's fly-over plays (cutscene.c), bottom right, with a cyan
+ * bar along its foot that fills as Start is held. The Start icon with a controller, Enter (the keyboard's Start)
+ * without one. */
+static void draw_skip_prompt(void)
+{
+    float p = cutscene_skip_prompt(), h = 34, pad = 22, bh = 72, w, x0, x1, y0, x;
+    int pad_icon = pad_connected();
+    if (p < 0)
+        return;
+    g_fade = 1;
+    g_italic = 0;
+    w = text_width(FONT_SMALL, "Hold") + 12 + (pad_icon ? button_width(BTN_START, h) : text_width(FONT_SMALL, "Enter")) +
+        12 + text_width(FONT_SMALL, "to skip") + pad * 2;
+    x1 = canvas_right() - DW(40), x0 = x1 - w, y0 = canvas_bottom() - DY(40) - bh;
+    box(x0, y0, x1, y0 + bh, 0, 0xD0111111u);
+    box(x0, y0 + bh - 6, x0 + (x1 - x0) * (p > 1 ? 1 : p), y0 + bh, 0, V_CYAN);
+    x = x0 + pad;
+    text(FONT_SMALL, x, y0 + 21, 0, C_WHITE, "Hold");
+    x += text_width(FONT_SMALL, "Hold") + 12;
+    if (pad_icon)
+        x += button_icon(BTN_START, x, y0 + 18, h) + 12;
+    else {
+        text(FONT_SMALL, x, y0 + 21, 0, V_CYAN, "Enter");
+        x += text_width(FONT_SMALL, "Enter") + 12;
+    }
+    text(FONT_SMALL, x, y0 + 21, 0, C_WHITE, "to skip");
+}
+
 static void draw_ach_banner(void)
 {
     char name[128];
@@ -3911,6 +3940,7 @@ void menu_frame(unsigned long frame_draws)
         }
     }
     draw_rejet_hud();
+    draw_skip_prompt();
     draw_ach_banner();
     draw_fps();
     draw_debug();

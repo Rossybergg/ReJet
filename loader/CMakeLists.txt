@@ -61,6 +61,7 @@ add_library(rejet SHARED
   core/ui/gametext.c
   core/stagetrace.c
   core/flow.c
+  core/cutscene.c
   core/ui/achievements.c
   core/ui/achkit.c
   core/audio/sfxbank.c

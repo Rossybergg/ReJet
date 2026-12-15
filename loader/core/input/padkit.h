@@ -15,3 +15,8 @@ unsigned short padkit_game_buttons(unsigned short buttons);
 
 /* A rumble motor's speed at the Rumble setting (percent, 0 = off, 100 = as the game asks). */
 unsigned short padkit_rumble(unsigned short speed, int percent);
+
+/* Hold Start to skip a cutscene: frames Start has been held for, counted per game frame (60 a second) and back to 0
+ * when it's let go. A hold, not a press, so nobody skips by accident; it skips at PADKIT_SKIP_FRAMES. */
+#define PADKIT_SKIP_FRAMES 36 /* 0.6 s */
+int padkit_hold(int frames, int down);

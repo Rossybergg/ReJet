@@ -22,4 +22,16 @@ void test_padkit(void)
     CHECK_EQ(padkit_rumble(65535, 100), 65535);
     CHECK_EQ(padkit_rumble(65535, 75), 49151); /* no overflow at the top speed */
     CHECK_EQ(padkit_rumble(1000, 150), 1000);  /* never more than asked */
+    /* Hold Start to skip: counted while held, from 0 again when let go, and it stops at the skip */
+    {
+        int f = 0;
+        for (int i = 0; i < PADKIT_SKIP_FRAMES - 1; i++)
+            f = padkit_hold(f, 1);
+        CHECK(f < PADKIT_SKIP_FRAMES); /* a moment short of the hold: no skip */
+        CHECK_EQ(padkit_hold(f, 0), 0); /* let go: start again */
+        f = padkit_hold(f, 1);
+        CHECK_EQ(f, PADKIT_SKIP_FRAMES);
+        CHECK_EQ(padkit_hold(f, 1), PADKIT_SKIP_FRAMES); /* held on: stays there */
+        CHECK_EQ(padkit_hold(0, 1), 1);
+    }
 }

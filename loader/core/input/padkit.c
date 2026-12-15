@@ -19,3 +19,10 @@ unsigned short padkit_rumble(unsigned short speed, int percent)
         return speed;
     return (unsigned short)((unsigned)speed * (unsigned)percent / 100u);
 }
+
+int padkit_hold(int frames, int down)
+{
+    if (!down)
+        return 0;
+    return frames < PADKIT_SKIP_FRAMES ? frames + 1 : PADKIT_SKIP_FRAMES;
+}

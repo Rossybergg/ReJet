@@ -88,6 +88,7 @@ Three- and four-player matches currently use the Classic HUD.
 - Recommended settings automatically selected for your system, including Steam Deck.
 - Volume controls, mute when the game loses focus, VSync and an FPS counter.
 - Skippable graffiti warning and introductory logos using Start or A.
+- Hold Start (Enter on a keyboard) to skip an area's opening fly-over, even the first time you see it.
 - Simple first-time setup and built-in bug reporting.
 
 ## System requirements
@@ -220,7 +221,6 @@ ReJet's priority is making the original game as stable and compatible as possibl
 - Complete the remaining ReJet HUD elements.
 - Right-stick camera controls and button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
-- Hold Start to skip cutscenes.
 - A photo mode for screenshots of Tokyo.
 - Import your own graffiti designs from an image.
 - Camera clipping and remaining Steam Deck visual fixes.
