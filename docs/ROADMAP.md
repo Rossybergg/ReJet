@@ -48,6 +48,26 @@ Agreed with the user 2026-12-14, in this order. Done: items 1, 2, 3, 5 and 6, pl
 
 Left for later: OBS's Game Capture (item 4; not planned, Window Capture works), and everything still under "To choose" below (precise depth needs an alpha of its own, since it changes every 3D draw).
 
+## Planned: the user's picks (2026-12-15)
+
+Chosen by the user after a look at what other JSRF ports and recent recomps offer (their public feature lists only: no code, and anything they report is confirmed in our own play first). A proposed grouping by size; the order is the user's to agree.
+
+**Alpha 10, quick wins and the camera:**
+1. **HUD size:** a scale for the ReJet HUD (about 0.5x to 1.5x), live, on the Game page.
+2. **Rumble:** on/off and strength (XInput vibration is passed through already).
+3. **Hold Start to skip cutscenes:** find the game's own skip (if any) and the cutscene state, then a hold (not a tap, so nobody skips by accident).
+4. **Right-stick camera:** orbit with the right stick, invert and sensitivity, and the camera kept out of walls (the camera clipping item below goes with it). ReWhacked's orbit camera is the model.
+
+**Alpha 11, things to make and keep:**
+5. **Photo mode:** pause the game, move the camera freely, hide the HUD, save a PNG.
+6. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
+
+**Alpha 12 and later, larger:**
+7. **Import your own graffiti:** a PNG turned into a tag usable in the game (find how the graffiti editor stores a design first).
+8. **The US and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash.
+
+**To check (small): saves from a real Xbox or xemu.** ReJet keeps saves where the Xbox does, but Xbox saves carry a signature made with the console's signature key, which ReJet leaves zeroed (and can't ship). Copy a real save in and see whether the game accepts it; if it doesn't, look for a way that needs no key.
+
 ## To choose: alpha 10 or later (open from alpha 7, 2026-12-13)
 
 Alpha 7 shipped without these; alpha 8 took the gate and debug-tool items (2026-12-14); alpha 9 took none of them.

@@ -34,10 +34,16 @@ The current alpha's plan is in [ROADMAP.md](ROADMAP.md); these are the candidate
 
 | Idea | Why | What it needs |
 |---|---|---|
-| Right-stick camera | The original camera only recentres (L trigger); a right-stick orbit is standard now. | Hook the camera update (docs/SUBSYSTEMS.md); ReWhacked's orbit camera is the model. |
+| Right-stick camera | The original camera only recentres (L trigger); a right-stick orbit is standard now. Planned, alpha 10, with the camera kept out of walls. | Hook the camera update (docs/SUBSYSTEMS.md); ReWhacked's orbit camera is the model. |
 | Button remapping | Players expect it on PC; keyboard layout is fixed now. | A Controls page that edits bindings, saved to `rejet.ini`. |
-| Custom soundtrack | The Xbox let JSRF play music ripped to the hard disk. | Map a Windows folder of music to the Xbox soundtrack API (XAPI soundtracks, DSound/WMA decode); check the game's use first. |
-| Controller prompts, rumble switch | Xbox 360/One button names match; rumble on/off. | Small: XInput vibration is already passed through. |
+| Custom soundtrack | The Xbox let JSRF play music ripped to the hard disk. Planned, alpha 11. | Map a Windows folder of music to the Xbox soundtrack API (XAPI soundtracks, DSound/WMA decode); check the game's use first. |
+| Controller prompts, rumble switch | Xbox 360/One button names match; rumble on/off and strength (planned, alpha 10). | Small: XInput vibration is already passed through. |
+| HUD size | Big screens and the Deck's small one want different sizes. Planned, alpha 10. | A scale applied to the ReJet HUD's layout. |
+| Hold Start to skip cutscenes | Replays of story scenes are long. Planned, alpha 10. | Find the cutscene state and any skip of the game's own. |
+| Photo mode | JSRF's streets are made for screenshots. Planned, alpha 11. | Pause, a free camera, the HUD hidden, a PNG saved. |
+| Import your own graffiti | Tags of your own, in the spirit of the game. Planned, alpha 12 or later. | How the graffiti editor stores a design, then a PNG converted to it. |
+| The US and Japanese discs | More players can use ReJet. Planned, alpha 12 or later. | Each disc's addresses from our own analysis, keyed by XBE hash. |
+| PlayStation and Switch controllers | Without Steam they aren't XInput, so ReJet doesn't see them. Not picked yet. | A controller library beside XInput, or the Windows Gaming Input API. |
 
 ## Tried and dropped
 

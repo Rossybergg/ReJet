@@ -218,7 +218,10 @@ ReJet's priority is making the original game as stable and compatible as possibl
 - Complete the remaining ReJet HUD elements.
 - Right-stick camera controls and button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
-- Controller rumble settings.
+- Controller rumble settings and an adjustable HUD size.
+- Hold Start to skip cutscenes.
+- A photo mode for screenshots of Tokyo.
+- Import your own graffiti designs from an image.
 - Camera clipping and remaining Steam Deck visual fixes.
 - Support for the North American and Japanese releases.
 
