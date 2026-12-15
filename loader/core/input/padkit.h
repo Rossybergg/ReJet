@@ -20,3 +20,12 @@ unsigned short padkit_rumble(unsigned short speed, int percent);
  * when it's let go. A hold, not a press, so nobody skips by accident; it skips at PADKIT_SKIP_FRAMES. */
 #define PADKIT_SKIP_FRAMES 36 /* 0.6 s */
 int padkit_hold(int frames, int down);
+
+/* One hold skips one cutscene: a hold that has skipped one doesn't count toward the next (they can follow each other
+ * at once) until Start is let go. `fresh`: this frame belongs to a cutscene other than the last one counted. Returns
+ * 1 while this cutscene should be skipped. */
+typedef struct PadSkip {
+    int frames;  /* the hold, as padkit_hold counts it */
+    int spent;   /* the hold has skipped a cutscene: wait for Start to be let go */
+} PadSkip;
+int padkit_skip(PadSkip *s, int fresh, int down);

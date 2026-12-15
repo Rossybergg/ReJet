@@ -31,17 +31,18 @@
 typedef void(__fastcall *UpdateFn)(void *self, void *edx_unused);
 static UpdateFn g_update;
 static volatile LONG g_frame;  /* the frame a cutscene last updated (0: none yet) */
-static volatile LONG g_held;   /* frames Start has been held during it */
+static void *g_scene_obj;      /* the cutscene it was */
+static DWORD g_scene;          /* and its number */
+static PadSkip g_skip;         /* the hold (padkit_skip: one hold, one cutscene) */
 
 static void __fastcall cutscene_update(void *self, void *edx)
 {
     LONG frame = (LONG)d3d_frame();
     DWORD *pressed = (DWORD *)(UINT_PTR)PAD_PRESSED, scene = *(const DWORD *)((const unsigned char *)self + CUTSCENE_NUMBER);
-    if (frame - g_frame > 2) /* a new cutscene: a hold from before it doesn't count */
-        g_held = 0;
+    int fresh = frame - g_frame > 2 || self != g_scene_obj || scene != g_scene; /* another cutscene */
     g_frame = frame ? frame : 1;
-    g_held = padkit_hold(g_held, (*(const DWORD *)(UINT_PTR)PAD_HELD & PAD_START) != 0);
-    if (g_held >= PADKIT_SKIP_FRAMES && scene < 512) {
+    g_scene_obj = self, g_scene = scene;
+    if (padkit_skip(&g_skip, fresh, (*(const DWORD *)(UINT_PTR)PAD_HELD & PAD_START) != 0) && scene < 512) {
         DWORD before = *pressed, *seen = (DWORD *)(UINT_PTR)PROGRESS_SEEN + (scene >> 5);
         static LONG logged = -1;
         if (logged != (LONG)scene) {
@@ -77,7 +78,7 @@ int cutscene_install(void)
 float cutscene_skip_prompt(void)
 {
     LONG frame = (LONG)d3d_frame();
-    if (!g_frame || frame - g_frame > 2)
+    if (!g_frame || frame - g_frame > 2 || g_scene >= 512) /* none playing, or one past the seen bits: no skip */
         return -1;
-    return (float)g_held / PADKIT_SKIP_FRAMES;
+    return g_skip.spent ? 0 : (float)g_skip.frames / PADKIT_SKIP_FRAMES;
 }

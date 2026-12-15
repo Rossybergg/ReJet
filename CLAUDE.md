@@ -14,7 +14,7 @@ A native Windows version of the original Xbox game **Jet Set Radio Future** (Smi
 
 ## The original game's code (user, 2026-12-14)
 - ReJet runs the game's original code unchanged and replaces only the Xbox-only parts (graphics, sound, controllers, kernel). We do **not** change or rewrite the game's own code until the user is happy with ReJet's performance and its compatibility with the original game.
-- Enhancements work from the outside: they adjust what the game reads or what it's told (widescreen's culling planes and projection, which scenery groups are switched on), always behind a setting that Display > Use original settings turns off. One deliberate exception: the clear boost, whose trails setting the user removed (2026-12-14; docs/ENHANCEMENTS.md).
+- Enhancements work from the outside: they adjust what the game reads or what it's told (widescreen's culling planes and projection, which scenery groups are switched on), always behind a setting that Display > Use original settings turns off. Two deliberate exceptions: the clear boost, whose trails setting the user removed (2026-12-14), and hold Start to skip a cutscene, which has no setting because not holding Start is the original (2026-12-15; both in docs/ENHANCEMENTS.md).
 - Behaviour the original game has too is not a ReJet bug: say so plainly in docs and replies, list it in docs/KNOWN_BUGS.md under "The original game's own behaviour", and label the issue `original game`.
 - GitHub issue labels (2026-12-14): `investigating`, `needs info`, `planned` (name the alpha in the reply), `workaround`, `original game`, `can't fix`, `fixed in release` (name the version in the closing reply), plus GitHub's defaults. Replies are drafted for the user's approval, never posted unasked.
 

@@ -26,3 +26,20 @@ int padkit_hold(int frames, int down)
         return 0;
     return frames < PADKIT_SKIP_FRAMES ? frames + 1 : PADKIT_SKIP_FRAMES;
 }
+
+int padkit_skip(PadSkip *s, int fresh, int down)
+{
+    if (!down) {
+        s->frames = s->spent = 0;
+        return 0;
+    }
+    if (fresh) {
+        if (s->frames >= PADKIT_SKIP_FRAMES)
+            s->spent = 1;
+        s->frames = 0;
+    }
+    if (s->spent)
+        return 0;
+    s->frames = padkit_hold(s->frames, 1);
+    return s->frames >= PADKIT_SKIP_FRAMES;
+}

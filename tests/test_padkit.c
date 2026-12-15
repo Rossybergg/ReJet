@@ -34,4 +34,26 @@ void test_padkit(void)
         CHECK_EQ(padkit_hold(f, 1), PADKIT_SKIP_FRAMES); /* held on: stays there */
         CHECK_EQ(padkit_hold(0, 1), 1);
     }
+    /* One hold skips one cutscene, even when the next follows at once (the review, 2026-12-15) */
+    {
+        PadSkip s = {0, 0};
+        int skipped = 0;
+        for (int i = 0; i < PADKIT_SKIP_FRAMES; i++)
+            skipped = padkit_skip(&s, i == 0, 1);
+        CHECK_EQ(skipped, 1);
+        CHECK_EQ(padkit_skip(&s, 0, 1), 1); /* the same cutscene: still skipping until it ends */
+        for (int i = 0; i < 100; i++)
+            CHECK_EQ(padkit_skip(&s, i == 0, 1), 0); /* the next one, Start still held: not skipped */
+        CHECK_EQ(padkit_skip(&s, 0, 0), 0);  /* let go */
+        for (int i = 0; i < PADKIT_SKIP_FRAMES - 1; i++)
+            CHECK_EQ(padkit_skip(&s, 0, 1), 0);
+        CHECK_EQ(padkit_skip(&s, 0, 1), 1); /* a new hold skips it */
+        /* a hold that didn't finish in one cutscene starts again in the next */
+        s.frames = s.spent = 0;
+        for (int i = 0; i < 20; i++)
+            padkit_skip(&s, 0, 1);
+        CHECK_EQ(padkit_skip(&s, 1, 1), 0);
+        CHECK_EQ(s.frames, 1);
+        CHECK_EQ(s.spent, 0);
+    }
 }
