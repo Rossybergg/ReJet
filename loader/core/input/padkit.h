@@ -12,3 +12,6 @@ int padkit_menu_pressed(unsigned short before, unsigned short now);
 
 /* The buttons the game gets: everything but Back. */
 unsigned short padkit_game_buttons(unsigned short buttons);
+
+/* A rumble motor's speed at the Rumble setting (percent, 0 = off, 100 = as the game asks). */
+unsigned short padkit_rumble(unsigned short speed, int percent);

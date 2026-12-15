@@ -35,6 +35,7 @@ static void load_clamp_and_round_trip(void)
     CHECK_EQ(g_settings.vsync, defaults.vsync); /* missing: the default */
     CHECK_EQ(g_settings.language, defaults.language);
     CHECK_EQ(defaults.hud_size, 100); /* a fresh install: the HUD at its designed size */
+    CHECK_EQ(defaults.rumble, 100);   /* and rumble as the game asks */
     g_settings.height = 1440;
     g_settings.show_fps = 1;
     g_settings.hud_size = 70;
@@ -114,6 +115,7 @@ static void recommended_for_machines(void)
         CHECK_EQ(g_settings.ach_sound, 1);
     }
     /* and the original look is one switch away, keeping the resolution */
+    g_settings.rumble = 0;
     settings_original(&g_settings);
     CHECK_EQ(g_settings.aspect, ASPECT_4_3);
     CHECK_EQ(g_settings.height, 800); /* the docked Deck case before */
@@ -121,6 +123,7 @@ static void recommended_for_machines(void)
     CHECK_EQ(g_settings.draw_distance, 0);
     CHECK_EQ(g_settings.ach_popups, 0); /* the original has no achievement banners */
     CHECK_EQ(g_settings.ach_sound, 0);  /* nor their sound */
+    CHECK_EQ(g_settings.rumble, 100);   /* the Xbox rumbled as the game asked */
     CHECK_EQ(g_settings.antialiasing, 1);
     CHECK_EQ(g_settings.anisotropy, 1);
     g_settings = defaults;

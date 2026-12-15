@@ -1427,13 +1427,15 @@ static const int AA[] = {1, 2, 4, 8};
 static const char *const AA_NAMES[] = {"Off (original)", "2x MSAA", "4x MSAA", "8x MSAA"};
 static const char *const HUD_NAMES[] = {"Classic", "Refined", "ReJet"}; /* rejet.ini Hud=0/1/2 */
 static const int HUD_SIZE[] = {50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}; /* [Game] HudSize, percent */
+static const int RUMBLE[] = {0, 25, 50, 75, 100}; /* [Game] Rumble, percent */
+static const char *const RUMBLE_NAMES[] = {"Off", "25%", "50%", "75%", "100% (original)"};
 static const char *const HUD_SIZE_NAMES[] = {"50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%"};
 static const char *const LANG_NAMES[] = {"Japanese", "English", "French", "German", "Spanish", "Italian"};
 static const char *const REPORT_KINDS[] = {"Graphics", "Audio", "Controls", "Gameplay", "Crash or freeze",
                                            "Slow or stutter", "Other"};
 static const char *const ONOFF[] = {"Off", "On"};
 
-static int g_res_i, g_aniso_i, g_aa_i, g_kind_i, g_hud_size_i;
+static int g_res_i, g_aniso_i, g_aa_i, g_kind_i, g_hud_size_i, g_rumble_i;
 static char g_folder_text[96]; /* where the game files are, for the Game page */
 
 static void size_names(void)
@@ -1501,6 +1503,7 @@ static void sync_from_settings(void)
     g_aniso_i = index_of(ANISO, (int)(sizeof ANISO / sizeof ANISO[0]), g_settings.anisotropy);
     g_aa_i = index_of(AA, (int)(sizeof AA / sizeof AA[0]), g_settings.antialiasing);
     g_hud_size_i = index_of(HUD_SIZE, (int)(sizeof HUD_SIZE / sizeof HUD_SIZE[0]), g_settings.hud_size);
+    g_rumble_i = index_of(RUMBLE, (int)(sizeof RUMBLE / sizeof RUMBLE[0]), g_settings.rumble);
 }
 
 /* Resolution or VSync: reset the device now. The menu's state block belongs to the old device
@@ -1556,6 +1559,11 @@ static void changed_aniso(void)
     settings_save();
 }
 static void changed_save(void) { settings_save(); }
+static void changed_rumble(void)
+{
+    g_settings.rumble = RUMBLE[g_rumble_i];
+    settings_save();
+}
 static void changed_hud_size(void)
 {
     g_settings.hud_size = HUD_SIZE[g_hud_size_i];
@@ -1929,6 +1937,8 @@ static Item g_game[] = {
            "Next time ReJet starts it asks for your disc image or game folder again."),
 };
 static Item g_controls[] = { /* the game's own layout (its manual); controller icons, then the keys */
+    CHOICE("Rumble", g_rumble_i, RUMBLE_NAMES, 0, changed_rumble,
+           "How strongly the controller shakes when the game asks it to. Off stops it."),
     PAD("ReJet menu", BTN_BACK, -1, "F1"),
     INFO("Move", "Left stick  /  W A S D"),
     PAD("Jump", BTN_A, -1, "Space or Z"),

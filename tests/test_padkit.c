@@ -15,4 +15,11 @@ void test_padkit(void)
     CHECK_EQ(padkit_game_buttons(PADKIT_BACK), 0);
     CHECK_EQ(padkit_game_buttons(0xFF), 0xDF);
     CHECK_EQ(padkit_game_buttons(PADKIT_START), PADKIT_START); /* up to 0.7, Start was hidden while Back was held */
+    /* Rumble: off, a share of what the game asks, or all of it */
+    CHECK_EQ(padkit_rumble(40000, 0), 0);
+    CHECK_EQ(padkit_rumble(40000, -5), 0);
+    CHECK_EQ(padkit_rumble(40000, 50), 20000);
+    CHECK_EQ(padkit_rumble(65535, 100), 65535);
+    CHECK_EQ(padkit_rumble(65535, 75), 49151); /* no overflow at the top speed */
+    CHECK_EQ(padkit_rumble(1000, 150), 1000);  /* never more than asked */
 }

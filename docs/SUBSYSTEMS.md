@@ -77,6 +77,7 @@ Game code (0x11000–0x13B010) never calls Direct3D and calls DirectSound only t
   - 4 digital buttons at +0x30C..+0x30F (0x80 when pressed): Start, Back, L3 and R3 (XInput bits 0x10–0x80);
   - the D-pad as a POV angle at +0x2F4 in hundredths of a degree (0 = up, 9000 = right, 18000 = down, 27000 = left, diagonals included, -1 = centred);
   - per-axis dead zones and ranges from 8 tables at +0x374.., previous state copied to +0x324.
+- **Rumble (2026-12-15):** the game asks for it through `0x677F0` (manager at 0x2587CC), which does nothing unless its Vibration option (`0x1F5C50+0x2980` = `0x1F85D0`, default on) is set, then `0x679E0` sets the pad's property `0x1E7514` (strengths 0–10000) and Poll sends it. Callers: the hit reaction (`0x93890` → `0xA2510`) and the Options toggle (`0x775C0`/`0x777F0`) only. ReJet scales it in `hle_XInputSetState` (Controls > Rumble).
 - Open `0x1677A0`: `XInputOpen(gamepad, port)`, capabilities, names the device ("Gamepad %ld", "Microsoft Xbox Standard game pad", wheel, arcade stick, ...).
 - Game code calls `XGetDevices` directly (9 sites) to check what is plugged in, and `XMountMUA`/`XUnmountMU` for memory units (0x136FF0, 0x137020).
 

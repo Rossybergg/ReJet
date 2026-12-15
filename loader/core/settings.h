@@ -30,6 +30,7 @@ typedef struct Settings {
     int ach_sound;     /* [Game] 1 = the DJ's "goal" call (the game's own sound) with an unlock; Use original settings: 0 */
     int ach_popups;    /* [Game] 1 = a banner when an achievement unlocks (achievements.c); Use original settings: 0 */
     int hud_size;      /* [Game] the ReJet HUD's size in percent, 50-150 (default 100); split screen's is 80% of it */
+    int rumble;        /* [Game] controller rumble in percent of what the game asks, 0 (off) - 100 (default, the original) */
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */
     int mute_in_background; /* silent while another program has the focus */

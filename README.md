@@ -84,7 +84,7 @@ Three- and four-player matches currently use the Classic HUD.
 ### Gameplay and quality of life
 
 - **60 FPS gameplay**, with even frame pacing on 60, 120 and 240 Hz displays. The PAL release's 50 Hz mode is replaced by 60 Hz gameplay.
-- Controller and keyboard support.
+- Controller and keyboard support, with rumble strength (or off) under **Controls > Rumble**. The game rumbles when you're hit.
 - Recommended settings automatically selected for your system, including Steam Deck.
 - Volume controls, mute when the game loses focus, VSync and an FPS counter.
 - Skippable graffiti warning and introductory logos using Start or A.
@@ -220,7 +220,6 @@ ReJet's priority is making the original game as stable and compatible as possibl
 - Complete the remaining ReJet HUD elements.
 - Right-stick camera controls and button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
-- Controller rumble settings.
 - Hold Start to skip cutscenes.
 - A photo mode for screenshots of Tokyo.
 - Import your own graffiti designs from an image.
