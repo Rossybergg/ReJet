@@ -25,16 +25,19 @@ static void load_clamp_and_round_trip(void)
     GetTempPathW(MAX_PATH, dir);
     swprintf(path, MAX_PATH, L"%srejet_test.ini", dir);
     SetEnvironmentVariableW(L"REJET_INI", path);
-    write_ini(path, "[Display]\nHeight=99999\nAnisotropy=0\nAspect=2\n[Audio]\nVolume=-5\n[Old]\nPAL60=1\n");
+    write_ini(path, "[Display]\nHeight=99999\nAnisotropy=0\nAspect=2\n[Game]\nHudSize=400\n[Audio]\nVolume=-5\n[Old]\nPAL60=1\n");
     settings_load();
     CHECK_EQ(g_settings.height, 4320);   /* clamped */
     CHECK_EQ(g_settings.anisotropy, 1);  /* clamped */
     CHECK_EQ(g_settings.aspect, ASPECT_16_9);
     CHECK_EQ(g_settings.volume, 0);
+    CHECK_EQ(g_settings.hud_size, 150); /* clamped */
     CHECK_EQ(g_settings.vsync, defaults.vsync); /* missing: the default */
     CHECK_EQ(g_settings.language, defaults.language);
+    CHECK_EQ(defaults.hud_size, 100); /* a fresh install: the HUD at its designed size */
     g_settings.height = 1440;
     g_settings.show_fps = 1;
+    g_settings.hud_size = 70;
     settings_save();
     saved = g_settings;
     g_settings = defaults;

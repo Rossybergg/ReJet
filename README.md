@@ -56,6 +56,8 @@ Choose your preferred HUD under **Game > HUD** in the ReJet menu.
 | **Refined** | A cel-shaded redraw of the original HUD, with new artwork designed to stay sharp at modern resolutions. Available in single-player; split-screen uses Classic. |
 | **Classic** | The original Xbox HUD, unchanged. |
 
+**Game > HUD size** makes the ReJet HUD smaller or bigger, from 50% to 150%.
+
 The ReJet HUD adapts to gameplay, moving area and objective information out of the way during radio calls. Objectives are displayed in the game's selected language.
 
 ### Achievements
@@ -218,7 +220,7 @@ ReJet's priority is making the original game as stable and compatible as possibl
 - Complete the remaining ReJet HUD elements.
 - Right-stick camera controls and button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
-- Controller rumble settings and an adjustable HUD size.
+- Controller rumble settings.
 - Hold Start to skip cutscenes.
 - A photo mode for screenshots of Tokyo.
 - Import your own graffiti designs from an image.

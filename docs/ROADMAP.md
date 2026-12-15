@@ -32,7 +32,7 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 Done, play-checked (user, PC): **the player's ground shadow** (missing since the first builds), and **an icon for each achievement** (the user's request; art picked by the user). Then the user moved the quick wins and the camera in (2026-12-15), in this order:
 
-1. **HUD size:** a scale for the ReJet HUD (about 0.5x to 1.5x), live, on the Game page.
+1. **Done, play-checked (user, PC): HUD size:** a scale for the ReJet HUD (about 0.5x to 1.5x), live, on the Game page.
 2. **Rumble:** on/off and strength (XInput vibration is passed through already).
 3. **Hold Start to skip cutscenes:** find the game's own skip (if any) and the cutscene state, then a hold (not a tap, so nobody skips by accident).
 4. **Right-stick camera:** orbit with the right stick, invert and sensitivity, and the camera kept out of walls (the camera clipping item below goes with it). ReWhacked's orbit camera is the model.

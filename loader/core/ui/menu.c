@@ -1426,12 +1426,14 @@ static const char *const ANISO_NAMES[] = {"Original", "2x", "4x", "8x", "16x"};
 static const int AA[] = {1, 2, 4, 8};
 static const char *const AA_NAMES[] = {"Off (original)", "2x MSAA", "4x MSAA", "8x MSAA"};
 static const char *const HUD_NAMES[] = {"Classic", "Refined", "ReJet"}; /* rejet.ini Hud=0/1/2 */
+static const int HUD_SIZE[] = {50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}; /* [Game] HudSize, percent */
+static const char *const HUD_SIZE_NAMES[] = {"50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%"};
 static const char *const LANG_NAMES[] = {"Japanese", "English", "French", "German", "Spanish", "Italian"};
 static const char *const REPORT_KINDS[] = {"Graphics", "Audio", "Controls", "Gameplay", "Crash or freeze",
                                            "Slow or stutter", "Other"};
 static const char *const ONOFF[] = {"Off", "On"};
 
-static int g_res_i, g_aniso_i, g_aa_i, g_kind_i;
+static int g_res_i, g_aniso_i, g_aa_i, g_kind_i, g_hud_size_i;
 static char g_folder_text[96]; /* where the game files are, for the Game page */
 
 static void size_names(void)
@@ -1498,6 +1500,7 @@ static void sync_from_settings(void)
     g_win_i = index_of(WIN_H, (int)(sizeof WIN_H / sizeof WIN_H[0]), g_settings.window_height);
     g_aniso_i = index_of(ANISO, (int)(sizeof ANISO / sizeof ANISO[0]), g_settings.anisotropy);
     g_aa_i = index_of(AA, (int)(sizeof AA / sizeof AA[0]), g_settings.antialiasing);
+    g_hud_size_i = index_of(HUD_SIZE, (int)(sizeof HUD_SIZE / sizeof HUD_SIZE[0]), g_settings.hud_size);
 }
 
 /* Resolution or VSync: reset the device now. The menu's state block belongs to the old device
@@ -1553,6 +1556,11 @@ static void changed_aniso(void)
     settings_save();
 }
 static void changed_save(void) { settings_save(); }
+static void changed_hud_size(void)
+{
+    g_settings.hud_size = HUD_SIZE[g_hud_size_i];
+    settings_save();
+}
 
 static void report_save(void);
 static void quit_now(void);
@@ -1909,6 +1917,8 @@ static void setup_again(void);
 static Item g_game[] = {
     CHOICE("HUD", g_settings.hud_style, HUD_NAMES, 0, changed_save,
            "Classic: the game's own HUD. Refined: the game's HUD, redrawn sharp and clean. ReJet: our own HUD."),
+    CHOICE("HUD size", g_hud_size_i, HUD_SIZE_NAMES, 0, changed_hud_size,
+           "How big the ReJet HUD is. Smaller keeps more of the city in view; bigger reads better on a small screen."),
     CHOICE("Language", g_settings.language, LANG_NAMES, 1, changed_save, "Text and voice language."),
     TOGGLE("Achievement pop-ups", g_settings.ach_popups, 0, changed_save,
            "A banner when you earn an achievement. Off, they still count: see Achievements."),
@@ -3220,6 +3230,7 @@ static VelState g_vels[HUD_PLAYERS] = {VEL_INIT, VEL_INIT, VEL_INIT, VEL_INIT};
 static VelState *g_velp = &g_vels[0];
 #define g_vel (*g_velp)
 static int g_split_hud; /* drawing one player's HUD in split screen: compact, no area, objective or shared timer */
+static int g_hud_sized; /* drawing the single-player HUD at a HUD size other than 100%, over the whole screen */
 
 /* The item slot's icons by the game's item number (0 boost, 1-8 the pickups), as ReJet's pictograms: every one has
  * its own, so the game's slot is never needed under the ReJet HUD (d3d.c, drawn_by_item_slot). Matched in play against
@@ -3311,6 +3322,8 @@ static void draw_velocity_hud(HudValues v)
     float L = DX(32), R = DX(1280 - 32), T = DY(26), B = DY(720 - 30);
     if (g_split_hud) /* this player's viewport: its own top and bottom */
         T = canvas_top() + DY(20), B = canvas_bottom() - DY(24);
+    else if (g_hud_sized) /* HUD size: the screen's own top and bottom, with the margins scaled */
+        T = canvas_top() + DY(26), B = canvas_bottom() - DY(30);
     int boosting = v.show_speed && d3d_boosting(); /* the game is drawing its boost effect: really boosting, not just fast */
     g_vel.last_ms = now;
     if (dt > 0.1f)
@@ -3557,6 +3570,8 @@ static void draw_velocity_hud(HudValues v)
         char s[24];
         float ph = VS(40), pw;
         float cx = (DX(0) + DX(1280)) / 2, y = DY(250);
+        if (g_hud_sized) /* the same place on the screen, whatever the HUD size */
+            y = canvas_top() + (canvas_bottom() - canvas_top()) * (DY(250) / 960.0f);
         snprintf(s, sizeof s, "GET No. %02d", v.soul);
         pw = text_width(FONT_ITEM, s) + VS(40);
         g_fade = v.soul_fade;
@@ -3615,7 +3630,7 @@ static void draw_split_hud(HudValues first)
         g_view_on = 1;
         g_view_x0 = (float)x * bx, g_view_x1 = (float)(x + w) * bx;
         g_view_y0 = (float)y * by, g_view_y1 = (float)(y + h) * by;
-        g_scale = scale * 0.8f;
+        g_scale = scale * 0.8f * (float)g_settings.hud_size / 100.0f;
         g_ox = g_view_x0;
         g_oy = g_view_y0;
         g_velp = &g_vels[p];
@@ -3734,6 +3749,18 @@ static void draw_rejet_hud(void)
     if (hud_style_now() == 2) {
         if (hud_players() >= 2)
             draw_split_hud(v);
+        else if (g_settings.hud_size != 100) { /* HUD size: the whole screen as the view, the HUD drawn smaller or bigger */
+            float scale = g_scale, ox = g_ox, oy = g_oy;
+            g_view_on = 1;
+            g_view_x0 = 0, g_view_x1 = (float)g_bw, g_view_y0 = 0, g_view_y1 = (float)g_bh;
+            g_scale = scale * (float)g_settings.hud_size / 100.0f;
+            g_ox = g_oy = 0;
+            g_hud_sized = 1;
+            draw_velocity_hud(v);
+            g_hud_sized = 0;
+            g_view_on = 0;
+            g_scale = scale, g_ox = ox, g_oy = oy;
+        }
         else
             draw_velocity_hud(v);
         g_fade = saved;
