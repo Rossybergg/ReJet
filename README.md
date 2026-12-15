@@ -88,7 +88,7 @@ Three- and four-player matches currently use the Classic HUD.
 - Recommended settings automatically selected for your system, including Steam Deck.
 - Volume controls, mute when the game loses focus, VSync and an FPS counter.
 - Skippable graffiti warning and introductory logos using Start or A.
-- Hold Start (Enter on a keyboard) to skip an area's opening fly-over, even the first time you see it.
+- Hold Start (Enter on a keyboard) to skip a cutscene, even the first time you see it.
 - Simple first-time setup and built-in bug reporting.
 
 ## System requirements

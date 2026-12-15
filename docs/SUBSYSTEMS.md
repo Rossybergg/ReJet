@@ -144,10 +144,10 @@ XAPI wrappers around `ExQueryNonVolatileSetting`, named from their setting IDs:
   - Walls: the segment from target to eye against the geometry it gathered (+0xBC), `0x18230` (thiscall on the area's collision 0x236588, mask 0x33B7), then `0x19480` for the nearest hit.
   - The skater's dead-zoned right stick: `[[camera+0x24]+0x24]` +0x8CC (across), +0x8C8 (up and down). LT's recentre holds steering to the old heading (+0x234, set flag +0x238) until the stick is let go (`0xA8230`).
 
-## Area fly-overs (2026-12-15)
+## Cutscenes (2026-12-15)
 
-- Entering an area, the flow (state 18, `0x52CA0`) starts a **fly-over**: a task object (vtable `0x1C5668`, update `0x23C20` at slot 4, `0x1C5678`; the area at +0x8C) that flies the camera round the area with captions and narration, while the flow waits.
-- It ends at the end of its path, or early on A or Start pressed (`0x258788` & 5), **but only if the area's seen bit is set**: the progress object `0x1F5C50+0x34CC` = `0x1F911C`, one bit per area. A first visit can't be skipped in the original.
+- The game plays a **cutscene** (a story scene, or the fly-over that opens an area) as a task object: vtable `0x1C5668`, update `0x23C20` at slot 4 (`0x1C5678`), the cutscene's number at +0x8C. It moves the camera with captions and narration while the flow waits. Entering an area, the flow (state 18, `0x52CA0`) starts its fly-over this way.
+- It ends at the end of its path, or early on A or Start pressed (`0x258788` & 5), **but only if the cutscene's seen bit is set**: the progress object `0x1F5C50+0x34CC` = `0x1F911C`, one bit per cutscene. A first viewing can't be skipped in the original.
 - Either way the end is `0x1E890`: it sets the seen bit, fades, frees the task and lets the flow go on.
 - The active controller's buttons: held at `0x258780`, pressed this frame `0x258788`, let go `0x25878C` (copies per port at `0x258680 + port*0x40`).
 - ReJet's hold-to-skip (`cutscene.c`) wraps slot 4 and uses the game's own skip, setting the seen bit first.

@@ -3691,7 +3691,7 @@ void menu_ach_banner(const char *name, int icon)
     LeaveCriticalSection(&g_achb_lock);
 }
 
-/* "Hold Start to skip" while an area's fly-over plays (cutscene.c), bottom right, with a cyan
+/* "Hold Start to skip" while a cutscene plays (cutscene.c), bottom right, with a cyan
  * bar along its foot that fills as Start is held. The Start icon with a controller, Enter (the keyboard's Start)
  * without one. */
 static void draw_skip_prompt(void)
