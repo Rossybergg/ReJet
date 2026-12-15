@@ -72,4 +72,13 @@ void test_camkit(void)
         CHECK_NEAR(camkit_step(&o, 0, 0, 0.05f), 0, 1e-6);
     CHECK_NEAR(o.pitch, -0.05, 1e-6); /* the tilt stays where it was put */
     CHECK_EQ(o.idle, CAMKIT_RECENTRE_FRAMES); /* counted up to the recentre, then held there */
+
+    /* auto recentre sets the steering lock once a swing, not every frame of it (the review, 2026-12-15) */
+    o.swinging = 0;
+    CHECK_EQ(camkit_recentre_lock(&o, 0.3f), 0); /* a small catch-up on a curve: no lock */
+    CHECK_EQ(camkit_recentre_lock(&o, -2.0f), 1); /* a real swing: once */
+    for (int i = 0; i < 60; i++)
+        CHECK_EQ(camkit_recentre_lock(&o, 1.5f - i * 0.02f), 0);
+    CHECK_EQ(camkit_recentre_lock(&o, 0.01f), 0); /* behind again */
+    CHECK_EQ(camkit_recentre_lock(&o, 1.0f), 1);  /* the next swing locks again */
 }

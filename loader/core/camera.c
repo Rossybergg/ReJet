@@ -1,4 +1,4 @@
-/* Right-stick camera (Controls > Right-stick camera; docs/SUBSYSTEMS.md, "The camera").
+/* Right-stick camera (Controls > Right-stick camera; docs/SUBSYSTEMS.md, "Camera", the gameplay camera).
  *
  * The game's camera object (vtable 0x1CED08) has modes (+0x208; per-mode handler tables at 0x21B034 / 0x21B070 /
  * 0x21B0AC); mode 3 follows the skater. Its eye is at +0x20C and what it looks at (the skater) at +0x218. Each frame
@@ -23,6 +23,7 @@
 
 #include "camera.h"
 #include "camkit.h"
+#include "d3d/d3d.h"
 #include "kernel.h"
 #include "settings.h"
 
@@ -54,17 +55,24 @@
 
 typedef void(__fastcall *FinishFn)(void *self, void *edx_unused);
 static FinishFn g_finish, g_post;
+#define STALE_FRAMES 30 /* a camera not seen for this long is gone (an area change): a new one there starts fresh */
 static struct {
     void *cam;
+    long seen; /* the frame it last ran */
     CamOrbit o;
 } g_cams[MAX_CAMERAS];
 
 static CamOrbit *orbit_for(void *cam)
 {
     int free_slot = -1;
+    long now = (long)d3d_frame();
     for (int i = 0; i < MAX_CAMERAS; i++) {
-        if (g_cams[i].cam == cam)
+        if (g_cams[i].cam == cam) {
+            if (now - g_cams[i].seen > STALE_FRAMES) /* the same address, but a new camera */
+                memset(&g_cams[i].o, 0, sizeof g_cams[i].o);
+            g_cams[i].seen = now;
             return &g_cams[i].o;
+        }
         if (!g_cams[i].cam && free_slot < 0)
             free_slot = i;
     }
@@ -73,6 +81,7 @@ static CamOrbit *orbit_for(void *cam)
         free_slot = MAX_CAMERAS - 1;
     }
     g_cams[free_slot].cam = cam;
+    g_cams[free_slot].seen = now;
     memset(&g_cams[free_slot].o, 0, sizeof g_cams[free_slot].o);
     return &g_cams[free_slot].o;
 }
@@ -119,9 +128,10 @@ static void recentre(CamOrbit *o, unsigned char *cam, unsigned char *owner, unsi
         off -= 6.2831853f;
     while (off < -3.1415927f)
         off += 6.2831853f;
-    if (off < 0.02f && off > -0.02f && o->pitch == 0)
+    int lock = camkit_recentre_lock(o, off); /* once a swing, and it notes when one ends */
+    if (off < CAMKIT_SWING_DONE && off > -CAMKIT_SWING_DONE && o->pitch == 0)
         return;
-    if (port < 4 && *(const DWORD *)(cam + CAM_STEER_LOCKED) == 0 &&
+    if (lock && port < 4 && *(const DWORD *)(cam + CAM_STEER_LOCKED) == 0 &&
         *(const float *)(UINT_PTR)(PAD_STICK_L + ((const DWORD *)(UINT_PTR)PAD_PORT)[port] * 0x40) > 0) {
         *(DWORD *)(cam + CAM_STEER_LOCK) = *(const DWORD *)(cam + CAM_HEADING);
         *(DWORD *)(cam + CAM_STEER_LOCKED) = 1;

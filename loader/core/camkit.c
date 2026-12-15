@@ -21,8 +21,22 @@ float camkit_step(CamOrbit *o, float stick_x, float stick_y, float rate)
         return 0;
     }
     o->idle = 0;
+    o->swinging = 0; /* the player moved it: the next recentre is a new swing */
     o->pitch += stick_y * rate;
     return stick_x * rate;
+}
+
+int camkit_recentre_lock(CamOrbit *o, float off)
+{
+    float a = off < 0 ? -off : off;
+    if (a < CAMKIT_SWING_DONE) {
+        o->swinging = 0;
+        return 0;
+    }
+    if (o->swinging || a < CAMKIT_SWING_START)
+        return 0;
+    o->swinging = 1;
+    return 1;
 }
 
 float camkit_angle(const float eye[3], const float centre[3])
