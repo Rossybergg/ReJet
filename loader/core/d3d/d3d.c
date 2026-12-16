@@ -1537,7 +1537,10 @@ static void FASTCALL hle_D3DDevice_SetRenderState_Simple(DWORD Method, DWORD Val
     switch (Method & 0x1FFC) {
     case 0x0300: rs(D3DRS_ALPHATESTENABLE, Value != 0); break;
     case 0x0304: rs(D3DRS_ALPHABLENDENABLE, Value != 0); break;
-    case 0x030C: rs(D3DRS_ZENABLE, Value ? D3DZB_TRUE : D3DZB_FALSE); break;
+    case 0x030C:
+        SURVEY(4) log_printf("d3d: ZENABLE method value %lu\n", Value);
+        rs(D3DRS_ZENABLE, Value ? D3DZB_TRUE : D3DZB_FALSE);
+        break;
     case 0x0310: rs(D3DRS_DITHERENABLE, Value != 0); break;
     case 0x0314: rs(D3DRS_LIGHTING, Value != 0); break;
     case 0x032C: rs(D3DRS_STENCILENABLE, Value != 0); break;
@@ -1598,6 +1601,11 @@ static void XBAPI hle_D3DDevice_SetRenderState_FrontFace(DWORD v)
 
 static void XBAPI hle_D3DDevice_SetRenderState_ZEnable(DWORD v)
 {
+    static DWORD seen = 0;
+    if (!(seen & (1u << (v & 31)))) { /* 2 = D3DZB_USEW (w-buffer) */
+        seen |= 1u << (v & 31);
+        log_printf("d3d: ZEnable %lu first set (frame %lu, from %08X)\n", v, g_frame, (unsigned)(UINT_PTR)_ReturnAddress());
+    }
     rs(D3DRS_ZENABLE, v ? D3DZB_TRUE : D3DZB_FALSE);
 }
 
@@ -2586,6 +2594,14 @@ static int prepare_draw(void)
      * (0x5F0D0 -> 0x1080A0 -> 0x46EF0), outside the HUD walk that leaves it out, so its draws are dropped here. */
     if (g_hide_game_item_slot && drawn_by_item_slot())
         return 0;
+    { /* REJET_HIDEPATH=vs or ff: hide every draw by vertex programs, or every fixed-function draw (debugging which
+       * path a layer is drawn by, 2026-12-16: the shimmering shop front in Chuo Street) */
+        static char hide = -1;
+        if (hide == -1)
+            hide = env_char("REJET_HIDEPATH");
+        if ((hide == 'v' && (g_cur_vs & 1)) || (hide == 'f' && !(g_cur_vs & 1)))
+            return 0;
+    }
     if (!g_in_scene) {
         IDirect3DDevice9Ex_BeginScene(g_dev);
         g_in_scene = 1;
