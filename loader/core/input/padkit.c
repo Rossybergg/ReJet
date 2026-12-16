@@ -43,3 +43,12 @@ int padkit_skip(PadSkip *s, int fresh, int down)
     s->frames = padkit_hold(s->frames, 1);
     return s->frames >= PADKIT_SKIP_FRAMES;
 }
+
+int padkit_warning(int *state, int showing, int pressed)
+{
+    if (*state == 0 && showing && pressed)
+        *state = 1;
+    if (*state == 1 && !showing)
+        *state = 2;
+    return *state == 1;
+}

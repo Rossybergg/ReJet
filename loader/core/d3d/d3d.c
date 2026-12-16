@@ -32,6 +32,7 @@
 #include "d3d.h"
 #include "audio/adx_lock.h"
 #include "hle.h"
+#include "input/padkit.h"
 #include "kernel.h"
 #include "memdump.h"
 #include "perf.h"
@@ -739,31 +740,36 @@ static int skip_pressed(void)
            ((GetAsyncKeyState(VK_RETURN) | GetAsyncKeyState(VK_SPACE) | GetAsyncKeyState('Z')) & 0x8000);
 }
 
-/* 1 = don't wait this frame (skipping the warning). */
+/* 1 = skipping the warning: don't wait for this frame or show it (padkit_warning). */
 static int warning_skip(void)
 {
-    int showing = g_warning_frame && g_frame - g_warning_frame <= 2;
+    static ULONG skipped, since; /* frames skipped, and from which frame and vblank, for the log */
+    int showing = g_warning_frame && g_frame - g_warning_frame <= 2, was = g_warning_state;
     if (g_warning_state == 2)
         return 0;
     static int automatic = -1; /* REJET_SKIPWARNING=1: always, without a press (debugging) */
     if (automatic < 0)
         automatic = env_present("REJET_SKIPWARNING");
-    if (g_warning_state == 0 && showing && (automatic || skip_pressed())) {
-        g_warning_state = 1;
+    int skipping = padkit_warning(&g_warning_state, showing, showing && (automatic || skip_pressed()));
+    if (was == 0 && g_warning_state == 1) {
+        since = vblank_now();
         log_printf("d3d: skipping the graffiti warning\n");
     }
-    if (g_warning_state == 1 && !showing) {
-        g_warning_state = 2;
+    if (skipping)
+        skipped++;
+    if (was == 1 && g_warning_state == 2) {
+        log_printf("d3d: graffiti warning skipped: %lu frames in %lu vblanks\n", skipped, vblank_now() - since);
         g_swap_due = 0; /* a new cadence from here */
     }
-    return g_warning_state == 1;
+    return skipping;
 }
 
-static void wait_swap(void)
+/* Returns 1 when the frame isn't to be shown (skipping the warning). */
+static int wait_swap(void)
 {
     ULONG now;
     if (warning_skip())
-        return;
+        return 1;
     pacing_sync();
     now = vblank_now();
     if (g_swap_due && now < g_swap_due) /* on time: wait for it */
@@ -775,6 +781,7 @@ static void wait_swap(void)
         wait_vblank_until(g_swap_due);
     }
     g_swap_due++;
+    return 0;
 }
 
 static void XBAPI hle_D3DDevice_BlockUntilVerticalBlank(void)
@@ -885,7 +892,7 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
 {
     LONGLONG t0;
     perf_frame(g_frame, g_frame_draws);
-    wait_swap(); /* presentation interval ONE */
+    int hidden = wait_swap(); /* presentation interval ONE */
     perf_wait_done();
     t0 = perf_now();
     if (g_dev && g_in_scene) {
@@ -900,7 +907,8 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
     }
     if (g_dev) {
         g_frame_draws = 0;
-        present();
+        if (!hidden)
+            present();
     }
     perf_end(PERF_PRESENT, t0);
     tex_new_frame();
