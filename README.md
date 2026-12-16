@@ -8,6 +8,7 @@
   <img alt="Platform: Windows and Steam Deck" src="https://img.shields.io/badge/platform-Windows%20%7C%20Steam%20Deck-0078D6">
   <img alt="Requires your own PAL copy" src="https://img.shields.io/badge/requires-your%20own%20PAL%20copy-orange">
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/Rossybergg/ReJet"></a>
+  <a href="https://decompbuddy.com/games/jet-set-radio-future-rejet-xbox"><img alt="Listed on Decomp Buddy" src="https://decompbuddy.com/badge.svg"></a>
 </p>
 
 <p align="center">
@@ -16,6 +17,10 @@
   <a href="#features">Features</a> &nbsp;•&nbsp;
   <a href="#found-a-bug">Report a bug</a> &nbsp;•&nbsp;
   <a href="https://discord.gg/BWtm7c2KBj">Discord</a>
+</p>
+
+<p align="center">
+  <a href="https://decompbuddy.com/games/jet-set-radio-future-rejet-xbox?install"><img alt="Install With Decomp Buddy" src="https://decompbuddy.com/install-button.svg"></a>
 </p>
 
 ---
