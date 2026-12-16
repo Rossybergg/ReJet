@@ -2,6 +2,6 @@
   "title": "Jet Set Radio Future (ReJet)",
   "description": "ReJet runs Jet Set Radio Future natively on Windows PC from your own European (PAL) copy of the game. Skate Tokyo at 60 FPS in high resolution, up to 4K, in widescreen or ultrawide, with a choice of three HUD styles, 66 achievements, improved local multiplayer and Steam Deck support through Proton. It's a free fan project, currently in alpha, so expect some bugs.",
   "art": "docs/images/cover.png",
-  "install_notes": "You need your own European (PAL) Xbox copy of Jet Set Radio Future, as a disc image (.iso, trimmed or full size) or a folder you have already extracted. Run ReJet.exe and pick it when asked: ReJet copies the game files once to %LOCALAPPDATA%\\rejet\\Game, then starts the game. Later launches go straight into the game. No BIOS, compiling or manual extraction is needed. The US (NTSC) and Japanese releases are not supported yet. Saves and settings carry over when you update.",
+  "install_notes": "You need your own European (PAL) Xbox copy of Jet Set Radio Future as a disc image (.iso), trimmed or full size. ReJet asks for it once with its own file picker and sets up everything else itself, with no BIOS, compiling or manual extraction. The US (NTSC) and Japanese releases are not supported yet. Saves and settings carry over when you update.",
   "discord": "https://discord.gg/BWtm7c2KBj"
 }
