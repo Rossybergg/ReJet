@@ -334,7 +334,7 @@ static double mix_seconds(void)
 #define MAX_VOICES 1024
 static DsObject g_ds = {NULL, 1};
 static Buffer g_ui; /* ReJet's own sound (dsound_play_ui), outside the game's buffers */
-static const char *s3d_describe(Buffer *b);
+static const char *s3d_describe(Buffer *b, char *text, size_t size);
 static CRITICAL_SECTION g_lock;
 static Buffer *g_buffers[MAX_VOICES];
 static unsigned g_buffer_count;
@@ -755,10 +755,11 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_Play(Buffer *b, DWORD r1, DWORD r2, 
     (void)r2;
     {
         static LONG plays;
+        char where[96];
         if (InterlockedIncrement(&plays) <= 300)
             log_printf("dsound: %8.2f s play %p (%lu frames, %u ch %lu Hz, vol %ld%s)%s\n", mix_seconds(), (void *)b,
                        b->data ? frames_in(&b->v.fmt, b->bytes) : 0, b->v.fmt.channels, b->v.frequency, b->v.volume,
-                       (flags & DSBPLAY_LOOPING) ? ", looping" : "", s3d_describe(b));
+                       (flags & DSBPLAY_LOOPING) ? ", looping" : "", s3d_describe(b, where, sizeof where));
     }
     EnterCriticalSection(&g_lock);
     b->playing = 1;
@@ -890,9 +891,8 @@ static void s3d_update_all(void)
 }
 
 /* For the play log: where a 3D sound is, and how loud. */
-static const char *s3d_describe(Buffer *b)
+static const char *s3d_describe(Buffer *b, char *text, size_t size)
 {
-    static char text[96];
     if (!b->is3d)
         return "";
     EnterCriticalSection(&g_lock);
@@ -903,7 +903,7 @@ static const char *s3d_describe(Buffer *b)
                                                                   b->src.pos[1] * b->src.pos[1] +
                                                                   b->src.pos[2] * b->src.pos[2])
                                                            : sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        snprintf(text, sizeof text, " 3D mode %d, %.1f away (min %.1f max %.1f), gains %.2f %.2f", b->src.mode, dist,
+        snprintf(text, size, " 3D mode %d, %.1f away (min %.1f max %.1f), gains %.2f %.2f", b->src.mode, dist,
                  b->src.min_dist, b->src.max_dist, b->g3d[0], b->g3d[1]);
     }
     LeaveCriticalSection(&g_lock);
@@ -951,6 +951,7 @@ static void s3d_report(void)
     if (++commits % 600 || reports >= 60)
         return;
     reports++;
+    EnterCriticalSection(&g_lock); /* buffers can be released by other threads meanwhile */
     {
         const S3dListener *l = listener();
         log_printf("dsound: 3D at commit %u: listener %.0f %.0f %.0f, front %.2f %.2f %.2f\n", commits, l->pos[0],
@@ -959,10 +960,12 @@ static void s3d_report(void)
     for (unsigned i = 0, n = 0; i < g_buffer_count && n < 8; i++) {
         Buffer *b = g_buffers[i];
         if (b->is3d && b->playing) {
-            log_printf("dsound:   %p%s\n", (void *)b, s3d_describe(b));
+            char where[96];
+            log_printf("dsound:   %p%s\n", (void *)b, s3d_describe(b, where, sizeof where));
             n++;
         }
     }
+    LeaveCriticalSection(&g_lock);
 }
 
 static HRESULT XBAPI hle_IDirectSound_CommitDeferredSettings(DsObject *ds)
@@ -977,7 +980,9 @@ static HRESULT XBAPI hle_IDirectSound_SetPosition(DsObject *ds, float x, float y
 {
     S3dListener *l = listener();
     (void)ds;
+    EnterCriticalSection(&g_lock);
     l->pos[0] = x, l->pos[1] = y, l->pos[2] = z;
+    LeaveCriticalSection(&g_lock);
     if (!apply)
         s3d_update_all();
     return S_OK;
@@ -988,8 +993,10 @@ static HRESULT XBAPI hle_IDirectSound_SetOrientation(DsObject *ds, float xf, flo
 {
     S3dListener *l = listener();
     (void)ds;
+    EnterCriticalSection(&g_lock);
     l->front[0] = xf, l->front[1] = yf, l->front[2] = zf;
     l->top[0] = xt, l->top[1] = yt, l->top[2] = zt;
+    LeaveCriticalSection(&g_lock);
     if (!apply)
         s3d_update_all();
     return S_OK;
@@ -1000,7 +1007,9 @@ static HRESULT XBAPI hle_IDirectSound_SetRolloffFactor(DsObject *ds, float rollo
     (void)ds;
     if (listener()->rolloff != rolloff)
         log_printf("dsound: listener rolloff %.2f\n", rolloff);
+    EnterCriticalSection(&g_lock);
     listener()->rolloff = rolloff;
+    LeaveCriticalSection(&g_lock);
     if (!apply)
         s3d_update_all();
     return S_OK;
@@ -1010,12 +1019,14 @@ static HRESULT XBAPI hle_IDirectSound_SetAllParameters(DsObject *ds, const BYTE 
 {
     S3dListener *l = listener();
     (void)ds;
+    EnterCriticalSection(&g_lock);
     if (p) {
         memcpy(l->pos, p + 0x04, sizeof l->pos);
         memcpy(l->front, p + 0x1C, sizeof l->front);
         memcpy(l->top, p + 0x28, sizeof l->top);
         memcpy(&l->rolloff, p + 0x38, sizeof l->rolloff);
     }
+    LeaveCriticalSection(&g_lock);
     if (!apply)
         s3d_update_all();
     return S_OK;
@@ -1023,41 +1034,52 @@ static HRESULT XBAPI hle_IDirectSound_SetAllParameters(DsObject *ds, const BYTE 
 
 static HRESULT XBAPI hle_IDirectSoundBuffer_SetPosition(Buffer *b, float x, float y, float z, DWORD apply)
 {
+    EnterCriticalSection(&g_lock); /* commits on other threads read these under it */
     b->src.pos[0] = x, b->src.pos[1] = y, b->src.pos[2] = z;
+    LeaveCriticalSection(&g_lock);
     s3d_changed(b, apply);
     return S_OK;
 }
 
 static HRESULT XBAPI hle_IDirectSoundBuffer_SetMinDistance(Buffer *b, float d, DWORD apply)
 {
+    EnterCriticalSection(&g_lock);
     b->src.min_dist = d;
+    LeaveCriticalSection(&g_lock);
     s3d_changed(b, apply);
     return S_OK;
 }
 
 static HRESULT XBAPI hle_IDirectSoundBuffer_SetMaxDistance(Buffer *b, float d, DWORD apply)
 {
+    EnterCriticalSection(&g_lock);
     b->src.max_dist = d;
+    LeaveCriticalSection(&g_lock);
     s3d_changed(b, apply);
     return S_OK;
 }
 
 static HRESULT XBAPI hle_IDirectSoundBuffer_SetMode(Buffer *b, DWORD mode, DWORD apply)
 {
+    EnterCriticalSection(&g_lock);
     b->src.mode = (int)mode;
+    LeaveCriticalSection(&g_lock);
     s3d_changed(b, apply);
     return S_OK;
 }
 
 static HRESULT XBAPI hle_IDirectSoundBuffer_SetRolloffFactor(Buffer *b, float rolloff, DWORD apply)
 {
+    EnterCriticalSection(&g_lock);
     b->src.rolloff = rolloff;
+    LeaveCriticalSection(&g_lock);
     s3d_changed(b, apply);
     return S_OK;
 }
 
 static HRESULT XBAPI hle_IDirectSoundBuffer_SetAllParameters(Buffer *b, const BYTE *p, DWORD apply)
 {
+    EnterCriticalSection(&g_lock);
     if (p) {
         DWORD mode;
         memcpy(b->src.pos, p + 0x04, sizeof b->src.pos);
@@ -1067,6 +1089,7 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_SetAllParameters(Buffer *b, const BY
         memcpy(&b->src.rolloff, p + 0x44, sizeof b->src.rolloff);
         b->src.mode = (int)mode;
     }
+    LeaveCriticalSection(&g_lock);
     s3d_changed(b, apply);
     return S_OK;
 }

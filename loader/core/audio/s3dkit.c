@@ -43,18 +43,14 @@ void s3d_gains(const S3dListener *l, const S3dSource *s, float out[2])
     out[0] = out[1] = 1.0f;
     if (s->mode == S3D_MODE_DISABLE)
         return;
-    if (s->mode == S3D_MODE_HEADRELATIVE) { /* already in the listener's frame: x right, y up, z ahead */
-        memcpy(rel, s->pos, sizeof rel);
-        right[0] = 1.0f, right[1] = 0.0f, right[2] = 0.0f;
-    }
-    else {
-        for (int i = 0; i < 3; i++)
-            rel[i] = s->pos[i] - l->pos[i];
-        /* DirectSound's left-handed frame: right = top x front (x right for y up, z ahead) */
-        right[0] = l->top[1] * l->front[2] - l->top[2] * l->front[1];
-        right[1] = l->top[2] * l->front[0] - l->top[0] * l->front[2];
-        right[2] = l->top[0] * l->front[1] - l->top[1] * l->front[0];
-    }
+    /* Head relative: the position is already an offset from the listener. The Xbox's library (0x1A1BAF) still
+     * measures its side against the listener's orientation (0x1A1C00), so both modes share what follows. */
+    for (int i = 0; i < 3; i++)
+        rel[i] = s->mode == S3D_MODE_HEADRELATIVE ? s->pos[i] : s->pos[i] - l->pos[i];
+    /* DirectSound's left-handed frame: right = top x front (x right for y up, z ahead; 0x1A1ADF) */
+    right[0] = l->top[1] * l->front[2] - l->top[2] * l->front[1];
+    right[1] = l->top[2] * l->front[0] - l->top[0] * l->front[2];
+    right[2] = l->top[0] * l->front[1] - l->top[1] * l->front[0];
     dist = sqrtf(dot(rel, rel));
     if (!(dist < 1e30f)) /* infinite or NaN: nothing sensible to play */
         return;

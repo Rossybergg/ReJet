@@ -66,6 +66,12 @@ void test_s3dkit(void)
     s3d_gains(&l, &s, g);
     CHECK_NEAR(g[0], 1.0f, 1e-6f);
     CHECK_NEAR(g[1], 1.0f, 1e-6f);
+    /* ...and its side is measured against the listener's orientation, as the Xbox's library does */
+    l.front[0] = 1.0f, l.front[2] = 0.0f;
+    s.pos[0] = 0.0f, s.pos[2] = -0.5f;
+    s3d_gains(&l, &s, g);
+    CHECK(g[1] > g[0]);
+    l.front[0] = 0.0f, l.front[2] = 1.0f;
 
     /* Disabled: as it is, wherever it is */
     s.mode = S3D_MODE_DISABLE;

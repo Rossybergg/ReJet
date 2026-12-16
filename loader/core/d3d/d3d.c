@@ -2598,7 +2598,7 @@ static int prepare_draw(void)
        * path a layer is drawn by, 2026-12-16: the shimmering shop front in Chuo Street) */
         static char hide = -1;
         if (hide == -1)
-            hide = env_char("REJET_HIDEPATH");
+            hide = (char)env_char("REJET_HIDEPATH");
         if ((hide == 'v' && (g_cur_vs & 1)) || (hide == 'f' && !(g_cur_vs & 1)))
             return 0;
     }
