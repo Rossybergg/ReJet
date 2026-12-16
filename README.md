@@ -14,7 +14,8 @@
   <a href="https://github.com/Rossybergg/ReJet/releases"><b>Download ReJet</b></a> &nbsp;•&nbsp;
   <a href="#getting-started">Getting started</a> &nbsp;•&nbsp;
   <a href="#features">Features</a> &nbsp;•&nbsp;
-  <a href="#found-a-bug">Report a bug</a>
+  <a href="#found-a-bug">Report a bug</a> &nbsp;•&nbsp;
+  <a href="https://discord.gg/BWtm7c2KBj">Discord</a>
 </p>
 
 ---
@@ -267,6 +268,8 @@ Community reports are a huge help in improving ReJet. The built-in reporting too
 4. [Open a GitHub issue](https://github.com/Rossybergg/ReJet/issues/new/choose) and attach the ZIP and `loader.log` from the ReJet folder.
 
 If the game crashes or freezes, attaching `loader.log` is enough. This file contains your most recent session; the `logs\` folder contains older sessions. Logs and captures automatically include the ReJet version.
+
+For release announcements, help and a chat with other players, join the [ReJet Discord](https://discord.gg/BWtm7c2KBj).
 
 Thanks to everyone who has played ReJet, reported issues and shared feedback.
 
