@@ -3,5 +3,6 @@
   "description": "ReJet runs Jet Set Radio Future natively on Windows PC from your own European (PAL) copy of the game. Skate Tokyo at 60 FPS in high resolution, up to 4K, in widescreen or ultrawide, with a choice of three HUD styles, 66 achievements, improved local multiplayer and Steam Deck support through Proton. It's a free fan project, currently in alpha, so expect some bugs.",
   "art": "docs/images/cover.png",
   "install_notes": "Unzip the release, run ReJet.exe and select your European (PAL) game ISO when asked.",
-  "discord": "https://discord.gg/BWtm7c2KBj"
+  "discord": "https://discord.gg/BWtm7c2KBj",
+  "video": "https://www.youtube.com/watch?v=yMTxnX0gxN0"
 }
