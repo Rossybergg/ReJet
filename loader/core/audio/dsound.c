@@ -14,8 +14,9 @@
  *
  * XDK 4134 differs from 4831 here: speaker routing is a mix-bin *mask* (DSBUFFERDESC field 4
  * and SetMixBins(DWORD)), not 4831's DSMIXBINS pointer, and buffers have SetLoopRegion. 3D
- * positioning, the effects DSP (reverb, I3DL2), envelopes, filters and LFOs are accepted and
- * not modelled yet. Master volume and mute-in-background come from the settings;
+ * positioning is modelled as distance and a left/right pan (s3dkit.c; REJET_NO3D=1 turns it
+ * off); cones, Doppler, the effects DSP (reverb, I3DL2), envelopes, filters and LFOs are
+ * accepted and not modelled yet. Master volume and mute-in-background come from the settings;
  * REJET_VOLUME=<percent> overrides the volume, REJET_NOAUDIO=1 mixes without output,
  * REJET_AUDIODUMP=1 records the final mix to mix.wav. */
 #define WIN32_LEAN_AND_MEAN
@@ -33,6 +34,7 @@
 #include "kernel.h"
 #include "dsound.h"
 #include "settings.h"
+#include "audio/s3dkit.h"
 #include "ui/menu.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
@@ -40,6 +42,7 @@
 #define DSBSTATUS_PLAYING 0x00000001
 #define DSBSTATUS_LOOPING 0x00000004
 #define DSBPLAY_LOOPING   0x00000001
+#define DSBCAPS_CTRL3D    0x00000010 /* the game's 3D buffers are created with flags 00040110, others 00040000 */
 #define WAVE_FORMAT_XBOX_ADPCM 0x0069
 
 #define OUT_RATE 48000
@@ -315,6 +318,10 @@ typedef struct Buffer {
     int playing, looping;
     DWORD loop_start, loop_frames; /* SetLoopRegion, in frames (0 frames = the whole buffer) */
     double pos;                    /* frames */
+    int can3d;                     /* created with DSBCAPS_CTRL3D: the only buffers the Xbox positions */
+    int is3d;                      /* a 3D buffer the game has positioned (any 3D call) */
+    S3dSource src;                 /* its 3D settings as the game last set them */
+    float g3d[2];                  /* the 3D gains for the left and right outputs (1, 1 when not 3D) */
 } Buffer;
 
 static volatile LONGLONG g_mixed; /* output frames mixed so far (the mix clock) */
@@ -327,6 +334,7 @@ static double mix_seconds(void)
 #define MAX_VOICES 1024
 static DsObject g_ds = {NULL, 1};
 static Buffer g_ui; /* ReJet's own sound (dsound_play_ui), outside the game's buffers */
+static const char *s3d_describe(Buffer *b);
 static CRITICAL_SECTION g_lock;
 static Buffer *g_buffers[MAX_VOICES];
 static unsigned g_buffer_count;
@@ -387,8 +395,8 @@ static void mix_buffer(Buffer *b, float *out, unsigned frames)
         a[0] += (c[0] - a[0]) * t;
         a[1] += (c[1] - a[1]) * t;
         {
-            float l = amp * (a[0] * b->v.gain[0][0] + a[1] * b->v.gain[1][0]);
-            float r = amp * (a[0] * b->v.gain[0][1] + a[1] * b->v.gain[1][1]);
+            float l = amp * b->g3d[0] * (a[0] * b->v.gain[0][0] + a[1] * b->v.gain[1][0]);
+            float r = amp * b->g3d[1] * (a[0] * b->v.gain[0][1] + a[1] * b->v.gain[1][1]);
             check_clip(&b->v, l, r);
             out[2 * i] += l;
             out[2 * i + 1] += r;
@@ -651,6 +659,9 @@ static HRESULT XBAPI hle_IDirectSound_CreateSoundBuffer(DsObject *ds, const XDSB
     (void)pUnkOuter;
     ensure_started();
     b->refs = 1;
+    b->can3d = (desc->dwFlags & DSBCAPS_CTRL3D) != 0;
+    s3d_source_default(&b->src);
+    b->g3d[0] = b->g3d[1] = 1.0f;
     voice_init(&b->v, desc->lpwfxFormat, desc->dwMixBinMask);
     b->bytes = desc->dwBufferBytes;
     if (b->bytes)
@@ -745,9 +756,9 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_Play(Buffer *b, DWORD r1, DWORD r2, 
     {
         static LONG plays;
         if (InterlockedIncrement(&plays) <= 300)
-            log_printf("dsound: %8.2f s play %p (%lu frames, %u ch %lu Hz, vol %ld%s)\n", mix_seconds(), (void *)b,
+            log_printf("dsound: %8.2f s play %p (%lu frames, %u ch %lu Hz, vol %ld%s)%s\n", mix_seconds(), (void *)b,
                        b->data ? frames_in(&b->v.fmt, b->bytes) : 0, b->v.fmt.channels, b->v.frequency, b->v.volume,
-                       (flags & DSBPLAY_LOOPING) ? ", looping" : "");
+                       (flags & DSBPLAY_LOOPING) ? ", looping" : "", s3d_describe(b));
     }
     EnterCriticalSection(&g_lock);
     b->playing = 1;
@@ -833,6 +844,233 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_SetMixBins(Buffer *b, DWORD dwMixBin
     return S_OK;
 }
 
+/* ------------------------------------------------------------------ 3D sound */
+
+/* The game (the engine's wrapper, 0x16E000..0x16E4A0) sets every 3D value deferred (apply 1) and then commits
+ * (0x169091), so gains are worked out at the commit, or at once for apply 0. Its structures, from that wrapper: the
+ * listener's is 0x40 bytes (position +4, velocity +0x10, front +0x1C, top +0x28, distance factor +0x34, rolloff +0x38,
+ * Doppler +0x3C), a buffer's 0x4C (position +4, velocity +0x10, cone angles +0x1C, cone orientation +0x24, cone
+ * outside volume +0x30, min distance +0x34, max +0x38, mode +0x3C, distance factor +0x40, rolloff +0x44, Doppler
+ * +0x48). */
+static S3dListener g_listener;
+static int g_listener_ready;
+
+static int s3d_off(void)
+{
+    static int off = -1;
+    if (off < 0)
+        off = env_present("REJET_NO3D");
+    return off;
+}
+
+static S3dListener *listener(void)
+{
+    if (!g_listener_ready) {
+        s3d_listener_default(&g_listener);
+        g_listener_ready = 1;
+    }
+    return &g_listener;
+}
+
+/* Under g_lock. */
+static void s3d_update(Buffer *b)
+{
+    if (!b->is3d || s3d_off())
+        b->g3d[0] = b->g3d[1] = 1.0f;
+    else
+        s3d_gains(listener(), &b->src, b->g3d);
+}
+
+static void s3d_update_all(void)
+{
+    EnterCriticalSection(&g_lock);
+    for (unsigned i = 0; i < g_buffer_count; i++)
+        s3d_update(g_buffers[i]);
+    LeaveCriticalSection(&g_lock);
+}
+
+/* For the play log: where a 3D sound is, and how loud. */
+static const char *s3d_describe(Buffer *b)
+{
+    static char text[96];
+    if (!b->is3d)
+        return "";
+    EnterCriticalSection(&g_lock);
+    {
+        const S3dListener *l = listener();
+        float d[3] = {b->src.pos[0] - l->pos[0], b->src.pos[1] - l->pos[1], b->src.pos[2] - l->pos[2]};
+        float dist = b->src.mode == S3D_MODE_HEADRELATIVE ? sqrtf(b->src.pos[0] * b->src.pos[0] +
+                                                                  b->src.pos[1] * b->src.pos[1] +
+                                                                  b->src.pos[2] * b->src.pos[2])
+                                                           : sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        snprintf(text, sizeof text, " 3D mode %d, %.1f away (min %.1f max %.1f), gains %.2f %.2f", b->src.mode, dist,
+                 b->src.min_dist, b->src.max_dist, b->g3d[0], b->g3d[1]);
+    }
+    LeaveCriticalSection(&g_lock);
+    return text;
+}
+
+/* Logs each new combination of a buffer's distances, mode and rolloff once (to see what the game uses). */
+static void s3d_note(const Buffer *b)
+{
+    static float seen[24][4];
+    static unsigned nseen;
+    float k[4] = {b->src.min_dist, b->src.max_dist, (float)b->src.mode, b->src.rolloff};
+    unsigned i;
+    for (i = 0; i < nseen && memcmp(seen[i], k, sizeof k); i++)
+        ;
+    if (i == nseen && nseen < 24) {
+        memcpy(seen[nseen++], k, sizeof k);
+        log_printf("dsound: 3D buffer settings: min %.2f max %.2f mode %d rolloff %.2f\n", k[0], k[1], (int)k[2], k[3]);
+    }
+}
+
+/* A buffer's 3D value changed: now (apply 0) or at the commit. */
+static void s3d_changed(Buffer *b, DWORD apply)
+{
+    if (!b->can3d) { /* the engine sets 3D values on its plain buffers too; the Xbox ignores them there */
+        static LONG logged;
+        if (!InterlockedExchange(&logged, 1))
+            log_printf("dsound: 3D values on a buffer made without 3D (from %08X): ignored, as on the Xbox\n",
+                       (unsigned)(UINT_PTR)_ReturnAddress());
+        return;
+    }
+    b->is3d = 1;
+    s3d_note(b);
+    if (!apply) {
+        EnterCriticalSection(&g_lock);
+        s3d_update(b);
+        LeaveCriticalSection(&g_lock);
+    }
+}
+
+/* About every 10 s of commits, the 3D sounds playing: where they are and how loud (the first 60 reports). */
+static void s3d_report(void)
+{
+    static unsigned commits, reports;
+    if (++commits % 600 || reports >= 60)
+        return;
+    reports++;
+    {
+        const S3dListener *l = listener();
+        log_printf("dsound: 3D at commit %u: listener %.0f %.0f %.0f, front %.2f %.2f %.2f\n", commits, l->pos[0],
+                   l->pos[1], l->pos[2], l->front[0], l->front[1], l->front[2]);
+    }
+    for (unsigned i = 0, n = 0; i < g_buffer_count && n < 8; i++) {
+        Buffer *b = g_buffers[i];
+        if (b->is3d && b->playing) {
+            log_printf("dsound:   %p%s\n", (void *)b, s3d_describe(b));
+            n++;
+        }
+    }
+}
+
+static HRESULT XBAPI hle_IDirectSound_CommitDeferredSettings(DsObject *ds)
+{
+    (void)ds;
+    s3d_update_all();
+    s3d_report();
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSound_SetPosition(DsObject *ds, float x, float y, float z, DWORD apply)
+{
+    S3dListener *l = listener();
+    (void)ds;
+    l->pos[0] = x, l->pos[1] = y, l->pos[2] = z;
+    if (!apply)
+        s3d_update_all();
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSound_SetOrientation(DsObject *ds, float xf, float yf, float zf, float xt, float yt,
+                                                     float zt, DWORD apply)
+{
+    S3dListener *l = listener();
+    (void)ds;
+    l->front[0] = xf, l->front[1] = yf, l->front[2] = zf;
+    l->top[0] = xt, l->top[1] = yt, l->top[2] = zt;
+    if (!apply)
+        s3d_update_all();
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSound_SetRolloffFactor(DsObject *ds, float rolloff, DWORD apply)
+{
+    (void)ds;
+    if (listener()->rolloff != rolloff)
+        log_printf("dsound: listener rolloff %.2f\n", rolloff);
+    listener()->rolloff = rolloff;
+    if (!apply)
+        s3d_update_all();
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSound_SetAllParameters(DsObject *ds, const BYTE *p, DWORD apply)
+{
+    S3dListener *l = listener();
+    (void)ds;
+    if (p) {
+        memcpy(l->pos, p + 0x04, sizeof l->pos);
+        memcpy(l->front, p + 0x1C, sizeof l->front);
+        memcpy(l->top, p + 0x28, sizeof l->top);
+        memcpy(&l->rolloff, p + 0x38, sizeof l->rolloff);
+    }
+    if (!apply)
+        s3d_update_all();
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSoundBuffer_SetPosition(Buffer *b, float x, float y, float z, DWORD apply)
+{
+    b->src.pos[0] = x, b->src.pos[1] = y, b->src.pos[2] = z;
+    s3d_changed(b, apply);
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSoundBuffer_SetMinDistance(Buffer *b, float d, DWORD apply)
+{
+    b->src.min_dist = d;
+    s3d_changed(b, apply);
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSoundBuffer_SetMaxDistance(Buffer *b, float d, DWORD apply)
+{
+    b->src.max_dist = d;
+    s3d_changed(b, apply);
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSoundBuffer_SetMode(Buffer *b, DWORD mode, DWORD apply)
+{
+    b->src.mode = (int)mode;
+    s3d_changed(b, apply);
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSoundBuffer_SetRolloffFactor(Buffer *b, float rolloff, DWORD apply)
+{
+    b->src.rolloff = rolloff;
+    s3d_changed(b, apply);
+    return S_OK;
+}
+
+static HRESULT XBAPI hle_IDirectSoundBuffer_SetAllParameters(Buffer *b, const BYTE *p, DWORD apply)
+{
+    if (p) {
+        DWORD mode;
+        memcpy(b->src.pos, p + 0x04, sizeof b->src.pos);
+        memcpy(&b->src.min_dist, p + 0x34, sizeof b->src.min_dist);
+        memcpy(&b->src.max_dist, p + 0x38, sizeof b->src.max_dist);
+        memcpy(&mode, p + 0x3C, sizeof mode);
+        memcpy(&b->src.rolloff, p + 0x44, sizeof b->src.rolloff);
+        b->src.mode = (int)mode;
+    }
+    s3d_changed(b, apply);
+    return S_OK;
+}
+
 /* ------------------------------------------------------------------ accepted, not modelled */
 
 /* Typed no-ops for 3D positioning, listener and effects calls: each pops exactly the original's
@@ -846,11 +1084,9 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_SetMixBins(Buffer *b, DWORD dwMixBin
         return S_OK;                            \
     }
 #define D DWORD
-NOOP(CommitDeferredSettings, D a)
 NOOP(SetEffectData, D a, D b, D c, D d, D e, D f)
 NOOP(Listener_3args, D a, D b, D c)                    /* SetAllParameters, distance/doppler/rolloff, I3DL2 */
 NOOP(Listener_5args, D a, D b, D c, D d, D e)          /* SetPosition, SetVelocity */
-NOOP(Listener_SetOrientation, D a, D b, D c, D d, D e, D f, D g, D h)
 NOOP(Buffer_2args, D a, D b)                           /* SetLFO, SetEG, SetFilter */
 NOOP(Buffer_3args, D a, D b, D c)                      /* SetAllParameters, cone volume, distances, mode, I3DL2 */
 NOOP(Buffer_4args, D a, D b, D c, D d)                 /* SetConeAngles */
@@ -881,16 +1117,16 @@ const HlePatch g_audio_patches[] = {
     P(IDirectSound_DownloadEffectsImage, hle_IDirectSound_DownloadEffectsImage),
     P(IDirectSound_GetEffectData, hle_IDirectSound_GetEffectData),
     P(IDirectSound_SetEffectData, noop_SetEffectData),
-    P(IDirectSound_CommitDeferredSettings, noop_CommitDeferredSettings),
+    P(IDirectSound_CommitDeferredSettings, hle_IDirectSound_CommitDeferredSettings),
     P(IDirectSound_CreateSoundBuffer, hle_IDirectSound_CreateSoundBuffer),
-    P(IDirectSound_SetAllParameters, noop_Listener_3args),
+    P(IDirectSound_SetAllParameters, hle_IDirectSound_SetAllParameters),
     P(IDirectSound_SetDistanceFactor, noop_Listener_3args),
     P(IDirectSound_SetDopplerFactor, noop_Listener_3args),
-    P(IDirectSound_SetRolloffFactor, noop_Listener_3args),
+    P(IDirectSound_SetRolloffFactor, hle_IDirectSound_SetRolloffFactor),
     P(IDirectSound_SetI3DL2Listener, noop_Listener_3args),
-    P(IDirectSound_SetPosition, noop_Listener_5args),
+    P(IDirectSound_SetPosition, hle_IDirectSound_SetPosition),
     P(IDirectSound_SetVelocity, noop_Listener_5args),
-    P(IDirectSound_SetOrientation, noop_Listener_SetOrientation),
+    P(IDirectSound_SetOrientation, hle_IDirectSound_SetOrientation),
     P(IDirectSoundBuffer_AddRef, hle_IDirectSoundBuffer_AddRef),
     P(IDirectSoundBuffer_Release, hle_IDirectSoundBuffer_Release),
     P(IDirectSoundBuffer_SetBufferData, hle_IDirectSoundBuffer_SetBufferData),
@@ -909,18 +1145,18 @@ const HlePatch g_audio_patches[] = {
     P(IDirectSoundBuffer_SetLFO, noop_Buffer_2args),
     P(IDirectSoundBuffer_SetEG, noop_Buffer_2args),
     P(IDirectSoundBuffer_SetFilter, noop_Buffer_2args),
-    P(IDirectSoundBuffer_SetAllParameters, noop_Buffer_3args),
+    P(IDirectSoundBuffer_SetAllParameters, hle_IDirectSoundBuffer_SetAllParameters),
     P(IDirectSoundBuffer_SetConeOutsideVolume, noop_Buffer_3args),
-    P(IDirectSoundBuffer_SetMaxDistance, noop_Buffer_3args),
-    P(IDirectSoundBuffer_SetMinDistance, noop_Buffer_3args),
-    P(IDirectSoundBuffer_SetMode, noop_Buffer_3args),
+    P(IDirectSoundBuffer_SetMaxDistance, hle_IDirectSoundBuffer_SetMaxDistance),
+    P(IDirectSoundBuffer_SetMinDistance, hle_IDirectSoundBuffer_SetMinDistance),
+    P(IDirectSoundBuffer_SetMode, hle_IDirectSoundBuffer_SetMode),
     P(IDirectSoundBuffer_SetDistanceFactor, noop_Buffer_3args),
     P(IDirectSoundBuffer_SetDopplerFactor, noop_Buffer_3args),
-    P(IDirectSoundBuffer_SetRolloffFactor, noop_Buffer_3args),
+    P(IDirectSoundBuffer_SetRolloffFactor, hle_IDirectSoundBuffer_SetRolloffFactor),
     P(IDirectSoundBuffer_SetI3DL2Source, noop_Buffer_3args),
     P(IDirectSoundBuffer_SetConeAngles, noop_Buffer_4args),
     P(IDirectSoundBuffer_SetConeOrientation, noop_Buffer_5args),
-    P(IDirectSoundBuffer_SetPosition, noop_Buffer_5args),
+    P(IDirectSoundBuffer_SetPosition, hle_IDirectSoundBuffer_SetPosition),
     P(IDirectSoundBuffer_SetVelocity, noop_Buffer_5args),
 };
 #undef P
@@ -943,6 +1179,7 @@ void dsound_play_ui(const SfxWave *w)
     g_ui.data = (BYTE *)w->data;
     g_ui.bytes = w->bytes;
     g_ui.looping = 0;
+    g_ui.g3d[0] = g_ui.g3d[1] = 1.0f;
     g_ui.pos = 0;
     g_ui.playing = 1;
     LeaveCriticalSection(&g_lock);

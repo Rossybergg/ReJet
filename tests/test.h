@@ -41,6 +41,7 @@ void test_camkit(void);
 void test_fontmetrics(void);
 void test_debugkit(void);
 void test_padkit(void);
+void test_s3dkit(void);
 void test_achkit(void);
 void test_sfxbank(void);
 void test_psh(void);

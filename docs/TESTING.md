@@ -101,6 +101,7 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_AUDIODUMP=1` | The final audio mix to `mix.wav` |
 | `REJET_DUMPVS=1` | Vertex programs and declarations to `vsh\` |
 | `REJET_INI=<file>` | Another settings file instead of `rejet.ini` |
+| `REJET_NO3D=1` | 3D sound off: every sound at full volume, centred, as before 0.10 (for comparing) |
 | `REJET_XDKDEPTH=0` | Vertex programs' depth the old way (divided in the shader, then multiplied back); for comparing the issue 3 icon fix |
 | `REJET_ADXLOCK=0` | CRI ADX's original lock instead of ReJet's real one (the default everywhere since 0.6.2, issue 4). Wins over `[Audio] AudioLock` in `rejet.ini`, the players' way back; the log says which is in use (`hle: CRI ADX ...`) |
 | `REJET_HOSTLAYOUT=1` | Keep host threads off the Xbox core by hard affinity, as under Proton |
