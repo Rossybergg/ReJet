@@ -93,6 +93,7 @@ Three- and four-player matches currently use the Classic HUD.
 - Controller and keyboard support, with rumble strength (or off) under **Controls > Rumble**. The game rumbles when you're hit.
 - Recommended settings automatically selected for your system, including Steam Deck.
 - Volume controls, mute when the game loses focus, VSync and an FPS counter.
+- Positional sound, as on the Xbox: sounds in the world fade with distance and come from their side.
 - Skippable graffiti warning and introductory logos using Start or A.
 - Hold Start (Enter on a keyboard) to skip a cutscene, even the first time you see it.
 - Simple first-time setup and built-in bug reporting.

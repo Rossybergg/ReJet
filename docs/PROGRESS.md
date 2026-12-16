@@ -472,3 +472,9 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 ## 2026-12-16 — Alpha 10: the RJ icon
 
 - **New app icon** (the user's art and choice): ReJet.exe, the game window and the taskbar now show the RJ emblem (`loader/res/rejet_emblem.png`, the user's concept art with only its background removed) instead of the R on a badge. `tools/art/make_icon.ps1` fits the emblem to each icon size, 16 to 256 px; the same emblem at every size, though the white outline and orange tabs blur at 16 to 24 px.
+
+## 2026-12-16 — Alpha 10: the warning skip in Game Mode, 3D sound
+
+- **The graffiti warning skips in the Deck's Game Mode** (issue 9): Start or A skipped it by not waiting for the screen, but every skipped frame was still shown, and in Game Mode showing a frame waits for the screen, so 600 frames still took about 670 refreshes. Skipped frames are no longer shown (`padkit_warning`, tested); on the Deck it now takes 10 refreshes. Checked by the user in Game Mode.
+- **3D sound** (SUBSYSTEMS, "Sound"): positioned sounds fade with distance and pan, from the game's own positions, distances and listener (`audio/s3dkit.c`, 23 checks). Before, they all played at full volume from everywhere. Play-checked by the user in Chuo Street.
+- **Debugging the shimmer** (KNOWN_BUGS): `REJET_HIDEPATH` hides one drawing path; ZEnable's values are logged.

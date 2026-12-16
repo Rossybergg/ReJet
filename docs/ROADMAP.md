@@ -35,6 +35,12 @@ From the user's picks (below), in this order:
 1. **Photo mode:** pause the game, move the camera freely, hide the HUD, save a PNG.
 2. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
 
+Also in alpha 10 (2026-12-16, the user: no hotfix for these):
+- **Done, checked on the Deck (user): the graffiti warning skips in Game Mode** (issue 9): shown frames waited for the screen there, so the skip ran at normal speed; skipped frames are no longer shown.
+- **Done, play-checked (user, PC): 3D sound:** sounds fade with distance and pan left and right, as on the Xbox (the hum after Chuo Street's tank cutscene was heard everywhere).
+- **Investigating: shimmering windows** (Chuo Street, 99th Street; docs/KNOWN_BUGS.md).
+- **To check:** incoming calls sometimes cut off near the end (user, PC, with 3D sound on and off); maybe the original.
+
 ## Alpha 9 (released as 0.9.0, 2026-12-15)
 
 Done, play-checked (user, PC): **the player's ground shadow** (missing since the first builds), and **an icon for each achievement** (the user's request; art picked by the user). Then the user moved the quick wins and the camera in (2026-12-15), in this order:
