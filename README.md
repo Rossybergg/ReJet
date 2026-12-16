@@ -109,13 +109,13 @@ Both trimmed and full-size disc images are supported. ReJet checks your game dur
 
 ## Getting started
 
-1. Download the latest version from the [Releases page](https://github.com/Rossybergg/ReJet/releases).
-2. Extract the ZIP to a writable folder, such as your Documents folder.
-3. Run `ReJet.exe`.
-4. When prompted, select your game ISO or an already extracted game folder.
-5. You're ready to skate!
+1. Download the latest release ZIP from the [Releases page](https://github.com/Rossybergg/ReJet/releases) and extract it to a writable folder, such as your Documents folder.
+2. Run `ReJet.exe`.
+3. When prompted, select your PAL game ISO or an existing extracted game folder.
 
-If you select an ISO, ReJet extracts the game files to `%LOCALAPPDATA%\rejet\Game`. This is a one-time setup; subsequent launches and newer versions will locate the game automatically.
+That's it. ReJet prepares the game files and launches the game for you. A single supported ISO is all you need: there's no BIOS to find, nothing to compile and nothing to extract by hand.
+
+If you select an ISO, ReJet copies the game files once to `%LOCALAPPDATA%\rejet\Game`. After that, launching `ReJet.exe` goes straight into the game with no setup, and newer versions of ReJet find the game automatically.
 
 ReJet starts in fullscreen at your display's native resolution and aspect ratio, with recommended enhancements enabled. It also selects your Windows language if supported by the game.
 
