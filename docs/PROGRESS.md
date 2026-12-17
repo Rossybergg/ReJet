@@ -487,3 +487,7 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 ## 2026-12-17 — Alpha 10: the US disc boots
 
 - **Per-disc addresses** (docs/SUBSYSTEMS.md, "Other discs"): `tools/discmap.py` matches our PAL XBE with another disc's, `tools/loader/gen_disc_maps.py` writes the loader's table, and every address in the loader goes through `GA`/`PA`. The US disc boots and plays into the Garage behind `REJET_OTHERDISCS=1`; PAL is unchanged.
+
+## 2026-12-17 — Alpha 10: two HUD regressions fixed
+
+- **Race timer missing in single-player races** (since the split-screen HUD, 2026-12-14): a single-player race draws three HUD trees, which ReJet took for players sharing the screen, so it drew the split HUD, whose timer sits by the lap counter that single-player races don't have. Trees count as players only in split screen now (`hudkit_player_count`). Play-checked by the user.

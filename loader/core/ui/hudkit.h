@@ -117,6 +117,10 @@ const char *hudkit_path_cut(const char *path, size_t from);
 #define HUDKIT_RESTART_NOTE "* applies the next time ReJet starts."
 void hudkit_help_line(char *out, size_t size, const char *help, int restart);
 
+/* How many players' HUDs to draw: the highest player slot seen, or in split screen the trees seen in a frame if more
+ * (players sharing a slot). A single-player race draws three trees in one viewport: still one player (2026-12-17). */
+int hudkit_player_count(int split, int slots_seen, int trees);
+
 int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
                     unsigned long sh, int shared);
 

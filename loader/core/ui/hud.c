@@ -719,10 +719,8 @@ int hud_players(void)
     for (int p = 0; p < HUD_PLAYERS; p++)
         if (f - g_players[p].seen_frame <= 2)
             n = p + 1;
-    if (f - g_trees_frame <= 2) { /* more trees than slots seen: players sharing a slot */
-        int trees = g_trees_now > g_trees_last ? g_trees_now : g_trees_last;
-        n = trees > n ? trees : n;
-    }
+    if (f - g_trees_frame <= 2) /* more trees than slots seen: players sharing a slot, in split screen only */
+        n = hudkit_player_count(d3d_split_screen(), n, g_trees_now > g_trees_last ? g_trees_now : g_trees_last);
     return n;
 }
 

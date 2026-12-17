@@ -375,6 +375,11 @@ int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, un
     return row * cols + col;
 }
 
+int hudkit_player_count(int split, int slots_seen, int trees)
+{
+    return split && trees > slots_seen ? trees : slots_seen;
+}
+
 int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
                     unsigned long sh, int shared)
 {

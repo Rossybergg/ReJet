@@ -294,6 +294,12 @@ static void viewport_players(void)
     CHECK_EQ(hudkit_hud_slot(1, 0, 0, 640, 480, 640, 480, 4), 4);      /* split: the whole-screen tree is shared */
     CHECK_EQ(hudkit_hud_slot(1, 320, 0, 320, 480, 640, 480, 4), 1);    /* split: the right half is player 2 */
     CHECK_EQ(hudkit_hud_slot(0, 0, 0, 640, 480, 640, 480, 4), 0);      /* single player: player 1 */
+    CHECK_EQ(hudkit_player_count(0, 1, 3), 1); /* a single-player race draws three trees: one player (its timer showed
+                                                 * only in the split HUD's lap strip, which it hasn't) */
+    CHECK_EQ(hudkit_player_count(1, 1, 2), 2); /* split screen, two players sharing slot 1's tree count */
+    CHECK_EQ(hudkit_player_count(1, 2, 2), 2);
+    CHECK_EQ(hudkit_player_count(0, 0, 0), 0);
+
     CHECK(hudkit_item_slot_code(0x10A613));  /* inside the item slot's draw (a split-screen capture's caller) */
     CHECK(hudkit_item_slot_code(0x10A970));
     CHECK(!hudkit_item_slot_code(0x10A9A8)); /* past it */
