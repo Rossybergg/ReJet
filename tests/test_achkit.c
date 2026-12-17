@@ -301,6 +301,24 @@ void test_achkit(void)
         CHECK(achkit_group(find("chapter_1")) == 3);
         CHECK(achkit_group(find("combo_x8")) == 4);
         CHECK(achkit_group(find("combo_x16")) == 4);
+        /* the areas in the order the story first goes there: Dogenzaka Hill first (the user, 2026-12-17) */
+        {
+            static const int story[] = {4, 2, 3, 6, 11, 7, 9, 5, 8, 15, 14, 13, 12, 10};
+            int t = 0, sl = 0;
+            for (int i = 0; i < achkit_count(); i++) {
+                const AchDef *d = achkit_def(i);
+                if (d->kind == ACH_AREA_TAGS && t < 14)
+                    CHECK_EQ(d->arg, story[t++]);
+                if (d->kind == ACH_AREA_SOULS) {
+                    while (sl < 14 && story[sl] == 13) /* Expo Stadium has no souls */
+                        sl++;
+                    CHECK(sl < 14 && d->arg == story[sl]);
+                    sl++;
+                }
+            }
+            CHECK_EQ(t, 14);
+            CHECK(achkit_def(0)->kind == ACH_AREA_TAGS && achkit_def(0)->arg == 4);
+        }
         CHECK(achkit_group(-1) == -1);
         CHECK(!strcmp(achkit_group_name(0), "Graffiti") && !strcmp(achkit_group_name(1), "Graffiti Souls"));
         CHECK(!strcmp(achkit_group_name(2), "Characters") && !strcmp(achkit_group_name(4), "Skill"));

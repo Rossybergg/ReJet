@@ -13,7 +13,7 @@ Code: the list, its rules, the groups, the grid's moves and the file are pure, i
 
 ## The list (67)
 
-One list for every disc: the PAL and US discs share `achievements.ini` (the user, 2026-12-17: most play one disc).
+The page lists each area's graffiti and souls in the order the story first goes there (each area's first mission, docs/SUBSYSTEMS.md): Dogenzaka Hill, Shibuya Terminal, Chuo Street, Rokkaku-dai Heights, 99th Street, the Sewage Facility and its Bottom, Hikage Street, Kibogaoka Hill, Skyscraper District, Highway Zero, Expo Stadium, Sky Dinosaurian Square, Fortified Residential Zone (the user, 2026-12-17). One list for every disc: the PAL and US discs share `achievements.ini` (the user, 2026-12-17: most play one disc).
 
 Every title and description is the user's wording (2026-12-14), written out in `achkit.c`'s table; the keys in `achievements.ini` are unchanged. Descriptions say what to do, not how: finding out is part of the game.
 
