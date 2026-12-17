@@ -76,7 +76,9 @@ static const AchDef DEFS[] = {
     {"chapter_8", ACH_CHAPTER, 8, 0, "One Last Ride", "Complete Chapter 8."},
     {"chapter_9", ACH_CHAPTER, 9, 0, "The Future Is Now", "Complete the main story of Jet Set Radio Future."},
     /* skill */
-    {"combo_x8", ACH_COMBO_MULT, 0, 8, "Maxed Out", "Reach an x8 multiplier in a single combo."},
+    {"combo_x8", ACH_COMBO_MULT, 0, 8, "8 Ball", "Reach an x8 multiplier in a single combo."}, /* "Maxed Out" until x16 was
+                                                                                         * seen (2026-12-17) */
+    {"combo_x16", ACH_COMBO_MULT, 0, 16, "Maxed Out", "Reach the top x16 multiplier in a single combo."},
     {"combo_20_tricks", ACH_COMBO_TRICKS, 0, 20, "Smooth Operator", "Perform 20 tricks in a single combo."},
     {"combo_50k", ACH_COMBO_POINTS, 0, 50000, "Style Points", "Score 50,000 points in a single combo."},
     {"combo_250k", ACH_COMBO_POINTS, 0, 250000, "Jet Set Legend", "Score 250,000 points in a single combo."},

@@ -210,6 +210,10 @@ void test_achkit(void)
     CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x8"));
     s.in_story = 1;
     CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x8"));
+    CHECK(!st.unlocked[find("combo_x16")]); /* x8 isn't the top: x16 is (Y after x8) */
+    s.combo_mult = 16;
+    CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x16"));
+    CHECK(!strcmp(achkit_def(find("combo_x8"))->title, "8 Ball") && !strcmp(achkit_def(find("combo_x16"))->title, "Maxed Out"));
     s.combo_points = 49999;
     CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_50k"));
     s.combo_points = 50000;
@@ -296,6 +300,7 @@ void test_achkit(void)
         CHECK(achkit_group(find("crew_all")) == 2);
         CHECK(achkit_group(find("chapter_1")) == 3);
         CHECK(achkit_group(find("combo_x8")) == 4);
+        CHECK(achkit_group(find("combo_x16")) == 4);
         CHECK(achkit_group(-1) == -1);
         CHECK(!strcmp(achkit_group_name(0), "Graffiti") && !strcmp(achkit_group_name(1), "Graffiti Souls"));
         CHECK(!strcmp(achkit_group_name(2), "Characters") && !strcmp(achkit_group_name(4), "Skill"));
