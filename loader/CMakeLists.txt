@@ -53,6 +53,7 @@ add_library(rejet SHARED
   core/audio/dsound.c
   core/audio/adx_lock.c
   core/audio/s3dkit.c
+  core/d3d/decalkit.c
   core/ui/menu.c
   core/ui/fonts.c
   core/input/padkit.c
@@ -121,6 +122,8 @@ add_executable(rejet_tests
   core/input/inputscript.c
   ../tests/test_s3dkit.c
   core/audio/s3dkit.c
+  ../tests/test_decalkit.c
+  core/d3d/decalkit.c
   ../tests/test_padkit.c
   core/input/padkit.c
   ../tests/test_camkit.c

@@ -55,6 +55,7 @@ void settings_recommended(Settings *s, const Machine *m)
     s->fullscreen = 1;
     s->hud_style = 2; /* the ReJet HUD (the user, 2026-12-13) */
     s->draw_distance = 1;
+    s->steady_details = 1;
     s->ach_popups = 1;
     s->ach_sound = 1;
     s->anisotropy = 16;
@@ -77,6 +78,7 @@ void settings_original(Settings *s)
     s->width = ((int)(s->height * settings_aspect_ratio(ASPECT_4_3) + 0.5f) + 1) & ~1;
     s->hud_style = 0;
     s->draw_distance = 0;
+    s->steady_details = 0;
     s->ach_popups = 0; /* achievements still unlock, quietly: the menu lists them */
     s->ach_sound = 0;
     s->rumble = 100; /* as the game asks */
@@ -128,6 +130,7 @@ void settings_load(void)
     GET("Display", "Antialiasing", antialiasing, 1, 8);
     GET("Display", "Hud", hud_style, 0, 2);
     GET("Display", "DrawDistance", draw_distance, 0, 2);
+    GET("Display", "SteadyDetails", steady_details, 0, 1);
     GET("Game", "AchievementPopups", ach_popups, 0, 1);
     GET("Game", "AchievementSound", ach_sound, 0, 1);
     GET("Game", "HudSize", hud_size, 50, 150);
@@ -167,6 +170,7 @@ void settings_save(void)
     PUT("Display", "Antialiasing", antialiasing);
     PUT("Display", "Hud", hud_style);
     PUT("Display", "DrawDistance", draw_distance);
+    PUT("Display", "SteadyDetails", steady_details);
     PUT("Game", "AchievementPopups", ach_popups);
     PUT("Game", "AchievementSound", ach_sound);
     PUT("Game", "HudSize", hud_size);

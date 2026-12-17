@@ -115,6 +115,7 @@ static void recommended_for_machines(void)
         CHECK_EQ(g_settings.camera, 0); /* the right-stick camera stays the player's choice (the user, 2026-12-15) */
         CHECK_EQ(g_settings.hud_style, 2); /* the ReJet HUD (Velocity design) since 2026-12-13 */
         CHECK_EQ(g_settings.draw_distance, CASES[i].m.steam_deck ? 0 : 1); /* off on the Deck: too costly there */
+        CHECK_EQ(g_settings.steady_details, 1);
         CHECK_EQ(g_settings.vsync, defaults.vsync); /* unchanged: ReJet paces frames itself */
         CHECK_EQ(g_settings.ach_popups, 1);
         CHECK_EQ(g_settings.ach_sound, 1);
@@ -127,6 +128,7 @@ static void recommended_for_machines(void)
     CHECK_EQ(g_settings.height, 800); /* the docked Deck case before */
     CHECK_EQ(g_settings.hud_style, 0);
     CHECK_EQ(g_settings.draw_distance, 0);
+    CHECK_EQ(g_settings.steady_details, 0);
     CHECK_EQ(g_settings.ach_popups, 0); /* the original has no achievement banners */
     CHECK_EQ(g_settings.ach_sound, 0);  /* nor their sound */
     CHECK_EQ(g_settings.rumble, 100);   /* the Xbox rumbled as the game asked */

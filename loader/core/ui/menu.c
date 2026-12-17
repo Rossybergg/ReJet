@@ -1913,6 +1913,8 @@ static Item g_graphics[] = {
            "Keeps textures sharp on surfaces seen at an angle, like floors and roads."),
     CHOICE("Draw distance", g_settings.draw_distance, DRAW_NAMES, 0, changed_save,
            "Shows buildings and items from further away, so fewer pop in. Original is the Xbox's. Costly on a Steam Deck."),
+    TOGGLE("Steady wall details (experimental)", g_settings.steady_details, 0, changed_save,
+           "Stops windows and signs on walls flickering in the distance (experimental). Off is the Xbox's."),
 };
 static void display_items_update(void)
 {

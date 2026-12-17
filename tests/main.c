@@ -51,6 +51,7 @@ static const struct {
     {"debug menu", test_debugkit},
     {"menu button", test_padkit},
     {"3D sound", test_s3dkit},
+    {"Decals on walls", test_decalkit},
     {"right-stick camera", test_camkit},
     {"achievements", test_achkit},
     {"sound banks", test_sfxbank},
