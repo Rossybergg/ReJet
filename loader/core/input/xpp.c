@@ -26,8 +26,9 @@
 #include "ui/menu.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
+#include "disc.h"
 
-#define GAMEPAD_TYPE ((const void *)(UINT_PTR)0x001BD320) /* XDEVICE_TYPE_GAMEPAD (pushed by the engine, 0x1677BA) */
+#define GAMEPAD_TYPE ((const void *)(UINT_PTR)GA(0x001BD320)) /* XDEVICE_TYPE_GAMEPAD (pushed by the engine, 0x1677BA) */
 #define PORTS 4
 
 /* Xbox structures (natural alignment gives the Xbox offsets). */
@@ -389,7 +390,7 @@ static DWORD XBAPI hle_XInputGetCapabilities(HANDLE h, BYTE *pCapabilities)
 /* XInitDevices has two entries named by XbSymbolDatabase; the engine calls the jmp stub at
  * 0x1BE0BA (to 0x1BD68C), which is patched. */
 const HlePatch g_input_patches[] = {
-    {0x001BE0BAu, (void *)hle_XInitDevices, "XInitDevices"},
+    {PA(0x001BE0BAu), (void *)hle_XInitDevices, "XInitDevices"},
     {XDK_XAPILIB_XGetDevices, (void *)hle_XGetDevices, "XGetDevices"},
     {XDK_XAPILIB_XGetDeviceChanges, (void *)hle_XGetDeviceChanges, "XGetDeviceChanges"},
     {XDK_XAPILIB_XInputOpen, (void *)hle_XInputOpen, "XInputOpen"},

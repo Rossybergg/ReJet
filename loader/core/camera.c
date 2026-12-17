@@ -26,11 +26,12 @@
 #include "d3d/d3d.h"
 #include "kernel.h"
 #include "settings.h"
+#include "disc.h"
 
-#define CAMERA_FINISH_SLOT 0x1CED10u /* vtable 0x1CED08, slot 2 */
-#define CAMERA_FINISH 0xA3150u
-#define FOLLOW_POST_SLOT 0x21B0B8u /* the post-step table 0x21B0AC, mode 3 */
-#define FOLLOW_POST 0xA69A0u
+#define CAMERA_FINISH_SLOT GA(0x1CED10u) /* vtable 0x1CED08, slot 2 */
+#define CAMERA_FINISH GA(0xA3150u)
+#define FOLLOW_POST_SLOT GA(0x21B0B8u) /* the post-step table 0x21B0AC, mode 3 */
+#define FOLLOW_POST GA(0xA69A0u)
 #define CAM_MODE 0x208
 #define CAM_EYE 0x20C
 #define CAM_TARGET 0x218
@@ -42,12 +43,12 @@
 #define PLAYER_POS 0xCA4     /* the skater's position, in the camera's owner */
 #define PLAYER_FACING 0xCC0  /* and the way they face (binary angle) */
 #define SKATER_PAD 0x8AC     /* which player, in the skater's input: its pad is PAD_PORT[this] */
-#define PAD_PORT 0x21B270u
-#define PAD_STICK_L 0x2586B8u /* the left stick's push, 0..1, per pad (0x40 apart) */
+#define PAD_PORT GA(0x21B270u)
+#define PAD_STICK_L GA(0x2586B8u) /* the left stick's push, 0..1, per pad (0x40 apart) */
 #define CAM_NEARBY 0xBC     /* the geometry near the skater that mode 3 gathers each frame (within its 38 units) */
-#define AREA 0x236588u      /* the area's collision */
-#define SEGMENT_TEST 0x18230u
-#define NEAREST_HIT 0x19480u
+#define AREA GA(0x236588u)      /* the area's collision */
+#define SEGMENT_TEST GA(0x18230u)
+#define NEAREST_HIT GA(0x19480u)
 #define CAMERA_MASK 0x33B7u /* what the game's camera keeps out of */
 #define SKATER_STICK_X 0x8CC
 #define SKATER_STICK_Y 0x8C8

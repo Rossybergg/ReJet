@@ -38,6 +38,7 @@ extern int g_test_failures, g_test_checks;
 
 void test_texconv(void);
 void test_camkit(void);
+void test_disc(void);
 void test_fontmetrics(void);
 void test_debugkit(void);
 void test_padkit(void);

@@ -18,6 +18,7 @@
 #include "env.h"
 #include "emu_thread.h"
 #include "hle.h"
+#include "disc.h"
 #include "kernel.h"
 #include "audio/adx_lock.h"
 #include "perf.h"
@@ -602,6 +603,15 @@ static int run(void *image_base, unsigned image_size)
     if (!file) {
         log_printf("error: cannot read XBE (%lu)\n", GetLastError());
         return 2;
+    }
+    {
+        const DiscInfo *disc = disc_find(file, file_size);
+        if (!disc) {
+            log_printf("error: this Default.xbe isn't one ReJet supports (config/xbe.sha1)\n");
+            return 2;
+        }
+        disc_select(disc);
+        log_printf("disc: %s%s\n", disc->name, disc->experimental ? " (experimental, REJET_OTHERDISCS)" : "");
     }
     if (!map_xbe((unsigned char *)image_base, image_size, file, file_size, &entry))
         return 2;

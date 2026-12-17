@@ -38,6 +38,7 @@
 #include "ui/menu.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
+#include "disc.h"
 
 #define DSBSTATUS_PLAYING 0x00000001
 #define DSBSTATUS_LOOPING 0x00000004
@@ -1131,7 +1132,7 @@ static void XBAPI noop_19EFE3(void)
 const HlePatch g_audio_patches[] = {
     P(DirectSoundCreate, hle_DirectSoundCreate),
     P(DirectSoundDoWork, hle_DirectSoundDoWork),
-    {0x0019EFE3u, (void *)noop_19EFE3, "DSOUND 0x19EFE3"},
+    {PA(0x0019EFE3u), (void *)noop_19EFE3, "DSOUND 0x19EFE3"},
     /* (0x19EF7C and 0x19EF81 only return 0 and keep running as original code) */
     P(IDirectSound_AddRef, hle_IDirectSound_AddRef),
     P(IDirectSound_Release, hle_IDirectSound_Release),

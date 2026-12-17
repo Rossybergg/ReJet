@@ -78,7 +78,7 @@ Chosen by the user after a look at what other JSRF ports and recent recomps offe
 
 **Alpha 11 and later, larger:**
 7. **Import your own graffiti:** a PNG turned into a tag usable in the game (find how the graffiti editor stores a design first).
-8. **The US and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash.
+8. **The US and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash. **Started in alpha 10 (2026-12-17):** the US disc boots and plays behind `REJET_OTHERDISCS=1` (docs/SUBSYSTEMS.md, "Other discs"); next, play-checks of the HUD, achievements and cutscenes, whose game structures may differ slightly, then the setup screen accepts it.
 
 **To check (small): saves from a real Xbox or xemu.** ReJet keeps saves where the Xbox does, but Xbox saves carry a signature made with the console's signature key, which ReJet leaves zeroed (and can't ship). Copy a real save in and see whether the game accepts it; if it doesn't, look for a way that needs no key.
 

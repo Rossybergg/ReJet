@@ -1,0 +1,8 @@
+pal,here,note
+0x00023C20,0x00023790,cutscene update: the function its vtable slot (0x1C5678) holds on the US disc; the US one has a smaller stack frame
+0x000FBD40,0x000FB380,the HUD's 3D title draw: same code but for one field offset (+0x94 for +0x98) and its prologue
+0x0010F000,0x0010E5D0,end of the HUD's draw-method block (approximate on both discs): the shift of the functions around it (-0xA30)
+0x001F911C,0x001F347C,the progress object's seen bits (0x1F5C50 + 0x34CC): the object moved by -0x5CA0
+0x00223364,0x0021D554,grind names by language: the US table whose five entries point to the same names
+0x00100000,0x000FF5E0,start of the HUD's draw-method block (approximate on both discs): the functions around it moved by -0xA20 (0x100000 is also a flag value in code; that isn't it)
+0x00110000,0x0010F5D0,start of the menu block (approximate on both discs): the functions around it moved by -0xA30 (also a flag value in code)

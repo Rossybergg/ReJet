@@ -49,8 +49,9 @@
 #include "xbox/xbox_d3d.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
+#include "disc.h"
 
-#define D3D_DEVICE_GLOBAL 0x0019E7A0u /* D3D__pDevice (D3D section BSS) */
+#define D3D_DEVICE_GLOBAL GA(0x0019E7A0u) /* D3D__pDevice (D3D section BSS) */
 #define XDEVICE_SIZE      0x10000u    /* original code reads fields up to ~0x2440 */
 
 static IDirect3D9Ex *g_d3d;
@@ -1663,7 +1664,7 @@ static void XBAPI hle_D3DDevice_SetRenderState_ZBias(DWORD v)
  * 7 MAXMIPLEVEL 8 MAXANISOTROPY 9 COLORKEYOP 10 COLORSIGN 11 ALPHAKILL 12 COLOROP 13 COLORARG0
  * 14 COLORARG1 15 COLORARG2 16 ALPHAOP 17 ALPHAARG0 18 ALPHAARG1 19 ALPHAARG2 20 RESULTARG
  * 21 TEXTURETRANSFORMFLAGS 22..27 bump env 28 TEXCOORDINDEX 29 BORDERCOLOR 30 COLORKEYCOLOR */
-#define XTEXTURE_STATE ((DWORD(*)[32])(UINT_PTR)0x0019E9A0u)
+#define XTEXTURE_STATE ((DWORD(*)[32])(UINT_PTR)GA(0x0019E9A0u))
 
 static void XBAPI hle_D3DDevice_SetTextureState_TexCoordIndex(DWORD Stage, DWORD Value)
 {
@@ -1767,9 +1768,9 @@ static D3DTRANSFORMSTATETYPE host_transform(DWORD s)
  * stdcall this/fov/near/far; the vtable is its only reference) derives the horizontal ones
  * (0x26B740..0x26B74C) from tan(fov / 2), so objects just outside the old 4:3 view were culled
  * and popped in at the screen edges. After it runs, those planes are widened by k too. */
-#define RENDERER_SET_PROJECTION_SLOT 0x001E6C1Cu /* vtable 0x1E6BA0 + 31 * 4 */
-#define RENDERER_SET_PROJECTION 0x00154A40u
-#define CULL_PLANES 0x0026B740u /* 4 floats: 1 / cos, -tan, 1 / cos, tan (of fov / 2) */
+#define RENDERER_SET_PROJECTION_SLOT GA(0x001E6C1Cu) /* vtable 0x1E6BA0 + 31 * 4 */
+#define RENDERER_SET_PROJECTION GA(0x00154A40u)
+#define CULL_PLANES GA(0x0026B740u) /* 4 floats: 1 / cos, -tan, 1 / cos, tan (of fov / 2) */
 
 typedef void(XBAPI *SetProjectionFn)(void *self, int fov, float zn, float zf);
 static SetProjectionFn g_orig_set_projection;
@@ -1781,8 +1782,8 @@ static SetProjectionFn g_orig_set_projection;
  * as the original 4:3 picture stretched to fill: no Hor+ widening and no 2D squeeze. Only the
  * nearest game callers count: deeper, the stack holds stale values, and gameplay matched one
  * every ~2.4 s (a camera jerk as it flicked to 4:3). */
-#define GAME_CODE_START 0x00011000u
-#define GAME_CODE_END 0x0013B010u
+#define GAME_CODE_START GA(0x00011000u)
+#define GAME_CODE_END GA(0x0013B010u)
 #define MENU_CALLER_DEPTH 3
 static ULONG g_menu_frame = (ULONG)-10; /* the last frame a menu screen set its camera */
 static DWORD g_menu_code;                /* the menu code that set it (logged) */
@@ -2251,7 +2252,7 @@ void d3d_capture_details(const char *dir, FILE *f)
                 g_rt[i].linear ? " linear" : "", g_rt[i].data, g_rt[i].hw, g_rt[i].hh);
     fprintf(f, "Xbox render-state array at 0x19EBA0 (index: values), at the end of the frame:\n");
     for (unsigned i = 0; i < 0xC0; i += 8) {
-        const DWORD *x = (const DWORD *)(UINT_PTR)0x0019EBA0u + i;
+        const DWORD *x = (const DWORD *)(UINT_PTR)GA(0x0019EBA0u) + i;
         fprintf(f, "  %3u: %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX\n", i, x[0], x[1], x[2], x[3], x[4],
                 x[5], x[6], x[7]);
     }
@@ -2352,7 +2353,7 @@ static HRESULT XBAPI hle_D3DDevice_SetTexture(DWORD Stage, const XD3DPixelContai
 /* Xbox index buffers are plain memory. The engine computes the index pointer for
  * DrawIndexedVertices as D3D__IndexData + start (0x15697A), so SetIndices sets it, as the
  * original does. */
-#define D3D_INDEX_DATA_GLOBAL 0x0019E994u
+#define D3D_INDEX_DATA_GLOBAL GA(0x0019E994u)
 
 static HRESULT XBAPI hle_D3DDevice_SetIndices(const XD3DResource *pIndexData, UINT BaseVertexIndex)
 {
@@ -2672,7 +2673,7 @@ static void draw_log(void)
  * Lit vertices without a normal: D3D9 gives them ambient light only (black here), while the
  * NV2A keeps the last normal, which faces the light (the map's counter panel and icons). They
  * are drawn unlit with the material's fully lit colour as the texture factor instead. */
-#define XRENDER_STATE ((const DWORD *)(UINT_PTR)0x0019EBA0u)
+#define XRENDER_STATE ((const DWORD *)(UINT_PTR)GA(0x0019EBA0u))
 
 static DWORD lit_colour_facing_light(void)
 {
@@ -2744,7 +2745,7 @@ static int drawn_by_item_slot(void)
     const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 2048);
     int n = 0;
     for (int i = 0; sp + i < end && n < 6; i++) /* real return addresses only, as find_game_callers */
-        if (sp[i] >= 0x11005 && sp[i] < GAME_CODE_END && after_call(sp[i])) {
+        if (sp[i] >= GAME_CODE_START + 5 && sp[i] < GAME_CODE_END && after_call(sp[i])) {
             if (hudkit_item_slot_code(sp[i]))
                 return 1;
             n++;
@@ -3263,7 +3264,7 @@ static void find_game_callers(const void *frame)
     memset(g_dl_callers, 0, sizeof g_dl_callers);
     for (unsigned i = 0; sp + i < end && n < 8; i++) {
         DWORD v = sp[i];
-        if (v >= 0x11005 && v < 0x13B010 && after_call(v) && (n == 0 || g_dl_callers[n - 1] != v))
+        if (v >= GAME_CODE_START + 5 && v < GAME_CODE_END && after_call(v) && (n == 0 || g_dl_callers[n - 1] != v))
             g_dl_callers[n++] = v;
     }
 }
@@ -3565,7 +3566,7 @@ const HlePatch g_d3d_patches[] = {
     P(D3DDevice_SetVerticalBlankCallback, hle_D3DDevice_SetVerticalBlankCallback),
     P(D3DDevice_GetBackBuffer, hle_D3DDevice_GetBackBuffer),
     P(D3DDevice_GetDepthStencilSurface, hle_D3DDevice_GetDepthStencilSurface),
-    {0x0018E120u, (void *)stub_DisplayQuery_18E120, "D3D 0x18E120 (reads NV2A registers)"},
+    {PA(0x0018E120u), (void *)stub_DisplayQuery_18E120, "D3D 0x18E120 (reads NV2A registers)"},
     /* resources */
     P(D3DDevice_CreateTexture, hle_D3DDevice_CreateTexture),
     P(D3DDevice_CreateVolumeTexture, hle_D3DDevice_CreateVolumeTexture),
@@ -3579,7 +3580,7 @@ const HlePatch g_d3d_patches[] = {
     P(D3DVertexBuffer_Lock, hle_D3DVertexBuffer_Lock),
     P(D3DSurface_GetDesc, hle_D3DSurface_GetDesc),
     /* two entries named Get2DSurfaceDesc: the engine's jmp stub 0x18F090 and the body, patched here */
-    {0x00193A10u, (void *)hle_Get2DSurfaceDesc, "Get2DSurfaceDesc"},
+    {PA(0x00193A10u), (void *)hle_Get2DSurfaceDesc, "Get2DSurfaceDesc"},
     P(D3DResource_AddRef, hle_D3DResource_AddRef),
     P(D3DResource_Release, hle_D3DResource_Release),
     /* shaders */

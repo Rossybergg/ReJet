@@ -19,13 +19,14 @@
 #include "d3d/d3d.h"
 #include "input/padkit.h"
 #include "kernel.h"
+#include "disc.h"
 
-#define CUTSCENE_UPDATE_SLOT 0x1C5678u /* vtable 0x1C5668, slot 4 */
-#define CUTSCENE_UPDATE 0x23C20u
+#define CUTSCENE_UPDATE_SLOT GA(0x1C5678u) /* vtable 0x1C5668, slot 4 */
+#define CUTSCENE_UPDATE GA(0x23C20u)
 #define CUTSCENE_NUMBER 0x8C
-#define PROGRESS_SEEN 0x1F911Cu /* the progress object 0x1F5C50 + 0x34CC: a seen bit per cutscene (512) */
-#define PAD_PRESSED 0x258788u   /* the active controller's buttons pressed this frame (one frame each) */
-#define PAD_HELD 0x258780u      /* and held down (0x25878C: let go this frame) */
+#define PROGRESS_SEEN GA(0x1F911Cu) /* the progress object 0x1F5C50 + 0x34CC: a seen bit per cutscene (512) */
+#define PAD_PRESSED GA(0x258788u)   /* the active controller's buttons pressed this frame (one frame each) */
+#define PAD_HELD GA(0x258780u)      /* and held down (0x25878C: let go this frame) */
 #define PAD_START 0x01u
 
 typedef void(__fastcall *UpdateFn)(void *self, void *edx_unused);

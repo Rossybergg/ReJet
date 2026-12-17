@@ -13,14 +13,15 @@
 #include "kernel.h"
 #include "stagetrace.h"
 #include "ui/debugkit.h"
+#include "disc.h"
 
 #define STATES 119
 #define EXIT_STATE 95
-#define GAME_CODE_START 0x11000u
-#define GAME_CODE_END 0x13B010u
+#define GAME_CODE_START GA(0x11000u)
+#define GAME_CODE_END GA(0x13B010u)
 
 typedef void(__fastcall *Handler)(void *self, void *edx_unused);
-static const DWORD g_tables[3] = {0x1FF578u, 0x1FF938u, 0x1FFB18u};
+static const DWORD g_tables[3] = {PA(0x1FF578u), PA(0x1FF938u), PA(0x1FFB18u)};
 static Handler g_handler[3][STATES];
 static volatile LONG g_installed;
 
@@ -120,7 +121,7 @@ int flow_install(void)
         return 1;
     g_logging = stagetrace_wanted();
     for (int t = 0; t < 3; t++) {
-        DWORD *e = (DWORD *)(UINT_PTR)g_tables[t];
+        DWORD *e = (DWORD *)(UINT_PTR)GA(g_tables[t]);
         for (int i = 0; i < STATES; i++)
             if (e[i] >= GAME_CODE_START && e[i] < GAME_CODE_END) {
                 g_handler[t][i] = (Handler)(UINT_PTR)e[i]; /* the game's handler first, then the entry */

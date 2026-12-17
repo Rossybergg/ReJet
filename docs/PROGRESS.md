@@ -483,3 +483,7 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 
 - **Cause found** (docs/SHIMMER.md): the game's models put windows, signs and panels on their wall's plane or a fraction of a unit in front, so distant ones tie in the 24-bit depth buffer. Very likely the original's own (KNOWN_BUGS). Bug captures now list the draws meeting at the same depth, with their triangles.
 - **Tried and parked:** a floating-point depth buffer (not offered with stencil by Direct3D 9 on NVIDIA), and a depth bias for decals found from the models (`wip/steady-wall-details`): play-checked in Chuo Street, the window still shimmered.
+
+## 2026-12-17 — Alpha 10: the US disc boots
+
+- **Per-disc addresses** (docs/SUBSYSTEMS.md, "Other discs"): `tools/discmap.py` matches our PAL XBE with another disc's, `tools/loader/gen_disc_maps.py` writes the loader's table, and every address in the loader goes through `GA`/`PA`. The US disc boots and plays into the Garage behind `REJET_OTHERDISCS=1`; PAL is unchanged.

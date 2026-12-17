@@ -12,11 +12,12 @@
 #include "ui/hud.h"
 #include "ui/menu.h"
 #include "audio/dsound.h"
+#include "disc.h"
 
 /* The game's progress object (FUN_0003B090 loads a save slot into it, FUN_0003B2D0 saves it; docs/ACHIEVEMENTS.md):
  * +0x08 the story's mission (its file's number), +0x14 the characters unlocked, +0xF8 the graffiti designs owned. */
-#define PROGRESS 0x1F5C50u
-#define SOUL_AREAS 0x1FE900u /* each design's area, -1 for those that aren't a soul's */
+#define PROGRESS GA(0x1F5C50u)
+#define SOUL_AREAS GA(0x1FE900u) /* each design's area, -1 for those that aren't a soul's */
 #define EVERY 10             /* frames between reads (the combo popups hold 120) */
 
 static CRITICAL_SECTION g_lock;

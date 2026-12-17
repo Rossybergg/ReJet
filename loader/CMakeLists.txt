@@ -17,6 +17,9 @@ add_library(rejet SHARED
   core/loader.c
   core/emu_thread.c
   core/hle.c
+  core/disc.c
+  core/disc_maps.gen.c
+  core/disckit.c
   core/env.c
   core/perf.c
   core/profile.c
@@ -124,6 +127,9 @@ add_executable(rejet_tests
   ../tests/test_padkit.c
   core/input/padkit.c
   ../tests/test_camkit.c
+  ../tests/test_disc.c
+  core/disckit.c
+  core/disc_maps.gen.c
   core/camkit.c
   core/ui/debugkit.c
   core/ui/fontmetrics.c

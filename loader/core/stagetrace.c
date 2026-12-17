@@ -16,10 +16,11 @@
 #include "kernel.h"
 #include "flow.h"
 #include "stagetrace.h"
+#include "disc.h"
 
-#define VTABLE 0x1F1D08u
-#define GAME_CODE_START 0x11000u
-#define GAME_CODE_END 0x13B010u
+#define VTABLE GA(0x1F1D08u)
+#define GAME_CODE_START GA(0x11000u)
+#define GAME_CODE_END GA(0x13B010u)
 
 typedef int(__fastcall *Method1)(void *self, void *edx_unused, DWORD arg);
 
@@ -79,7 +80,7 @@ int stagetrace_install(void)
         return 0;
     }
     DWORD *slot = (DWORD *)(UINT_PTR)VTABLE;
-    if (slot[0] != 0x30B20u || slot[3] != 0x36720u || slot[4] != 0x367E0u) {
+    if (slot[0] != GA(0x30B20u) || slot[3] != GA(0x36720u) || slot[4] != GA(0x367E0u)) {
         log_printf("stage: the world manager's vtable isn't as expected; not logging\n");
         return 0;
     }
