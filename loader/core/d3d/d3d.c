@@ -888,6 +888,8 @@ static void present(void)
 
 /* Swap(Flags): 0 = present at the next vblank. The engine also uses 2 (present and keep the
  * old front buffer readable, for its screenshot path 0x14DBC0) and 4 (0x14DB80). */
+static void probe_report(void);
+
 static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
 {
     LONGLONG t0;
@@ -900,6 +902,8 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
         g_in_scene = 0;
     }
     msaa_resolve(); /* everything below reads the device's back buffer */
+    if (capture_active())
+        probe_report();
     capture_before_overlay(); /* before Present: the back buffer still holds this frame */
     if (g_dev) {
         menu_frame(g_frame_draws); /* splash, messages, FPS; runs the menu (game paused) when opened */
@@ -2379,6 +2383,169 @@ static UINT g_dl_stride;
 static const WORD *g_dl_idx; /* its indices, if indexed */
 static DWORD g_dl_callers[8]; /* the game functions behind this draw (find_game_callers) */
 
+
+/* Bug captures: where two draws meet at the same depth (2026-12-16, the shimmering windows). Every 8 game pixels,
+ * each fixed-function 3D draw on the back buffer that covers the point is noted with its depth; at the end of the
+ * frame, pairs of draws whose depths there differ by less than PROBE_EPS are listed with how often and by how much.
+ * A later draw only shows through where its depth is <= the earlier one's (ZFUNC 4, LESSEQUAL), so a pair with
+ * mixed signs is two surfaces fighting. */
+#define PROBE_STEP 4
+#define PROBE_W (1920 / PROBE_STEP)
+#define PROBE_H (1080 / PROBE_STEP)
+#define PROBE_HITS 6
+#define PROBE_EPS 1e-6f /* a few steps of a 24-bit depth buffer */
+typedef struct { ULONG draw; float depth; float tri[3][3]; WORD idx[3]; } ProbeHit; /* its triangle, model space */
+static ProbeHit g_probe[PROBE_H][PROBE_W][PROBE_HITS];
+static BYTE g_probe_n[PROBE_H][PROBE_W];
+static ULONG g_probe_frame = (ULONG)-1;
+
+typedef struct { ULONG a, b; unsigned points, later_behind; float min_d, max_d; int px, py; DWORD ta, tb; ProbeHit ha, hb; } ProbePair;
+#define PROBE_MAX_DRAWS 4096
+static DWORD g_probe_tex[PROBE_MAX_DRAWS]; /* each draw's stage 0 texture, by draw number - first */
+static ULONG g_probe_first;
+
+static void probe_draw(void)
+{
+    D3DMATRIX wv, wvp;
+    int gw = (int)g_xw, gh = (int)g_xh, nw, nh;
+    DWORD tris, k;
+    if (g_cur_rt || (g_cur_vs & 1) || (g_cur_vs & D3DFVF_POSITION_MASK) != D3DFVF_XYZ || (g_xform_set & 3) != 3 ||
+        !g_dl_verts || g_dl_stride < 12 || !g_rs[D3DRS_ZENABLE])
+        return;
+    if (g_probe_frame != g_frame) {
+        memset(g_probe_n, 0, sizeof g_probe_n);
+        g_probe_frame = g_frame;
+        g_probe_first = g_draws;
+    }
+    if (g_draws - g_probe_first < PROBE_MAX_DRAWS)
+        g_probe_tex[g_draws - g_probe_first] = g_textures[0] ? g_textures[0]->Resource.Data : 0;
+    nw = gw / PROBE_STEP < PROBE_W ? gw / PROBE_STEP : PROBE_W;
+    nh = gh / PROBE_STEP < PROBE_H ? gh / PROBE_STEP : PROBE_H;
+    wv = mat_mul(&g_xform[6], &g_xform[0]);
+    wvp = mat_mul(&wv, &g_xform[1]);
+    switch (g_dl_prim) {
+    case 5: tris = g_dl_count / 3; break;
+    case 6: case 7: tris = g_dl_count >= 3 ? g_dl_count - 2 : 0; break;
+    case 8: tris = g_dl_count / 4 * 2; break;
+    default: return;
+    }
+    for (k = 0; k < tris; k++) {
+        DWORD v[3];
+        float sx[3], sy[3], sz[3], m[3][3];
+        WORD mi[3];
+        int ok = 1;
+        switch (g_dl_prim) {
+        case 5: v[0] = 3 * k, v[1] = 3 * k + 1, v[2] = 3 * k + 2; break;
+        case 6: v[0] = k, v[1] = k + 1, v[2] = k + 2; break;
+        case 7: v[0] = 0, v[1] = k + 1, v[2] = k + 2; break;
+        default: v[0] = 4 * (k / 2), v[1] = v[0] + 1 + (k & 1), v[2] = v[0] + 2 + (k & 1); break;
+        }
+        for (int i = 0; i < 3 && ok; i++) {
+            const float *q = (const float *)(g_dl_verts + (SIZE_T)(g_dl_idx ? g_dl_idx[v[i]] : v[i]) * g_dl_stride);
+            memcpy(m[i], q, sizeof m[i]);
+            mi[i] = (WORD)(g_dl_idx ? g_dl_idx[v[i]] : v[i]);
+            float x = q[0] * wvp._11 + q[1] * wvp._21 + q[2] * wvp._31 + wvp._41;
+            float y = q[0] * wvp._12 + q[1] * wvp._22 + q[2] * wvp._32 + wvp._42;
+            float z = q[0] * wvp._13 + q[1] * wvp._23 + q[2] * wvp._33 + wvp._43;
+            float w = q[0] * wvp._14 + q[1] * wvp._24 + q[2] * wvp._34 + wvp._44;
+            if (!(w > 1e-6f))
+                ok = 0;
+            else {
+                sx[i] = (x / w + 1.0f) * 0.5f * gw, sy[i] = (1.0f - y / w) * 0.5f * gh, sz[i] = z / w;
+            }
+        }
+        if (!ok)
+            continue;
+        {
+            float area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
+            float x0 = fminf(sx[0], fminf(sx[1], sx[2])), x1 = fmaxf(sx[0], fmaxf(sx[1], sx[2]));
+            float y0 = fminf(sy[0], fminf(sy[1], sy[2])), y1 = fmaxf(sy[0], fmaxf(sy[1], sy[2]));
+            int i0, i1, j0, j1;
+            if (fabsf(area) < 1e-6f)
+                continue;
+            i0 = (int)ceilf(x0 / PROBE_STEP - 0.5f), i1 = (int)floorf(x1 / PROBE_STEP - 0.5f);
+            j0 = (int)ceilf(y0 / PROBE_STEP - 0.5f), j1 = (int)floorf(y1 / PROBE_STEP - 0.5f);
+            i0 = i0 < 0 ? 0 : i0, j0 = j0 < 0 ? 0 : j0;
+            i1 = i1 >= nw ? nw - 1 : i1, j1 = j1 >= nh ? nh - 1 : j1;
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++) {
+                    float px = (i + 0.5f) * PROBE_STEP, py = (j + 0.5f) * PROBE_STEP;
+                    float b0 = ((sx[1] - px) * (sy[2] - py) - (sx[2] - px) * (sy[1] - py)) / area;
+                    float b1 = ((sx[2] - px) * (sy[0] - py) - (sx[0] - px) * (sy[2] - py)) / area;
+                    float b2 = 1.0f - b0 - b1, d;
+                    BYTE *n = &g_probe_n[j][i];
+                    if (b0 < 0 || b1 < 0 || b2 < 0)
+                        continue;
+                    d = b0 * sz[0] + b1 * sz[1] + b2 * sz[2];
+                    if (d < 0.0f || d > 1.0f)
+                        continue;
+                    if (*n && g_probe[j][i][*n - 1].draw == g_draws) /* the same draw again (overlapping triangles) */
+                        continue;
+                    if (*n < PROBE_HITS) {
+                        g_probe[j][i][*n].draw = g_draws, g_probe[j][i][*n].depth = d;
+                        memcpy(g_probe[j][i][*n].tri, m, sizeof m);
+                        memcpy(g_probe[j][i][*n].idx, mi, sizeof mi);
+                        (*n)++;
+                    }
+                }
+        }
+    }
+}
+
+static void probe_report(void)
+{
+    static ProbePair pairs[256];
+    unsigned np = 0;
+    if (g_probe_frame != g_frame)
+        return;
+    for (int j = 0; j < PROBE_H; j++)
+        for (int i = 0; i < PROBE_W; i++)
+            for (int a = 0; a < g_probe_n[j][i]; a++)
+                for (int b = a + 1; b < g_probe_n[j][i]; b++) {
+                    const ProbeHit *ha = &g_probe[j][i][a], *hb = &g_probe[j][i][b];
+                    float d = hb->depth - ha->depth;
+                    unsigned p;
+                    if (fabsf(d) >= PROBE_EPS)
+                        continue;
+                    for (p = 0; p < np && (pairs[p].a != ha->draw || pairs[p].b != hb->draw); p++)
+                        ;
+                    if (p == np) {
+                        if (np == 256)
+                            continue;
+                        memset(&pairs[np], 0, sizeof pairs[np]);
+                        pairs[np].a = ha->draw, pairs[np].b = hb->draw;
+                        pairs[np].min_d = pairs[np].max_d = d;
+                        pairs[np].ha = *ha, pairs[np].hb = *hb;
+                        pairs[np].px = i * PROBE_STEP + PROBE_STEP / 2, pairs[np].py = j * PROBE_STEP + PROBE_STEP / 2;
+                        pairs[np].ta = ha->draw - g_probe_first < PROBE_MAX_DRAWS ? g_probe_tex[ha->draw - g_probe_first] : 0;
+                        pairs[np].tb = hb->draw - g_probe_first < PROBE_MAX_DRAWS ? g_probe_tex[hb->draw - g_probe_first] : 0;
+                        np++;
+                    }
+                    pairs[p].points++;
+                    pairs[p].later_behind += d > 0.0f;
+                    pairs[p].min_d = fminf(pairs[p].min_d, d), pairs[p].max_d = fmaxf(pairs[p].max_d, d);
+                }
+    capture_printf("\nsame-depth pairs (every %d game pixels, depth within %g; later draw behind = it loses there):\n",
+                   PROBE_STEP, PROBE_EPS);
+    for (unsigned p = 0; p < np; p++)
+        capture_printf("  draws %lu (t0 @%08lX) and %lu (t0 @%08lX): %u points, later behind at %u, depth diff %.3g .. %.3g, "
+                       "e.g. at %d,%d\n", pairs[p].a, pairs[p].ta, pairs[p].b, pairs[p].tb, pairs[p].points,
+                       pairs[p].later_behind, pairs[p].min_d, pairs[p].max_d, pairs[p].px, pairs[p].py);
+    for (unsigned p = 0; p < np; p++) { /* their triangles where they tie: the same corners, or one lying on another */
+        const ProbeHit *h[2] = {&pairs[p].ha, &pairs[p].hb};
+        if (pairs[p].points < 4)
+            continue;
+        capture_printf("  draws %lu / %lu at %d,%d:\n", pairs[p].a, pairs[p].b, pairs[p].px, pairs[p].py);
+        for (int s = 0; s < 2; s++)
+            capture_printf("    %lu: v%u (%.9g %.9g %.9g) v%u (%.9g %.9g %.9g) v%u (%.9g %.9g %.9g)\n", h[s]->draw,
+                           h[s]->idx[0], h[s]->tri[0][0], h[s]->tri[0][1], h[s]->tri[0][2], h[s]->idx[1],
+                           h[s]->tri[1][0], h[s]->tri[1][1], h[s]->tri[1][2], h[s]->idx[2], h[s]->tri[2][0],
+                           h[s]->tri[2][1], h[s]->tri[2][2]);
+    }
+    if (!np)
+        capture_printf("  none\n");
+}
+
 static void draw_log(void)
 {
     static long at = -2;
@@ -2403,6 +2570,7 @@ static void draw_log(void)
              g_rs[D3DRS_STENCILFUNC], g_rs[D3DRS_STENCILREF], g_rs[D3DRS_STENCILPASS], g_x_cull, g_x_front,
              g_cur_rt ? " -> rt" : "");
     if (capture) {
+        probe_draw();
         capture_printf("%s\n", line + 8);
         capture_printf(
                 "      stage0 colorop %lu args %lX %lX alphaop %lu args %lX %lX transform %lX | viewport %ld,%ld-%ld,%ld%s | lighting %lu\n",
