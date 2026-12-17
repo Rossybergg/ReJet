@@ -491,3 +491,4 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 ## 2026-12-17 — Alpha 10: two HUD regressions fixed
 
 - **Race timer missing in single-player races** (since the split-screen HUD, 2026-12-14): a single-player race draws three HUD trees, which ReJet took for players sharing the screen, so it drew the split HUD, whose timer sits by the lap counter that single-player races don't have. Trees count as players only in split screen now (`hudkit_player_count`). Play-checked by the user.
+- **The trick multiplier vanished after x1:** +0x11C of the combo popup was read as the total's fade, but it reaches 1 early in every combo, so the total replaced points x multiplier from the second trick. The total now shows only as the popup fades out (`hudkit_combo_total_shown`). The multiplier reaches x16 (Y after x8). Play-checked by the user.

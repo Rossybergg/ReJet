@@ -299,6 +299,11 @@ static void viewport_players(void)
     CHECK_EQ(hudkit_player_count(1, 1, 2), 2); /* split screen, two players sharing slot 1's tree count */
     CHECK_EQ(hudkit_player_count(1, 2, 2), 2);
     CHECK_EQ(hudkit_player_count(0, 0, 0), 0);
+    /* the combo: points x multiplier while it runs (fade 1, whatever +0x11C says), the total as it fades out */
+    CHECK(hudkit_combo_total_shown(1.0f, 470) == 0);
+    CHECK(hudkit_combo_total_shown(0.97f, 470) == 1);
+    CHECK(hudkit_combo_total_shown(0.5f, 0) == 0); /* a single trick: no total */
+    CHECK(hudkit_combo_total_shown(0.0f, 470) == 0);
 
     CHECK(hudkit_item_slot_code(0x10A613));  /* inside the item slot's draw (a split-screen capture's caller) */
     CHECK(hudkit_item_slot_code(0x10A970));

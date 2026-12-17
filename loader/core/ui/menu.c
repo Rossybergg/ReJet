@@ -3382,7 +3382,7 @@ static void draw_velocity_hud(HudValues v)
             char p[16], m[16], t[16];
             float slide = DW(420) * (1 - v.combo_slide), x0 = L - slide, cx, wp, wm, wt, w, ty = y + h / 2 - dh * 0.645f;
             float accent = 1 + 0.25f * (1 - ease_out(progress(g_vel.mult_ms, 160))); /* a new multiplier: a short kick */
-            float tf = v.combo_total_fade > 0 && v.trick_total > 0 ? v.combo_total_fade : 0;
+            float tf = hudkit_combo_total_shown(v.combo_fade, v.trick_total);
             hudkit_group_digits(v.trick_points, g_settings.language, p, sizeof p);
             snprintf(m, sizeof m, "x%d", v.trick_mult);
             hudkit_group_digits(v.trick_total, g_settings.language, t, sizeof t);

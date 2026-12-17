@@ -117,6 +117,11 @@ const char *hudkit_path_cut(const char *path, size_t from);
 #define HUDKIT_RESTART_NOTE "* applies the next time ReJet starts."
 void hudkit_help_line(char *out, size_t size, const char *help, int restart);
 
+/* How much of the combo's total to show in place of points x multiplier (0..1): only once the combo is over and its
+ * popup fades out (fade < 1). The game's +0x11C reaches 1 a sixth of a second into every combo, so it isn't that
+ * signal: going by it, the multiplier vanished from the second trick on and never showed x2..x16 (2026-12-17). */
+float hudkit_combo_total_shown(float fade, int total);
+
 /* How many players' HUDs to draw: the highest player slot seen, or in split screen the trees seen in a frame if more
  * (players sharing a slot). A single-player race draws three trees in one viewport: still one player (2026-12-17). */
 int hudkit_player_count(int split, int slots_seen, int trees);

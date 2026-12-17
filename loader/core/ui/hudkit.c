@@ -375,6 +375,11 @@ int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, un
     return row * cols + col;
 }
 
+float hudkit_combo_total_shown(float fade, int total)
+{
+    return total > 0 && fade > 0 && fade < 1 ? 1.0f : 0.0f;
+}
+
 int hudkit_player_count(int split, int slots_seen, int trees)
 {
     return split && trees > slots_seen ? trees : slots_seen;
