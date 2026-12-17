@@ -122,6 +122,11 @@ void hudkit_help_line(char *out, size_t size, const char *help, int restart);
  * signal: going by it, the multiplier vanished from the second trick on and never showed x2..x16 (2026-12-17). */
 float hudkit_combo_total_shown(float fade, int total);
 
+/* Whether the tag counts walked at walk_frame belong to the area entered at stage_frame. Entering an area sets the
+ * stage at once (the file layer), but its tag spots are walked twice a second: in between, the counts were the last
+ * area's, and a complete one there made the new area's achievement unlock (2026-12-17). */
+int hudkit_tags_current(unsigned long walk_frame, unsigned long stage_frame);
+
 /* How many players' HUDs to draw: the highest player slot seen, or in split screen the trees seen in a frame if more
  * (players sharing a slot). A single-player race draws three trees in one viewport: still one player (2026-12-17). */
 int hudkit_player_count(int split, int slots_seen, int trees);

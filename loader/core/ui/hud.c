@@ -130,6 +130,7 @@ typedef void(__fastcall *SummaryFn)(void *self, void *edx_unused, DWORD *out);
 /* The area's tag total from the last walk of its tag spots (stage_tags): the "N/M" popup also counts other
  * things sprayed, such as the police in a fight, and those numbers aren't the area's. */
 static int g_area_tags_total;
+static ULONG g_tags_frame; /* when the tag spots were last walked: counts from before the area changed are another's */
 
 static void stage_tags(int *done, int *total)
 {
@@ -507,6 +508,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                         if (d3d_frame() % 30 == 0) { /* walks the stage's tag spots: twice a second is plenty */
                             stage_tags(&g_values.tags_done, &g_values.tags_total);
                             g_area_tags_total = g_values.tags_total;
+                            g_tags_frame = d3d_frame();
                         }
                     }
                 }
@@ -530,7 +532,8 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             }
             else if (draw == GA(0x104AD0)) { /* a tag done ("5/16"): fade +0x134 */
                 g_values.tag_fade = *(const float *)(node + 0x134);
-                if (hudkit_tag_popup_is_area(*(const int *)(node + 0x4C), g_area_tags_total)) {
+                if (hudkit_tags_current(g_tags_frame, (ULONG)g_stage_frame) &&
+                    hudkit_tag_popup_is_area(*(const int *)(node + 0x4C), g_area_tags_total)) {
                     g_values.tags_done = *(const int *)(node + 0x48); /* its numbers: the counter updates at once */
                     g_values.tags_total = *(const int *)(node + 0x4C);
                 }
@@ -804,6 +807,8 @@ static int hud_values_of(HudValues *out, ULONG f)
         }
     }
     out->stage = (int)g_stage;
+    if (!hudkit_tags_current(g_tags_frame, (ULONG)g_stage_frame)) /* not walked since entering: the last area's */
+        out->tags_done = out->tags_total = 0;
     out->stage_age = (float)(f - (ULONG)g_stage_frame) / 60.0f;
     if (g_objective_clear)
         out->objective[0] = 0;

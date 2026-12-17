@@ -380,6 +380,11 @@ float hudkit_combo_total_shown(float fade, int total)
     return total > 0 && fade > 0 && fade < 1 ? 1.0f : 0.0f;
 }
 
+int hudkit_tags_current(unsigned long walk_frame, unsigned long stage_frame)
+{
+    return (long)(walk_frame - stage_frame) >= 0;
+}
+
 int hudkit_player_count(int split, int slots_seen, int trees)
 {
     return split && trees > slots_seen ? trees : slots_seen;

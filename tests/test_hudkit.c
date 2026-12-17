@@ -304,6 +304,11 @@ static void viewport_players(void)
     CHECK(hudkit_combo_total_shown(0.97f, 470) == 1);
     CHECK(hudkit_combo_total_shown(0.5f, 0) == 0); /* a single trick: no total */
     CHECK(hudkit_combo_total_shown(0.0f, 470) == 0);
+    /* tag counts: only once walked in the area now entered (else a complete last area unlocked this one's achievement) */
+    CHECK(!hudkit_tags_current(16740, 16770)); /* walked before entering */
+    CHECK(hudkit_tags_current(16770, 16770));
+    CHECK(hudkit_tags_current(16800, 16770));
+    CHECK(hudkit_tags_current(5, 0xFFFFFFF0ul)); /* across the frame counter's wrap */
 
     CHECK(hudkit_item_slot_code(0x10A613));  /* inside the item slot's draw (a split-screen capture's caller) */
     CHECK(hudkit_item_slot_code(0x10A970));
