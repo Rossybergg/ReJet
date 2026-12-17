@@ -38,7 +38,7 @@ From the user's picks (below), in this order:
 Also in alpha 10 (2026-12-16, the user: no hotfix for these):
 - **Done, checked on the Deck (user): the graffiti warning skips in Game Mode** (issue 9): shown frames waited for the screen there, so the skip ran at normal speed; skipped frames are no longer shown.
 - **Done, play-checked (user, PC): 3D sound:** sounds fade with distance and pan left and right, as on the Xbox (the hum after Chuo Street's tank cutscene was heard everywhere).
-- **Investigating: shimmering windows** (Chuo Street, 99th Street; docs/KNOWN_BUGS.md).
+- **Parked: shimmering windows** (Chuo Street, 99th Street): caused by the game's own models (windows on the wall's plane); a depth-bias fix didn't help yet. Research and next steps: docs/SHIMMER.md; the try is on `wip/steady-wall-details`.
 - **To check:** incoming calls sometimes cut off near the end (user, PC, with 3D sound on and off); maybe the original.
 
 ## Alpha 9 (released as 0.9.0, 2026-12-15)

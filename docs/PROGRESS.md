@@ -478,3 +478,8 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 - **The graffiti warning skips in the Deck's Game Mode** (issue 9): Start or A skipped it by not waiting for the screen, but every skipped frame was still shown, and in Game Mode showing a frame waits for the screen, so 600 frames still took about 670 refreshes. Skipped frames are no longer shown (`padkit_warning`, tested); on the Deck it now takes 10 refreshes. Checked by the user in Game Mode.
 - **3D sound** (SUBSYSTEMS, "Sound"): positioned sounds fade with distance and pan, from the game's own positions, distances and listener (`audio/s3dkit.c`, 23 checks). Before, they all played at full volume from everywhere. Play-checked by the user in Chuo Street.
 - **Debugging the shimmer** (KNOWN_BUGS): `REJET_HIDEPATH` hides one drawing path; ZEnable's values are logged.
+
+## 2026-12-17 — Alpha 10: the shimmering windows, researched and parked
+
+- **Cause found** (docs/SHIMMER.md): the game's models put windows, signs and panels on their wall's plane or a fraction of a unit in front, so distant ones tie in the 24-bit depth buffer. Very likely the original's own (KNOWN_BUGS). Bug captures now list the draws meeting at the same depth, with their triangles.
+- **Tried and parked:** a floating-point depth buffer (not offered with stencil by Direct3D 9 on NVIDIA), and a depth bias for decals found from the models (`wip/steady-wall-details`): play-checked in Chuo Street, the window still shimmered.

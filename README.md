@@ -245,7 +245,7 @@ See the [full enhancement list](docs/ENHANCEMENTS.md) and [development roadmap](
 
 ReJet is still in development. The following limitations are currently worth being aware of:
 
-- Some textures shimmer during movement, particularly in 99th Street, and some grind rails show flickering dark patches during the intro.
+- Distant windows and signs on walls shimmer during movement, particularly in Chuo Street and 99th Street. The game's own models place them right on the wall, so this most likely happened on the Xbox too; a fix is being looked into. Some grind rails also show flickering dark patches during the intro.
 - On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected.
 - Three- and four-player versus use the Classic HUD. Later story areas, three- and four-player matches and custom soundtracks need further testing.
 - OBS Game Capture may omit the ReJet HUD when anti-aliasing is enabled. Use Window Capture or disable anti-aliasing as a workaround.
