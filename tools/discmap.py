@@ -61,7 +61,8 @@ class Xbe:
 
 
 def masked(xbe, va, size, md):
-    """The function's bytes with address-holding operands as None, and its (offset, pal value) address operands."""
+    """The function's bytes with address-holding operands as None, and its address operands: (offset of the
+    instruction, of the operand, the PAL address, the instruction's size if the operand is relative, else 0)."""
     code = xbe.read(va, size)
     out = list(code)
     refs = []
@@ -73,20 +74,25 @@ def masked(xbe, va, size, md):
                 k = 4 if ins.size >= 5 else 1
                 for i in range(ins.size - k, ins.size):
                     out[o + i] = None
+        branch = ins.bytes[0] in (0xE8, 0xE9) and ins.size == 5  # call/jmp rel32: the operand is relative
         for op in ins.operands:
             v = None
+            if branch:
+                if op.type == X86_OP_IMM and xbe.in_image(op.imm & 0xFFFFFFFF):
+                    refs.append((o, 1, op.imm & 0xFFFFFFFF, 5))
+                continue
             if op.type == X86_OP_IMM:
                 v = op.imm & 0xFFFFFFFF
                 off = ins.imm_offset
                 width = ins.imm_size
-            elif op.type == X86_OP_MEM and op.mem.base == 0 and op.mem.index == 0:
+            elif op.type == X86_OP_MEM and op.mem.base == 0:  # [addr] or [addr + reg*n] (a table)
                 v = op.mem.disp & 0xFFFFFFFF
                 off = ins.disp_offset
                 width = ins.disp_size
             if v is not None and width == 4 and xbe.in_image(v):
                 for i in range(off, off + 4):
                     out[o + i] = None
-                refs.append((o, off, v))
+                refs.append((o, off, v, 0))
         if o + ins.size >= len(code):
             break
     return out, refs
@@ -100,11 +106,46 @@ def same(mask, other):
     return len(other) >= len(mask) and all(b is None or b == other[i] for i, b in enumerate(mask))
 
 
-def main(argv):
-    if len(argv) < 4:
-        print(__doc__)
-        return 2
-    pal, oth = Xbe(argv[1]), Xbe(argv[2])
+class Map:
+    """The mapping from one PAL XBE to another: functions (fmap, loose), data (dmap) and translate()."""
+
+    def __init__(self, pal, oth, funcs, fmap, loose, dmap):
+        self.pal, self.oth, self.fmap, self.loose, self.dmap = pal, oth, fmap, loose, dmap
+        self.starts = sorted((va, s) for va, s, _ in funcs)
+        self.keys = [s[0] for s in self.starts]
+
+    def translate(self, v):
+        """(address on the other disc, how) or (None, why not)."""
+        if v in self.dmap and agreed(*self.dmap[v][1:]):
+            return self.dmap[v][0], "named by code"
+        i = bisect.bisect_right(self.keys, v) - 1
+        if i >= 0:
+            f, size = self.starts[i]
+            if f <= v < f + size and f in self.fmap:
+                if v - f < self.loose.get(f, size):
+                    return self.fmap[f] + v - f, "in a matched function"
+                return None, "in a function that changed before this point"
+            if v == f + size and f in self.fmap and f not in self.loose:
+                return self.fmap[f] + size, "the end of a matched function"
+        b = bracketed(self.dmap, v)
+        if b is not None:
+            return b, "between data that moved together"
+        # code outside the listed functions (an instruction in a library): the nearest matched function's shift,
+        # if the 8 bytes there are the same on both discs and nowhere else near
+        j = bisect.bisect_right(self.keys, v)
+        near = [self.starts[k][0] for k in (j - 1, j) if 0 <= k < len(self.starts) and self.starts[k][0] in self.fmap]
+        code = self.pal.read(v, 8)
+        if near and len(code) == 8 and any(s[0] in (".text", "D3D", "DSOUND", "XPP", "XGRPH", "MMATRIX", "DOLBY") and
+                                           s[1] <= v < s[1] + s[2] for s in self.pal.sections):
+            f = min(near, key=lambda f: abs(f - v))
+            here = v + self.fmap[f] - f
+            if self.oth.read(here, 8) == code:
+                return here, "code near a matched function"
+        return None, "not found"
+
+
+def build(pal_path, other_path):
+    pal, oth = Xbe(pal_path), Xbe(other_path)
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     md.detail = True
     funcs = []
@@ -184,13 +225,25 @@ def main(argv):
         mask, refs = masks[va]
         size = len(mask)
         ocode = oth.read(ova, size)
-        for o, off, v in refs:
+        for o, off, v, rel in refs:
             if o + off + 4 <= min(len(ocode), loose.get(va, size)):
-                votes[v][struct.unpack_from("<I", ocode, o + off)[0]] += 1
+                w = struct.unpack_from("<I", ocode, o + off)[0]
+                if rel:
+                    w = (ova + o + rel + w) & 0xFFFFFFFF
+                votes[v][w] += 1
     dmap = {}
     for v, c in votes.items():
         w, n = c.most_common(1)[0]
         dmap[v] = (w, n, sum(c.values()))
+    return Map(pal, oth, funcs, fmap, loose, dmap)
+
+
+def main(argv):
+    if len(argv) < 4:
+        print(__doc__)
+        return 2
+    m = build(argv[1], argv[2])
+    pal, fmap, loose, dmap = m.pal, m.fmap, m.loose, m.dmap
     with open(argv[3], "w", newline="") as f:
         wr = csv.writer(f)
         wr.writerow(["kind", "pal", "other", "votes"])
@@ -199,18 +252,23 @@ def main(argv):
         for v in sorted(dmap):
             w, n, t = dmap[v]
             wr.writerow(["data", "0x%08X" % v, "0x%08X" % w, "%d/%d" % (n, t)])
-    print("functions: %d of %d matched (%d loosely)" % (len(fmap), len(funcs), len(loose)))
+    print("functions: %d of %d matched (%d loosely)" % (len(fmap), len(m.starts), len(loose)))
     print("addresses through code: %d (%d with every vote agreeing)" %
           (len(dmap), sum(1 for w, n, t in dmap.values() if n == t)))
     if "--report" in argv:
-        report(pal, fmap, dmap, funcs, loose)
+        report(m)
     return 0
+
+
+def agreed(n, total):
+    """Votes for one address: all of them, or 95% of ten or more (a stray vote from a function that changed)."""
+    return n == total or (n >= 10 and n * 20 >= total * 19)
 
 
 def bracketed(dmap, v):
     """An address no code names directly (a field or table entry): its shift, if the nearest agreed addresses below
     and above it, within 0x1000, share one shift."""
-    sure = sorted(k for k, (w, n, t) in dmap.items() if n == t)
+    sure = sorted(k for k, (w, n, t) in dmap.items() if agreed(n, t))
     i = bisect.bisect_right(sure, v)
     if 0 < i < len(sure) and v - sure[i - 1] < 0x1000 and sure[i] - v < 0x1000:
         lo, hi = sure[i - 1], sure[i]
@@ -219,39 +277,15 @@ def bracketed(dmap, v):
     return None
 
 
-def report(pal, fmap, dmap, funcs, loose):
-    """How many of the addresses the loader uses map: inside a matched function (same offset), or a mapped address."""
-    used = set()
-    for line in open(os.path.join(ROOT, "loader", "core", "xdk_addrs.gen.h")):
-        m = re.search(r"0x([0-9A-Fa-f]{8})u", line)
-        if m:
-            used.add(int(m.group(1), 16))
-    for dirpath, _, files in os.walk(os.path.join(ROOT, "loader", "core")):
-        for fn in files:
-            if fn.endswith((".c", ".h")) and ".gen." not in fn:
-                for m in re.finditer(r"\b0x([0-9A-Fa-f]{5,8})u?\b", open(os.path.join(dirpath, fn), errors="replace").read()):
-                    v = int(m.group(1), 16)
-                    if 0x11000 <= v < pal.base + pal.size:
-                        used.add(v)
-    starts = sorted((va, s) for va, s, _ in funcs)
-    keys = [s[0] for s in starts]
-    ok, miss = 0, []
-    for v in sorted(used):
-        if v in dmap and dmap[v][1] == dmap[v][2]:
-            ok += 1
-            continue
-        i = bisect.bisect_right(keys, v) - 1
-        f = starts[i][0] if i >= 0 else None
-        if f is not None and f <= v < f + starts[i][1] and f in fmap and v - f < loose.get(f, starts[i][1]):
-            ok += 1
-            continue
-        if bracketed(dmap, v) is not None:
-            ok += 1
-            continue
-        miss.append(v)
-    print("loader addresses: %d of %d map" % (ok, len(used)))
-    for v in miss:
-        print("  unmapped 0x%08X" % v)
+def report(m):
+    """How many of the addresses the loader uses map (tools/loader/gen_disc_maps.py's list)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools", "loader"))
+    from gen_disc_maps import used_addresses
+    used = used_addresses()
+    miss = [(v, m.translate(v)[1]) for v in sorted(used) if m.translate(v)[0] is None]
+    print("loader addresses: %d of %d map" % (len(used) - len(miss), len(used)))
+    for v, why in miss:
+        print("  unmapped 0x%08X: %s" % (v, why))
 
 
 if __name__ == "__main__":
