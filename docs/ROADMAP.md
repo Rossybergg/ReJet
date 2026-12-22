@@ -28,7 +28,7 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 
 
-## Alpha 10 (in progress, 0.10.0-dev)
+## Alpha 10 (released as 0.10.0, 2026-12-22)
 
 From the user's picks (below), in this order:
 
