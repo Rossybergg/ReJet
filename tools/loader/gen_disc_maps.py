@@ -7,6 +7,7 @@ by hand, which win. Any address left unmapped stops the generator, so the loader
 
 Usage:
     python tools/loader/gen_disc_maps.py        (needs orig/Default.xbe and orig/us/default.xbe)
+    python tools/loader/gen_disc_maps.py --check (no disc needed: fails when an address is missing from the table)
 """
 import csv
 import hashlib
@@ -71,6 +72,12 @@ def c_bytes(b):
     return "{" + ", ".join("0x%02x" % x for x in b) + "}"
 
 
+def stale():
+    """Addresses the loader uses that the generated table lacks (needs no disc): empty when it's current."""
+    have = {int(m.group(1), 16) for m in re.finditer(r"\{0x([0-9A-Fa-f]+), 0x[0-9A-Fa-f]+\}", open(OUT).read())}
+    return sorted(used_addresses() - have)
+
+
 def main():
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import discmap
@@ -116,4 +123,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--check" in sys.argv[1:]:
+        missing = stale()
+        print("disc maps: " + ("current" if not missing else "missing " + ", ".join("0x%06X" % a for a in missing)))
+        sys.exit(1 if missing else 0)
     sys.exit(main())

@@ -30,6 +30,8 @@ python tools/release_check.py
 | REJET_* switches | a debugging switch read wrongly: unset taken for set, a value too long for its buffer taken as set, `=0` taken as on, a number's fallback used when it is set |
 | vertex programs | Garage icons losing their picture or tile (issue 3): programs with the XDK screen-space ending hand their depth to the GPU undivided, so it is rounded once |
 
+   Then **the other discs' address table** (`gen_disc_maps.py --check`, no disc needed): it fails if the loader uses a game address the generated table lacks. That disc would get our PAL address instead: photo mode, added after the table was made, refused to start on the US disc (2026-12-22). Regenerate the table with the discs (`python tools/loader/gen_disc_maps.py`).
+
 2. **A scripted run** of about three minutes: the logos, the title, a new game, then the debug menu's area jump to Dogenzaka Hill (`REJET_JUMP=110`) and skating there, a busy area where pop-in and frame time show. It uses fixed settings: 1080p 16:9 in a window, otherwise a PC's recommended settings (the ReJet HUD, 4x anti-aliasing, 16x texture filtering, Nearby draw distance) and an empty hard disk of its own (`tests/local/gate_appdata`, emptied every run), so it never sees or changes the player's saves; saving is blocked from the jump on. Frames are measured from 30 s, once the area has loaded. It fails on:
    - a crash, a fatal fault or a hang;
    - the scripted presses not reaching the game (until 2026-12-14 the route was longer than `REJET_INPUT` could hold, so the gate only ever saw the title's attract demo);
