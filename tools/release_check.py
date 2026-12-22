@@ -19,6 +19,9 @@
    to the setup screen (REJET_SETUP_IMAGE), and it must extract the game, save the folder in
    the settings and boot it. It runs when the setup path changed since the last release tag
    (SETUP_SOURCES), or with --setup; it extracts the whole disc (~2.5 GB, a few minutes).
+4. The Decomp Buddy listing (.decompbuddy.json; Decomp Buddy reads it from main) names every supported
+   disc and the scripted run's achievement count. New headline features are a manual check
+   (docs/TESTING.md).
 Exit code 0 when everything passes. The game is the player's own copy; nothing from it is
 written outside build\\ and tests\\local\\ (both git-ignored).
 """
@@ -40,6 +43,7 @@ LOCAL = os.path.join(ROOT, "tests", "local")
 BASELINE = os.path.join(LOCAL, "perf_baseline.json")
 BADGES = os.path.join(ROOT, "docs", "badges")
 UNIMPLEMENTED = os.path.join(ROOT, "tests", "baseline_unimplemented.txt")
+LISTING = os.path.join(ROOT, ".decompbuddy.json")
 GATE_APPDATA = os.path.join(LOCAL, "gate_appdata")  # the run's own %LOCALAPPDATA%: hard disk and saves
 RUN_SECONDS = 175
 JUMP_MISSION = "110"  # Dogenzaka Hill (stage 12): busy streets, the pop-in and letterbox work's test area
@@ -197,6 +201,25 @@ def unimplemented(log_text):
     return names
 
 
+def listing_problems(log):
+    """What the Decomp Buddy listing (.decompbuddy.json) gets wrong about this build: a supported disc it
+    doesn't name, or an achievement count other than the game's (the "achievements: N of M unlocked" log
+    line). It went stale once: PAL only and 66 achievements after 0.10.0 (user, 2026-12-22)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools", "loader"))
+    from gen_disc_maps import OTHERS
+    with open(LISTING, encoding="utf-8") as f:
+        listing = json.load(f)
+    text = listing["description"] + " " + listing["install_notes"]
+    problems = [f"doesn't name {name}" for name in ["PAL"] + [o[3] for o in OTHERS if not o[2]]
+                if name not in listing["description"] or name not in listing["install_notes"]]
+    m = re.search(r"achievements: \d+ of (\d+) unlocked", log)
+    if not m:
+        problems.append("no achievement count in the log")
+    elif not re.search(rf"\b{m.group(1)} achievements\b", text):
+        problems.append(f"doesn't say {m.group(1)} achievements")
+    return problems
+
+
 def write_badges(unit_line):
     """README badges (shields.io endpoint badges, read from main on GitHub): the unit-test count
     and the release check, written only when a release version passes the whole check, and
@@ -280,6 +303,8 @@ def main():
         known = {l.strip() for l in f if l.strip() and not l.startswith("#")}
     new = sorted(unimplemented(log) - known)
     ok &= step("no new unimplemented functions", not new, ", ".join(new))
+    problems = listing_problems(log)
+    ok &= step("Decomp Buddy listing", not problems, "; ".join(problems) or os.path.basename(LISTING))
 
     print(f"        this run: work median {m['work_median_ms']} ms, worst 1% {m['work_p99_ms']} ms, "
           f"{m['stutters_per_min']} stutters a minute, {m['loading_stalls']} loading stalls")

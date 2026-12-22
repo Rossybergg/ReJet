@@ -73,6 +73,7 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 6. **Sound:** music, effects and voices play; the menu's volume works.
 7. **The build string** in the menu (bottom right) matches the release.
 8. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it on `main` as well, since GitHub shows `main`'s README, then merge `main` into the new branch (tests/README.md, "The README badges").
+9. **The Decomp Buddy listing** (`.decompbuddy.json`): the release check fails if it misses a supported disc or the achievement count; also make sure its description mentions the release's headline features. Decomp Buddy reads it from `main`, so it goes live with the merge.
 
 ## Switches for scripted runs (developers)
 
