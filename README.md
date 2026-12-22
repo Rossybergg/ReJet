@@ -6,7 +6,7 @@
   <a href="https://github.com/Rossybergg/ReJet/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Rossybergg/ReJet?include_prereleases&sort=semver&label=release"></a>
   <a href="https://github.com/Rossybergg/ReJet/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Rossybergg/ReJet/total"></a>
   <img alt="Platform: Windows and Steam Deck" src="https://img.shields.io/badge/platform-Windows%20%7C%20Steam%20Deck-0078D6">
-  <img alt="Requires your own PAL copy" src="https://img.shields.io/badge/requires-your%20own%20PAL%20copy-orange">
+  <img alt="Requires your own PAL or NTSC-U copy" src="https://img.shields.io/badge/requires-your%20own%20PAL%20or%20NTSC--U%20copy-orange">
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/Rossybergg/ReJet"></a>
   <a href="https://decompbuddy.com/games/jet-set-radio-future-rejet-xbox"><img alt="Listed on Decomp Buddy" src="https://decompbuddy.com/badge.svg"></a>
 </p>
@@ -32,7 +32,7 @@ Explore the streets of Tokyo at 60 FPS with high-resolution graphics, widescreen
 The aim is to bring JSRF to modern hardware while staying true to the game that made it special. Play with modern enhancements or keep things closer to the original Xbox experience.
 
 > [!IMPORTANT]
-> ReJet is currently in alpha and requires your own European (PAL) copy of Jet Set Radio Future. No game files are included. The opening chapters and two-player versus have received the most testing so far; bugs and compatibility issues are still to be expected. [Player feedback](#found-a-bug) is always welcome.
+> ReJet is currently in alpha and requires your own European (PAL) or North American (NTSC-U) copy of Jet Set Radio Future. No game files are included. The opening chapters and two-player versus have received the most testing so far; bugs and compatibility issues are still to be expected. [Player feedback](#found-a-bug) is always welcome.
 
 ![Jet Set Radio Future running in widescreen with the ReJet HUD](docs/images/gameplay.png)
 
@@ -114,7 +114,7 @@ Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCAL
 - **Save** adds the picture to the game as a new design. Transparent parts stay transparent on walls. Pick it in the game's graffiti menu to spray it.
 - **Delete** removes one of your designs from the game for good (press it twice).
 
-You don't need to draw anything in the game's graffiti editor first, and ReJet never changes the designs you drew. The game has room for 280 designs. Designs belong to the disc you play: PAL and US discs keep their own.
+You don't need to draw anything in the game's graffiti editor first, and ReJet never changes the designs you drew. The game has room for 280 designs. Designs belong to the disc you play: PAL and NTSC-U discs keep their own.
 
 See the [achievement documentation](docs/ACHIEVEMENTS.md) for more information.
 
@@ -142,11 +142,13 @@ Three- and four-player matches currently use the Classic HUD.
 | **Windows** | Windows 10 or 11 (64-bit) |
 | **Steam Deck / Linux** | Steam with Proton; compatibility is tested periodically rather than with every release |
 | **Storage** | Approximately 2.5 GB of free space |
-| **Game** | Your own European (PAL) copy of Jet Set Radio Future, as an ISO or extracted game folder |
+| **Game** | Your own European (PAL) or North American (NTSC-U) copy of Jet Set Radio Future, as an ISO or extracted game folder |
 
 ### Supported game versions
 
-ReJet currently supports the **European (PAL) Xbox release**, sold in Europe and Australia. Support for the North American (NTSC) and Japanese releases is planned.
+ReJet supports the **European (PAL) Xbox release**, sold in Europe and Australia, and, new in alpha 10, the **North American (NTSC-U) release**. The PAL release has had the most testing; the NTSC-U release has been played through its opening, with the HUD, achievements, custom graffiti and photo mode checked. Support for the Japanese release is planned.
+
+Each release keeps its own saves and graffiti designs. Achievements are shared between them.
 
 Both trimmed and full-size disc images are supported. ReJet checks your game during setup and will let you know if it is an unsupported version.
 
@@ -154,7 +156,7 @@ Both trimmed and full-size disc images are supported. ReJet checks your game dur
 
 1. Download and extract the latest ReJet release from the [Releases page](https://github.com/Rossybergg/ReJet/releases).
 2. Run `ReJet.exe`.
-3. Select your PAL game ISO when prompted.
+3. Select your game ISO when prompted.
 
 Everything else happens automatically: ReJet prepares the game files and launches the game. A single supported ISO is all you need, with no BIOS, no compiling and no manual extraction.
 
@@ -267,7 +269,7 @@ ReJet's priority is making the original game as stable and compatible as possibl
 - Button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
 - Camera clipping and remaining Steam Deck visual fixes.
-- Support for the North American and Japanese releases.
+- Support for the Japanese release.
 
 **Longer-term ideas:**
 

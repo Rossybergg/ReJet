@@ -2,7 +2,7 @@
  *
  * ReJet runs the original Default.xbe from an extracted copy of the disc. On a first start
  * (no files found) this screen asks for the disc image or an extracted folder, checks that its
- * Default.xbe is the PAL release ReJet supports (SHA-1, hle_xbe_supported), and extracts an
+ * Default.xbe is a release ReJet supports (PAL or NTSC-U, by SHA-1: hle_xbe_supported), and extracts an
  * image into %LOCALAPPDATA%\rejet\Game (beside the saves, shared by every ReJet version), with progress. The folder is remembered in
  * rejet.ini ([Game] Folder). The window is drawn with GDI in the ReJet menu's Garage style (the game's
  * Direct3D device doesn't exist yet); mouse, keyboard and controller all work.
@@ -124,8 +124,8 @@ static DWORD WINAPI extract_thread(void *arg)
         unsigned char *data = (unsigned char *)malloc(xbe->size);
         if (!data || !iso_read(iso, iso->base + xbe->sector * SECTOR, data, xbe->size) ||
             !hle_xbe_supported(data, xbe->size)) {
-            fail(L"That's not the version ReJet supports yet. ReJet needs the European (PAL) Xbox release of "
-                 L"Jet Set Radio Future.");
+            fail(L"That's not a version ReJet supports yet. ReJet supports the European (PAL) and North American "
+                 L"(NTSC-U) Xbox releases of Jet Set Radio Future.");
             ok = 0;
         }
         free(data);
@@ -258,8 +258,8 @@ static void choose_folder(void)
             g_state = ST_DONE;
         }
         else
-            fail(L"We couldn't find the supported version of the game in that folder. ReJet needs the "
-                 L"European (PAL) Xbox release of Jet Set Radio Future.");
+            fail(L"We couldn't find a supported version of the game in that folder. ReJet needs the "
+                 L"European (PAL) or North American (NTSC-U) Xbox release of Jet Set Radio Future.");
     }
     CoTaskMemFree(pidl);
 }

@@ -32,8 +32,9 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 From the user's picks (below), in this order:
 
-1. **Done, play-checked (user): photo mode:** the game stands still, a free camera, no HUD or skate trails, a PNG saved (F8 or Game > Photo mode; works while grinding and in the air). Next, the user's picks from the camera and filter ideas (field of view, roll, fisheye, colour filters).
-2. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
+1. **Done, play-checked (user): photo mode:** the game stands still, a free camera, no HUD or skate trails, a PNG saved (F8 or Game > Photo mode; works while grinding and in the air). Then its options, also play-checked: field of view, roll, Normal / Wide / Fisheye lenses, seven filters and a vignette.
+2. **Moved to alpha 11 (the user, 2026-12-22): custom soundtrack.** Alpha 10 ships with what's done.
+3. **Done, play-checked (user): the North American (NTSC-U) disc** (item 8 below): setup accepts it.
 
 Also in alpha 10:
 - **Done, play-checked (user, every size): custom graffiti from a picture** (alpha 11 item 7, brought forward by the user, 2026-12-22): first, designs drawn in the game's editor showed as boxes on walls (fixed); then pictures from ReJet's graffiti folder become new designs, from the ReJet menu, with a tab per size, a live preview and Delete (PROGRESS). No design needs drawing in the game first, and the player's own are never changed.
@@ -81,7 +82,7 @@ Chosen by the user after a look at what other JSRF ports and recent recomps offe
 
 **Alpha 11 and later, larger:**
 7. **Import your own graffiti:** done in alpha 10 (above), as new designs.
-8. **The US and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash. **Started in alpha 10 (2026-12-17):** the US disc boots and plays behind `REJET_OTHERDISCS=1` (docs/SUBSYSTEMS.md, "Other discs"); play-checked by the user on 2026-12-22 (play and performance, the HUD, achievements with their banner, custom graffiti, photo mode); next, the setup screen accepts it.
+8. **The NTSC-U (US) and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash. **Started in alpha 10 (2026-12-17):** the US disc boots and plays behind `REJET_OTHERDISCS=1` (docs/SUBSYSTEMS.md, "Other discs"); play-checked by the user on 2026-12-22 (play and performance, the HUD, achievements with their banner, custom graffiti, photo mode); the setup screen accepts it from alpha 10 (no switch needed). The Japanese disc is still to do.
 
 **To check (small): saves from a real Xbox or xemu.** ReJet keeps saves where the Xbox does, but Xbox saves carry a signature made with the console's signature key, which ReJet leaves zeroed (and can't ship). Copy a real save in and see whether the game accepts it; if it doesn't, look for a way that needs no key.
 

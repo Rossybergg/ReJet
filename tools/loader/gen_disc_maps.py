@@ -19,8 +19,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 CORE = os.path.join(ROOT, "loader", "core")
 OUT = os.path.join(CORE, "disc_maps.gen.c")
 PAL_XBE = os.path.join(ROOT, "orig", "Default.xbe")
-# name, its XBE (git-ignored, from the user's own disc), experimental (only with REJET_OTHERDISCS=1)
-OTHERS = [("US", os.path.join(ROOT, "orig", "us", "default.xbe"), True)]
+# key (file names), its XBE (git-ignored, from the user's own disc), experimental (only with REJET_OTHERDISCS=1), the
+# name logs and bug reports show (the user, 2026-12-22: PAL and NTSC-U)
+OTHERS = [("US", os.path.join(ROOT, "orig", "us", "default.xbe"), False, "NTSC-U")]  # play-checked by the user, 2026-12-22
 
 
 def sources():
@@ -87,7 +88,7 @@ def main():
            '#include "disc.h"', ""]
     discs = ['    {"PAL", %s, 0, 0, 0},' % c_bytes(bytes.fromhex(open(os.path.join(ROOT, "config", "xbe.sha1")).read().split()[0]))]
     bad = 0
-    for name, path, experimental in OTHERS:
+    for name, path, experimental, shown in OTHERS:
         if not os.path.exists(path):
             print("error: %s missing (extract it from your own %s disc with tools/xiso.py)" % (path, name))
             return 1
@@ -109,7 +110,7 @@ def main():
         out.append("};")
         out.append("")
         discs.append('    {"%s", %s, MAP_%s, sizeof MAP_%s / sizeof MAP_%s[0], %d},' %
-                     (name, c_bytes(sha1_bytes(path)), name, name, name, int(experimental)))
+                     (shown, c_bytes(sha1_bytes(path)), name, name, name, int(experimental)))
     if bad:
         print("%d addresses unmapped: nothing written" % bad)
         return 1

@@ -15,7 +15,7 @@ Press **F1**, or **Back** on any controller, to pause the game and open the ReJe
 
 **Report a bug** in the menu is the easiest way to report a problem: pick what went wrong, optionally type a note, and save. It makes a bug capture (below) of the game screen with your note in `note.txt`.
 
-**Which disc:** every report says which disc was running (PAL or US, with its title ID), because game addresses differ between discs: the log's `disc:` line and every `EXCEPTION` line, a capture's `info.txt` and `note.txt`, the frame-time CSV's header, and the ReJet menu's build line (bottom right), so screenshots show it too.
+**Which disc:** every report says which disc was running (PAL or NTSC-U, with its title ID), because game addresses differ between discs: the log's `disc:` line and every `EXCEPTION` line, a capture's `info.txt` and `note.txt`, the frame-time CSV's header, and the ReJet menu's build line (bottom right), so screenshots show it too.
 
 ## The debug menu
 
