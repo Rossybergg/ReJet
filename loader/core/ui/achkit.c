@@ -81,6 +81,12 @@ static const AchDef DEFS[] = {
                                                                                          * seen (2026-12-17) */
     {"combo_x16", ACH_COMBO_MULT, 0, 16, "Maxed Out", "Reach the top x16 multiplier in a single combo."},
     {"combo_20_tricks", ACH_COMBO_TRICKS, 0, 20, "Smooth Operator", "Perform 20 tricks in a single combo."},
+    {"combo_50_tricks", ACH_COMBO_TRICKS, 0, 50, "Fifty-Fifty", "Perform 50 tricks in a single combo."}, /* the user's
+                                                                       * combos reached 35, 48, 49 and 52 (2026-12-22) */
+    /* for the crazy combos some players pull off (the user, 2026-12-22) */
+    {"combo_100_tricks", ACH_COMBO_TRICKS, 0, 100, "Triple Digits", "Perform 100 tricks in a single combo."},
+    {"combo_250_tricks", ACH_COMBO_TRICKS, 0, 250, "Chain Reaction", "Perform 250 tricks in a single combo."},
+    {"combo_500_tricks", ACH_COMBO_TRICKS, 0, 500, "Never Touch Down", "Perform 500 tricks in a single combo."},
     {"combo_50k", ACH_COMBO_POINTS, 0, 50000, "Style Points", "Score 50,000 points in a single combo."},
     {"combo_250k", ACH_COMBO_POINTS, 0, 250000, "Jet Set Legend", "Score 250,000 points in a single combo."},
     {"race_no_boost", ACH_RACE_NO_BOOST, 0, 0, "Running on Empty", "Win a race without boosting."},

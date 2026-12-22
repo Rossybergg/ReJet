@@ -213,6 +213,24 @@ void test_achkit(void)
     CHECK(!st.unlocked[find("combo_x16")]); /* x8 isn't the top: x16 is (Y after x8) */
     s.combo_mult = 16;
     CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x16"));
+    s.combo_tricks = 49;
+    CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_50_tricks"));
+    s.combo_tricks = 50;
+    CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_50_tricks"));
+    CHECK(st.unlocked[find("combo_20_tricks")]); /* 50 counts for 20 too */
+    CHECK(!st.unlocked[find("combo_100_tricks")]);
+    {
+        static const char *const ladder[] = {"combo_100_tricks", "combo_250_tricks", "combo_500_tricks"};
+        static const int at[] = {100, 250, 500};
+        for (int l = 0; l < 3; l++) {
+            s.combo_tricks = at[l] - 1;
+            CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), ladder[l]));
+            s.combo_tricks = at[l];
+            CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), ladder[l]));
+            CHECK(achkit_group(find(ladder[l])) == 4);
+        }
+    }
+    s.combo_tricks = 0;
     CHECK(!strcmp(achkit_def(find("combo_x8"))->title, "8 Ball") && !strcmp(achkit_def(find("combo_x16"))->title, "Maxed Out"));
     s.combo_points = 49999;
     CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_50k"));
