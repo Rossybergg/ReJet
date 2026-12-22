@@ -2,7 +2,7 @@ ReJet {version}
 Jet Set Radio Future on Windows, from your own disc.
 
 Not affiliated with Sega, Smilebit or Microsoft. No game data is included: you need your own
-disc image of the European (PAL) Xbox release of Jet Set Radio Future.
+disc image of the European (PAL) or North American (NTSC-U) Xbox release of Jet Set Radio Future.
 
 ReJet's code is free software under the GNU General Public License v3.0 (see LICENSE.txt), with the additional
 terms in ADDITIONAL-TERMS.txt. ReJet's original artwork and designs (HUD art, icons, logo, the HUD and menu
@@ -15,7 +15,7 @@ FIRST START
 1. Unzip this folder anywhere you can write to (for example Documents\ReJet).
 2. Run ReJet.exe.
 3. Choose your disc image (.iso) or a folder you already extracted it to. ReJet checks it is
-   the supported PAL release and copies the game files (about 2.5 GB) into
+   a supported release (PAL or NTSC-U) and copies the game files (about 2.5 GB) into
    %LOCALAPPDATA%\rejet\Game, next to your saves. Newer versions of ReJet find them there.
 4. The game starts, full screen at your screen's resolution with ReJet's improvements on.
    Next time, ReJet.exe starts the game straight away.
