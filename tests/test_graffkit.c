@@ -1,6 +1,7 @@
 /* Custom graffiti: design save layout, fitting, canvas, DXT3 (loader/core/ui/graffkit.c). */
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 
 #include "d3d/texconv.h"
 #include "test.h"
@@ -216,6 +217,63 @@ static void preview(void)
     CHECK(wall[0] == 128 && wall[3] == 255);
 }
 
+/* New designs: the save names and folders XCreateSaveGame gives them, and an empty design as the editor
+ * starts one (its reset at 0x122D80, from the tables at 0x22C650 and 0x22C8A8). */
+static void new_designs(void)
+{
+    /* folders from real saves: GRAFFITI001 to 005, and the main save */
+    static const struct { int slot; const char *dir; } FOLDERS[] = {
+        {1, "85BE4CFBC301"}, {2, "85BE4CFBC302"}, {5, "85BE4CFBC305"}, {10, "85BE4CFCC300"}, {280, ""}};
+    wchar_t name[12];
+    char dir[13];
+    for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
+        graffkit_save_name(FOLDERS[i].slot, name);
+        graffkit_folder_name(name, dir);
+        if (FOLDERS[i].dir[0])
+            CHECK(!strcmp(dir, FOLDERS[i].dir));
+        CHECK_EQ(strlen(dir), 12);
+    }
+    graffkit_save_name(280, name);
+    CHECK(!wcscmp(name, L"GRAFFITI280"));
+    graffkit_folder_name(L"JSRF Game Save Data", dir);
+    CHECK(!strcmp(dir, "99271B32E8BB"));
+    CHECK_EQ(graffkit_file_size(0), 117628);
+    CHECK_EQ(graffkit_file_size(2), 921468);
+    CHECK_EQ(graffkit_file_size(4), 1844092);
+    CHECK_EQ(graffkit_file_size(3), 922492); /* the sizes of real saves */
+    CHECK_EQ(graffkit_file_size(5), 0);
+    {
+        /* the stamp grid as the game's tables have it: SS's first slot, M's middle one, L's and XL's last */
+        static const struct { int size, slot; float x, y, scale; } STAMPS[] = {
+            {0, 0, -2.2f, 1.6f, 0.7f}, {1, 4, 2.2f, 1.6f, 0.7f}, {2, 7, 0.0f, 0.0f, 0.6f},
+            {3, 14, 2.0f, -1.0f, 0.5f}, {4, 14, 1.4f, -0.5f, 0.3f}, {4, 5, -1.4f, 0.0f, 0.3f}};
+        for (size_t i = 0; i < sizeof STAMPS / sizeof STAMPS[0]; i++) {
+            int size = STAMPS[i].size;
+            size_t len = graffkit_file_size(size);
+            unsigned char *f = (unsigned char *)malloc(len);
+            GraffLayout l;
+            float rec[12];
+            unsigned none, w, h;
+            graffkit_new_design(size, f);
+            CHECK(graffkit_layout(f, len, &l));
+            CHECK_EQ(l.size, size);
+            memcpy(rec, f + l.off[GRAFF_SETTINGS] + STAMPS[i].slot * 48, 48);
+            memcpy(&none, rec, 4);
+            CHECK_EQ(none, 0xFFFFFFFFu); /* no stamp in it */
+            CHECK(rec[3] == STAMPS[i].x && rec[4] == STAMPS[i].y);
+            CHECK(rec[5] == 10.0f && rec[6] == 0 && rec[7] == 0 && rec[8] == 0);
+            CHECK(rec[9] == STAMPS[i].scale && rec[10] == STAMPS[i].scale && rec[11] == STAMPS[i].scale);
+            CHECK_EQ(f[l.off[GRAFF_END] + 12], 3); /* the editor's own last value */
+            CHECK_EQ(l.len[GRAFF_SETTINGS], 720);
+            graffkit_design_size(size, &w, &h);
+            CHECK_EQ(((unsigned short *)(f + l.off[GRAFF_CANVAS]))[0], GRAFF_PAPER); /* empty paper */
+            CHECK_EQ(((unsigned short *)(f + l.off[GRAFF_THUMB]))[l.len[GRAFF_THUMB] / 2 - 1], GRAFF_PAPER);
+            CHECK_EQ(f[l.off[GRAFF_PICTURE] + 3], 0); /* nothing drawn */
+            free(f);
+        }
+    }
+}
+
 void test_graffkit(void)
 {
     layouts();
@@ -225,4 +283,5 @@ void test_graffkit(void)
     fitting();
     canvas();
     wall_copy();
+    new_designs();
 }

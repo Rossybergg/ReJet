@@ -108,6 +108,70 @@ void graffkit_preview(const unsigned char *bgra, unsigned w, unsigned h, unsigne
         }
 }
 
+void graffkit_save_name(int slot, wchar_t name[12])
+{
+    static const wchar_t PREFIX[] = L"GRAFFITI";
+    memcpy(name, PREFIX, 8 * sizeof(wchar_t));
+    name[8] = (wchar_t)(L'0' + slot / 100 % 10);
+    name[9] = (wchar_t)(L'0' + slot / 10 % 10);
+    name[10] = (wchar_t)(L'0' + slot % 10);
+    name[11] = 0;
+}
+
+void graffkit_folder_name(const wchar_t *save_name, char out[13])
+{
+    unsigned long long h = 0;
+    for (; *save_name; save_name++)
+        h = (h * 0x10000ull + (unsigned short)*save_name) % 0xFFFFFFFFFFC5ull;
+    for (int i = 11; i >= 0; i--, h >>= 4)
+        out[i] = "0123456789ABCDEF"[h & 15];
+    out[12] = 0;
+}
+
+size_t graffkit_file_size(int size)
+{
+    if (size < 0 || size > 4)
+        return 0;
+    return 0x9C + EDITOR_BYTES[size] + (size_t)CANVAS_W[size] * CANVAS_H[size] * 7 + 720 + 16;
+}
+
+void graffkit_new_design(int size, unsigned char *file)
+{
+    /* each size's stamp grid, as the editor resets it (positions at 0x22C650, scales at 0x22C8A8; 0x122D80): x step, y step, the scale three times */
+    static const float GRID[5][5] = {
+        {1.1f, 1.6f, 0.7f, 0.7f, 0.7f}, {1.1f, 1.6f, 0.7f, 0.7f, 0.7f}, {1.2f, 1.2f, 0.6f, 0.6f, 0.6f},
+        {1.0f, 1.0f, 0.5f, 0.5f, 0.5f}, {0.7f, 0.5f, 0.3f, 0.3f, 0.3f}};
+    size_t len = graffkit_file_size(size), at;
+    if (!len)
+        return;
+    memset(file, 0, len);
+    file[0] = (unsigned char)size;
+    memcpy(file + 4, "JSRF", 4);
+    at = len - 16 - 720;
+    for (int i = 0; i < 15; i++) { /* 48 bytes each: no stamp, then x, y, 10, three zeros, the scale */
+        float rec[12] = {0};
+        unsigned none = 0xFFFFFFFFu;
+        rec[3] = GRID[size][0] * (float)(i % 5 - 2);
+        rec[4] = GRID[size][1] * (float)(1 - i / 5);
+        rec[5] = 10.0f;
+        rec[9] = GRID[size][2], rec[10] = GRID[size][3], rec[11] = GRID[size][4];
+        memcpy(rec, &none, 4);
+        memcpy(file + at + (size_t)i * 48, rec, 48);
+    }
+    file[len - 4] = 3; /* the editor's own last value: 3 in designs without stamps */
+    {
+        GraffLayout l;
+        unsigned w, h;
+        if (graffkit_layout(file, len, &l)) { /* an empty canvas: all paper, nothing on walls */
+            graffkit_design_size(size, &w, &h);
+            for (size_t i = 0; i < (size_t)w * h; i++)
+                ((uint16_t *)(file + l.off[GRAFF_CANVAS]))[i] = GRAFF_PAPER;
+            for (size_t i = 0; i < l.len[GRAFF_THUMB] / 2; i++)
+                ((uint16_t *)(file + l.off[GRAFF_THUMB]))[i] = GRAFF_PAPER;
+        }
+    }
+}
+
 int graffkit_layout(const unsigned char *file, size_t len, GraffLayout *out)
 {
     GraffLayout l;

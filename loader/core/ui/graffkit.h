@@ -29,6 +29,18 @@ typedef struct GraffLayout {
 
 /* The layout of a design save of `len` bytes; 1 if it is one (header, size and length agree). */
 int graffkit_layout(const unsigned char *file, size_t len, GraffLayout *out);
+/* The game keeps designs in slots GRAFFITI001 to GRAFFITI280 (it looks at every one). */
+#define GRAFF_MAX_SLOTS 280
+/* Slot n's save name, L"GRAFFITI" and n as three digits (1 to 280). */
+void graffkit_save_name(int slot, wchar_t name[12]);
+/* The save folder XCreateSaveGame makes for a save name: each UTF-16 character folded into
+ * h = (h * 0x10000 + c) mod 0xFFFFFFFFFFC5, as 12 hex digits (0x1476FC). */
+void graffkit_folder_name(const wchar_t *save_name, char out[13]);
+/* The length of a size's design save, 0 for no such size. */
+size_t graffkit_file_size(int size);
+/* A new, empty design save of `size` as the editor starts one: the header, no stamps in its 15 stamp
+ * slots (each placed on the size's grid), the rest zero. `file` holds graffkit_file_size(size). Not signed. */
+void graffkit_new_design(int size, unsigned char *file);
 /* "SS", "S", "M", "L", "XL"; "" for anything else. */
 const char *graffkit_size_name(int size);
 #define GRAFF_SIZES 5
