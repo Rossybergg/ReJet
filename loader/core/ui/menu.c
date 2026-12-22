@@ -1941,18 +1941,20 @@ static Item g_game[] = {
            "A banner when you earn an achievement. Off, they still count: see Achievements."),
     TOGGLE("Achievement sound", g_settings.ach_sound, 0, changed_save,
            "The radio DJ calls it when you earn an achievement (a sound from your game)."),
-    ACTION("Custom graffiti", PAGE_GRAFFITI, NULL, "Put your own picture on one of your graffiti designs."),
+    ACTION("Custom graffiti", PAGE_GRAFFITI, NULL, "Turn your own pictures into graffiti designs for the game."),
     {IT_INFO, "Game files", NULL, NULL, 0, 0, -1, NULL, g_folder_text},
     ACTION("Choose other game files", -2, setup_again,
            "Next time ReJet starts it asks for your disc image or game folder again."),
 };
-/* Custom graffiti (ui/graffiti.c): a picture from ReJet's graffiti folder onto one of the player's designs.
- * A tab per size (LB / RB, as the Achievements page), its rows on the left and the design's canvas on the
- * right, showing the picture as it would go on while it is being picked. */
+/* Custom graffiti (ui/graffiti.c): a picture from ReJet's graffiti folder as a new design; the player's
+ * designs can be looked at and deleted, never changed. A tab per size (LB / RB, as the Achievements page), its rows on the left and the
+ * design's canvas on the right, showing the picture as it would go on while it is being picked. */
 static GraffDesign g_gr_all[GRAFF_MAX_DESIGNS];
 static int g_gr_nall, g_gr_tab, g_gr_of_tab[GRAFF_MAX_DESIGNS], g_gr_ntab;
 static char g_gr_pic_buf[GRAFF_MAX_PICTURES][64], g_gr_design_label[GRAFF_MAX_DESIGNS][16];
-static const char *g_gr_pics[GRAFF_MAX_PICTURES + 1], *g_gr_design_names[GRAFF_MAX_DESIGNS];
+/* Design: "New design" first, then the tab's designs */
+static const char *g_gr_pics[GRAFF_MAX_PICTURES + 1], *g_gr_design_names[GRAFF_MAX_DESIGNS + 1];
+static int g_gr_delete_armed; /* Delete was pressed once for this design (its number + 1) */
 static int g_gr_npics, g_gr_design_i, g_gr_pic_i, g_gr_shape_i, g_gr_gen;
 /* each tab keeps its own picks while the menu is open */
 static int g_gr_keep_design[GRAFF_SIZES], g_gr_keep_shape[GRAFF_SIZES];
@@ -1961,44 +1963,59 @@ static char g_gr_open_help[160];
 static const char *const GR_SHAPE_NAMES[] = {"Whole picture", "Fill the design"};
 static const char *const GR_NONE[] = {"None yet"};
 static void gr_tab_build(void);
+/* The picked design; NULL for "New design". */
+static const GraffDesign *gr_design(void)
+{
+    return g_gr_design_i > 0 && g_gr_design_i <= g_gr_ntab ? &g_gr_all[g_gr_of_tab[g_gr_design_i - 1]] : NULL;
+}
 static void gr_changed(void)
 {
     g_gr_gen++; /* the preview follows */
+    g_gr_delete_armed = 0;
+    if (gr_design())
+        g_gr_pic_i = 0; /* a design of the player's shows as it is: pictures only make new ones */
+    g_gr_pics[0] = gr_design() ? "As it is" : "Pick one";
 }
-static const GraffDesign *gr_design(void)
+/* Design row on the design with save number `number`, if the tab has it. */
+static void gr_pick_number(int number)
 {
-    return g_gr_ntab ? &g_gr_all[g_gr_of_tab[g_gr_design_i]] : NULL;
+    for (int i = 0; i < g_gr_ntab; i++)
+        if (g_gr_all[g_gr_of_tab[i]].number == number)
+            g_gr_design_i = i + 1;
 }
 static void gr_import(void)
 {
     char msg[200];
-    if (!gr_design()) {
-        menu_toast("No %s design yet: make and save one in the game's graffiti editor first.", graffkit_size_name(g_gr_tab));
-        return;
-    }
+    int number = 0;
     if (!g_gr_pic_i) {
         menu_toast(g_gr_npics ? "Pick a picture first." : "Put a PNG or JPEG in ReJet's graffiti folder first.");
         return;
     }
-    graffiti_import(gr_design(), g_gr_pics[g_gr_pic_i], g_gr_shape_i ? GRAFF_FILL : GRAFF_FIT, msg, sizeof msg);
+    if (gr_design())
+        return; /* only new designs: the player's own are never written over */
+    graffiti_create(g_gr_tab, g_gr_pics[g_gr_pic_i], g_gr_shape_i ? GRAFF_FILL : GRAFF_FIT, &number, msg, sizeof msg);
     menu_toast("%s", msg);
-    gr_tab_build();
     g_gr_pic_i = 0; /* the preview shows the design as now saved */
+    gr_tab_build();
+    gr_pick_number(number);
     gr_changed();
 }
-static int gr_can_restore(void)
-{
-    return gr_design() && gr_design()->has_original;
-}
-static void gr_restore(void)
+static void gr_delete(void)
 {
     char msg[200];
-    if (!gr_can_restore())
+    const GraffDesign *d = gr_design();
+    if (!d)
         return;
-    graffiti_restore(gr_design(), msg, sizeof msg);
+    if (g_gr_delete_armed != d->number + 1) {
+        menu_toast("Press Delete again to delete design %s for good.", g_gr_design_label[g_gr_design_i - 1]);
+        g_gr_delete_armed = d->number + 1;
+        return;
+    }
+    graffiti_delete(d, msg, sizeof msg);
     menu_toast("%s", msg);
-    gr_tab_build();
     g_gr_pic_i = 0;
+    g_gr_design_i = 0;
+    gr_tab_build();
     gr_changed();
 }
 static void gr_open_folder(void)
@@ -2008,14 +2025,13 @@ static void gr_open_folder(void)
 }
 static Item g_graffiti[] = {
     {IT_CHOICE, "Design", &g_gr_design_i, GR_NONE, 1, 0, -1, gr_changed,
-     "Which of your designs of this size, in the order you first saved them in the game."},
+     "New design adds a picture to the game. Your designs of this size are here too, to look at or delete."},
     {IT_CHOICE, "Picture", &g_gr_pic_i, GR_NONE, 1, 0, -1, gr_changed,
      "A picture from ReJet's graffiti folder, shown on the design as you pick. See-through parts stay see-through."},
     CHOICE("Shape", g_gr_shape_i, GR_SHAPE_NAMES, 0, gr_changed,
            "Whole picture: all of it, with see-through edges. Fill: covers the design, cutting off the overflow."),
-    ACTION("Save", -3, gr_import,
-           "Saves the picture as this design; ReJet keeps your drawing. Choose it again in the game's graffiti menu."),
-    ACTION("Put back your drawing", -3, gr_restore, "The design as it was before ReJet first changed it."),
+    ACTION("Save", -3, gr_import, "Adds the picture to the game as a new design. Pick it in the game's graffiti menu."),
+    ACTION("Delete", -3, gr_delete, "Deletes this design from the game for good. Press it twice."),
     ACTION("Open the folder", -3, gr_open_folder, g_gr_open_help),
 };
 /* The rows for the current tab's size. */
@@ -2029,23 +2045,25 @@ static void gr_tab_build(void)
     g_gr_ntab = 0;
     for (int i = 0; i < g_gr_nall; i++)
         if (g_gr_all[i].size == g_gr_tab) {
-            g_gr_design_names[g_gr_ntab] = g_gr_design_label[g_gr_ntab];
             g_gr_of_tab[g_gr_ntab++] = i;
         }
     for (int i = 0; i < g_gr_ntab; i++) /* by size: "1 of 2" (the game's own GRAFFITI00N counts every size) */
         snprintf(g_gr_design_label[i], sizeof g_gr_design_label[0], "%d of %d", i + 1, g_gr_ntab);
-    if (g_gr_design_i >= g_gr_ntab)
+    if (g_gr_design_i > g_gr_ntab)
         g_gr_design_i = 0;
     g_gr_npics = graffiti_pictures(g_gr_pic_buf, GRAFF_MAX_PICTURES);
-    g_gr_pics[0] = "As it is now";
+    g_gr_pics[0] = "Pick one";
     g_gr_pic_i = 0;
     for (int i = 0; i < g_gr_npics; i++) {
         g_gr_pics[i + 1] = g_gr_pic_buf[i];
         if (!strcmp(g_gr_pic_buf[i], kept))
             g_gr_pic_i = i + 1;
     }
-    g_graffiti[0].choices = g_gr_ntab ? g_gr_design_names : GR_NONE;
-    g_graffiti[0].nchoices = g_gr_ntab ? g_gr_ntab : 1;
+    g_gr_design_names[0] = "New design";
+    for (int i = 0; i < g_gr_ntab; i++)
+        g_gr_design_names[i + 1] = g_gr_design_label[i];
+    g_graffiti[0].choices = g_gr_design_names;
+    g_graffiti[0].nchoices = g_gr_ntab + 1;
     g_graffiti[1].choices = g_gr_pics;
     g_graffiti[1].nchoices = g_gr_npics + 1;
     graffkit_design_size(g_gr_tab, &w, &h);
@@ -2054,10 +2072,13 @@ static void gr_tab_build(void)
              graffkit_size_name(g_gr_tab), w, h);
     gr_changed();
 }
-/* Custom graffiti rows that don't apply: the design picker with no design, putting back an unchanged design. */
+/* Custom graffiti rows that don't apply: the design picker with no design yet; picture, shape and Save
+ * on one of the player's designs (only new designs are made); Delete on a new design. */
 static int gr_row_disabled(const Item *it)
 {
-    return (it == &g_graffiti[0] && g_gr_ntab < 2) || (it == &g_graffiti[4] && !gr_can_restore());
+    int own = gr_design() != NULL;
+    return (it == &g_graffiti[0] && !g_gr_ntab) || (own && it >= &g_graffiti[1] && it <= &g_graffiti[3]) ||
+           (it == &g_graffiti[4] && !own);
 }
 /* The tab's rows, with `pic` picked if it is still in the folder ("" for the design as it is). */
 static void gr_tab_select(const char *pic)
@@ -2073,12 +2094,6 @@ static void gr_tab_select(const char *pic)
 }
 static void graffiti_page_build(void)
 {
-    GraffDesign all[GRAFF_MAX_DESIGNS];
-    int n = graffiti_designs(all, GRAFF_MAX_DESIGNS), has = 0;
-    for (int i = 0; i < n; i++) /* open on the current tab if it has a design, else the first that does */
-        has |= all[i].size == g_gr_tab;
-    if (!has && n)
-        g_gr_tab = all[0].size;
     memset(g_gr_keep_design, 0, sizeof g_gr_keep_design); /* fresh picks each time the page opens */
     memset(g_gr_keep_shape, 0, sizeof g_gr_keep_shape);
     memset(g_gr_keep_pic, 0, sizeof g_gr_keep_pic);
@@ -2652,7 +2667,7 @@ static void chevron_v(float x, float y, float w, int dir, float t, DWORD c)
 
 /* The pause page: a row of cyan tiles with icons (the design's Main board); the selected tile
  * lifts onto white with a black drop shadow. */
-/* Custom graffiti's size tabs, as the Achievements page's groups: the current one cyan, each with its count. */
+/* Custom graffiti's size tabs, as the Achievements page's groups: the current one cyan, each with how many designs it has, "SS (1)". */
 static void draw_graffiti_tabs(float o, float slide)
 {
     const float ty = DY(160), th = 46;
@@ -2663,7 +2678,7 @@ static void draw_graffiti_tabs(float o, float slide)
         float w;
         for (int i = 0; i < g_gr_nall; i++)
             count += g_gr_all[i].size == g;
-        snprintf(label, sizeof label, "%s  %d", graffkit_size_name(g), count);
+        snprintf(label, sizeof label, "%s (%d)", graffkit_size_name(g), count);
         w = text_width(FONT_SMALL, label) + 32;
         g_fade = o;
         if (on)
