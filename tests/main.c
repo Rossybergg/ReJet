@@ -54,6 +54,7 @@ static const struct {
     {"right-stick camera", test_camkit},
     {"disc address tables", test_disc},
     {"achievements", test_achkit},
+    {"custom graffiti", test_graffkit},
     {"sound banks", test_sfxbank},
     {"texture-stage state", test_xstate},
     {"scripted input", test_inputscript},

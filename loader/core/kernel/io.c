@@ -88,6 +88,11 @@ const wchar_t *io_disc_dir(void)
     return g_disc_dir;
 }
 
+const wchar_t *io_udata_dir(void)
+{
+    return g_udata_dir;
+}
+
 int io_saves_blocked(void)
 {
     return g_saves_blocked != 0;
