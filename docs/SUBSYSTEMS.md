@@ -178,15 +178,17 @@ Each design from the Garage's graffiti editor is its own save, `UDATA\49470018\<
 | Offset | Bytes | What |
 |---|---|---|
 | 0x00 | 16 | Header: byte 0 the size (0 SS, 1 S, 2 M, 3 L, 4 XL), byte 1 a counter, then `JSRF` |
-| 0x10 | 7 x 20 | One signature per part (XCalculateSignature, HMAC-SHA1 with ReJet's kernel keys), header first |
-| 0x9C | 2048 / 2048 / 3072 / 4096 / 8192 | Editor data (SS / S / M / L / XL) |
+| 0x10 | 7 x 20 | One signature per part (XCalculateSignature, HMAC-SHA1 with ReJet's kernel keys, which come to a key of 16 zero bytes), header first |
+| 0x9C | 2048 / 2048 / 3072 / 4096 / 8192 | The thumbnail the game's menus show (SS / S / M / L / XL): R5G6B5, 32x32, 32x32, 48x32, 64x32, 128x32, the paper's 0xC618 where empty |
 | | w x h x 2 | The canvas read back from its render target (R5G6B5) |
 | | w x h x 4 | The editor's picture (B8G8R8A8, straight alpha) |
 | | w x h | The wall copy (DXT3) |
-| | 720, 16 | Settings |
+| | 720, 16 | Settings (the editor's own; not yet decoded) |
 
-Canvases: SS and S 128x128, M and L 512x256, XL 1024x256. The game checks every part's signature on load ("Unable to load GRAFFITI"); a part changed outside the game needs its signature written again.
+Canvases: SS and S 128x128, M and L 512x256, XL 1024x256. **M uses only 384x256 of its canvas** (3:2, as its thumbnail): the editor's picture keeps the 512-wide rows with the design on the left, but the canvas readback and the wall copy are packed 384 wide (96 x 64 DXT3 blocks), the rest of those parts zero. Written 512 wide, M showed as lines on walls. The game checks every part's signature on load ("Unable to load GRAFFITI"); a part changed outside the game needs its signature written again.
 
 The editor draws its canvas into an R5G6B5 render target every frame: the paper (a DXT1 sheet), then the strokes picture. On saving, it locks the target and reads it on the CPU: 0x12EA0E makes a pixel transparent if it is exactly 0xC618 (the paper's grey, 192,192,192, with each channel's low bits dropped) and opaque otherwise, and the wall copy is compressed from that. Stages use the wall copy only; the editor shows the picture. Choosing a design in the select menu builds the stage sheets from the wall copies into the Z: cache (`Media\Mark\DEFAULT`); saving over a design doesn't, so stages show the old one until it is chosen again (the original's own, KNOWN_BUGS).
+
+**Importing a picture** (`ui/graffiti.c`, `ui/graffkit.c`; Game > Custom graffiti): the picture is fitted to the design's used part (whole, or filling it), then the editor's picture, the thumbnail, the canvas (the picture over the paper's grey, 0xC618 where see-through) and the wall copy are written as the editor would, and every part signed again. A save is changed only if its signatures check with ReJet's key, and through a temporary file, so a failure leaves it whole. The first change keeps the design as it was in `%LOCALAPPDATA%\rejet\graffiti\originals\<save folder>.dat` for Put back your drawing. The wall copy's DXT3 compressor tries, per 4x4 block, the colours' main axis, pairs of the block's own colours and least-squares refits, weighting colour by alpha; see-through pixels take their neighbours' colour first so edges don't darken when filtered.
 
 ReJet's render targets are host textures, so a lock copies the host picture back into the target's Xbox memory first (`rt_read_back`, `pack_rt_pixels`), with 16-bit colour stored as the Xbox does. Before that (to 0.9.0) the game read empty memory and every design was a black box on walls; designs saved then need opening and saving again, and choosing again.
