@@ -283,6 +283,48 @@ void test_achkit(void)
         }
     }
 
+    /* a race won without boosting (flow states and timer modes as logged in Dogenzaka Hill's race, 2026-12-22) */
+    {
+        AchRace r = {0};
+        AchSnapshot rs;
+        memset(&rs, 0, sizeof rs);
+        rs.flow_state = 15, rs.race_mode = 3;
+        CHECK(!achkit_race(&r, &rs) && r.racing); /* the timer starts: a race */
+        rs.flow_state = 109;
+        CHECK(!achkit_race(&r, &rs) && r.racing); /* paused: still the same race */
+        rs.flow_state = 24, rs.race_mode = 3;
+        CHECK(achkit_race(&r, &rs) == 1 && !r.racing); /* won, no boost */
+        rs.flow_state = 29, rs.race_mode = 6;
+        CHECK(!achkit_race(&r, &rs)); /* once only */
+
+        rs.flow_state = 15, rs.race_mode = 3, rs.boosting = 0;
+        achkit_race(&r, &rs);
+        rs.boosting = 1;
+        achkit_race(&r, &rs);
+        rs.boosting = 0, rs.flow_state = 26;
+        CHECK(!achkit_race(&r, &rs) && !r.racing); /* won, but boosted */
+
+        rs.flow_state = 15, rs.race_mode = 3;
+        achkit_race(&r, &rs);
+        rs.flow_state = 21;
+        CHECK(!achkit_race(&r, &rs) && !r.racing); /* lost */
+        rs.flow_state = 15, rs.race_mode = 3;
+        CHECK(!achkit_race(&r, &rs) && r.racing && !r.boosted); /* the retry: a new race */
+        rs.flow_state = 8, rs.race_mode = -1;
+        CHECK(!achkit_race(&r, &rs) && !r.racing); /* a new mission loading: over, not won */
+        rs.flow_state = 24, rs.race_mode = -1;
+        CHECK(!achkit_race(&r, &rs)); /* a mission won with no race */
+
+        AchState rst;
+        int rout[ACH_MAX];
+        memset(&rst, 0, sizeof rst);
+        rs.race_clean_win = 1, rs.in_story = 0;
+        CHECK(!has(rout, achkit_update(&rst, &rs, rout, ACH_MAX), "race_no_boost")); /* versus: not this */
+        rs.in_story = 1;
+        CHECK(has(rout, achkit_update(&rst, &rs, rout, ACH_MAX), "race_no_boost"));
+        CHECK(achkit_group(find("race_no_boost")) == 4);
+    }
+
     /* the page's groups: every achievement in one, in the order of the tabs */
     {
         int seen[ACH_GROUPS] = {0};

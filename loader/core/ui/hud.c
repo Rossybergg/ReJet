@@ -759,7 +759,7 @@ static int hud_values_of(HudValues *out, ULONG f)
     if (f - g_tag_frame > 2)
         out->tag_fade = 0;
     if (f - g_race_frame > 2)
-        out->race_time = -1;
+        out->race_time = -1, out->race_mode = -1;
     if (f - g_place_frame > 2)
         out->race_place = -1;
     if (f - g_lap_frame > 2)

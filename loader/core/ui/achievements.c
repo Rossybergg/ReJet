@@ -122,6 +122,9 @@ static void read_game(AchSnapshot *s)
     flow_status(&f);
     /* a story mission (chapters 1-9; versus and Test Runs are 20 and up) that is running now and past loading */
     s->in_story = f.known && f.last_run < 60 && (f.mission >> 16) >= 1 && (f.mission >> 16) <= 9 && f.state >= 15;
+    s->flow_state = f.known && f.last_run < 60 ? (int)f.state : -1;
+    s->race_mode = -1;
+    s->boosting = d3d_boosting();
     if (hud_values(&v)) {
         s->stage = v.stage;
         s->tags_done = v.tags_done;
@@ -129,6 +132,15 @@ static void read_game(AchSnapshot *s)
         s->combo_mult = v.trick_mult;
         s->combo_tricks = v.tricks;
         s->combo_points = v.trick_total;
+        s->race_mode = v.race_mode;
+    }
+    { /* a race won without boosting: followed across reads (a boost lasts 3 s, reads are 10 frames apart) */
+        static AchRace race;
+        int was = race.racing;
+        s->race_clean_win = achkit_race(&race, s);
+        if (race.racing != was || s->race_clean_win)
+            log_printf("achievements: race %s (flow state %d, boosted %d), frame %lu\n", race.racing ? "started" : "over",
+                       s->flow_state, race.boosted, d3d_frame());
     }
 }
 

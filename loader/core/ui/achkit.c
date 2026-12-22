@@ -83,6 +83,7 @@ static const AchDef DEFS[] = {
     {"combo_20_tricks", ACH_COMBO_TRICKS, 0, 20, "Smooth Operator", "Perform 20 tricks in a single combo."},
     {"combo_50k", ACH_COMBO_POINTS, 0, 50000, "Style Points", "Score 50,000 points in a single combo."},
     {"combo_250k", ACH_COMBO_POINTS, 0, 250000, "Jet Set Legend", "Score 250,000 points in a single combo."},
+    {"race_no_boost", ACH_RACE_NO_BOOST, 0, 0, "Running on Empty", "Win a race without boosting."},
 };
 #define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
 typedef char ach_fits[NDEFS <= (int)sizeof(((AchState *)0)->unlocked) ? 1 : -1];
@@ -226,6 +227,7 @@ void achkit_progress(int i, const AchState *st, const AchSnapshot *s, int *cur, 
     case ACH_COMBO_MULT:
     case ACH_COMBO_TRICKS:
     case ACH_COMBO_POINTS:
+    case ACH_RACE_NO_BOOST:
         break; /* earned in one go: no progress to show */
     }
     if (*goal && *cur > *goal)
@@ -237,6 +239,8 @@ static int done(int i, const AchState *st, const AchSnapshot *s)
     const AchDef *d = &DEFS[i];
     int cur, goal;
     switch (d->kind) {
+    case ACH_RACE_NO_BOOST:
+        return s->race_clean_win;
     case ACH_COMBO_MULT:
         return s->combo_mult >= d->goal;
     case ACH_COMBO_TRICKS:
@@ -247,6 +251,25 @@ static int done(int i, const AchState *st, const AchSnapshot *s)
         achkit_progress(i, st, s, &cur, &goal);
         return goal > 0 && cur >= goal;
     }
+}
+
+int achkit_race(AchRace *r, const AchSnapshot *s)
+{
+    int won = s->flow_state >= 24 && s->flow_state <= 29, lost = s->flow_state >= 20 && s->flow_state <= 23;
+    if (s->race_mode == 3 && !r->racing && !won && !lost) {
+        r->racing = 1;
+        r->boosted = 0;
+    }
+    if (!r->racing)
+        return 0;
+    if (s->boosting && !won)
+        r->boosted = 1;
+    if (won || lost || s->flow_state < 15) { /* its end, or a new mission loading (an area jump) */
+        int clean = won && !r->boosted;
+        r->racing = 0;
+        return clean;
+    }
+    return 0;
 }
 
 int achkit_update(AchState *st, const AchSnapshot *s, int *out, int cap)

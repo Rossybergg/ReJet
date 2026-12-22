@@ -21,6 +21,7 @@ typedef enum AchKind {
     ACH_COMBO_MULT,   /* a combo's multiplier reaching `goal` */
     ACH_COMBO_TRICKS, /* `goal` tricks in one combo */
     ACH_COMBO_POINTS, /* a combo worth `goal` points */
+    ACH_RACE_NO_BOOST, /* a race won without boosting once (AchSnapshot.race_clean_win) */
 } AchKind;
 
 typedef struct AchDef {
@@ -66,7 +67,21 @@ typedef struct AchSnapshot {
     int in_story;                   /* playing a story mission (not versus, practice or a test run) */
     int stage, tags_done, tags_total; /* the area played and its tags (the HUD's count; stage -1: none) */
     int combo_mult, combo_tricks, combo_points; /* the combo on screen */
+    int flow_state;                 /* the story mission's state (the game-flow object's +0x5C; -1: none) */
+    int race_mode;                  /* the race timer's mode: 3 racing, 6 finished; -1 when no timer is shown */
+    int boosting;                   /* the player is boosting now (the game draws its boost effect) */
+    int race_clean_win;             /* set by achkit_race: a race was just won without boosting */
 } AchSnapshot;
+
+/* One race at a time, for "won without boosting": a race starts when the timer starts (mode 3), any boost marks it,
+ * and the story mission's end states tell a win (24-29: the timer then finishes, mode 6, and the story moves on) from a
+ * loss (20-23: the retry menu follows), as logged in Dogenzaka Hill's race (2026-12-17 and 2026-12-22). */
+typedef struct AchRace {
+    int racing;  /* a race is on */
+    int boosted; /* it had a boost */
+} AchRace;
+/* Takes in a snapshot; returns 1 once, when a race is won with no boost in it. */
+int achkit_race(AchRace *r, const AchSnapshot *s);
 
 /* What's kept: which are unlocked, and the best tag count seen in each area (for the list's progress). */
 typedef struct AchState {
