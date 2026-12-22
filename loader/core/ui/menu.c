@@ -13,6 +13,7 @@
 #include <windows.h>
 #include <d3d9.h>
 #include <Xinput.h>
+#include <shellapi.h>
 #include <wincodec.h>
 #include <math.h>
 #include <stdarg.h>
@@ -28,6 +29,8 @@
 #include "ui/hud.h"
 #include "ui/hudkit.h"
 #include "ui/achievements.h"
+#include "ui/graffiti.h"
+#include "ui/graffkit.h"
 #include "ui/menu.h"
 #include "cutscene.h"
 #include "ui/fontmetrics.h"
@@ -1378,7 +1381,7 @@ int menu_filter_pad(unsigned port, unsigned short *buttons)
 
 /* ------------------------------------------------------------------ pages */
 
-enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_DEBUG_TOOLS, PAGE_ACH, PAGE_COUNT };
+enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_DEBUG_TOOLS, PAGE_ACH, PAGE_GRAFFITI, PAGE_COUNT };
 enum { IT_ACTION, IT_CHOICE, IT_TOGGLE, IT_SLIDER, IT_TEXT, IT_INFO };
 
 typedef struct Item {
@@ -1399,9 +1402,11 @@ static int g_page, g_sel[PAGE_COUNT], g_first[PAGE_COUNT]; /* g_first: a long pa
 static int g_win_i;
 
 /* Rows that don't apply right now: greyed, skipped by the selection. */
+static int gr_row_disabled(const Item *it);
 static int item_disabled(const Item *it)
 {
-    return it->value == &g_win_i && g_settings.fullscreen; /* the window size, in full screen */
+    return (it->value == &g_win_i && g_settings.fullscreen) || /* the window size, in full screen */
+           gr_row_disabled(it);
 }
 static int g_stack[8], g_depth;
 
@@ -1588,6 +1593,7 @@ static const char *const PAGE_TITLE[PAGE_COUNT] = {
     [PAGE_MAIN] = "PAUSED",        [PAGE_DISPLAY] = "DISPLAY", [PAGE_GRAPHICS] = "GRAPHICS", [PAGE_AUDIO] = "AUDIO",
     [PAGE_GAME] = "GAME",          [PAGE_CONTROLS] = "CONTROLS", [PAGE_REPORT] = "REPORT A BUG", [PAGE_QUIT] = "QUIT",
     [PAGE_DEBUG] = "DEBUG",        [PAGE_DEBUG_TOOLS] = "PLAYER, HUD, LOGS", [PAGE_ACH] = "ACHIEVEMENTS",
+    [PAGE_GRAFFITI] = "CUSTOM GRAFFITI",
 };
 static const char *page_title(int page)
 {
@@ -1935,10 +1941,215 @@ static Item g_game[] = {
            "A banner when you earn an achievement. Off, they still count: see Achievements."),
     TOGGLE("Achievement sound", g_settings.ach_sound, 0, changed_save,
            "The radio DJ calls it when you earn an achievement (a sound from your game)."),
+    ACTION("Custom graffiti", PAGE_GRAFFITI, NULL, "Put your own picture on one of your graffiti designs."),
     {IT_INFO, "Game files", NULL, NULL, 0, 0, -1, NULL, g_folder_text},
     ACTION("Choose other game files", -2, setup_again,
            "Next time ReJet starts it asks for your disc image or game folder again."),
 };
+/* Custom graffiti (ui/graffiti.c): a picture from ReJet's graffiti folder onto one of the player's designs.
+ * A tab per size (LB / RB, as the Achievements page), its rows on the left and the design's canvas on the
+ * right, showing the picture as it would go on while it is being picked. */
+static GraffDesign g_gr_all[GRAFF_MAX_DESIGNS];
+static int g_gr_nall, g_gr_tab, g_gr_of_tab[GRAFF_MAX_DESIGNS], g_gr_ntab;
+static char g_gr_pic_buf[GRAFF_MAX_PICTURES][64], g_gr_design_label[GRAFF_MAX_DESIGNS][16];
+static const char *g_gr_pics[GRAFF_MAX_PICTURES + 1], *g_gr_design_names[GRAFF_MAX_DESIGNS];
+static int g_gr_npics, g_gr_design_i, g_gr_pic_i, g_gr_shape_i, g_gr_gen;
+/* each tab keeps its own picks while the menu is open */
+static int g_gr_keep_design[GRAFF_SIZES], g_gr_keep_shape[GRAFF_SIZES];
+static char g_gr_keep_pic[GRAFF_SIZES][64];
+static char g_gr_open_help[160];
+static const char *const GR_SHAPE_NAMES[] = {"Whole picture", "Fill the design"};
+static const char *const GR_NONE[] = {"None yet"};
+static void gr_tab_build(void);
+static void gr_changed(void)
+{
+    g_gr_gen++; /* the preview follows */
+}
+static const GraffDesign *gr_design(void)
+{
+    return g_gr_ntab ? &g_gr_all[g_gr_of_tab[g_gr_design_i]] : NULL;
+}
+static void gr_import(void)
+{
+    char msg[200];
+    if (!gr_design()) {
+        menu_toast("No %s design yet: make and save one in the game's graffiti editor first.", graffkit_size_name(g_gr_tab));
+        return;
+    }
+    if (!g_gr_pic_i) {
+        menu_toast(g_gr_npics ? "Pick a picture first." : "Put a PNG or JPEG in ReJet's graffiti folder first.");
+        return;
+    }
+    graffiti_import(gr_design(), g_gr_pics[g_gr_pic_i], g_gr_shape_i ? GRAFF_FILL : GRAFF_FIT, msg, sizeof msg);
+    menu_toast("%s", msg);
+    gr_tab_build();
+    g_gr_pic_i = 0; /* the preview shows the design as now saved */
+    gr_changed();
+}
+static int gr_can_restore(void)
+{
+    return gr_design() && gr_design()->has_original;
+}
+static void gr_restore(void)
+{
+    char msg[200];
+    if (!gr_can_restore())
+        return;
+    graffiti_restore(gr_design(), msg, sizeof msg);
+    menu_toast("%s", msg);
+    gr_tab_build();
+    g_gr_pic_i = 0;
+    gr_changed();
+}
+static void gr_open_folder(void)
+{
+    if (!graffiti_open_folder())
+        menu_toast("Couldn't open it. The folder is %%LOCALAPPDATA%%\\rejet\\graffiti.");
+}
+static Item g_graffiti[] = {
+    {IT_CHOICE, "Design", &g_gr_design_i, GR_NONE, 1, 0, -1, gr_changed,
+     "Which of your designs of this size, in the order you first saved them in the game."},
+    {IT_CHOICE, "Picture", &g_gr_pic_i, GR_NONE, 1, 0, -1, gr_changed,
+     "A picture from ReJet's graffiti folder, shown on the design as you pick. See-through parts stay see-through."},
+    CHOICE("Shape", g_gr_shape_i, GR_SHAPE_NAMES, 0, gr_changed,
+           "Whole picture: all of it, with see-through edges. Fill: covers the design, cutting off the overflow."),
+    ACTION("Save", -3, gr_import,
+           "Saves the picture as this design; ReJet keeps your drawing. Choose it again in the game's graffiti menu."),
+    ACTION("Put back your drawing", -3, gr_restore, "The design as it was before ReJet first changed it."),
+    ACTION("Open the folder", -3, gr_open_folder, g_gr_open_help),
+};
+/* The rows for the current tab's size. */
+static void gr_tab_build(void)
+{
+    char kept[64] = "";
+    unsigned w, h;
+    if (g_gr_pic_i > 0 && g_gr_pic_i <= g_gr_npics)
+        snprintf(kept, sizeof kept, "%s", g_gr_pics[g_gr_pic_i]);
+    g_gr_nall = graffiti_designs(g_gr_all, GRAFF_MAX_DESIGNS);
+    g_gr_ntab = 0;
+    for (int i = 0; i < g_gr_nall; i++)
+        if (g_gr_all[i].size == g_gr_tab) {
+            g_gr_design_names[g_gr_ntab] = g_gr_design_label[g_gr_ntab];
+            g_gr_of_tab[g_gr_ntab++] = i;
+        }
+    for (int i = 0; i < g_gr_ntab; i++) /* by size: "1 of 2" (the game's own GRAFFITI00N counts every size) */
+        snprintf(g_gr_design_label[i], sizeof g_gr_design_label[0], "%d of %d", i + 1, g_gr_ntab);
+    if (g_gr_design_i >= g_gr_ntab)
+        g_gr_design_i = 0;
+    g_gr_npics = graffiti_pictures(g_gr_pic_buf, GRAFF_MAX_PICTURES);
+    g_gr_pics[0] = "As it is now";
+    g_gr_pic_i = 0;
+    for (int i = 0; i < g_gr_npics; i++) {
+        g_gr_pics[i + 1] = g_gr_pic_buf[i];
+        if (!strcmp(g_gr_pic_buf[i], kept))
+            g_gr_pic_i = i + 1;
+    }
+    g_graffiti[0].choices = g_gr_ntab ? g_gr_design_names : GR_NONE;
+    g_graffiti[0].nchoices = g_gr_ntab ? g_gr_ntab : 1;
+    g_graffiti[1].choices = g_gr_pics;
+    g_graffiti[1].nchoices = g_gr_npics + 1;
+    graffkit_design_size(g_gr_tab, &w, &h);
+    snprintf(g_gr_open_help, sizeof g_gr_open_help,
+             "%%LOCALAPPDATA%%\\rejet\\graffiti: put PNG or JPEG pictures there. %s designs are %u x %u.",
+             graffkit_size_name(g_gr_tab), w, h);
+    gr_changed();
+}
+/* Custom graffiti rows that don't apply: the design picker with no design, putting back an unchanged design. */
+static int gr_row_disabled(const Item *it)
+{
+    return (it == &g_graffiti[0] && g_gr_ntab < 2) || (it == &g_graffiti[4] && !gr_can_restore());
+}
+/* The tab's rows, with `pic` picked if it is still in the folder ("" for the design as it is). */
+static void gr_tab_select(const char *pic)
+{
+    char want[64];
+    snprintf(want, sizeof want, "%s", pic);
+    g_gr_pic_i = 0;
+    gr_tab_build();
+    for (int i = 1; i <= g_gr_npics; i++)
+        if (!strcmp(g_gr_pics[i], want))
+            g_gr_pic_i = i;
+    gr_changed();
+}
+static void graffiti_page_build(void)
+{
+    GraffDesign all[GRAFF_MAX_DESIGNS];
+    int n = graffiti_designs(all, GRAFF_MAX_DESIGNS), has = 0;
+    for (int i = 0; i < n; i++) /* open on the current tab if it has a design, else the first that does */
+        has |= all[i].size == g_gr_tab;
+    if (!has && n)
+        g_gr_tab = all[0].size;
+    memset(g_gr_keep_design, 0, sizeof g_gr_keep_design); /* fresh picks each time the page opens */
+    memset(g_gr_keep_shape, 0, sizeof g_gr_keep_shape);
+    memset(g_gr_keep_pic, 0, sizeof g_gr_keep_pic);
+    g_gr_design_i = g_gr_shape_i = 0;
+    gr_tab_select("");
+}
+
+/* The preview: the design's canvas, rebuilt when what it shows changes. */
+static IDirect3DTexture9 *g_gr_tex;
+static unsigned g_gr_tex_w, g_gr_tex_h;
+static int g_gr_tex_gen = -1;
+static float g_gr_rect[4]; /* where it goes on the canvas (draw_menu), for draw_graffiti_preview */
+static void gr_preview_release(void)
+{
+    if (g_gr_tex)
+        IDirect3DTexture9_Release(g_gr_tex);
+    g_gr_tex = NULL;
+    g_gr_tex_gen = -1;
+}
+static void gr_preview_update(void)
+{
+    static char cached_name[64];
+    static unsigned char *cached;
+    static unsigned cw, ch;
+    unsigned w, h, pw = 0, ph = 0;
+    unsigned char *pic = NULL, *out;
+    D3DLOCKED_RECT lr;
+    if (g_gr_tex_gen == g_gr_gen && g_gr_tex)
+        return;
+    g_gr_tex_gen = g_gr_gen;
+    graffkit_design_size(g_gr_tab, &w, &h); /* the part of the canvas the design uses */
+    if (g_gr_pic_i > 0) { /* the picture as it would go on: fitted to the design */
+        const char *name = g_gr_pics[g_gr_pic_i];
+        if (strcmp(name, cached_name)) {
+            free(cached);
+            cached = graffiti_picture(name, &cw, &ch);
+            snprintf(cached_name, sizeof cached_name, "%s", cached ? name : "");
+        }
+        if (cached && (pic = (unsigned char *)malloc((size_t)w * h * 4)) != NULL)
+            graffkit_fit(cached, cw, ch, pic, w, h, g_gr_shape_i ? GRAFF_FILL : GRAFF_FIT);
+    }
+    else if (gr_design() && (pic = graffiti_design_picture(gr_design(), &pw, &ph)) != NULL) { /* as saved */
+        if (pw < w || ph < h) {
+            free(pic);
+            pic = NULL;
+        }
+        else /* its used part, from the top left */
+            for (unsigned y = 0; y < h; y++)
+                memmove(pic + (size_t)y * w * 4, pic + (size_t)y * pw * 4, (size_t)w * 4);
+    }
+    if (g_gr_tex && (g_gr_tex_w != w || g_gr_tex_h != h))
+        gr_preview_release(), g_gr_tex_gen = g_gr_gen;
+    if (!g_gr_tex && FAILED(IDirect3DDevice9Ex_CreateTexture(DEV, w, h, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
+                                                              D3DPOOL_DEFAULT, &g_gr_tex, NULL))) {
+        g_gr_tex = NULL;
+        free(pic);
+        return;
+    }
+    g_gr_tex_w = w;
+    g_gr_tex_h = h;
+    if ((out = (unsigned char *)malloc((size_t)w * h * 4)) != NULL) {
+        graffkit_preview(pic, w, h, out);
+        if (SUCCEEDED(IDirect3DTexture9_LockRect(g_gr_tex, 0, &lr, NULL, D3DLOCK_DISCARD))) {
+            for (unsigned y = 0; y < h; y++)
+                memcpy((BYTE *)lr.pBits + (size_t)y * lr.Pitch, out + (size_t)y * w * 4, (size_t)w * 4);
+            IDirect3DTexture9_UnlockRect(g_gr_tex, 0);
+        }
+        free(out);
+    }
+    free(pic);
+}
 static Item g_controls[] = { /* the game's own layout (its manual); controller icons, then the keys */
     CHOICE("Rumble", g_rumble_i, RUMBLE_NAMES, 0, changed_rumble,
            "How strongly the controller shakes when the game asks it to. Off stops it."),
@@ -2039,6 +2250,7 @@ static Item *page_items(int page, int *n)
     case PAGE_GAME: P(g_game);
     case PAGE_CONTROLS: P(g_controls);
     case PAGE_REPORT: P(g_report);
+    case PAGE_GRAFFITI: P(g_graffiti);
     case PAGE_ACH: /* the current group's */
         *n = g_ach_n[g_ach_tab] ? g_ach_n[g_ach_tab] : 1;
         return g_ach + g_ach_start[g_ach_tab];
@@ -2066,6 +2278,8 @@ static void open_page(int page, int dir)
     }
     if (page == PAGE_ACH)
         ach_page_build();
+    if (page == PAGE_GRAFFITI)
+        graffiti_page_build();
     if (page == PAGE_MAIN) { /* the Achievements row's help: how many so far */
         static char help[96];
         AchState st;
@@ -2133,6 +2347,20 @@ static void handle(int ev, char ch)
         return;
     if (g_page == PAGE_MAIN && (ev == IN_LEFT || ev == IN_RIGHT)) /* the pause page's tiles run across */
         ev = ev == IN_LEFT ? IN_UP : IN_DOWN;
+    if (g_page == PAGE_GRAFFITI && (ev == IN_TAB_PREV || ev == IN_TAB_NEXT)) { /* a tab per size */
+        g_gr_keep_design[g_gr_tab] = g_gr_design_i;
+        g_gr_keep_shape[g_gr_tab] = g_gr_shape_i;
+        snprintf(g_gr_keep_pic[g_gr_tab], sizeof g_gr_keep_pic[0], "%s", g_gr_pic_i ? g_gr_pics[g_gr_pic_i] : "");
+        g_gr_tab = (g_gr_tab + (ev == IN_TAB_PREV ? GRAFF_SIZES - 1 : 1)) % GRAFF_SIZES;
+        g_gr_design_i = g_gr_keep_design[g_gr_tab];
+        g_gr_shape_i = g_gr_keep_shape[g_gr_tab];
+        gr_tab_select(g_gr_keep_pic[g_gr_tab]);
+        if (item_disabled(&items[*sel]))
+            *sel = 1;
+        g_page_dir = ev == IN_TAB_PREV ? -1 : 1;
+        g_t_page = g_t_sel = now_ms();
+        return;
+    }
     if (g_page == PAGE_ACH) { /* the trophy wall: a grid, and a tab per group */
         if (ev == IN_TAB_PREV || ev == IN_TAB_NEXT) {
             g_ach_tab = (g_ach_tab + (ev == IN_TAB_PREV ? ACH_GROUPS - 1 : 1)) % ACH_GROUPS;
@@ -2195,6 +2423,8 @@ static void handle(int ev, char ch)
                 start_close(it->changed == report_save ? "bug report saved" : "resume");
             else if (it->target == -2)
                 go_back();
+            else if (it->target == -3)
+                ; /* stays on the page */
             else if (g_depth < 8) {
                 g_stack[g_depth++] = g_page;
                 g_sel[it->target] = 0;
@@ -2241,12 +2471,13 @@ static float openness(void)
     return o;
 }
 
-/* The frozen game frame as a quad (back-buffer pixels, the top edge shifted right by skew). */
-static void frozen_quad(float x0, float y0, float x1, float y1, float skew, DWORD c, float u0, float u1)
+/* A texture as an opaque quad (back-buffer pixels, the top edge shifted right by skew). */
+static void tex_quad(IDirect3DTexture9 *tex, float x0, float y0, float x1, float y1, float skew, DWORD c, float u0,
+                     float u1)
 {
     Vertex v[6];
     IDirect3DSurface9 *bb = NULL, *old_rt = NULL;
-    if (!g_frozen)
+    if (!tex)
         return;
     /* Into the device's back buffer, like the rest of the menu: the current target is the game's,
      * which with anti-aliasing on is a separate multisampled surface. Drawn there, the frozen
@@ -2261,7 +2492,7 @@ static void frozen_quad(float x0, float y0, float x1, float y1, float skew, DWOR
     v[3] = v[1];
     v[4] = (Vertex){x1, y1, 0, 1, c, u1, 1};
     v[5] = v[2];
-    IDirect3DDevice9Ex_SetTexture(DEV, 0, (IDirect3DBaseTexture9 *)g_frozen);
+    IDirect3DDevice9Ex_SetTexture(DEV, 0, (IDirect3DBaseTexture9 *)tex);
     IDirect3DDevice9Ex_SetFVF(DEV, FVF);
     IDirect3DDevice9Ex_SetRenderState(DEV, D3DRS_ALPHABLENDENABLE, FALSE);
     IDirect3DDevice9Ex_SetRenderState(DEV, D3DRS_ZENABLE, D3DZB_FALSE);
@@ -2291,7 +2522,7 @@ static void frozen_quad(float x0, float y0, float x1, float y1, float skew, DWOR
 static void draw_frozen(float o)
 {
     BYTE k = (BYTE)(255 - (255 - 0x80) * o); /* darkens to half as the menu opens */
-    frozen_quad(-0.5f, -0.5f, (float)g_bw - 0.5f, (float)g_bh - 0.5f, 0,
+    tex_quad(g_frozen, -0.5f, -0.5f, (float)g_bw - 0.5f, (float)g_bh - 0.5f, 0,
                 0xFF000000u | (DWORD)k << 16 | (DWORD)k << 8 | k, 0, 1);
 }
 
@@ -2304,7 +2535,7 @@ static void draw_preview(void)
     if (g_preview[2] > g_preview[0]) {
         float fa = (float)g_bw / (float)g_bh, pa = (X(g_preview[2]) - X(g_preview[0])) / (Y(g_preview[3]) - Y(g_preview[1]));
         float uw = pa < fa ? pa / fa : 1; /* the middle of the frame, cropped to the preview's shape */
-        frozen_quad(X(g_preview[0]) - 0.5f, Y(g_preview[1]) - 0.5f, X(g_preview[2]) - 0.5f, Y(g_preview[3]) - 0.5f,
+        tex_quad(g_frozen, X(g_preview[0]) - 0.5f, Y(g_preview[1]) - 0.5f, X(g_preview[2]) - 0.5f, Y(g_preview[3]) - 0.5f,
                     12 * g_scale, (DWORD)a << 24 | 0x00FFFFFFu, 0.5f - uw / 2, 0.5f + uw / 2);
     }
 }
@@ -2421,6 +2652,39 @@ static void chevron_v(float x, float y, float w, int dir, float t, DWORD c)
 
 /* The pause page: a row of cyan tiles with icons (the design's Main board); the selected tile
  * lifts onto white with a black drop shadow. */
+/* Custom graffiti's size tabs, as the Achievements page's groups: the current one cyan, each with its count. */
+static void draw_graffiti_tabs(float o, float slide)
+{
+    const float ty = DY(160), th = 46;
+    float x = DX(64) - 120 * slide;
+    for (int g = 0; g < GRAFF_SIZES; g++) {
+        int on = g == g_gr_tab, count = 0;
+        char label[32];
+        float w;
+        for (int i = 0; i < g_gr_nall; i++)
+            count += g_gr_all[i].size == g;
+        snprintf(label, sizeof label, "%s  %d", graffkit_size_name(g), count);
+        w = text_width(FONT_SMALL, label) + 32;
+        g_fade = o;
+        if (on)
+            box(x + 6, ty + 6, x + w + 6, ty + th + 6, -6, C_INK);
+        outlined(x, ty - (on ? 4 : 0), x + w, ty + th - (on ? 4 : 0), 3, on ? C_CYAN : 0xFFFFF3D6u);
+        text(FONT_SMALL, x + w / 2, ty + th / 2 - (on ? 4 : 0) - g_font_px[FONT_SMALL] / g_scale / 2, 1, C_INK, label);
+        x += w + DW(10);
+    }
+}
+
+/* The design's canvas in its frame; after the menu's batch, as draw_preview. */
+static void draw_graffiti_preview(void)
+{
+    if (g_page != PAGE_GRAFFITI || g_gr_rect[2] <= g_gr_rect[0])
+        return;
+    gr_preview_update();
+    if (g_gr_tex)
+        tex_quad(g_gr_tex, X(g_gr_rect[0]) - 0.5f, Y(g_gr_rect[1]) - 0.5f, X(g_gr_rect[2]) - 0.5f,
+                 Y(g_gr_rect[3]) - 0.5f, 0, (DWORD)(255 * openness()) << 24 | 0x00FFFFFFu, 0, 1);
+}
+
 static void draw_tiles(const Item *items, int n, int sel, float slide)
 {
     const float size = DY(104), gap = DW(14), y0 = DY(248);
@@ -2600,10 +2864,11 @@ static void draw_menu(void)
     int sel = g_sel[g_page] < n ? g_sel[g_page] : 0, main_page = g_page == PAGE_MAIN;
     /* sub-pages: the Display board's rows, 42 + 8 px apart. One row height on every page (the user, 2026-12-14: short pages had bigger rows, and on the Steam Deck the
      * values overflowed their tags); a page with more rows than fit scrolls */
-    float y0 = DY(168), row = DY(50), rh = row - DY(8);
+    int graff = g_page == PAGE_GRAFFITI; /* tabs above the rows, the design's canvas on their right */
+    float y0 = graff ? DY(232) : DY(168), row = DY(50), rh = row - DY(8);
     float LH = g_font_px[FONT_ITEM] / g_scale; /* text placed by the font's own measurements */
     int vis = (int)(DY(424) / row), first;
-    float X0 = DX(64), X1 = DX(904);
+    float X0 = DX(64), X1 = graff ? DX(640) : DX(904);
     double t = now_ms();
     float o = openness(), slide = 1 - o;
     float pg = progress(g_t_page, 140), saved_fade = g_fade, list_end;
@@ -2663,6 +2928,10 @@ static void draw_menu(void)
     else if (g_page == PAGE_ACH) {
         draw_ach_wall(sel, o, slide);
         list_end = DY(560);
+    }
+    else if (graff) {
+        draw_graffiti_tabs(o, slide);
+        list_end = y0 + row * n + DY(24);
     }
     else
         list_end = y0 + row * (n < vis ? n : vis) + DY(24);
@@ -2744,7 +3013,7 @@ static void draw_menu(void)
             /* values in the small font: the row's own filled its tag to the edges, and past them on the Deck (sliders
              * draw their number above, with the row's) */
             int font = FONT_SMALL;
-            float maxw = it->type == IT_TEXT ? 440.0f : 360.0f, w = text_width(font, val);
+            float maxw = it->type == IT_TEXT ? 440.0f : graff ? 250.0f : 360.0f, w = text_width(font, val);
             float nudge = on ? 12.0f * (float)g_value_dir * (1 - ease_out(progress(g_t_value, 140))) : 0;
             const char *v = val;
             while (w > maxw && *v) /* long notes: show the end */
@@ -2779,7 +3048,22 @@ static void draw_menu(void)
     /* the paused game on sub-pages: the Display board's frame (256 x 300 at 960, 168), slightly
      * tilted; draw_preview fills it, cropped to its shape. The pause page has none (Main board). */
     g_preview[0] = g_preview[2] = 0;
-    if (!main_page && g_page != PAGE_ACH) { /* the trophy wall has its panel there */
+    g_gr_rect[0] = g_gr_rect[2] = 0;
+    if (graff) { /* the design's canvas, as large as fits right of the rows, in an ink frame */
+        unsigned cw, ch;
+        float ax0 = DX(700) + 200 * slide, ax1 = DX(1216) + 200 * slide, ay0 = y0, ay1 = y0 + row * 6 - DY(8);
+        float s, w, h, x0, py0;
+        graffkit_design_size(g_gr_tab, &cw, &ch);
+        s = fminf((ax1 - ax0) / (float)cw, (ay1 - ay0) / (float)ch);
+        w = cw * s, h = ch * s, x0 = (ax0 + ax1 - w) / 2, py0 = ay0 + (ay1 - ay0 - h) / 2;
+        box(x0 + 4, py0 + 10, x0 + w + 16, py0 + h + 14, 0, 0x55000000u); /* shadow */
+        box(x0 - 7, py0 - 7, x0 + w + 7, py0 + h + 7, 0, C_INK);
+        g_gr_rect[0] = x0;
+        g_gr_rect[1] = py0;
+        g_gr_rect[2] = x0 + w;
+        g_gr_rect[3] = py0 + h;
+    }
+    else if (!main_page && g_page != PAGE_ACH) { /* the trophy wall has its panel there */
         float x0 = DX(960) + 200 * slide, x1 = x0 + DW(256), py0 = DY(168), py1 = DY(168 + 300);
         box(x0 + 4, py0 + 10, x1 + 16, py1 + 14, 12, 0x55000000u); /* shadow */
         box(x0 - 7, py0 - 7, x1 + 7, py1 + 7, 12, C_INK);
@@ -2875,6 +3159,27 @@ static void draw_menu(void)
         }
         else if (g_page == PAGE_ACH)
             text(FONT_SMALL, 640, top + 22 + dy, 1, C_WHITE, "Page Up / Page Down  groups     Esc  back     F1  resume");
+        else if (g_page == PAGE_GRAFFITI && pad_connected()) { /* LB / RB change size */
+            static const struct { int button; const char *label; } hints[] = {
+                {BTN_A, "Select"}, {BTN_B, "Back"}, {BTN_DPAD, "Change"}};
+            float h = 34, x, total = button_width(BTN_LB, h) + 8 + button_width(BTN_RB, h) + 10 +
+                                     text_width(FONT_SMALL, "Sizes") + 36;
+            for (int i = 0; i < 3; i++)
+                total += button_width(hints[i].button, h) + 10 + text_width(FONT_SMALL, hints[i].label) + 36;
+            x = 640 - (total - 36) / 2;
+            x += button_icon(BTN_LB, x, top + 19 + dy, h) + 8;
+            x += button_icon(BTN_RB, x, top + 19 + dy, h) + 10;
+            text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, "Sizes");
+            x += text_width(FONT_SMALL, "Sizes") + 36;
+            for (int i = 0; i < 3; i++) {
+                x += button_icon(hints[i].button, x, top + 19 + dy, h) + 10;
+                text(FONT_SMALL, x, top + 22 + dy, 0, C_WHITE, hints[i].label);
+                x += text_width(FONT_SMALL, hints[i].label) + 36;
+            }
+        }
+        else if (g_page == PAGE_GRAFFITI)
+            text(FONT_SMALL, 640, top + 22 + dy, 1, C_WHITE,
+                 "Page Up / Page Down  sizes     Enter  select     Left / Right  change     Esc  back");
         else if (pad_connected()) { /* button icons with a controller, keys without one */
             static const struct { int button; const char *label; } hints[] = {
                 {BTN_A, "Select"}, {BTN_B, "Back"}, {BTN_DPAD, "Change"}, {BTN_START, "Resume"}};
@@ -2989,6 +3294,7 @@ static void run_menu(void)
         draw_toasts();
         flush();
         draw_preview();
+        draw_graffiti_preview();
         if (saved) {
             IDirect3DStateBlock9_Apply(saved);
             IDirect3DStateBlock9_Release(saved);
@@ -3014,6 +3320,7 @@ static void run_menu(void)
         IDirect3DTexture9_Release(g_frozen);
         g_frozen = NULL;
     }
+    gr_preview_release();
     g_menu_fit = 0;
     InterlockedExchange(&g_open, 0);
     xpp_rumble_refresh(); /* and start again as the game asks */

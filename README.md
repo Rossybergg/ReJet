@@ -79,6 +79,17 @@ Notifications and sound can be toggled separately under **Game > Achievement pop
 
 ![An achievement notification during gameplay](docs/images/achievement-banner.png)
 
+### Custom graffiti
+
+Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
+
+- A tab for each size, from SS to XL (LB / RB), with a live preview of the picture on that size's canvas as you pick it.
+- **Whole picture** fits all of it with see-through edges; **Fill the design** covers the design and trims the overflow.
+- **Save** replaces one of your designs from the game's graffiti editor. Transparent parts stay transparent on walls.
+- **Put back your drawing** restores the design as it was before ReJet first changed it.
+
+Make at least one design of a size in the game's graffiti editor first. After saving, choose the design again in the game's graffiti menu so walls show it, as with any design you save over.
+
 See the [achievement documentation](docs/ACHIEVEMENTS.md) for more information.
 
 ### Local multiplayer
@@ -230,7 +241,6 @@ ReJet's priority is making the original game as stable and compatible as possibl
 - Button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
 - A photo mode for screenshots of Tokyo.
-- Import your own graffiti designs from an image.
 - Camera clipping and remaining Steam Deck visual fixes.
 - Support for the North American and Japanese releases.
 
