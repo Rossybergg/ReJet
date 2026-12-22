@@ -100,8 +100,33 @@ static void change_check(void)
     free(p);
 }
 
+/* A render target read back for the CPU (the graffiti sheet a stage builds from a custom
+ * design): the host's 32-bit pixels in the game's format and pitch, padding left alone. */
+static void render_target_read_back(void)
+{
+    const DWORD src[2 * 3] = {0xFFFFFFFFu, 0xFF000000u, 0x80FF0000u, 0xFF00FF00u, 0x000000FFu, 0xFFC0C0C0u};
+    unsigned char dst[3 * 8];
+    WORD p;
+    memset(dst, 0xCD, sizeof dst);
+    CHECK(pack_rt_pixels(XD3DFMT_LIN_R5G6B5, src, 2, 2, 3, dst, 8));
+    memcpy(&p, dst, 2); CHECK_EQ(p, 0xFFFF);            /* white */
+    memcpy(&p, dst + 2, 2); CHECK_EQ(p, 0x0000);        /* black */
+    memcpy(&p, dst + 8, 2); CHECK_EQ(p, 0xF800);        /* red, alpha dropped */
+    memcpy(&p, dst + 10, 2); CHECK_EQ(p, 0x07E0);       /* green */
+    memcpy(&p, dst + 16, 2); CHECK_EQ(p, 0x001F);       /* blue */
+    memcpy(&p, dst + 18, 2); CHECK_EQ(p, 0xC618);       /* the editor's paper grey: its save's see-through key */
+    CHECK_EQ(dst[4], 0xCD);
+    CHECK_EQ(dst[7], 0xCD);     /* the pitch's padding */
+    memset(dst, 0xCD, sizeof dst);
+    CHECK(pack_rt_pixels(XD3DFMT_LIN_A8R8G8B8, src, 2, 1, 3, dst, 8));
+    CHECK(!memcmp(dst, &src[0], 4) && !memcmp(dst + 8, &src[2], 4) && !memcmp(dst + 16, &src[4], 4));
+    CHECK_EQ(dst[4], 0xCD);
+    CHECK(!pack_rt_pixels(XD3DFMT_R5G6B5, src, 2, 2, 3, dst, 8)); /* swizzled: not written */
+}
+
 void test_texconv(void)
 {
+    render_target_read_back();
     swizzle_tables();
     colour_bleed();
     dxt1_transparency();

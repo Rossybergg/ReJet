@@ -33,3 +33,8 @@ int dxt_has_transparency(const FormatInfo *fi, const unsigned char *src, unsigne
 unsigned long long sample_hash(const unsigned char *p, unsigned bytes);
 /* The per-frame change check (32-bit arithmetic; REJET_TEXFULL=1 reads every word). */
 unsigned long long quick_hash(const unsigned char *p, unsigned bytes);
+/* Write a render target's host pixels (32-bit, src_pitch_px per row) in Xbox format f (linear
+ * R5G6B5, A8R8G8B8 or X8R8G8B8) with the game's pitch; 0 for any other format. 16-bit colour keeps
+ * each channel's top bits, as the Xbox does. */
+int pack_rt_pixels(uint32_t f, const DWORD *src, unsigned src_pitch_px, unsigned w, unsigned h, unsigned char *dst,
+                   unsigned dst_pitch);

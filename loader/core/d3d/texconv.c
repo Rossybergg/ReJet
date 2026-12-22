@@ -270,3 +270,28 @@ unsigned swizzle3(unsigned x, unsigned y, unsigned z, unsigned w, unsigned h, un
     return off;
 }
 
+
+/* A render target read back for the CPU (d3d.c rt_read_back): host 32-bit rows written in the
+ * game's linear format, with its pitch. 16-bit colour keeps the top bits, as the Xbox stores it:
+ * the graffiti editor's save makes a canvas pixel transparent only if it is exactly 0xC618 (its
+ * paper grey, 192,192,192, at 0x12EA0E), so rounding (0xBDF7) left a box round every design. */
+int pack_rt_pixels(uint32_t f, const DWORD *src, unsigned src_pitch_px, unsigned w, unsigned h, unsigned char *dst,
+                   unsigned dst_pitch)
+{
+    if (f != XD3DFMT_LIN_R5G6B5 && f != XD3DFMT_LIN_A8R8G8B8 && f != XD3DFMT_LIN_X8R8G8B8)
+        return 0;
+    for (unsigned y = 0; y < h; y++) {
+        const DWORD *s = src + (size_t)y * src_pitch_px;
+        unsigned char *d = dst + (size_t)y * dst_pitch;
+        if (f != XD3DFMT_LIN_R5G6B5) {
+            memcpy(d, s, (size_t)w * 4);
+            continue;
+        }
+        for (unsigned x = 0; x < w; x++) {
+            DWORD c = s[x];
+            WORD p = (WORD)(((c >> 8) & 0xF800u) | ((c >> 5) & 0x07E0u) | ((c >> 3) & 0x001Fu));
+            memcpy(d + x * 2, &p, 2);
+        }
+    }
+    return 1;
+}

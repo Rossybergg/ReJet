@@ -39,6 +39,7 @@
 #include "psh.h"
 #include "settings.h"
 #include "tex.h"
+#include "texconv.h"
 #include "ui/hud.h"
 #include "ui/hudkit.h"
 #include "ui/menu.h"
@@ -49,7 +50,8 @@
 #include "xbox/xbox_d3d.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
-#include "disc.h"
+
+#include "disc.h"
 
 #define D3D_DEVICE_GLOBAL GA(0x0019E7A0u) /* D3D__pDevice (D3D section BSS) */
 #define XDEVICE_SIZE      0x10000u    /* original code reads fields up to ~0x2440 */
@@ -1093,6 +1095,8 @@ typedef struct XLockedRect {
     void *pBits;
 } XLockedRect;
 
+static void rt_read_back(DWORD data);
+
 static HRESULT lock_surface(XD3DPixelContainer *c, XLockedRect *pLockedRect, const RECT *pRect)
 {
     uint32_t f = XFMT_FORMAT(c->Format);
@@ -1100,6 +1104,7 @@ static HRESULT lock_surface(XD3DPixelContainer *c, XLockedRect *pLockedRect, con
     unsigned pitch = c->Size ? XSIZE_PITCH(c->Size) : (is_dxt(f) ? (w / 4) * (f == XD3DFMT_DXT1 ? 8 : 16)
                                                                    : w * bits_per_pixel(f) / 8);
     unsigned char *bits = (unsigned char *)(UINT_PTR)c->Resource.Data;
+    rt_read_back(c->Resource.Data); /* what the GPU drew there, for the CPU */
     if (!bits) { /* back buffer / depth: no CPU copy yet */
         static unsigned char scratch[2048 * 2048 * 4];
         TODO_ONCE("LockRect on a device surface (returns scratch memory)");
@@ -2005,9 +2010,13 @@ typedef struct RenderTarget {
     UINT w, h;           /* game size */
     UINT hw, hh;         /* host size */
     int linear;          /* texel-addressed format */
+    uint32_t xfmt;       /* the game's format */
+    UINT pitch;          /* the game's row pitch (linear formats) */
     D3DFORMAT format;    /* host format */
     IDirect3DTexture9 *tex;
     IDirect3DSurface9 *surf, *depth;
+    IDirect3DSurface9 *shrunk, *sys; /* game-size copy and its CPU side, made at the first read back */
+    int read_back;       /* logged once */
 } RenderTarget;
 static RenderTarget g_rt[MAX_RT];
 static unsigned g_rt_count;
@@ -2063,6 +2072,8 @@ static const RenderTarget *rt_get(const XD3DSurface *s)
     r->w = c->Size ? XSIZE_WIDTH(c->Size) : 1u << XFMT_USIZE(c->Format);
     r->h = c->Size ? XSIZE_HEIGHT(c->Size) : 1u << XFMT_VSIZE(c->Format);
     r->linear = c->Size != 0;
+    r->xfmt = f;
+    r->pitch = c->Size ? XSIZE_PITCH(c->Size) : 0;
     r->format = hf;
     if (!rt_create_host(r)) {
         log_printf("d3d: render target %ux%u (format %02X) could not be created\n", r->w, r->h, f);
@@ -2072,6 +2083,42 @@ static const RenderTarget *rt_get(const XD3DSurface *s)
                r->linear ? " (linear)" : "", r->data, r->hw, r->hh);
     g_rt_count++;
     return r;
+}
+
+/* The game locks a render target's memory to read what was drawn (on the Xbox a render target
+ * is plain memory): the graffiti sheet a stage builds from a custom design at load draws the
+ * design into a 1024x1024 target and copies it out with the CPU. Here the drawing is on the
+ * host GPU, so it is copied back first: shrunk to the game size, then written in the game's
+ * format. Only on a lock, so targets the game only samples cost nothing. */
+static void rt_read_back(DWORD data)
+{
+    RenderTarget *r = NULL;
+    D3DLOCKED_RECT lr;
+    for (unsigned i = 0; i < g_rt_count && data; i++)
+        if (g_rt[i].linear && data >= g_rt[i].data && data < g_rt[i].data + g_rt[i].pitch * g_rt[i].h)
+            r = &g_rt[i];
+    if (!r || !g_dev || !r->surf)
+        return;
+    if (!r->shrunk &&
+        (FAILED(IDirect3DDevice9Ex_CreateRenderTarget(g_dev, r->w, r->h, r->format, D3DMULTISAMPLE_NONE, 0, FALSE,
+                                                      &r->shrunk, NULL)) ||
+         FAILED(IDirect3DDevice9Ex_CreateOffscreenPlainSurface(g_dev, r->w, r->h, r->format, D3DPOOL_SYSTEMMEM,
+                                                               &r->sys, NULL)))) {
+        log_printf("d3d: render target at %08X could not be read back\n", r->data);
+        r->pitch = 0; /* not again */
+        return;
+    }
+    if (FAILED(IDirect3DDevice9Ex_StretchRect(g_dev, r->surf, NULL, r->shrunk, NULL, D3DTEXF_LINEAR)) ||
+        FAILED(IDirect3DDevice9Ex_GetRenderTargetData(g_dev, r->shrunk, r->sys)) ||
+        FAILED(IDirect3DSurface9_LockRect(r->sys, &lr, NULL, D3DLOCK_READONLY)))
+        return;
+    if (!pack_rt_pixels(r->xfmt, (const DWORD *)lr.pBits, (unsigned)lr.Pitch / 4, r->w, r->h,
+                        (unsigned char *)(UINT_PTR)r->data, r->pitch))
+        TODO_ONCE("reading back a render target in this format");
+    IDirect3DSurface9_UnlockRect(r->sys);
+    if (!r->read_back++)
+        log_printf("d3d: render target %ux%u format %02X at %08X read back for the CPU\n", r->w, r->h, r->xfmt,
+                   r->data);
 }
 
 /* Current target's size in game pixels and the host/game scale (Clear, viewport, scissor,
