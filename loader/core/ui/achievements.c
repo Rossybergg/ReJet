@@ -165,6 +165,16 @@ void achievements_frame(void)
     if (io_saves_blocked()) /* the debug menu's area jump: nothing earned until ReJet restarts */
         return;
     read_game(&s);
+    { /* each combo's tricks as they climb, and the best this session: for the skill achievements' targets */
+        static int last_tricks, best_tricks;
+        if (s.combo_tricks != last_tricks && s.combo_tricks > 0) {
+            if (s.combo_tricks > best_tricks)
+                best_tricks = s.combo_tricks;
+            log_printf("achievements: combo %d tricks, x%d, %d points (best %d), frame %lu\n", s.combo_tricks,
+                       s.combo_mult, s.combo_points, best_tricks, d3d_frame());
+        }
+        last_tricks = s.combo_tricks;
+    }
     { /* what the save says, whenever it changes: for play-checks and bug reports */
         static AchSnapshot last;
         static int seen;
