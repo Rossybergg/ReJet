@@ -22,6 +22,9 @@ const DiscInfo *disc_find(const unsigned char *xbe_file, unsigned long xbe_size)
 /* Chooses the running disc (from hle_apply); NULL resets to PAL. */
 void disc_select(const DiscInfo *disc);
 const DiscInfo *disc_current(void);
+/* The title ID from the running Default.xbe's certificate (its saves are in UDATA\<title ID>): 49470018 on our
+ * PAL disc, 5345000A on the US one. Set by disc_find; PAL's until then. */
+unsigned disc_title_id(void);
 
 /* Our PAL address on the running disc. An address the table lacks is a bug (the generator checks every GA() and
  * XDK_ use): it is logged once and given back unchanged. */
