@@ -83,12 +83,12 @@ Notifications and sound can be toggled separately under **Game > Achievement pop
 
 Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
 
-- A tab for each size, from SS to XL (LB / RB), with a live preview of the picture on that size's canvas as you pick it.
+- A tab for each size, from SS to XL (LB / RB), showing how many designs you have of it, with a live preview of the picture on that size's canvas as you pick it.
 - **Whole picture** fits all of it with see-through edges; **Fill the design** covers the design and trims the overflow.
-- **Save** replaces one of your designs from the game's graffiti editor. Transparent parts stay transparent on walls.
-- **Put back your drawing** restores the design as it was before ReJet first changed it.
+- **Save** adds the picture to the game as a new design. Transparent parts stay transparent on walls. Pick it in the game's graffiti menu to spray it.
+- **Delete** removes one of your designs from the game for good (press it twice).
 
-Make at least one design of a size in the game's graffiti editor first. After saving, choose the design again in the game's graffiti menu so walls show it, as with any design you save over.
+You don't need to draw anything in the game's graffiti editor first, and ReJet never changes the designs you drew. The game has room for 280 designs. Designs belong to the disc you play: PAL and US discs keep their own.
 
 See the [achievement documentation](docs/ACHIEVEMENTS.md) for more information.
 

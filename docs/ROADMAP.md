@@ -36,7 +36,7 @@ From the user's picks (below), in this order:
 2. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
 
 Also in alpha 10:
-- **Done, play-checked (user, every size): custom graffiti from a picture** (alpha 11 item 7, brought forward by the user, 2026-12-22): first, designs drawn in the game's editor showed as boxes on walls (fixed); then pictures from ReJet's graffiti folder replace a design, from the ReJet menu, with a tab per size and a live preview (PROGRESS). Next: making new designs, not only replacing.
+- **Done, play-checked (user, every size): custom graffiti from a picture** (alpha 11 item 7, brought forward by the user, 2026-12-22): first, designs drawn in the game's editor showed as boxes on walls (fixed); then pictures from ReJet's graffiti folder become new designs, from the ReJet menu, with a tab per size, a live preview and Delete (PROGRESS). No design needs drawing in the game first, and the player's own are never changed.
 
 Also in alpha 10 (2026-12-16, the user: no hotfix for these):
 - **Done, checked on the Deck (user): the graffiti warning skips in Game Mode** (issue 9): shown frames waited for the screen there, so the skip ran at normal speed; skipped frames are no longer shown.
@@ -80,7 +80,7 @@ Chosen by the user after a look at what other JSRF ports and recent recomps offe
 6. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
 
 **Alpha 11 and later, larger:**
-7. **Import your own graffiti:** done in alpha 10 (above), replacing a design; new designs still to come.
+7. **Import your own graffiti:** done in alpha 10 (above), as new designs.
 8. **The US and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash. **Started in alpha 10 (2026-12-17):** the US disc boots and plays behind `REJET_OTHERDISCS=1` (docs/SUBSYSTEMS.md, "Other discs"); next, play-checks of the HUD, achievements and cutscenes, whose game structures may differ slightly, then the setup screen accepts it.
 
 **To check (small): saves from a real Xbox or xemu.** ReJet keeps saves where the Xbox does, but Xbox saves carry a signature made with the console's signature key, which ReJet leaves zeroed (and can't ship). Copy a real save in and see whether the game accepts it; if it doesn't, look for a way that needs no key.
