@@ -105,6 +105,9 @@ The options, top left, change the picture:
 
 They're kept between visits until ReJet closes, and they're in your photos. Photos are saved as PNG in your Pictures folder, under `ReJet`, at the resolution the game is drawn at, without the controls or messages. The camera stays within about 20 m of your skater. Photo mode is for one player.
 
+<img width="2560" height="1440" alt="jsrf_20261222_160005_839" src="https://github.com/user-attachments/assets/407ce2d7-8e9b-463d-b568-422b48ed6fb8" />
+
+
 ### Custom graffiti
 
 Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
@@ -115,6 +118,9 @@ Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCAL
 - **Delete** removes one of your designs from the game for good (press it twice).
 
 You don't need to draw anything in the game's graffiti editor first, and ReJet never changes the designs you drew. The game has room for 280 designs. Designs belong to the disc you play: PAL and NTSC-U discs keep their own.
+
+<img width="2560" height="1440" alt="jsrf_20261222_125447_348" src="https://github.com/user-attachments/assets/f52e47db-d233-4dfd-b9d4-edece5eeeb8c" />
+
 
 See the [achievement documentation](docs/ACHIEVEMENTS.md) for more information.
 
