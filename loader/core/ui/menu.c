@@ -22,6 +22,7 @@
 #include <string.h>
 
 #include "d3d/d3d.h"
+#include "disc.h"
 #include "env.h"
 #include "kernel.h"
 #include "platform.h"
@@ -3155,7 +3156,9 @@ static void draw_menu(void)
             changeable |= items[i].type == IT_CHOICE || items[i].type == IT_TOGGLE || items[i].type == IT_SLIDER;
         float dy = 80 * slide, top = canvas_bottom() - DY(60); /* on the screen's bottom */
         box(canvas_left(), top + dy, canvas_right(), canvas_bottom() + dy, 0, C_INK);
-        text(FONT_SMALL, canvas_right() - 28, top + 22 + dy, 2, 0xFFC9C9C9u, "ReJet " REJET_BUILD);
+        char build[96];
+        snprintf(build, sizeof build, "ReJet %s  -  %s disc", REJET_BUILD, disc_current()->name); /* in screenshots too */
+        text(FONT_SMALL, canvas_right() - 28, top + 22 + dy, 2, 0xFFC9C9C9u, build);
         if (g_text_focus)
             text(FONT_SMALL, 640, top + 22 + dy, 1, C_WHITE, "Type your note   Enter / Down  next   Esc  back");
         else if (g_page == PAGE_ACH && pad_connected()) { /* the trophy wall: LB / RB change group */

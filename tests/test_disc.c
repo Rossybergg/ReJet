@@ -15,6 +15,30 @@ void test_disc(void)
     CHECK(disc_lookup(t, 3, 0x300000) == 0);
     CHECK(disc_lookup(t, 0, 0x11000) == 0);
 
+    { /* the title ID from an XBE header's certificate, which names the disc's save folder (UDATA\<title ID>) */
+        static unsigned char xbe[0x200];
+        unsigned base = 0x10000, cert = base + 0x180, us = 0x5345000Au;
+        memcpy(xbe, "XBEH", 4);
+        memcpy(xbe + 0x104, &base, 4);
+        memcpy(xbe + 0x118, &cert, 4);
+        memcpy(xbe + 0x188, &us, 4);
+        CHECK(disc_xbe_title_id(xbe, sizeof xbe) == 0x5345000Au);
+        CHECK(disc_xbe_title_id(xbe, 0x18A) == 0); /* the certificate cut off */
+        CHECK(disc_xbe_title_id(xbe, 0x100) == 0);
+        cert = base - 4;
+        memcpy(xbe + 0x118, &cert, 4);
+        CHECK(disc_xbe_title_id(xbe, sizeof xbe) == 0); /* before the header */
+        memcpy(xbe, "MZ\0\0", 4);
+        CHECK(disc_xbe_title_id(xbe, sizeof xbe) == 0); /* not an XBE */
+        CHECK(disc_title_id() == 0x49470018u); /* PAL's until a disc is found */
+        disc_set_title_id(0);
+        CHECK(disc_title_id() == 0x49470018u); /* 0 is no title */
+        CHECK(!strcmp(disc_label(), "PAL, title 49470018"));
+        disc_set_title_id(us);
+        CHECK(disc_title_id() == us);
+        disc_set_title_id(0x49470018u);
+    }
+
     /* The generated tables: PAL first and as written; every other one sorted, inside the image, and complete */
     CHECK(g_disc_count >= 2);
     CHECK(!g_discs[0].map && !g_discs[0].experimental);

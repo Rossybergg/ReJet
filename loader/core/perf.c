@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <intrin.h>
 
+#include "disc.h"
 #include "env.h"
 #include "kernel.h"
 #include "perf.h"
@@ -46,8 +47,8 @@ static void csv_open(void)
     }
     setvbuf(g_csv, buf, _IOFBF, sizeof buf);
     EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &dm);
-    fprintf(g_csv, "# ReJet %s, render %dx%d, aspect %d, %s, vsync %d, anisotropy %d, display %lux%lu at %lu Hz\n",
-            REJET_BUILD, g_settings.width, g_settings.height, g_settings.aspect,
+    fprintf(g_csv, "# ReJet %s, disc %s, render %dx%d, aspect %d, %s, vsync %d, anisotropy %d, display %lux%lu at %lu Hz\n",
+            REJET_BUILD, disc_label(), g_settings.width, g_settings.height, g_settings.aspect,
             g_settings.fullscreen ? "full screen" : "window", g_settings.vsync, g_settings.anisotropy,
             dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency);
     /* interval: Swap to Swap; work: from the end of the vblank wait to this Swap (game + ReJet);

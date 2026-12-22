@@ -203,7 +203,8 @@ static void log_exception(EXCEPTION_POINTERS *ep)
 {
     const EXCEPTION_RECORD *er = ep->ExceptionRecord;
     const CONTEXT *c = ep->ContextRecord;
-    log_printf("EXCEPTION %08lX at %08X", er->ExceptionCode, (unsigned)(UINT_PTR)er->ExceptionAddress);
+    log_printf("EXCEPTION %08lX at %08X on the %s disc", er->ExceptionCode, (unsigned)(UINT_PTR)er->ExceptionAddress,
+               disc_current()->name); /* game addresses are that disc's */
     if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2)
         log_printf(" (%s %08X)", er->ExceptionInformation[0] ? "write" : "read",
                    (unsigned)er->ExceptionInformation[1]);
@@ -611,7 +612,7 @@ static int run(void *image_base, unsigned image_size)
             return 2;
         }
         disc_select(disc);
-        log_printf("disc: %s%s\n", disc->name, disc->experimental ? " (experimental, REJET_OTHERDISCS)" : "");
+        log_printf("disc: %s%s\n", disc_label(), disc->experimental ? " (experimental, REJET_OTHERDISCS)" : "");
     }
     if (!map_xbe((unsigned char *)image_base, image_size, file, file_size, &entry))
         return 2;

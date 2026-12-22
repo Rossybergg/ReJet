@@ -25,6 +25,12 @@ const DiscInfo *disc_current(void);
 /* The title ID from the running Default.xbe's certificate (its saves are in UDATA\<title ID>): 49470018 on our
  * PAL disc, 5345000A on the US one. Set by disc_find; PAL's until then. */
 unsigned disc_title_id(void);
+void disc_set_title_id(unsigned id);
+/* An XBE file's title ID (its certificate's, at +8), or 0 if the header doesn't hold one. */
+unsigned disc_xbe_title_id(const unsigned char *xbe, unsigned long size);
+/* Which disc for logs, bug reports and the menu's build line: "PAL, title 49470018". Crash addresses and
+ * captures are the running disc's, so every report says which. */
+const char *disc_label(void);
 
 /* Our PAL address on the running disc. An address the table lacks is a bug (the generator checks every GA() and
  * XDK_ use): it is logged once and given back unchanged. */
