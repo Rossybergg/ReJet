@@ -17,6 +17,9 @@ add_library(rejet SHARED
   core/loader.c
   core/emu_thread.c
   core/hle.c
+  core/disc.c
+  core/disc_maps.gen.c
+  core/disckit.c
   core/env.c
   core/perf.c
   core/profile.c
@@ -52,6 +55,7 @@ add_library(rejet SHARED
   core/input/inputscript.c
   core/audio/dsound.c
   core/audio/adx_lock.c
+  core/audio/s3dkit.c
   core/ui/menu.c
   core/ui/fonts.c
   core/input/padkit.c
@@ -64,8 +68,12 @@ add_library(rejet SHARED
   core/cutscene.c
   core/camera.c
   core/camkit.c
+  core/photo.c
+  core/photokit.c
   core/ui/achievements.c
   core/ui/achkit.c
+  core/ui/graffiti.c
+  core/ui/graffkit.c
   core/audio/sfxbank.c
   core/ui/hudkit.c
   core/ui/setup.c
@@ -107,6 +115,7 @@ add_executable(rejet_tests
   ../tests/test_adx_lock.c
   ../tests/test_vsh.c
   ../tests/test_achkit.c
+  ../tests/test_graffkit.c
   ../tests/test_sfxbank.c
   core/audio/sfxbank.c
   ../tests/test_hudkit.c
@@ -118,9 +127,16 @@ add_executable(rejet_tests
   ../tests/test_debugkit.c
   ../tests/test_inputscript.c
   core/input/inputscript.c
+  ../tests/test_s3dkit.c
+  core/audio/s3dkit.c
   ../tests/test_padkit.c
   core/input/padkit.c
   ../tests/test_camkit.c
+  ../tests/test_photokit.c
+  core/photokit.c
+  ../tests/test_disc.c
+  core/disckit.c
+  core/disc_maps.gen.c
   core/camkit.c
   core/ui/debugkit.c
   core/ui/fontmetrics.c
@@ -136,6 +152,7 @@ add_executable(rejet_tests
   core/audio/adx_lock.c
   core/d3d/vsh.c
   core/ui/achkit.c
+  core/ui/graffkit.c
   core/ui/hudkit.c)
 target_include_directories(rejet_tests PRIVATE core ../tests ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 target_compile_options(rejet_tests PRIVATE /W4 /arch:IA32)

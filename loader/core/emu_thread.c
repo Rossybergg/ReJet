@@ -6,6 +6,7 @@
 
 #include "env.h"
 #include "emu_thread.h"
+#include "disc.h"
 #include "kernel.h"
 
 #define TEB_TLS_SLOTS 0xE10 /* offset of TlsSlots[64] in the 32-bit TEB */
@@ -27,7 +28,7 @@ int emu_fs_init(void)
     }
     for (unsigned i = 0; i < g_fs_patch_count; i++) {
         const FsPatch *p = &g_fs_patches[i];
-        unsigned char *ins = (unsigned char *)(UINT_PTR)p->address;
+        unsigned char *ins = (unsigned char *)(UINT_PTR)GA(p->address);
         unsigned *disp = (unsigned *)(ins + p->disp_offset);
         if (ins[0] != 0x64 || *disp != p->old_disp) {
             log_printf("error: fs: site %08X does not match (byte %02X, disp %08X)\n", p->address, ins[0], *disp);

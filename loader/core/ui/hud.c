@@ -1,3 +1,7 @@
+/* Based on ReJet (https://github.com/Rossybergg/ReJet). HUD and menu designs by the ReJet project.
+ * This code is GPL-3.0 with additional terms (LICENSE-ADDITIONAL-TERMS.md): keep this notice. ReJet's artwork,
+ * and its designs recreated other than through this code, are not open source (ASSETS-LICENSE.md). */
+
 /* The game's HUD, seen from its display-node tree (docs/HUD.md).
  *
  * JSRF draws its 2D overlay as a tree of nodes: FUN_00011220 walks it (children at +0x28,
@@ -20,16 +24,18 @@
 #include "ui/hud.h"
 #include "ui/debugkit.h"
 #include "ui/hudkit.h"
+#include "disc.h"
+#include "photo.h"
 
-#define HUD_CODE_START 0x100000u /* the HUD module's draw methods */
-#define HUD_CODE_END 0x10F000u
+#define HUD_CODE_START GA(0x100000u) /* the HUD module's draw methods */
+#define HUD_CODE_END GA(0x10F000u)
 
 typedef void(__fastcall *NodeDraw)(void *self, void *edx_unused, int arg); /* thiscall, 1 argument */
 typedef void (*MatrixFn)(void);
 
 
 static int g_hide = -1; /* REJET_HUDHIDE=1: leave out the original HUD; =cycle: one method at a time */
-static const DWORD HUD_METHODS[] = {0x1080A0, 0x10DEA0, 0x106AD0, 0x105A90, 0x10E680, 0x10A590};
+static const DWORD HUD_METHODS[] = {PA(0x1080A0), PA(0x10DEA0), PA(0x106AD0), PA(0x105A90), PA(0x10E680), PA(0x10A590)};
 volatile int g_hud_in_draw;
 
 /* The HUD-visibility flags of the player a HUD node belongs to, as its draw method reads them:
@@ -37,7 +43,7 @@ volatile int g_hud_in_draw;
  * + 0x16AC. Health shows when bit 31 is set, cans with 0x4000000, the speed meter with 0x2000000. */
 static DWORD player_flags(int index)
 {
-    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)0x236580, *player;
+    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)GA(0x236580), *player;
     if (!manager || index < 0)
         return 0;
     player = *(const unsigned char *const *)(manager + 0x98 + (UINT_PTR)index * 4);
@@ -48,24 +54,24 @@ static DWORD player_flags(int index)
 typedef int(__fastcall *StatFn)(const void *player, void *edx_unused, int id);
 static int player_stat(int index, int id)
 {
-    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)0x236580, *player;
+    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)GA(0x236580), *player;
     if (!manager || index < 0)
         return -1;
     player = *(const unsigned char *const *)(manager + 0x98 + (UINT_PTR)index * 4);
-    return player ? ((StatFn)(UINT_PTR)0x108F00)(player, NULL, id) : -1;
+    return player ? ((StatFn)(UINT_PTR)GA(0x108F00))(player, NULL, id) : -1;
 }
 
 /* The game's stat setter (FUN_00109060, thiscall on the player): the player tools write health (1) and cans (5). */
 typedef void(__fastcall *SetStatFn)(void *player, void *edx_unused, int id, int value);
 static void player_set_stat(int index, int id, int value)
 {
-    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)0x236580;
+    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)GA(0x236580);
     void *player;
     if (!manager || index < 0)
         return;
     player = *(void *const *)(manager + 0x98 + (UINT_PTR)index * 4);
     if (player)
-        ((SetStatFn)(UINT_PTR)0x109060)(player, NULL, id, value);
+        ((SetStatFn)(UINT_PTR)GA(0x109060))(player, NULL, id, value);
 }
 
 static int hud_logging(void);
@@ -129,16 +135,17 @@ typedef void(__fastcall *SummaryFn)(void *self, void *edx_unused, DWORD *out);
 /* The area's tag total from the last walk of its tag spots (stage_tags): the "N/M" popup also counts other
  * things sprayed, such as the police in a fight, and those numbers aren't the area's. */
 static int g_area_tags_total;
+static ULONG g_tags_frame; /* when the tag spots were last walked: counts from before the area changed are another's */
 
 static void stage_tags(int *done, int *total)
 {
-    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)0x236580;
+    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)GA(0x236580);
     void *stage = manager ? *(void *const *)(manager + 0x98 + 9 * 4) : NULL;
     DWORD summary[0x46] = {0};
     *done = *total = 0;
     if (!stage)
         return;
-    ((SummaryFn)(UINT_PTR)0x4DC00)(stage, NULL, summary);
+    ((SummaryFn)(UINT_PTR)GA(0x4DC00))(stage, NULL, summary);
     *total = (int)summary[0];
     *done = (int)summary[1];
 }
@@ -224,17 +231,17 @@ static PlayerHud *g_pl = &g_players[0]; /* the player whose tree is drawing */
  * list of string pointers. NULL if anything is out of range. */
 static const unsigned char *trick_string(const unsigned char *node)
 {
-    int lang = *(const int *)(UINT_PTR)0x258818, id = *(const int *)(node + 0x44), kind = *(const int *)(node + 0x4C);
+    int lang = *(const int *)(UINT_PTR)GA(0x258818), id = *(const int *)(node + 0x44), kind = *(const int *)(node + 0x4C);
     DWORD table, list, str;
     int index = id;
     if (lang < 0 || lang > 5 || id < 0)
         return NULL;
     if (kind == 3)
-        table = 0x2233C4, index = id < 3 ? id : -1;
+        table = GA(0x2233C4), index = id < 3 ? id : -1;
     else if (kind < 0)
-        table = 0x222CBC, index = id < 0x4C ? id : -1;
+        table = GA(0x222CBC), index = id < 0x4C ? id : -1;
     else
-        table = 0x223364, index = kind * 0x17 + id < 0x46 ? kind * 0x17 + id : -1;
+        table = GA(0x223364), index = kind * 0x17 + id < 0x46 ? kind * 0x17 + id : -1;
     if (index < 0)
         return NULL;
     list = *(const DWORD *)(UINT_PTR)(table + (DWORD)lang * 4);
@@ -321,15 +328,15 @@ static void log_values(DWORD draw, const unsigned char *node)
 {
     static DWORD last[3][4];
     static const struct { DWORD draw; const char *name; unsigned off[4]; } fields[] = {
-        {0x106AD0, "health", {0x60, 0xC0, 0x108, 0x120}},
-        {0x10E680, "cans", {0xB8, 0xD8, 0xD0, 0xD4}},
-        {0x10DEA0, "speed", {0x1D0, 0x1D4, 0xA8, 0xC0}},
+        {PA(0x106AD0), "health", {0x60, 0xC0, 0x108, 0x120}},
+        {PA(0x10E680), "cans", {0xB8, 0xD8, 0xD0, 0xD4}},
+        {PA(0x10DEA0), "speed", {0x1D0, 0x1D4, 0xA8, 0xC0}},
     };
     if (!hud_logging())
         return;
     for (int i = 0; i < 3; i++) {
         DWORD v[4];
-        if (fields[i].draw != draw)
+        if (GA(fields[i].draw) != draw)
             continue;
         for (int k = 0; k < 4; k++)
             v[k] = *(const DWORD *)(node + fields[i].off[k]);
@@ -350,7 +357,7 @@ static void log_message(DWORD draw, const unsigned char *node)
     static DWORD last_flags, last_state;
     static char last_text[64];
     DWORD flags, state;
-    if (!hud_logging() || draw != 0xF8A40)
+    if (!hud_logging() || draw != GA(0xF8A40))
         return;
     flags = *(const DWORD *)(node + 0x48) & 0x40000000u;
     state = *(const DWORD *)(node + 0x170);
@@ -473,17 +480,21 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             log_values(draw, node);
             log_active(draw);
             log_message(draw, node);
-            if (draw == 0xF8A40 &&
+            if (draw == GA(0xF8A40) &&
                 hudkit_talk_box_showing(*(const DWORD *)(node + 0x48), *(const DWORD *)(node + 0x170)))
                 g_talk_frame = d3d_frame(); /* the DJ's call and other talk boxes: bottom left, where ReJet's area is */
             log_soul_nodes(draw, node);
-            int skip = g_hide == 1 && draw >= HUD_CODE_START && draw < HUD_CODE_END;
-            if (draw == 0x10DEA0) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
+            int skip = (g_hide == 1 || photo_active()) && draw >= HUD_CODE_START && draw < HUD_CODE_END; /* photo mode: no HUD */
+            /* photo mode: no talk boxes either (Roboy's line stayed up, 2026-12-22): the message window, its bubble and
+             * the node that holds them, which live outside the HUD module */
+            if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540)))
+                skip = 1;
+            if (draw == GA(0x10DEA0)) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
                 float top = *(const float *)(node + 0x1D4);
                 g_values.speed = top > 0 ? *(const float *)(node + 0x1D0) / top : 0;
                 g_values.show_speed = (player_flags(*(const int *)(node + 0x1D8)) & 0x2000000u) != 0;
             }
-            if (draw == 0x106AD0) { /* health: quads over the background (+0x48..+0x60): the character's
+            if (draw == GA(0x106AD0)) { /* health: quads over the background (+0x48..+0x60): the character's
                                      * maximum (+0xA8..+0xC0) and the current health (+0x108..+0x120) */
                 float bg = *(const float *)(node + 0x60) - *(const float *)(node + 0x48);
                 float top = *(const float *)(node + 0xC0) - *(const float *)(node + 0xA8);
@@ -506,36 +517,38 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                         if (d3d_frame() % 30 == 0) { /* walks the stage's tag spots: twice a second is plenty */
                             stage_tags(&g_values.tags_done, &g_values.tags_total);
                             g_area_tags_total = g_values.tags_total;
+                            g_tags_frame = d3d_frame();
                         }
                     }
                 }
             }
-            else if (draw == 0x10E680) { /* cans held, and the cap */
+            else if (draw == GA(0x10E680)) { /* cans held, and the cap */
                 g_values.cans = *(const int *)(node + 0xB8);
                 g_values.cans_max = *(const int *)(node + 0xD8);
                 g_values.show_cans = (player_flags(*(const int *)(node + 0x100)) & 0x4000000u) != 0;
             }
-            if (draw == 0x1009F0) { /* the combo popup: its fade (+0x114), slide-in (+0x118) and the total's fade (+0x11C) */
+            if (draw == GA(0x1009F0)) { /* the combo popup: its fade (+0x114), slide-in (+0x118) and the total's fade (+0x11C) */
                 g_values.combo_fade = player_flags(*(const int *)(node + 0x120)) & 0x100u ? *(const float *)(node + 0x114) : 0;
                 g_values.combo_slide = *(const float *)(node + 0x118);
                 g_values.combo_total_fade = *(const float *)(node + 0x11C);
                 g_combo_frame = d3d_frame();
             }
-            else if (draw == 0x102940) { /* "N TRICKS": fade +0x134, slide-in +0x13C */
+            else if (draw == GA(0x102940)) { /* "N TRICKS": fade +0x134, slide-in +0x13C */
                 g_values.tricks_fade =
                     player_flags(*(const int *)(node + 0x138)) & 0x20000000u ? *(const float *)(node + 0x134) : 0;
                 g_values.tricks_slide = *(const float *)(node + 0x13C);
                 g_tricks_frame = d3d_frame();
             }
-            else if (draw == 0x104AD0) { /* a tag done ("5/16"): fade +0x134 */
+            else if (draw == GA(0x104AD0)) { /* a tag done ("5/16"): fade +0x134 */
                 g_values.tag_fade = *(const float *)(node + 0x134);
-                if (hudkit_tag_popup_is_area(*(const int *)(node + 0x4C), g_area_tags_total)) {
+                if (hudkit_tags_current(g_tags_frame, (ULONG)g_stage_frame) &&
+                    hudkit_tag_popup_is_area(*(const int *)(node + 0x4C), g_area_tags_total)) {
                     g_values.tags_done = *(const int *)(node + 0x48); /* its numbers: the counter updates at once */
                     g_values.tags_total = *(const int *)(node + 0x4C);
                 }
                 g_tag_frame = d3d_frame();
             }
-            else if (draw == 0x1054D0) { /* a graffiti soul picked up: its number (+0x11C, its own player's stat
+            else if (draw == GA(0x1054D0)) { /* a graffiti soul picked up: its number (+0x11C, its own player's stat
                                           * 0xB + 1). The game shows it on and off through the pickup's camera spin
                                           * (flag 0x100000), with a 3D title (0xFBD40); ReJet shows "GET No. N" for
                                           * as long as the node lives */
@@ -566,7 +579,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                     }
                 }
             }
-            else if (draw == 0x10F640) { /* the race timer (update 0x10F540): seconds, a float at +0x84; hidden
+            else if (draw == GA(0x10F640)) { /* the race timer (update 0x10F540): seconds, a float at +0x84; hidden
                                           * while +0x48 has bit 31; mode +0x160 */
                 int mode = *(const int *)(node + 0x160);
                 g_values.race_time = *(const DWORD *)(node + 0x48) & 0x80000000u ? -1 : *(const float *)(node + 0x84);
@@ -575,7 +588,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                 g_values.race_mode = mode;
                 g_race_frame = d3d_frame();
             }
-            else if (draw == 0xF8A40 && hud_style_now() == 2 && (*(const DWORD *)(node + 0x48) & 0x40000000u)) {
+            else if (draw == GA(0xF8A40) && hud_style_now() == 2 && (*(const DWORD *)(node + 0x48) & 0x40000000u)) {
                 DWORD state = *(const DWORD *)(node + 0x170);
                 char line[sizeof g_objective];
                 int objective = state >= 2 && state <= 7 ? banner_is_objective(node + 0x54, state >= 3) : 0;
@@ -590,7 +603,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                     skip = 1;
                 }
             }
-            else if (draw == 0x104FF0 && hud_style_now() == 2) { /* a trick's name: Velocity draws it in its own
+            else if (draw == GA(0x104FF0) && hud_style_now() == 2) { /* a trick's name: Velocity draws it in its own
                                                                        * lettering when it converts to ASCII */
                 const unsigned char *player = *(const unsigned char *const *)(node + 0x24);
                 float fade = *(const float *)(node + 0x60);
@@ -623,7 +636,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             /* HUD: ReJet draws its own health, cans and speed meter (menu.c) */
             /* 0x10A590: the item slot; its boost icon (from 10 cans) is in ReJet's cans meter, a pickup is the game's */
             int item_hidden = 1;
-            if (draw == 0x10A590) { /* the item slot: 0 boost, 1-8 the pickups (hudkit_item_icon) */
+            if (draw == GA(0x10A590)) { /* the item slot: 0 boost, 1-8 the pickups (hudkit_item_icon) */
                 int state = *(const int *)(node + 0x8C), shown = *(const int *)(node + 0x7C);
                 float fade = *(const float *)(node + 0x94);
                 g_values.item = hudkit_item_icon(state, *(const int *)(node + 0x74), shown, *(const int *)(node + 0x80));
@@ -637,14 +650,14 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                     log_printf("hud: item slot shows pickup %d, frame %lu\n", g_values.item, d3d_frame());
                 g_pl->logged_item = g_values.item_spinning ? -2 : g_values.item;
             }
-            else if (draw == 0x1037D0) { /* the race position: stat 8 at +0x48, 1 = first */
+            else if (draw == GA(0x1037D0)) { /* the race position: stat 8 at +0x48, 1 = first */
                 int place = *(const int *)(node + 0x48);
                 if (place != g_values.race_place)
                     log_printf("hud: race position %d, frame %lu\n", place, d3d_frame());
                 g_values.race_place = place;
                 g_place_frame = d3d_frame();
             }
-            else if (draw == 0x104500) { /* the lap: stat 9 (from 1) at +0x48, the race's laps at +0x50 */
+            else if (draw == GA(0x104500)) { /* the lap: stat 9 (from 1) at +0x48, the race's laps at +0x50 */
                 int lap = *(const int *)(node + 0x48), laps = *(const int *)(node + 0x50);
                 if (lap != g_values.race_lap || laps != g_values.race_laps)
                     log_printf("hud: race lap %d of %d, frame %lu\n", lap, laps, d3d_frame());
@@ -654,26 +667,26 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             }
             /* 0x1009F0, 0x102940, 0x104AD0, 0x1054D0: the combo, tricks, tag and soul popups, redrawn by ReJet */
             if (hud_style_now() >= 1 &&
-                (draw == 0x106AD0 || draw == 0x10E680 || draw == 0x10DEA0 || (draw == 0x10A590 && item_hidden) || draw == 0x1009F0 ||
-                 draw == 0x102940 || draw == 0x104AD0 || draw == 0x1054D0 || draw == 0x10F640 ||
-                 (hud_style_now() == 2 && (draw == 0x1037D0 || draw == 0x104500)) || /* position, lap */
-                 draw == 0xFBD40)) /* 0xFBD40: the soul pickup's 3D title, replaced by ReJet's "GET No. N" */
+                (draw == GA(0x106AD0) || draw == GA(0x10E680) || draw == GA(0x10DEA0) || (draw == GA(0x10A590) && item_hidden) || draw == GA(0x1009F0) ||
+                 draw == GA(0x102940) || draw == GA(0x104AD0) || draw == GA(0x1054D0) || draw == GA(0x10F640) ||
+                 (hud_style_now() == 2 && (draw == GA(0x1037D0) || draw == GA(0x104500))) || /* position, lap */
+                 draw == GA(0xFBD40))) /* 0xFBD40: the soul pickup's 3D title, replaced by ReJet's "GET No. N" */
                 skip = 1;
             if (g_hide == 2) { /* research: from frame 4200, hide HUD_METHODS[k] for 480 frames each, then none */
                 static int last = -1;
                 ULONG f = d3d_frame();
                 int k = f < 4200 ? 6 : (int)((f - 4200) / 480) % 7;
                 if (k != last)
-                    log_printf("hud: cycle now hides %s %08lX\n", k < 6 ? "method" : "nothing", k < 6 ? HUD_METHODS[k] : 0);
+                    log_printf("hud: cycle now hides %s %08lX\n", k < 6 ? "method" : "nothing", k < 6 ? GA(HUD_METHODS[k]) : 0);
                 last = k;
-                skip = k < 6 && draw == HUD_METHODS[k];
+                skip = k < 6 && draw == GA(HUD_METHODS[k]);
             }
             if (!skip) {
-                ((MatrixFn)(UINT_PTR)0x1BB480)();
+                ((MatrixFn)(UINT_PTR)GA(0x1BB480))();
                 g_hud_in_draw = draw >= HUD_CODE_START && draw < HUD_CODE_END;
                 ((NodeDraw)(UINT_PTR)draw)(node, NULL, 0);
                 g_hud_in_draw = 0;
-                ((MatrixFn)(UINT_PTR)0x1BB510)();
+                ((MatrixFn)(UINT_PTR)GA(0x1BB510))();
             }
         }
         if (*(unsigned char **)(node + 0x28))
@@ -718,10 +731,8 @@ int hud_players(void)
     for (int p = 0; p < HUD_PLAYERS; p++)
         if (f - g_players[p].seen_frame <= 2)
             n = p + 1;
-    if (f - g_trees_frame <= 2) { /* more trees than slots seen: players sharing a slot */
-        int trees = g_trees_now > g_trees_last ? g_trees_now : g_trees_last;
-        n = trees > n ? trees : n;
-    }
+    if (f - g_trees_frame <= 2) /* more trees than slots seen: players sharing a slot, in split screen only */
+        n = hudkit_player_count(d3d_split_screen(), n, g_trees_now > g_trees_last ? g_trees_now : g_trees_last);
     return n;
 }
 
@@ -757,7 +768,7 @@ static int hud_values_of(HudValues *out, ULONG f)
     if (f - g_tag_frame > 2)
         out->tag_fade = 0;
     if (f - g_race_frame > 2)
-        out->race_time = -1;
+        out->race_time = -1, out->race_mode = -1;
     if (f - g_place_frame > 2)
         out->race_place = -1;
     if (f - g_lap_frame > 2)
@@ -805,6 +816,8 @@ static int hud_values_of(HudValues *out, ULONG f)
         }
     }
     out->stage = (int)g_stage;
+    if (!hudkit_tags_current(g_tags_frame, (ULONG)g_stage_frame)) /* not walked since entering: the last area's */
+        out->tags_done = out->tags_total = 0;
     out->stage_age = (float)(f - (ULONG)g_stage_frame) / 60.0f;
     if (g_objective_clear)
         out->objective[0] = 0;
@@ -816,6 +829,6 @@ static int hud_values_of(HudValues *out, ULONG f)
 }
 
 const HlePatch g_hud_patches[] = {
-    {0x11220, (void *)hud_draw_tree, "game::draw node tree (HUD)"},
+    {PA(0x11220), (void *)hud_draw_tree, "game::draw node tree (HUD)"},
 };
 const unsigned g_hud_patch_count = sizeof g_hud_patches / sizeof g_hud_patches[0];

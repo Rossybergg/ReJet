@@ -2,17 +2,18 @@
 #include <math.h>
 
 #include "widescreen.h"
+#include "disc.h"
 
 int ws_is_menu_code(DWORD addr)
 {
     static const DWORD MENU_CODE[][2] = {
-        {0x00110000u, 0x00120000u}, /* the menu block */
-        {0x00066D10u, 0x00066DA6u}, /* Now Loading's camera, FUN_00066D10 */
-        {0x00120880u, 0x00120B3Fu}, /* Garage pages, FUN_00120880 (703 bytes) */
-        {0x00120B50u, 0x00120CA6u}, /* Garage pages, FUN_00120B50 (342 bytes) */
+        {PA(0x00110000u), PA(0x00120000u)}, /* the menu block */
+        {PA(0x00066D10u), PA(0x00066DA6u)}, /* Now Loading's camera, FUN_00066D10 */
+        {PA(0x00120880u), PA(0x00120B3Fu)}, /* Garage pages, FUN_00120880 (703 bytes) */
+        {PA(0x00120B50u), PA(0x00120CA6u)}, /* Garage pages, FUN_00120B50 (342 bytes) */
     };
     for (size_t i = 0; i < sizeof MENU_CODE / sizeof MENU_CODE[0]; i++)
-        if (addr >= MENU_CODE[i][0] && addr < MENU_CODE[i][1])
+        if (addr >= GA(MENU_CODE[i][0]) && addr < GA(MENU_CODE[i][1]))
             return 1;
     return 0;
 }
@@ -21,7 +22,7 @@ int ws_is_flat_menu_code(DWORD addr)
 {
     /* the versus setup screen: FUN_0013ADE0, FUN_0013ACE0 and the panels they draw; nothing
      * outside calls into it (2026-12-14) */
-    return addr >= 0x001383D0u && addr < 0x0013B010u;
+    return addr >= GA(0x001383D0u) && addr < GA(0x0013B010u);
 }
 
 int ws_after_call(const unsigned char *p)

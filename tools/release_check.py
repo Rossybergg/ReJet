@@ -240,6 +240,10 @@ def main():
     ok &= step("unit tests", r.returncode == 0, unit_line)
     if r.returncode:
         print(r.stdout)
+    # the other discs' address table: a GA() added since it was generated sends that disc to our PAL address
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "loader", "gen_disc_maps.py"), "--check"],
+                       capture_output=True, text=True)
+    ok &= step("disc address table", r.returncode == 0, r.stdout.strip())
 
     game = find_game(args.game)
     os.makedirs(LOCAL, exist_ok=True)

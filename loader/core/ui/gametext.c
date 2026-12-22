@@ -12,6 +12,7 @@
 #include "env.h"
 #include "kernel.h"
 #include "ui/gametext.h"
+#include "disc.h"
 
 #define FONT_SLOT 0x1166
 
@@ -20,7 +21,7 @@ typedef void(__fastcall *FontPrint)(void *font, void *edx_unused, DWORD x, DWORD
 
 static void *font_object(void)
 {
-    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)0x236580;
+    const unsigned char *manager = *(const unsigned char *const *)(UINT_PTR)GA(0x236580);
     return manager ? *(void *const *)(manager + 0x98 + FONT_SLOT * 4) : NULL;
 }
 
@@ -59,12 +60,12 @@ static void print_via(UINT_PTR printer, void *caller, DWORD x, DWORD y, DWORD z,
 
 static void game_print(DWORD x, DWORD y, DWORD z, DWORD colour, DWORD sx, DWORD sy, const char *text)
 {
-    print_via(0x3D900, _ReturnAddress(), x, y, z, colour, sx, sy, text);
+    print_via(GA(0x3D900), _ReturnAddress(), x, y, z, colour, sx, sy, text);
 }
 
 static void game_print_overlay(DWORD x, DWORD y, DWORD z, DWORD colour, DWORD sx, DWORD sy, const char *text)
 {
-    print_via(0x3D9A0, _ReturnAddress(), x, y, z, colour, sx, sy, text);
+    print_via(GA(0x3D9A0), _ReturnAddress(), x, y, z, colour, sx, sy, text);
 }
 
 int gametext_wanted(void)
@@ -73,8 +74,8 @@ int gametext_wanted(void)
 }
 
 const HlePatch g_text_patches[] = {
-    {0x3DD60, (void *)game_print, "game::print text"},
-    {0x3DDA0, (void *)game_print_overlay, "game::print text (overlay)"},
+    {PA(0x3DD60), (void *)game_print, "game::print text"},
+    {PA(0x3DDA0), (void *)game_print_overlay, "game::print text (overlay)"},
 };
 const unsigned g_text_patch_count = sizeof g_text_patches / sizeof g_text_patches[0];
 

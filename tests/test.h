@@ -38,10 +38,15 @@ extern int g_test_failures, g_test_checks;
 
 void test_texconv(void);
 void test_camkit(void);
+void test_photokit(void);
+void test_photokit_look(void);
+void test_disc(void);
 void test_fontmetrics(void);
 void test_debugkit(void);
 void test_padkit(void);
+void test_s3dkit(void);
 void test_achkit(void);
+void test_graffkit(void);
 void test_sfxbank(void);
 void test_psh(void);
 void test_widescreen(void);

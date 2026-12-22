@@ -8,36 +8,37 @@
 
 /* Keys never change once released: they are what achievements.ini remembers. */
 static const AchDef DEFS[] = {
-    /* every tag in each city area (2-15) */
+    /* every tag in each city area (2-15), in the order the story first goes there (each area's first mission:
+     * docs/SUBSYSTEMS.md), as the page lists them (the user, 2026-12-17) */
+    {"tags_dogenzaka_hill", ACH_AREA_TAGS, 4, 0, "King of the Hill", "Spray every tag in Dogenzaka Hill."},
     {"tags_shibuya_terminal", ACH_AREA_TAGS, 2, 0, "Shibuya Takeover", "Spray every tag in Shibuya Terminal."},
     {"tags_chuo_street", ACH_AREA_TAGS, 3, 0, "Chuo Makeover", "Spray every tag in Chuo Street."},
-    {"tags_dogenzaka_hill", ACH_AREA_TAGS, 4, 0, "King of the Hill", "Spray every tag in Dogenzaka Hill."},
-    {"tags_hikage_street", ACH_AREA_TAGS, 5, 0, "Out of the Shadows", "Spray every tag in Hikage Street."},
     {"tags_rokkaku_dai", ACH_AREA_TAGS, 6, 0, "New Heights", "Spray every tag in Rokkaku-Dai Heights."},
-    {"tags_sewage_facility", ACH_AREA_TAGS, 7, 0, "Underground Artist", "Spray every tag in Tokyo Underground Sewage Facility."},
-    {"tags_kibogaoka_hill", ACH_AREA_TAGS, 8, 0, "A Splash of Colour", "Spray every tag in Kibogaoka Hill."},
-    {"tags_sewage_bottom", ACH_AREA_TAGS, 9, 0, "Rock Bottom", "Spray every tag in Bottom of the Sewage Facility."},
-    {"tags_fortified_zone", ACH_AREA_TAGS, 10, 0, "No Trespassing", "Spray every tag in Fortified Residential Zone."},
     {"tags_99th_street", ACH_AREA_TAGS, 11, 0, "99 Problems", "Spray every tag in 99th Street."},
-    {"tags_dinosaurian_square", ACH_AREA_TAGS, 12, 0, "Jurassic Art", "Spray every tag in Sky Dinosaurian Square."},
-    {"tags_expo_stadium", ACH_AREA_TAGS, 13, 0, "Work in Progress", "Spray every tag in Future Site of Rokkaku Expo Stadium."},
-    {"tags_highway_zero", ACH_AREA_TAGS, 14, 0, "Road Work", "Spray every tag in Highway Zero."},
+    {"tags_sewage_facility", ACH_AREA_TAGS, 7, 0, "Underground Artist", "Spray every tag in Tokyo Underground Sewage Facility."},
+    {"tags_sewage_bottom", ACH_AREA_TAGS, 9, 0, "Rock Bottom", "Spray every tag in Bottom of the Sewage Facility."},
+    {"tags_hikage_street", ACH_AREA_TAGS, 5, 0, "Out of the Shadows", "Spray every tag in Hikage Street."},
+    {"tags_kibogaoka_hill", ACH_AREA_TAGS, 8, 0, "A Splash of Colour", "Spray every tag in Kibogaoka Hill."},
     {"tags_skyscraper_district", ACH_AREA_TAGS, 15, 0, "Above It All", "Spray every tag in Skyscraper District and Pharaoh Park."},
+    {"tags_highway_zero", ACH_AREA_TAGS, 14, 0, "Road Work", "Spray every tag in Highway Zero."},
+    {"tags_expo_stadium", ACH_AREA_TAGS, 13, 0, "Work in Progress", "Spray every tag in Future Site of Rokkaku Expo Stadium."},
+    {"tags_dinosaurian_square", ACH_AREA_TAGS, 12, 0, "Jurassic Art", "Spray every tag in Sky Dinosaurian Square."},
+    {"tags_fortified_zone", ACH_AREA_TAGS, 10, 0, "No Trespassing", "Spray every tag in Fortified Residential Zone."},
     {"tags_all", ACH_ALL_TAGS, 0, ACH_CITY_AREAS, "All City", "Spray every tag across all 14 areas of Tokyo."},
     /* every soul in each area that has some (the game's table gives area 13 none) */
+    {"souls_dogenzaka_hill", ACH_AREA_SOULS, 4, 0, "Uphill Struggle", "Collect every Graffiti Soul in Dogenzaka Hill."},
     {"souls_shibuya_terminal", ACH_AREA_SOULS, 2, 0, "The Soul of Shibuya", "Collect every Graffiti Soul in Shibuya Terminal."},
     {"souls_chuo_street", ACH_AREA_SOULS, 3, 0, "Hidden in Plain Sight", "Collect every Graffiti Soul in Chuo Street."},
-    {"souls_dogenzaka_hill", ACH_AREA_SOULS, 4, 0, "Uphill Struggle", "Collect every Graffiti Soul in Dogenzaka Hill."},
-    {"souls_hikage_street", ACH_AREA_SOULS, 5, 0, "Street Secrets", "Collect every Graffiti Soul in Hikage Street."},
     {"souls_rokkaku_dai", ACH_AREA_SOULS, 6, 0, "High Spirits", "Collect every Graffiti Soul in Rokkaku-Dai Heights."},
-    {"souls_sewage_facility", ACH_AREA_SOULS, 7, 0, "Beneath the Surface", "Collect every Graffiti Soul in Tokyo Underground Sewage Facility."},
-    {"souls_kibogaoka_hill", ACH_AREA_SOULS, 8, 0, "Lost and Found", "Collect every Graffiti Soul in Kibogaoka Hill."},
-    {"souls_sewage_bottom", ACH_AREA_SOULS, 9, 0, "Soul Searching", "Collect every Graffiti Soul in Bottom of the Sewage Facility."},
-    {"souls_fortified_zone", ACH_AREA_SOULS, 10, 0, "Restricted Access", "Collect every Graffiti Soul in Fortified Residential Zone."},
     {"souls_99th_street", ACH_AREA_SOULS, 11, 0, "99 Secrets", "Collect every Graffiti Soul in 99th Street."},
-    {"souls_dinosaurian_square", ACH_AREA_SOULS, 12, 0, "Buried Treasure", "Collect every Graffiti Soul in Sky Dinosaurian Square."},
-    {"souls_highway_zero", ACH_AREA_SOULS, 14, 0, "The Road Less Travelled", "Collect every Graffiti Soul in Highway Zero."},
+    {"souls_sewage_facility", ACH_AREA_SOULS, 7, 0, "Beneath the Surface", "Collect every Graffiti Soul in Tokyo Underground Sewage Facility."},
+    {"souls_sewage_bottom", ACH_AREA_SOULS, 9, 0, "Soul Searching", "Collect every Graffiti Soul in Bottom of the Sewage Facility."},
+    {"souls_hikage_street", ACH_AREA_SOULS, 5, 0, "Street Secrets", "Collect every Graffiti Soul in Hikage Street."},
+    {"souls_kibogaoka_hill", ACH_AREA_SOULS, 8, 0, "Lost and Found", "Collect every Graffiti Soul in Kibogaoka Hill."},
     {"souls_skyscraper_district", ACH_AREA_SOULS, 15, 0, "Stairway to Heaven", "Collect every Graffiti Soul in Skyscraper District and Pharaoh Park."},
+    {"souls_highway_zero", ACH_AREA_SOULS, 14, 0, "The Road Less Travelled", "Collect every Graffiti Soul in Highway Zero."},
+    {"souls_dinosaurian_square", ACH_AREA_SOULS, 12, 0, "Buried Treasure", "Collect every Graffiti Soul in Sky Dinosaurian Square."},
+    {"souls_fortified_zone", ACH_AREA_SOULS, 10, 0, "Restricted Access", "Collect every Graffiti Soul in Fortified Residential Zone."},
     {"souls_first", ACH_SOULS, 0, 1, "Got Soul?", "Collect your first Graffiti Soul."},
     {"souls_50", ACH_SOULS, 0, 50, "Soul Survivor", "Collect 50 Graffiti Souls."},
     {"souls_all", ACH_SOULS, 0, 0, "Heart and Soul", "Collect every Graffiti Soul in Tokyo."},
@@ -76,10 +77,19 @@ static const AchDef DEFS[] = {
     {"chapter_8", ACH_CHAPTER, 8, 0, "One Last Ride", "Complete Chapter 8."},
     {"chapter_9", ACH_CHAPTER, 9, 0, "The Future Is Now", "Complete the main story of Jet Set Radio Future."},
     /* skill */
-    {"combo_x8", ACH_COMBO_MULT, 0, 8, "Maxed Out", "Reach an x8 multiplier in a single combo."},
+    {"combo_x8", ACH_COMBO_MULT, 0, 8, "8 Ball", "Reach an x8 multiplier in a single combo."}, /* "Maxed Out" until x16 was
+                                                                                         * seen (2026-12-17) */
+    {"combo_x16", ACH_COMBO_MULT, 0, 16, "Maxed Out", "Reach the top x16 multiplier in a single combo."},
     {"combo_20_tricks", ACH_COMBO_TRICKS, 0, 20, "Smooth Operator", "Perform 20 tricks in a single combo."},
+    {"combo_50_tricks", ACH_COMBO_TRICKS, 0, 50, "Fifty-Fifty", "Perform 50 tricks in a single combo."}, /* the user's
+                                                                       * combos reached 35, 48, 49 and 52 (2026-12-22) */
+    /* for the crazy combos some players pull off (the user, 2026-12-22) */
+    {"combo_100_tricks", ACH_COMBO_TRICKS, 0, 100, "Triple Digits", "Perform 100 tricks in a single combo."},
+    {"combo_250_tricks", ACH_COMBO_TRICKS, 0, 250, "Chain Reaction", "Perform 250 tricks in a single combo."},
+    {"combo_500_tricks", ACH_COMBO_TRICKS, 0, 500, "Never Touch Down", "Perform 500 tricks in a single combo."},
     {"combo_50k", ACH_COMBO_POINTS, 0, 50000, "Style Points", "Score 50,000 points in a single combo."},
     {"combo_250k", ACH_COMBO_POINTS, 0, 250000, "Jet Set Legend", "Score 250,000 points in a single combo."},
+    {"race_no_boost", ACH_RACE_NO_BOOST, 0, 0, "Running on Empty", "Win a race without boosting."},
 };
 #define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
 typedef char ach_fits[NDEFS <= (int)sizeof(((AchState *)0)->unlocked) ? 1 : -1];
@@ -223,6 +233,7 @@ void achkit_progress(int i, const AchState *st, const AchSnapshot *s, int *cur, 
     case ACH_COMBO_MULT:
     case ACH_COMBO_TRICKS:
     case ACH_COMBO_POINTS:
+    case ACH_RACE_NO_BOOST:
         break; /* earned in one go: no progress to show */
     }
     if (*goal && *cur > *goal)
@@ -234,6 +245,8 @@ static int done(int i, const AchState *st, const AchSnapshot *s)
     const AchDef *d = &DEFS[i];
     int cur, goal;
     switch (d->kind) {
+    case ACH_RACE_NO_BOOST:
+        return s->race_clean_win;
     case ACH_COMBO_MULT:
         return s->combo_mult >= d->goal;
     case ACH_COMBO_TRICKS:
@@ -244,6 +257,25 @@ static int done(int i, const AchState *st, const AchSnapshot *s)
         achkit_progress(i, st, s, &cur, &goal);
         return goal > 0 && cur >= goal;
     }
+}
+
+int achkit_race(AchRace *r, const AchSnapshot *s)
+{
+    int won = s->flow_state >= 24 && s->flow_state <= 29, lost = s->flow_state >= 20 && s->flow_state <= 23;
+    if (s->race_mode == 3 && !r->racing && !won && !lost) {
+        r->racing = 1;
+        r->boosted = 0;
+    }
+    if (!r->racing)
+        return 0;
+    if (s->boosting && !won)
+        r->boosted = 1;
+    if (won || lost || s->flow_state < 15) { /* its end, or a new mission loading (an area jump) */
+        int clean = won && !r->boosted;
+        r->racing = 0;
+        return clean;
+    }
+    return 0;
 }
 
 int achkit_update(AchState *st, const AchSnapshot *s, int *out, int cap)

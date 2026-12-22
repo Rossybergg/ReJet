@@ -1,3 +1,7 @@
+/* Based on ReJet (https://github.com/Rossybergg/ReJet). HUD and menu designs by the ReJet project.
+ * This code is GPL-3.0 with additional terms (LICENSE-ADDITIONAL-TERMS.md): keep this notice. ReJet's artwork,
+ * and its designs recreated other than through this code, are not open source (ASSETS-LICENSE.md). */
+
 #include <stdio.h>
 #include <string.h>
 /* The pure parts of the Velocity HUD (see hudkit.h; drawn by menu.c, docs/HUD.md). */
@@ -373,6 +377,21 @@ int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, un
     int row = h && sh && h * 2 <= sh + 2 && y * 2 >= sh - 2 ? 1 : 0;
     int cols = w && sw && w * 2 <= sw + 2 ? 2 : 1;
     return row * cols + col;
+}
+
+float hudkit_combo_total_shown(float fade, int total)
+{
+    return total > 0 && fade > 0 && fade < 1 ? 1.0f : 0.0f;
+}
+
+int hudkit_tags_current(unsigned long walk_frame, unsigned long stage_frame)
+{
+    return (long)(walk_frame - stage_frame) >= 0;
+}
+
+int hudkit_player_count(int split, int slots_seen, int trees)
+{
+    return split && trees > slots_seen ? trees : slots_seen;
 }
 
 int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,

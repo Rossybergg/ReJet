@@ -25,12 +25,14 @@
 #include "camkit.h"
 #include "d3d/d3d.h"
 #include "kernel.h"
+#include "photo.h"
 #include "settings.h"
+#include "disc.h"
 
-#define CAMERA_FINISH_SLOT 0x1CED10u /* vtable 0x1CED08, slot 2 */
-#define CAMERA_FINISH 0xA3150u
-#define FOLLOW_POST_SLOT 0x21B0B8u /* the post-step table 0x21B0AC, mode 3 */
-#define FOLLOW_POST 0xA69A0u
+#define CAMERA_FINISH_SLOT GA(0x1CED10u) /* vtable 0x1CED08, slot 2 */
+#define CAMERA_FINISH GA(0xA3150u)
+#define FOLLOW_POST_SLOT GA(0x21B0B8u) /* the post-step table 0x21B0AC, mode 3 */
+#define FOLLOW_POST GA(0xA69A0u)
 #define CAM_MODE 0x208
 #define CAM_EYE 0x20C
 #define CAM_TARGET 0x218
@@ -42,12 +44,12 @@
 #define PLAYER_POS 0xCA4     /* the skater's position, in the camera's owner */
 #define PLAYER_FACING 0xCC0  /* and the way they face (binary angle) */
 #define SKATER_PAD 0x8AC     /* which player, in the skater's input: its pad is PAD_PORT[this] */
-#define PAD_PORT 0x21B270u
-#define PAD_STICK_L 0x2586B8u /* the left stick's push, 0..1, per pad (0x40 apart) */
+#define PAD_PORT GA(0x21B270u)
+#define PAD_STICK_L GA(0x2586B8u) /* the left stick's push, 0..1, per pad (0x40 apart) */
 #define CAM_NEARBY 0xBC     /* the geometry near the skater that mode 3 gathers each frame (within its 38 units) */
-#define AREA 0x236588u      /* the area's collision */
-#define SEGMENT_TEST 0x18230u
-#define NEAREST_HIT 0x19480u
+#define AREA GA(0x236588u)      /* the area's collision */
+#define SEGMENT_TEST GA(0x18230u)
+#define NEAREST_HIT GA(0x19480u)
 #define CAMERA_MASK 0x33B7u /* what the game's camera keeps out of */
 #define SKATER_STICK_X 0x8CC
 #define SKATER_STICK_Y 0x8C8
@@ -55,6 +57,7 @@
 
 typedef void(__fastcall *FinishFn)(void *self, void *edx_unused);
 static FinishFn g_finish, g_post;
+static int g_forced; /* photo mode has the camera in mode 3 for this call (camera_finish) */
 #define STALE_FRAMES 30 /* a camera not seen for this long is gone (an area change): a new one there starts fresh */
 static struct {
     void *cam;
@@ -152,6 +155,8 @@ static void __fastcall follow_post(void *self, void *edx)
         g_post(self, edx);
         return;
     }
+    if (photo_camera(cam, (const float *)(owner + PLAYER_POS)) || g_forced) /* photo mode's free camera instead; */
+        return; /* in another mode, the frame photo mode ends leaves the game's camera as photo mode put it back */
     o = orbit_for(self);
     if (g_settings.camera) {
         sx = *(const float *)(skater + SKATER_STICK_X), sy = *(const float *)(skater + SKATER_STICK_Y);
@@ -178,8 +183,15 @@ static void __fastcall follow_post(void *self, void *edx)
  * follow logic never sees the tilt. */
 static void __fastcall camera_finish(void *self, void *edx)
 {
+    int *mode = (int *)((unsigned char *)self + CAM_MODE), was = *mode;
     g_turned = NULL;
+    /* photo mode's camera goes in mode 3's post step: grinding, wall rides and the like use other modes, so for
+     * this call the camera is in mode 3, and its own mode is back straight after */
+    if (photo_wanted() && was != 3 && *(void **)((unsigned char *)self + CAM_OWNER))
+        *mode = 3, g_forced = 1;
     g_finish(self, edx);
+    *mode = was;
+    g_forced = 0;
     if (g_turned == (unsigned char *)self)
         memcpy(g_turned + CAM_EYE, g_saved, sizeof g_saved);
     g_turned = NULL;

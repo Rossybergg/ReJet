@@ -19,7 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build" / "loader"
-ALLOWED = {"ReJet.exe", "rejet.dll", "README.txt", "LICENSE.txt", "FONT-LICENSE.txt"}
+ALLOWED = {"ReJet.exe", "rejet.dll", "README.txt", "LICENSE.txt", "ADDITIONAL-TERMS.txt", "ASSETS-LICENSE.txt",
+           "FONT-LICENSE.txt"}
 
 
 def git(*args):
@@ -60,6 +61,9 @@ def main():
     (stage / "README.txt").write_text(readme.replace("{version}", build), encoding="utf-8", newline="\r\n")
     licence = (ROOT / "LICENSE").read_text(encoding="utf-8")  # GPL-3.0 travels with the program
     (stage / "LICENSE.txt").write_text(licence, encoding="utf-8", newline="\r\n")
+    # the GPL's section 7 terms, and the art's own licence (not GPL), travel with the program too
+    for src, dst in (("LICENSE-ADDITIONAL-TERMS.md", "ADDITIONAL-TERMS.txt"), ("ASSETS-LICENSE.md", "ASSETS-LICENSE.txt")):
+        (stage / dst).write_text((ROOT / src).read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
     # Barlow, embedded in rejet.dll for the menu and HUD: its SIL Open Font License travels with it
     fonts = (ROOT / "loader" / "res" / "fonts" / "OFL.txt").read_text(encoding="utf-8")
     (stage / "FONT-LICENSE.txt").write_text(fonts, encoding="utf-8", newline="\r\n")

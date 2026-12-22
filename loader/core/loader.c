@@ -18,6 +18,7 @@
 #include "env.h"
 #include "emu_thread.h"
 #include "hle.h"
+#include "disc.h"
 #include "kernel.h"
 #include "audio/adx_lock.h"
 #include "perf.h"
@@ -202,7 +203,8 @@ static void log_exception(EXCEPTION_POINTERS *ep)
 {
     const EXCEPTION_RECORD *er = ep->ExceptionRecord;
     const CONTEXT *c = ep->ContextRecord;
-    log_printf("EXCEPTION %08lX at %08X", er->ExceptionCode, (unsigned)(UINT_PTR)er->ExceptionAddress);
+    log_printf("EXCEPTION %08lX at %08X on the %s disc", er->ExceptionCode, (unsigned)(UINT_PTR)er->ExceptionAddress,
+               disc_current()->name); /* game addresses are that disc's */
     if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2)
         log_printf(" (%s %08X)", er->ExceptionInformation[0] ? "write" : "read",
                    (unsigned)er->ExceptionInformation[1]);
@@ -275,16 +277,27 @@ static void dump_threads(const char *why)
         h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
         if (!h)
             continue;
+        /* While it's suspended, take only its registers and a copy of its stack: no logging, no module lookups.
+         * Both take locks (the log's, the Windows loader lock) that the suspended thread may hold, and then the
+         * dump waited for ever with the game stopped (the release gate's setup run, 2026-12-22). */
+        unsigned stack[1024]; /* 4 KB: the freeze watchdog and the timeout can dump at once */
+        SIZE_T copied = 0;
+        int got;
         SuspendThread(h);
         memset(&c, 0, sizeof c);
         c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
-        if (GetThreadContext(h, &c)) {
+        got = GetThreadContext(h, &c);
+        if (got && !ReadProcessMemory(GetCurrentProcess(), (const void *)(UINT_PTR)c.Esp, stack, sizeof stack, &copied))
+            ReadProcessMemory(GetCurrentProcess(), (const void *)(UINT_PTR)c.Esp, stack,
+                              0x1000 - (c.Esp & 0xFFF), &copied); /* to the end of its page, at least */
+        ResumeThread(h);
+        if (got) {
             log_printf("  thread %lu prio %d:", te.th32ThreadID, GetThreadPriority(h));
             log_module_address("eip", c.Eip);
             log_printf(" esp %08lX\n", c.Esp);
-            log_backtrace((const void *)(UINT_PTR)c.Esp, 10);
+            memset((unsigned char *)stack + copied, 0, sizeof stack - copied);
+            log_backtrace(stack, 10);
         }
-        ResumeThread(h);
         CloseHandle(h);
     }
     CloseHandle(snap);
@@ -602,6 +615,15 @@ static int run(void *image_base, unsigned image_size)
     if (!file) {
         log_printf("error: cannot read XBE (%lu)\n", GetLastError());
         return 2;
+    }
+    {
+        const DiscInfo *disc = disc_find(file, file_size);
+        if (!disc) {
+            log_printf("error: this Default.xbe isn't one ReJet supports (config/xbe.sha1)\n");
+            return 2;
+        }
+        disc_select(disc);
+        log_printf("disc: %s%s\n", disc_label(), disc->experimental ? " (experimental, REJET_OTHERDISCS)" : "");
     }
     if (!map_xbe((unsigned char *)image_base, image_size, file, file_size, &entry))
         return 2;

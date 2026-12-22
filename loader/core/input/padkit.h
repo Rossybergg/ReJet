@@ -29,3 +29,9 @@ typedef struct PadSkip {
     int spent;   /* the hold has skipped a cutscene: wait for Start to be let go */
 } PadSkip;
 int padkit_skip(PadSkip *s, int fresh, int down);
+
+/* Skipping the graffiti warning at start-up with Start or A (d3d.c). `*state`: 0 waiting for the warning, 1 skipping
+ * it, 2 done with it. `showing`: the warning was drawn in the last couple of frames. Returns 1 while skipping: the
+ * frame is neither waited for nor shown, so the game's own frame-counted timer runs out in a moment. Not showing those
+ * frames matters on a Steam Deck in Game Mode, where showing one waits for the screen whatever ReJet asks (issue 9). */
+int padkit_warning(int *state, int showing, int pressed);

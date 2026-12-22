@@ -56,4 +56,18 @@ void test_padkit(void)
         CHECK_EQ(s.frames, 1);
         CHECK_EQ(s.spent, 0);
     }
+
+    /* Skipping the graffiti warning: only a press while it shows starts it, the skipped frames aren't shown, and once
+     * it's gone it's done for good (issue 9: shown frames wait for the screen in the Deck's Game Mode) */
+    {
+        int state = 0;
+        CHECK_EQ(padkit_warning(&state, 0, 1), 0); /* a press before the warning: nothing */
+        CHECK_EQ(state, 0);
+        CHECK_EQ(padkit_warning(&state, 1, 0), 0); /* showing, no press: the game's own pace */
+        CHECK_EQ(padkit_warning(&state, 1, 1), 1); /* the press: skipping, and this frame isn't shown */
+        CHECK_EQ(padkit_warning(&state, 1, 0), 1); /* let go: still skipping until it's gone */
+        CHECK_EQ(padkit_warning(&state, 0, 0), 0); /* gone: shown again */
+        CHECK_EQ(state, 2);
+        CHECK_EQ(padkit_warning(&state, 1, 1), 0); /* done for good */
+    }
 }

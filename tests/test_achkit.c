@@ -210,6 +210,28 @@ void test_achkit(void)
     CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x8"));
     s.in_story = 1;
     CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x8"));
+    CHECK(!st.unlocked[find("combo_x16")]); /* x8 isn't the top: x16 is (Y after x8) */
+    s.combo_mult = 16;
+    CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x16"));
+    s.combo_tricks = 49;
+    CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_50_tricks"));
+    s.combo_tricks = 50;
+    CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_50_tricks"));
+    CHECK(st.unlocked[find("combo_20_tricks")]); /* 50 counts for 20 too */
+    CHECK(!st.unlocked[find("combo_100_tricks")]);
+    {
+        static const char *const ladder[] = {"combo_100_tricks", "combo_250_tricks", "combo_500_tricks"};
+        static const int at[] = {100, 250, 500};
+        for (int l = 0; l < 3; l++) {
+            s.combo_tricks = at[l] - 1;
+            CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), ladder[l]));
+            s.combo_tricks = at[l];
+            CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), ladder[l]));
+            CHECK(achkit_group(find(ladder[l])) == 4);
+        }
+    }
+    s.combo_tricks = 0;
+    CHECK(!strcmp(achkit_def(find("combo_x8"))->title, "8 Ball") && !strcmp(achkit_def(find("combo_x16"))->title, "Maxed Out"));
     s.combo_points = 49999;
     CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_50k"));
     s.combo_points = 50000;
@@ -279,6 +301,48 @@ void test_achkit(void)
         }
     }
 
+    /* a race won without boosting (flow states and timer modes as logged in Dogenzaka Hill's race, 2026-12-22) */
+    {
+        AchRace r = {0};
+        AchSnapshot rs;
+        memset(&rs, 0, sizeof rs);
+        rs.flow_state = 15, rs.race_mode = 3;
+        CHECK(!achkit_race(&r, &rs) && r.racing); /* the timer starts: a race */
+        rs.flow_state = 109;
+        CHECK(!achkit_race(&r, &rs) && r.racing); /* paused: still the same race */
+        rs.flow_state = 24, rs.race_mode = 3;
+        CHECK(achkit_race(&r, &rs) == 1 && !r.racing); /* won, no boost */
+        rs.flow_state = 29, rs.race_mode = 6;
+        CHECK(!achkit_race(&r, &rs)); /* once only */
+
+        rs.flow_state = 15, rs.race_mode = 3, rs.boosting = 0;
+        achkit_race(&r, &rs);
+        rs.boosting = 1;
+        achkit_race(&r, &rs);
+        rs.boosting = 0, rs.flow_state = 26;
+        CHECK(!achkit_race(&r, &rs) && !r.racing); /* won, but boosted */
+
+        rs.flow_state = 15, rs.race_mode = 3;
+        achkit_race(&r, &rs);
+        rs.flow_state = 21;
+        CHECK(!achkit_race(&r, &rs) && !r.racing); /* lost */
+        rs.flow_state = 15, rs.race_mode = 3;
+        CHECK(!achkit_race(&r, &rs) && r.racing && !r.boosted); /* the retry: a new race */
+        rs.flow_state = 8, rs.race_mode = -1;
+        CHECK(!achkit_race(&r, &rs) && !r.racing); /* a new mission loading: over, not won */
+        rs.flow_state = 24, rs.race_mode = -1;
+        CHECK(!achkit_race(&r, &rs)); /* a mission won with no race */
+
+        AchState rst;
+        int rout[ACH_MAX];
+        memset(&rst, 0, sizeof rst);
+        rs.race_clean_win = 1, rs.in_story = 0;
+        CHECK(!has(rout, achkit_update(&rst, &rs, rout, ACH_MAX), "race_no_boost")); /* versus: not this */
+        rs.in_story = 1;
+        CHECK(has(rout, achkit_update(&rst, &rs, rout, ACH_MAX), "race_no_boost"));
+        CHECK(achkit_group(find("race_no_boost")) == 4);
+    }
+
     /* the page's groups: every achievement in one, in the order of the tabs */
     {
         int seen[ACH_GROUPS] = {0};
@@ -296,6 +360,25 @@ void test_achkit(void)
         CHECK(achkit_group(find("crew_all")) == 2);
         CHECK(achkit_group(find("chapter_1")) == 3);
         CHECK(achkit_group(find("combo_x8")) == 4);
+        CHECK(achkit_group(find("combo_x16")) == 4);
+        /* the areas in the order the story first goes there: Dogenzaka Hill first (the user, 2026-12-17) */
+        {
+            static const int story[] = {4, 2, 3, 6, 11, 7, 9, 5, 8, 15, 14, 13, 12, 10};
+            int t = 0, sl = 0;
+            for (int i = 0; i < achkit_count(); i++) {
+                const AchDef *d = achkit_def(i);
+                if (d->kind == ACH_AREA_TAGS && t < 14)
+                    CHECK_EQ(d->arg, story[t++]);
+                if (d->kind == ACH_AREA_SOULS) {
+                    while (sl < 14 && story[sl] == 13) /* Expo Stadium has no souls */
+                        sl++;
+                    CHECK(sl < 14 && d->arg == story[sl]);
+                    sl++;
+                }
+            }
+            CHECK_EQ(t, 14);
+            CHECK(achkit_def(0)->kind == ACH_AREA_TAGS && achkit_def(0)->arg == 4);
+        }
         CHECK(achkit_group(-1) == -1);
         CHECK(!strcmp(achkit_group_name(0), "Graffiti") && !strcmp(achkit_group_name(1), "Graffiti Souls"));
         CHECK(!strcmp(achkit_group_name(2), "Characters") && !strcmp(achkit_group_name(4), "Skill"));

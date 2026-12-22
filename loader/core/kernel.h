@@ -27,6 +27,8 @@ void io_block_saves(void);
 int io_saves_blocked(void);
 /* The game's disc folder on the PC (D:). */
 const wchar_t *io_disc_dir(void);
+/* The game's save folder on the PC (E:\UDATA), with a trailing backslash. */
+const wchar_t *io_udata_dir(void);
 
 /* Ends the process at once, with the game's threads still running: the log is closed first and
  * no DLL is unloaded under them (ExitProcess did that under Proton, and the game thread then

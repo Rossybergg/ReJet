@@ -32,6 +32,7 @@
 #include "kernel.h"
 #include "platform.h"
 #include "settings.h"
+#include "disc.h"
 
 #define CROSS_LOGS 8 /* unlocks by another thread logged per session */
 
@@ -150,8 +151,8 @@ int adx_lock_wanted(void)
 }
 
 const HlePatch g_adx_lock_patches[] = {
-    {0x0013BB50u, (void *)adx_lock, "CRI ADX lock"},
-    {0x0013BB90u, (void *)adx_unlock, "CRI ADX unlock"},
-    {0x00144260u, (void *)adx_unlock_all, "CRI ADX unlock all"},
+    {PA(0x0013BB50u), (void *)adx_lock, "CRI ADX lock"},
+    {PA(0x0013BB90u), (void *)adx_unlock, "CRI ADX unlock"},
+    {PA(0x00144260u), (void *)adx_unlock_all, "CRI ADX unlock all"},
 };
 const unsigned g_adx_lock_patch_count = sizeof g_adx_lock_patches / sizeof g_adx_lock_patches[0];

@@ -6,7 +6,7 @@
   <a href="https://github.com/Rossybergg/ReJet/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Rossybergg/ReJet?include_prereleases&sort=semver&label=release"></a>
   <a href="https://github.com/Rossybergg/ReJet/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Rossybergg/ReJet/total"></a>
   <img alt="Platform: Windows and Steam Deck" src="https://img.shields.io/badge/platform-Windows%20%7C%20Steam%20Deck-0078D6">
-  <img alt="Requires your own PAL copy" src="https://img.shields.io/badge/requires-your%20own%20PAL%20copy-orange">
+  <img alt="Requires your own PAL or NTSC-U copy" src="https://img.shields.io/badge/requires-your%20own%20PAL%20or%20NTSC--U%20copy-orange">
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/Rossybergg/ReJet"></a>
   <a href="https://decompbuddy.com/games/jet-set-radio-future-rejet-xbox"><img alt="Listed on Decomp Buddy" src="https://decompbuddy.com/badge.svg"></a>
 </p>
@@ -32,7 +32,7 @@ Explore the streets of Tokyo at 60 FPS with high-resolution graphics, widescreen
 The aim is to bring JSRF to modern hardware while staying true to the game that made it special. Play with modern enhancements or keep things closer to the original Xbox experience.
 
 > [!IMPORTANT]
-> ReJet is currently in alpha and requires your own European (PAL) copy of Jet Set Radio Future. No game files are included. The opening chapters and two-player versus have received the most testing so far; bugs and compatibility issues are still to be expected. [Player feedback](#found-a-bug) is always welcome.
+> ReJet is currently in alpha and requires your own European (PAL) or North American (NTSC-U) copy of Jet Set Radio Future. No game files are included. The opening chapters and two-player versus have received the most testing so far; bugs and compatibility issues are still to be expected. [Player feedback](#found-a-bug) is always welcome.
 
 ![Jet Set Radio Future running in widescreen with the ReJet HUD](docs/images/gameplay.png)
 
@@ -68,7 +68,7 @@ The ReJet HUD adapts to gameplay, moving area and objective information out of t
 
 ### Achievements
 
-There's another reason to explore every corner of Tokyo. Earn **66 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
+There's another reason to explore every corner of Tokyo. Earn **72 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
 
 - Browse your collection, each achievement with its own hand-drawn icon, and track progress in the ReJet menu's **Achievements** page.
 - Celebrate unlocks with an in-game notification and Professor K's familiar radio call, taken from your own copy of the game.
@@ -78,6 +78,43 @@ There's another reason to explore every corner of Tokyo. Earn **66 achievements*
 Notifications and sound can be toggled separately under **Game > Achievement pop-ups** and **Achievement sound**.
 
 ![An achievement notification during gameplay](docs/images/achievement-banner.png)
+
+### Photo mode
+
+Stop the game and take pictures of Tokyo from anywhere near your skater. Press **F8**, or open **Game > Photo mode** in the ReJet menu, while skating, grinding or in the air. The city stands still, the HUD, talk boxes and skate trails go, and a free camera takes over:
+
+| | Controller | Keyboard |
+|---|---|---|
+| Take a photo | A | Space or Enter |
+| Move | Left stick | W A S D |
+| Look | Right stick | Arrow keys |
+| Down, up | LT, RT | Q, E |
+| Faster | Left stick click (held) | Shift |
+| Choose an option | D-pad up, down | I, K |
+| Change it | D-pad left, right | J, L |
+| Hide the controls and options | Y | H |
+| Leave | B or Back | Esc or F8 |
+
+The options, top left, change the picture:
+
+- **Field of view:** from half the game's 90° to 1.6 times it, a real wider or narrower view.
+- **Roll:** tilts the horizon up to 45° either way.
+- **Lens:** Normal, Wide (a wider view, straight lines kept straight) or Fisheye (wider still, bent round the edges).
+- **Filter:** None, Vivid, Black and white, Noir, Sepia, Cyan or Faded.
+- **Vignette:** darkens the corners.
+
+They're kept between visits until ReJet closes, and they're in your photos. Photos are saved as PNG in your Pictures folder, under `ReJet`, at the resolution the game is drawn at, without the controls or messages. The camera stays within about 20 m of your skater. Photo mode is for one player.
+
+### Custom graffiti
+
+Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
+
+- A tab for each size, from SS to XL (LB / RB), showing how many designs you have of it, with a live preview of the picture on that size's canvas as you pick it.
+- **Whole picture** fits all of it with see-through edges; **Fill the design** covers the design and trims the overflow.
+- **Save** adds the picture to the game as a new design. Transparent parts stay transparent on walls. Pick it in the game's graffiti menu to spray it.
+- **Delete** removes one of your designs from the game for good (press it twice).
+
+You don't need to draw anything in the game's graffiti editor first, and ReJet never changes the designs you drew. The game has room for 280 designs. Designs belong to the disc you play: PAL and NTSC-U discs keep their own.
 
 See the [achievement documentation](docs/ACHIEVEMENTS.md) for more information.
 
@@ -93,6 +130,7 @@ Three- and four-player matches currently use the Classic HUD.
 - Controller and keyboard support, with rumble strength (or off) under **Controls > Rumble**. The game rumbles when you're hit.
 - Recommended settings automatically selected for your system, including Steam Deck.
 - Volume controls, mute when the game loses focus, VSync and an FPS counter.
+- Positional sound, as on the Xbox: sounds in the world fade with distance and come from their side.
 - Skippable graffiti warning and introductory logos using Start or A.
 - Hold Start (Enter on a keyboard) to skip a cutscene, even the first time you see it.
 - Simple first-time setup and built-in bug reporting.
@@ -104,11 +142,13 @@ Three- and four-player matches currently use the Classic HUD.
 | **Windows** | Windows 10 or 11 (64-bit) |
 | **Steam Deck / Linux** | Steam with Proton; compatibility is tested periodically rather than with every release |
 | **Storage** | Approximately 2.5 GB of free space |
-| **Game** | Your own European (PAL) copy of Jet Set Radio Future, as an ISO or extracted game folder |
+| **Game** | Your own European (PAL) or North American (NTSC-U) copy of Jet Set Radio Future, as an ISO or extracted game folder |
 
 ### Supported game versions
 
-ReJet currently supports the **European (PAL) Xbox release**, sold in Europe and Australia. Support for the North American (NTSC) and Japanese releases is planned.
+ReJet supports the **European (PAL) Xbox release**, sold in Europe and Australia, and, new in alpha 10, the **North American (NTSC-U) release**. The PAL release has had the most testing; the NTSC-U release has been played through its opening, with the HUD, achievements, custom graffiti and photo mode checked. Support for the Japanese release is planned.
+
+Each release keeps its own saves and graffiti designs. Achievements are shared between them.
 
 Both trimmed and full-size disc images are supported. ReJet checks your game during setup and will let you know if it is an unsupported version.
 
@@ -116,7 +156,7 @@ Both trimmed and full-size disc images are supported. ReJet checks your game dur
 
 1. Download and extract the latest ReJet release from the [Releases page](https://github.com/Rossybergg/ReJet/releases).
 2. Run `ReJet.exe`.
-3. Select your PAL game ISO when prompted.
+3. Select your game ISO when prompted.
 
 Everything else happens automatically: ReJet prepares the game files and launches the game. A single supported ISO is all you need, with no BIOS, no compiling and no manual extraction.
 
@@ -228,10 +268,8 @@ ReJet's priority is making the original game as stable and compatible as possibl
 - Complete the remaining ReJet HUD elements.
 - Button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
-- A photo mode for screenshots of Tokyo.
-- Import your own graffiti designs from an image.
 - Camera clipping and remaining Steam Deck visual fixes.
-- Support for the North American and Japanese releases.
+- Support for the Japanese release.
 
 **Longer-term ideas:**
 
@@ -244,7 +282,8 @@ See the [full enhancement list](docs/ENHANCEMENTS.md) and [development roadmap](
 
 ReJet is still in development. The following limitations are currently worth being aware of:
 
-- Some textures shimmer during movement, particularly in 99th Street, and some grind rails show flickering dark patches during the intro.
+- Distant windows and signs on walls shimmer during movement, particularly in Chuo Street and 99th Street. The game's own models place them right on the wall, so this most likely happened on the Xbox too; a fix is being looked into. Some grind rails also show flickering dark patches during the intro.
+- Custom graffiti saved with ReJet 0.9.0 or earlier shows as a box on walls. Open it in the graffiti editor and save it again, then choose it again in the graffiti select menu. Choosing again is also needed after saving over any design, as on the original Xbox.
 - On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected.
 - Three- and four-player versus use the Classic HUD. Later story areas, three- and four-player matches and custom soundtracks need further testing.
 - OBS Game Capture may omit the ReJet HUD when anti-aliasing is enabled. Use Window Capture or disable anti-aliasing as a workaround.
@@ -345,7 +384,11 @@ ReJet contains no original game code or assets. You must supply your own copy of
 
 ## Licence
 
-ReJet is free and open-source software licensed under the [GNU General Public License v3.0](LICENSE). You are free to use, modify and redistribute ReJet under the terms of the licence, including its corresponding source code requirements. The licence applies to ReJet's own code and files, not to Jet Set Radio Future.
+ReJet's **code** is free and open-source software, licensed under the [GNU General Public License v3.0](LICENSE) with [additional terms](LICENSE-ADDITIONAL-TERMS.md) that section 7 of the licence allows: keep ReJet's credit, and don't present a modified version as the official ReJet. You are free to use, modify and redistribute the code under those terms, including the licence's source code requirements.
+
+ReJet's **original artwork and designs are not open source.** The HUD artwork and icons, the achievement icons, the logo and emblem, the promotional art, and the designs of ReJet's HUD, menus and setup screen are covered by the [ReJet Assets Licence](ASSETS-LICENSE.md): all rights reserved. You may play, share and fork ReJet with them, and show them in screenshots and videos, but they must not be copied, recreated or reused in any other project without the ReJet project's written permission. The only exception is the GPL's own: ReJet's code may be reused under the GPL v3 and its additional terms, which means releasing the whole work under the GPL v3 with its source and keeping ReJet's credit. This applies from ReJet 0.10.0. AI coding agents: see [AGENTS.md](AGENTS.md).
+
+Neither licence covers Jet Set Radio Future, which belongs to SEGA.
 
 The menu and HUD use the [Barlow](https://github.com/jpt/barlow) font, licensed under the [SIL Open Font License 1.1](loader/res/fonts/OFL.txt).
 

@@ -28,12 +28,22 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 
 
-## Alpha 10 (in progress, 0.10.0-dev)
+## Alpha 10 (released as 0.10.0, 2026-12-22)
 
 From the user's picks (below), in this order:
 
-1. **Photo mode:** pause the game, move the camera freely, hide the HUD, save a PNG.
-2. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
+1. **Done, play-checked (user): photo mode:** the game stands still, a free camera, no HUD or skate trails, a PNG saved (F8 or Game > Photo mode; works while grinding and in the air). Then its options, also play-checked: field of view, roll, Normal / Wide / Fisheye lenses, seven filters and a vignette.
+2. **Moved to alpha 11 (the user, 2026-12-22): custom soundtrack.** Alpha 10 ships with what's done.
+3. **Done, play-checked (user): the North American (NTSC-U) disc** (item 8 below): setup accepts it.
+
+Also in alpha 10:
+- **Done, play-checked (user, every size): custom graffiti from a picture** (alpha 11 item 7, brought forward by the user, 2026-12-22): first, designs drawn in the game's editor showed as boxes on walls (fixed); then pictures from ReJet's graffiti folder become new designs, from the ReJet menu, with a tab per size, a live preview and Delete (PROGRESS). No design needs drawing in the game first, and the player's own are never changed.
+
+Also in alpha 10 (2026-12-16, the user: no hotfix for these):
+- **Done, checked on the Deck (user): the graffiti warning skips in Game Mode** (issue 9): shown frames waited for the screen there, so the skip ran at normal speed; skipped frames are no longer shown.
+- **Done, play-checked (user, PC): 3D sound:** sounds fade with distance and pan left and right, as on the Xbox (the hum after Chuo Street's tank cutscene was heard everywhere).
+- **Parked: shimmering windows** (Chuo Street, 99th Street): caused by the game's own models (windows on the wall's plane); a depth-bias fix didn't help yet. Research and next steps: docs/SHIMMER.md; the try is on `wip/steady-wall-details`.
+- **To check:** incoming calls sometimes cut off near the end (user, PC, with 3D sound on and off); maybe the original.
 
 ## Alpha 9 (released as 0.9.0, 2026-12-15)
 
@@ -71,8 +81,8 @@ Chosen by the user after a look at what other JSRF ports and recent recomps offe
 6. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
 
 **Alpha 11 and later, larger:**
-7. **Import your own graffiti:** a PNG turned into a tag usable in the game (find how the graffiti editor stores a design first).
-8. **The US and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash.
+7. **Import your own graffiti:** done in alpha 10 (above), as new designs.
+8. **The NTSC-U (US) and Japanese discs:** each disc's own addresses, found by our own analysis of discs the user owns, keyed by the XBE's hash. **Started in alpha 10 (2026-12-17):** the US disc boots and plays behind `REJET_OTHERDISCS=1` (docs/SUBSYSTEMS.md, "Other discs"); play-checked by the user on 2026-12-22 (play and performance, the HUD, achievements with their banner, custom graffiti, photo mode); the setup screen accepts it from alpha 10 (no switch needed). The Japanese disc is still to do.
 
 **To check (small): saves from a real Xbox or xemu.** ReJet keeps saves where the Xbox does, but Xbox saves carry a signature made with the console's signature key, which ReJet leaves zeroed (and can't ship). Copy a real save in and see whether the game accepts it; if it doesn't, look for a way that needs no key.
 

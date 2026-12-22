@@ -2,8 +2,8 @@
  *
  * Each patch overwrites the function entry with a 5-byte `jmp rel32` to a C function with
  * the same signature and calling convention (hybrid layer only; see CLAUDE.md). Addresses
- * are those of our own Default.xbe, so the file's SHA-1 must match config/xbe.sha1 before
- * anything is patched. */
+ * are those of our own PAL Default.xbe, translated for another known disc (disc.h); the file's
+ * SHA-1 must be one ReJet knows before anything is patched. */
 #include <string.h>
 
 #include "hle.h"
@@ -19,10 +19,7 @@
 #include "kernel.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
-
-/* config/xbe.sha1 */
-static const UCHAR XBE_SHA1[20] = {0xed, 0xd8, 0x54, 0x71, 0x85, 0x02, 0x58, 0x34, 0xdf, 0x91,
-                                   0x47, 0x24, 0x06, 0x9a, 0xa1, 0xe6, 0x31, 0x09, 0xcb, 0xc1};
+#include "disc.h"
 
 /* --- Time (XAPILIB in .text) --- */
 
@@ -82,7 +79,7 @@ static const HlePatch g_time_patches[] = {
 static unsigned patch_table(const HlePatch *t, unsigned count)
 {
     for (unsigned i = 0; i < count; i++) {
-        unsigned char *at = (unsigned char *)(UINT_PTR)t[i].address;
+        unsigned char *at = (unsigned char *)(UINT_PTR)GA(t[i].address);
         LONG rel = (LONG)((UINT_PTR)t[i].impl - ((UINT_PTR)at + 5));
         at[0] = 0xE9; /* jmp rel32 */
         memcpy(at + 1, &rel, sizeof rel);
@@ -94,7 +91,7 @@ void hle_patch_live(const HlePatch *t, unsigned count)
 {
     for (unsigned i = 0; i < count; i++) {
         DWORD old;
-        void *at = (void *)(UINT_PTR)t[i].address;
+        void *at = (void *)(UINT_PTR)GA(t[i].address);
         VirtualProtect(at, 5, PAGE_EXECUTE_READWRITE, &old);
         patch_table(&t[i], 1);
         VirtualProtect(at, 5, old, &old);
@@ -104,19 +101,15 @@ void hle_patch_live(const HlePatch *t, unsigned count)
 
 int hle_xbe_supported(const unsigned char *xbe_file, unsigned long xbe_size)
 {
-    UCHAR digest[20];
-    sha1_digest(xbe_file, xbe_size, digest);
-    return !memcmp(digest, XBE_SHA1, sizeof digest);
+    return disc_find(xbe_file, xbe_size) != NULL;
 }
 
 int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
 {
-    UCHAR digest[20];
     unsigned n = 0;
 
-    sha1_digest(xbe_file, xbe_size, digest);
-    if (memcmp(digest, XBE_SHA1, sizeof digest)) {
-        log_printf("error: Default.xbe SHA-1 does not match config/xbe.sha1; HLE addresses would be wrong\n");
+    if (!disc_find(xbe_file, xbe_size)) {
+        log_printf("error: Default.xbe isn't a disc ReJet knows; HLE addresses would be wrong\n");
         return 0;
     }
     n += patch_table(g_time_patches, sizeof g_time_patches / sizeof g_time_patches[0]);

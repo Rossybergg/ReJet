@@ -9,12 +9,13 @@
 #include "kernel.h"
 #include "popin.h"
 #include "settings.h"
+#include "disc.h"
 
-#define SELECT_ZONE 0x0006B1C0u
-#define ZONE_PICKER 0x00212408u /* the object: +4 the zone table (+4 zones, +8 count), +8 the 256-bit group mask */
+#define SELECT_ZONE GA(0x0006B1C0u)
+#define ZONE_PICKER GA(0x00212408u) /* the object: +4 the zone table (+4 zones, +8 count), +8 the 256-bit group mask */
 
-static const DWORD CALL_SITES[] = {0x1E221, 0x245B9, 0x50BB0, 0x50FE3, 0x51235, 0x51645,
-                                   0x51938, 0x51DC2, 0x7C072, 0xA3B14, 0xBF2C8};
+static const DWORD CALL_SITES[] = {PA(0x1E221), PA(0x245B9), PA(0x50BB0), PA(0x50FE3), PA(0x51235), PA(0x51645),
+                                   PA(0x51938), PA(0x51DC2), PA(0x7C072), PA(0xA3B14), PA(0xBF2C8)};
 
 typedef void(__fastcall *SelectFn)(void *self, void *edx_unused, const float *eye);
 
@@ -75,11 +76,11 @@ static void __fastcall select_zone(unsigned char *self, void *edx, const float *
 
 /* Items: FUN_00043EC0 (stdcall, one argument: where it writes the item's alpha) reads its range from three constants
  * that other code shares. For its own calls only, ReJet sets them to the setting's range and puts the game's back. */
-#define ITEM_IN_RANGE 0x00043EC0u
-#define ITEM_FAR 0x001CB2E8u
-#define ITEM_FADE_START 0x001CB2E4u
-#define ITEM_FADE_SCALE 0x001CB2E0u
-static const DWORD ITEM_SITES[] = {0x447D2, 0x44820, 0x44862, 0x448B0, 0x448F2, 0x44939, 0x44BCF, 0x44D69};
+#define ITEM_IN_RANGE GA(0x00043EC0u)
+#define ITEM_FAR GA(0x001CB2E8u)
+#define ITEM_FADE_START GA(0x001CB2E4u)
+#define ITEM_FADE_SCALE GA(0x001CB2E0u)
+static const DWORD ITEM_SITES[] = {PA(0x447D2), PA(0x44820), PA(0x44862), PA(0x448B0), PA(0x448F2), PA(0x44939), PA(0x44BCF), PA(0x44D69)};
 
 typedef int(__stdcall *ItemInRangeFn)(float *alpha);
 
@@ -107,14 +108,15 @@ static int redirect(const DWORD *sites, size_t count, DWORD target, void *to, co
 {
     int n = 0;
     for (size_t i = 0; i < count; i++) {
-        unsigned char *site = (unsigned char *)(UINT_PTR)sites[i];
+        DWORD at = GA(sites[i]);
+        unsigned char *site = (unsigned char *)(UINT_PTR)at;
         LONG rel;
         memcpy(&rel, site + 1, 4);
-        if (site[0] != 0xE8 || sites[i] + 5 + (DWORD)rel != target) {
-            log_printf("popin: call at %08lX isn't to the %s; left alone\n", sites[i], what);
+        if (site[0] != 0xE8 || at + 5 + (DWORD)rel != target) {
+            log_printf("popin: call at %08lX isn't to the %s; left alone\n", at, what);
             continue;
         }
-        rel = (LONG)((DWORD)(UINT_PTR)to - (sites[i] + 5));
+        rel = (LONG)((DWORD)(UINT_PTR)to - (at + 5));
         memcpy(site + 1, &rel, 4);
         n++;
     }

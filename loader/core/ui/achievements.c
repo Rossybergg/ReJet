@@ -12,11 +12,12 @@
 #include "ui/hud.h"
 #include "ui/menu.h"
 #include "audio/dsound.h"
+#include "disc.h"
 
 /* The game's progress object (FUN_0003B090 loads a save slot into it, FUN_0003B2D0 saves it; docs/ACHIEVEMENTS.md):
  * +0x08 the story's mission (its file's number), +0x14 the characters unlocked, +0xF8 the graffiti designs owned. */
-#define PROGRESS 0x1F5C50u
-#define SOUL_AREAS 0x1FE900u /* each design's area, -1 for those that aren't a soul's */
+#define PROGRESS GA(0x1F5C50u)
+#define SOUL_AREAS GA(0x1FE900u) /* each design's area, -1 for those that aren't a soul's */
 #define EVERY 10             /* frames between reads (the combo popups hold 120) */
 
 static CRITICAL_SECTION g_lock;
@@ -121,6 +122,9 @@ static void read_game(AchSnapshot *s)
     flow_status(&f);
     /* a story mission (chapters 1-9; versus and Test Runs are 20 and up) that is running now and past loading */
     s->in_story = f.known && f.last_run < 60 && (f.mission >> 16) >= 1 && (f.mission >> 16) <= 9 && f.state >= 15;
+    s->flow_state = f.known && f.last_run < 60 ? (int)f.state : -1;
+    s->race_mode = -1;
+    s->boosting = d3d_boosting();
     if (hud_values(&v)) {
         s->stage = v.stage;
         s->tags_done = v.tags_done;
@@ -128,6 +132,15 @@ static void read_game(AchSnapshot *s)
         s->combo_mult = v.trick_mult;
         s->combo_tricks = v.tricks;
         s->combo_points = v.trick_total;
+        s->race_mode = v.race_mode;
+    }
+    { /* a race won without boosting: followed across reads (a boost lasts 3 s, reads are 10 frames apart) */
+        static AchRace race;
+        int was = race.racing;
+        s->race_clean_win = achkit_race(&race, s);
+        if (race.racing != was || s->race_clean_win)
+            log_printf("achievements: race %s (flow state %d, boosted %d), frame %lu\n", race.racing ? "started" : "over",
+                       s->flow_state, race.boosted, d3d_frame());
     }
 }
 
@@ -152,6 +165,16 @@ void achievements_frame(void)
     if (io_saves_blocked()) /* the debug menu's area jump: nothing earned until ReJet restarts */
         return;
     read_game(&s);
+    { /* each combo's tricks as they climb, and the best this session: for the skill achievements' targets */
+        static int last_tricks, best_tricks;
+        if (s.combo_tricks != last_tricks && s.combo_tricks > 0) {
+            if (s.combo_tricks > best_tricks)
+                best_tricks = s.combo_tricks;
+            log_printf("achievements: combo %d tricks, x%d, %d points (best %d), frame %lu\n", s.combo_tricks,
+                       s.combo_mult, s.combo_points, best_tricks, d3d_frame());
+        }
+        last_tricks = s.combo_tricks;
+    }
     { /* what the save says, whenever it changes: for play-checks and bug reports */
         static AchSnapshot last;
         static int seen;

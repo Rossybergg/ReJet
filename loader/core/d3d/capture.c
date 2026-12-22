@@ -7,7 +7,9 @@
 #include <string.h>
 
 #include "capture.h"
+#include "photo.h"
 #include "d3d.h"
+#include "disc.h"
 #include "env.h"
 #include "kernel.h"
 #include "memdump.h"
@@ -40,6 +42,9 @@ int capture_key(unsigned vk)
         return 1;
     case VK_F11:
         InterlockedExchange(&g_capture_request, 1);
+        return 1;
+    case VK_F8: /* photo mode */
+        photo_toggle();
         return 1;
     case VK_F12:
         InterlockedExchange(&g_shot_request, 1);
@@ -146,8 +151,8 @@ static void save_note(const SYSTEMTIME *t)
     if (g_capture_note[0]) {
         snprintf(path, sizeof path, "%s\\note.txt", g_capture_dir);
         if ((f = fopen(path, "w")) != NULL) {
-            fprintf(f, "%s\nReJet %s, frame %lu, %04u-%02u-%02u %02u:%02u:%02u\n", g_capture_note, REJET_BUILD,
-                    g_capture_frame, t->wYear, t->wMonth, t->wDay, t->wHour, t->wMinute, t->wSecond);
+            fprintf(f, "%s\nReJet %s, disc %s, frame %lu, %04u-%02u-%02u %02u:%02u:%02u\n", g_capture_note, REJET_BUILD,
+                    disc_label(), g_capture_frame, t->wYear, t->wMonth, t->wDay, t->wHour, t->wMinute, t->wSecond);
             fclose(f);
         }
         log_printf("note: %s\n", g_capture_note);
@@ -190,7 +195,7 @@ static void finish_capture(void)
     g_capture_log = NULL;
     snprintf(path, sizeof path, "%s\\info.txt", g_capture_dir);
     if ((info = fopen(path, "w")) != NULL)
-        fprintf(info, "ReJet %s\n", REJET_BUILD);
+        fprintf(info, "ReJet %s\nDisc: %s\n", REJET_BUILD, disc_label());
     d3d_capture_details(g_capture_dir, info);
     if (info)
         fclose(info);
