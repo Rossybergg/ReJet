@@ -481,6 +481,10 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                 g_talk_frame = d3d_frame(); /* the DJ's call and other talk boxes: bottom left, where ReJet's area is */
             log_soul_nodes(draw, node);
             int skip = (g_hide == 1 || photo_active()) && draw >= HUD_CODE_START && draw < HUD_CODE_END; /* photo mode: no HUD */
+            /* photo mode: no talk boxes either (Roboy's line stayed up, 2026-12-22): the message window, its bubble and
+             * the node that holds them, which live outside the HUD module */
+            if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540)))
+                skip = 1;
             if (draw == GA(0x10DEA0)) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
                 float top = *(const float *)(node + 0x1D4);
                 g_values.speed = top > 0 ? *(const float *)(node + 0x1D0) / top : 0;

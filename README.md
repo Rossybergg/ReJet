@@ -81,7 +81,7 @@ Notifications and sound can be toggled separately under **Game > Achievement pop
 
 ### Photo mode
 
-Stop the game and take pictures of Tokyo from anywhere near your skater. Press **F8**, or open **Game > Photo mode** in the ReJet menu, while skating, grinding or in the air. The city stands still, the HUD and skate trails go, and a free camera takes over:
+Stop the game and take pictures of Tokyo from anywhere near your skater. Press **F8**, or open **Game > Photo mode** in the ReJet menu, while skating, grinding or in the air. The city stands still, the HUD, talk boxes and skate trails go, and a free camera takes over:
 
 | | Controller | Keyboard |
 |---|---|---|
@@ -90,10 +90,20 @@ Stop the game and take pictures of Tokyo from anywhere near your skater. Press *
 | Look | Right stick | Arrow keys |
 | Down, up | LT, RT | Q, E |
 | Faster | Left stick click (held) | Shift |
-| Hide the controls | Y | H |
+| Choose an option | D-pad up, down | I, K |
+| Change it | D-pad left, right | J, L |
+| Hide the controls and options | Y | H |
 | Leave | B or Back | Esc or F8 |
 
-Photos are saved as PNG in your Pictures folder, under `ReJet`, at the resolution the game is drawn at, without the controls or messages. The camera stays within about 20 m of your skater. Photo mode is for one player.
+The options, top left, change the picture:
+
+- **Field of view:** from half the game's 90° to 1.6 times it, a real wider or narrower view.
+- **Roll:** tilts the horizon up to 45° either way.
+- **Lens:** Normal, Wide (a wider view, straight lines kept straight) or Fisheye (wider still, bent round the edges).
+- **Filter:** None, Vivid, Black and white, Noir, Sepia, Cyan or Faded.
+- **Vignette:** darkens the corners.
+
+They're kept between visits until ReJet closes, and they're in your photos. Photos are saved as PNG in your Pictures folder, under `ReJet`, at the resolution the game is drawn at, without the controls or messages. The camera stays within about 20 m of your skater. Photo mode is for one player.
 
 ### Custom graffiti
 

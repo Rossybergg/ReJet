@@ -2,6 +2,7 @@
 #include "photokit.h"
 
 #include <math.h>
+#include <stdio.h>
 
 void photokit_begin(PhotoCam *c, const float eye[3], const float target[3])
 {
@@ -60,4 +61,84 @@ float photokit_stick(short raw, short dead)
     if (v < -dz)
         return (v + dz) / (1.0f - dz);
     return 0.0f;
+}
+
+static const char *const ROW_NAMES[PHOTO_ROWS] = {"Field of view", "Roll", "Lens", "Filter", "Vignette"};
+static const char *const LENS_NAMES[PHOTO_LENSES] = {"Normal", "Wide", "Fisheye"};
+static const char *const FILTER_NAMES[PHOTO_FILTERS] = {"None", "Vivid", "Black and white", "Noir", "Sepia",
+                                                        "Cyan", "Faded"};
+
+static int clampi(int v, int lo, int hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
+
+static int wrapi(int v, int n)
+{
+    return ((v % n) + n) % n;
+}
+
+void photokit_change(PhotoLook *l, int row, int dir)
+{
+    switch (row) {
+    case PHOTO_ROW_FOV: l->fov = clampi(l->fov + dir, PHOTO_FOV_MIN, PHOTO_FOV_MAX); break;
+    case PHOTO_ROW_ROLL: l->roll = clampi(l->roll + dir, -PHOTO_ROLL_MAX, PHOTO_ROLL_MAX); break;
+    case PHOTO_ROW_LENS: l->lens = wrapi(l->lens + dir, PHOTO_LENSES); break;
+    case PHOTO_ROW_FILTER: l->filter = wrapi(l->filter + dir, PHOTO_FILTERS); break;
+    case PHOTO_ROW_VIGNETTE: l->vignette = !l->vignette; break;
+    default: break;
+    }
+}
+
+const char *photokit_row_name(int row)
+{
+    return row >= 0 && row < PHOTO_ROWS ? ROW_NAMES[row] : "";
+}
+
+void photokit_row_value(const PhotoLook *l, int row, float game_fov_deg, char *out, unsigned n)
+{
+    if (!n)
+        return;
+    switch (row) {
+    case PHOTO_ROW_FOV:
+        if (game_fov_deg > 0)
+        {
+            float deg = game_fov_deg * photokit_fov_scale(l), cap = PHOTO_FOV_LIMIT * 360.0f / 65536.0f;
+            snprintf(out, n, "%d\xB0%s", (int)((deg > cap ? cap : deg) + 0.5f), l->fov || l->lens ? "" : " (game)");
+        }
+        else
+            snprintf(out, n, "%d%%", (int)(photokit_fov_scale(l) * 100 + 0.5f));
+        break;
+    case PHOTO_ROW_ROLL: snprintf(out, n, "%d\xB0", l->roll * PHOTO_ROLL_STEP); break;
+    case PHOTO_ROW_LENS: snprintf(out, n, "%s", LENS_NAMES[wrapi(l->lens, PHOTO_LENSES)]); break;
+    case PHOTO_ROW_FILTER: snprintf(out, n, "%s", FILTER_NAMES[wrapi(l->filter, PHOTO_FILTERS)]); break;
+    case PHOTO_ROW_VIGNETTE: snprintf(out, n, "%s", l->vignette ? "On" : "Off"); break;
+    default: out[0] = 0; break;
+    }
+}
+
+float photokit_fov_scale(const PhotoLook *l)
+{
+    /* a wide lens shows more of the scene; a fisheye more still, then bends it (the user, 2026-12-22) */
+    float lens = l->lens == PHOTO_LENS_WIDE ? 1.3f : l->lens == PHOTO_LENS_FISHEYE ? 1.6f : 1.0f;
+    return (1.0f + (float)l->fov * PHOTO_FOV_STEP) * lens;
+}
+
+int photokit_needs_pass(const PhotoLook *l)
+{
+    return l->roll != 0 || l->lens == PHOTO_LENS_FISHEYE || l->filter != PHOTO_FILTER_NONE || l->vignette;
+}
+
+float photokit_roll_zoom(float radians, float aspect)
+{
+    /* the screen's half-size in units of half its height: (aspect, 1); turned, its corners must stay inside */
+    float c = fabsf(cosf(radians)), s = fabsf(sinf(radians));
+    float need_x = (aspect * c + s) / aspect, need_y = aspect * s + c;
+    return need_x > need_y ? need_x : need_y;
+}
+
+float photokit_lens_strength(int lens)
+{
+    /* the middle is enlarged 1 + strength x (aspect^2 + 1) times: 0.25 is about 2x at 16:9 (0.35 was 2.5x and soft) */
+    return lens == PHOTO_LENS_FISHEYE ? 0.25f : 0.0f; /* wide is a wider view, unbent */
 }

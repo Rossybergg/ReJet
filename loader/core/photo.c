@@ -11,10 +11,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <math.h>
 
 #include "photo.h"
 #include "photokit.h"
 #include "d3d/d3d.h"
+#include "d3d/shadercache.h"
 #include "disc.h"
 #include "env.h"
 #include "kernel.h"
@@ -40,6 +42,10 @@ static PhotoCam g_cam;
 static int g_help = 1;          /* the controls line shows */
 static WORD g_prev_buttons;
 static int g_prev_keys;
+static PhotoLook g_look;        /* the panel's settings, kept until ReJet closes */
+static int g_row;               /* the panel's selected row */
+static int g_repeat;            /* frames a change has been held (left / right repeat) */
+static volatile LONG g_game_fov; /* the game's last field of view (binary angle, 0x10000 a turn) */
 
 void photo_toggle(void)
 {
@@ -55,6 +61,24 @@ int photo_active(void)
 int photo_wanted(void)
 {
     return g_want || g_active;
+}
+
+int photo_fov(int game_fov)
+{
+    InterlockedExchange(&g_game_fov, game_fov);
+    float want = (float)game_fov * photokit_fov_scale(&g_look) + 0.5f;
+    return !g_active ? game_fov : want > PHOTO_FOV_LIMIT ? PHOTO_FOV_LIMIT : (int)want;
+}
+
+int photo_panel_row(void)
+{
+    return g_row;
+}
+
+void photo_panel_text(int row, const char **name, char *value, unsigned n)
+{
+    *name = photokit_row_name(row);
+    photokit_row_value(&g_look, row, (float)g_game_fov * 360.0f / 65536.0f, value, n);
 }
 
 static void __fastcall skater_still(void *self, void *edx)
@@ -172,6 +196,7 @@ int photo_camera(unsigned char *cam, const float centre[3])
         memcpy(g_game_target, target, sizeof g_game_target);
         photokit_begin(&g_cam, eye, target);
         g_help = 1; /* the controls show each time photo mode opens (the user, 2026-12-22) */
+        g_prev_buttons = 0xFFFF, g_prev_keys = ~0; /* what's held as it opens isn't a press */
         InterlockedExchange(&g_active, 1);
         log_printf("photo: on, frame %lu\n", d3d_frame());
     }
@@ -208,8 +233,12 @@ static void scripted(void)
     if (at < 0)
         return;
     f = (long)d3d_frame();
-    if (f == at)
+    if (f == at) {
+        char v[64];
+        if (env_get("REJET_PHOTOLOOK", v, sizeof v)) /* fov,roll,lens,filter,vignette in steps */
+            sscanf(v, "%d,%d,%d,%d,%d", &g_look.fov, &g_look.roll, &g_look.lens, &g_look.filter, &g_look.vignette);
         photo_toggle();
+    }
     else if (f == at + 60 || f == at + 180)
         InterlockedExchange(&g_shot, 1);
     else if (f > at + 60 && f < at + 180 && g_active) /* turn and climb a little */
@@ -234,9 +263,23 @@ int photo_frame(int back_pressed)
     b = g.wButtons;
     pressed = (WORD)(b & ~g_prev_buttons);
     g_prev_buttons = b;
-    keys = key(VK_SPACE) | key(VK_RETURN) << 1 | key('H') << 2 | key(VK_ESCAPE) << 3 | key(VK_F8) << 4;
+    keys = key(VK_SPACE) | key(VK_RETURN) << 1 | key('H') << 2 | key(VK_ESCAPE) << 3 | key(VK_F8) << 4 |
+           key('I') << 5 | key('K') << 6 | key('J') << 7 | key('L') << 8;
     kp = keys & ~g_prev_keys;
     g_prev_keys = keys;
+    /* the panel: up / down picks a row, left / right changes it (held: repeats after a moment) */
+    if ((pressed & XINPUT_GAMEPAD_DPAD_UP) || (kp & 0x20))
+        g_row = (g_row + PHOTO_ROWS - 1) % PHOTO_ROWS;
+    if ((pressed & XINPUT_GAMEPAD_DPAD_DOWN) || (kp & 0x40))
+        g_row = (g_row + 1) % PHOTO_ROWS;
+    {
+        int left = (b & XINPUT_GAMEPAD_DPAD_LEFT) || (keys & 0x80), right = (b & XINPUT_GAMEPAD_DPAD_RIGHT) || (keys & 0x100);
+        int dir = right - left;
+        if (!dir)
+            g_repeat = 0;
+        else if (g_repeat++ == 0 || (g_repeat > 24 && g_repeat % 5 == 0))
+            photokit_change(&g_look, g_row, dir);
+    }
     if ((pressed & XINPUT_GAMEPAD_A) || (kp & 3))
         InterlockedExchange(&g_shot, 1);
     if ((pressed & XINPUT_GAMEPAD_Y) || (kp & 4))
@@ -310,6 +353,130 @@ static int save_png(const WCHAR *path, const BYTE *px, UINT pitch, UINT w, UINT 
     return ok;
 }
 
+/* The picture pass: the frame copied to a texture, then drawn back turned (roll), through the lens and the filter. */
+static const char PASS_HLSL[] =
+    "sampler2D s0 : register(s0);\n"
+    "float4 c0 : register(c0); /* cos, sin of the roll, its zoom, the aspect */\n"
+    "float4 c1 : register(c1); /* lens strength, filter, vignette, the lens's corner scale */\n"
+    "float4 c2 : register(c2); /* one texel, the picture's size */\n"
+    "/* Catmull-Rom in 9 bilinear reads: enlarged parts (the fisheye's middle, roll) stay sharp */\n"
+    "float3 cubic(float2 uv) {\n"
+    "  float2 sp = uv * c2.zw, t1 = floor(sp - 0.5) + 0.5, f = sp - t1;\n"
+    "  float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);\n"
+    "  float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);\n"
+    "  float2 w12 = w1 + w2, a = (t1 - 1.0) * c2.xy, b = (t1 + w2 / w12) * c2.xy, d = (t1 + 2.0) * c2.xy;\n"
+    "  float3 r = 0;\n"
+    "  r += tex2D(s0, float2(a.x, a.y)).rgb * w0.x * w0.y + tex2D(s0, float2(b.x, a.y)).rgb * w12.x * w0.y + tex2D(s0, float2(d.x, a.y)).rgb * w3.x * w0.y;\n"
+    "  r += tex2D(s0, float2(a.x, b.y)).rgb * w0.x * w12.y + tex2D(s0, float2(b.x, b.y)).rgb * w12.x * w12.y + tex2D(s0, float2(d.x, b.y)).rgb * w3.x * w12.y;\n"
+    "  r += tex2D(s0, float2(a.x, d.y)).rgb * w0.x * w3.y + tex2D(s0, float2(b.x, d.y)).rgb * w12.x * w3.y + tex2D(s0, float2(d.x, d.y)).rgb * w3.x * w3.y;\n"
+    "  return saturate(r);\n"
+    "}\n"
+    "float4 main(float2 uv : TEXCOORD0) : COLOR {\n"
+    "  float2 p = (uv - 0.5) * 2.0; p.x *= c0.w;\n"
+    "  float r2 = dot(p, p), rn = r2 / (c0.w * c0.w + 1.0);\n"
+    "  p *= (1.0 + c1.x * r2) / c1.w;\n"
+    "  p = float2(p.x * c0.x - p.y * c0.y, p.x * c0.y + p.y * c0.x) / c0.z;\n"
+    "  p.x /= c0.w;\n"
+    "  float3 col = cubic(p * 0.5 + 0.5);\n"
+    "  float l = dot(col, float3(0.299, 0.587, 0.114));\n"
+    "  float f = c1.y;\n"
+    "  if (f > 0.5 && f < 1.5) col = saturate(lerp(l.xxx, col, 1.5) * 1.04);\n"
+    "  else if (f > 1.5 && f < 2.5) col = l.xxx;\n"
+    "  else if (f > 2.5 && f < 3.5) col = saturate((l.xxx - 0.5) * 1.7 + 0.45);\n"
+    "  else if (f > 3.5 && f < 4.5) col = saturate(float3(l * 1.07 + 0.06, l * 0.9 + 0.02, l * 0.68));\n"
+    "  else if (f > 4.5 && f < 5.5) col = saturate(float3(l * 0.55, l * 1.0 + 0.06, l * 1.05 + 0.12));\n"
+    "  else if (f > 5.5) col = lerp(col, l.xxx, 0.35) * 0.82 + float3(0.12, 0.11, 0.13);\n"
+    "  if (c1.z > 0.5) col *= 1.0 - 0.8 * smoothstep(0.1, 1.0, rn);\n"
+    "  return float4(col, 1.0);\n"
+    "}\n";
+static IDirect3DPixelShader9 *g_ps;
+static IDirect3DTexture9 *g_copy;
+static UINT g_copy_w, g_copy_h;
+static int g_pass_failed;
+
+static void look_pass(IDirect3DDevice9Ex *dev, IDirect3DSurface9 *bb, const D3DSURFACE_DESC *d)
+{
+    static IDirect3DStateBlock9 *sb;
+    IDirect3DSurface9 *copy = NULL, *rt = NULL, *ds = NULL;
+    float aspect = (float)d->Width / (float)d->Height, rad = (float)(g_look.roll * PHOTO_ROLL_STEP) * 3.14159265f / 180.0f;
+    float k = photokit_lens_strength(g_look.lens);
+    float c[12] = {cosf(rad), sinf(rad), photokit_roll_zoom(rad, aspect), aspect,
+                   k, (float)g_look.filter, (float)g_look.vignette, 1.0f + k * (aspect * aspect + 1.0f),
+                   1.0f / (float)d->Width, 1.0f / (float)d->Height, (float)d->Width, (float)d->Height};
+    struct { float x, y, z, w, u, v; } q[4] = {
+        {-0.5f, -0.5f, 0, 1, 0, 0}, {(float)d->Width - 0.5f, -0.5f, 0, 1, 1, 0},
+        {-0.5f, (float)d->Height - 0.5f, 0, 1, 0, 1}, {(float)d->Width - 0.5f, (float)d->Height - 0.5f, 0, 1, 1, 1}};
+    D3DVIEWPORT9 vp = {0, 0, d->Width, d->Height, 0, 1};
+    if (g_pass_failed)
+        return;
+    if (!g_ps) {
+        char err[512];
+        void *code = shader_compile(PASS_HLSL, "photo_pass", "ps_2_b", err, sizeof err);
+        if (!code || FAILED(IDirect3DDevice9Ex_CreatePixelShader(dev, (const DWORD *)code, &g_ps))) {
+            log_printf("photo: the picture pass didn't compile: %s\n", code ? "CreatePixelShader failed" : err);
+            g_pass_failed = 1;
+            free(code);
+            return;
+        }
+        free(code);
+    }
+    if (g_copy && (g_copy_w != d->Width || g_copy_h != d->Height)) { /* the screen's size changed */
+        IDirect3DTexture9_Release(g_copy);
+        g_copy = NULL;
+    }
+    if (!g_copy) {
+        if (FAILED(IDirect3DDevice9Ex_CreateTexture(dev, d->Width, d->Height, 1, D3DUSAGE_RENDERTARGET, d->Format,
+                                                   D3DPOOL_DEFAULT, &g_copy, NULL)))
+            return;
+        g_copy_w = d->Width, g_copy_h = d->Height;
+    }
+    if (FAILED(IDirect3DTexture9_GetSurfaceLevel(g_copy, 0, &copy)))
+        return;
+    if (SUCCEEDED(IDirect3DDevice9Ex_StretchRect(dev, bb, NULL, copy, NULL, D3DTEXF_NONE)) &&
+        (sb || SUCCEEDED(IDirect3DDevice9Ex_CreateStateBlock(dev, D3DSBT_ALL, &sb)))) {
+        IDirect3DStateBlock9_Capture(sb);
+        IDirect3DDevice9Ex_GetRenderTarget(dev, 0, &rt);
+        IDirect3DDevice9Ex_GetDepthStencilSurface(dev, &ds);
+        IDirect3DDevice9Ex_SetRenderTarget(dev, 0, bb);
+        IDirect3DDevice9Ex_SetDepthStencilSurface(dev, NULL);
+        IDirect3DDevice9Ex_SetViewport(dev, &vp);
+        IDirect3DDevice9Ex_SetRenderState(dev, D3DRS_ZENABLE, FALSE);
+        IDirect3DDevice9Ex_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, FALSE);
+        IDirect3DDevice9Ex_SetRenderState(dev, D3DRS_ALPHATESTENABLE, FALSE);
+        IDirect3DDevice9Ex_SetRenderState(dev, D3DRS_STENCILENABLE, FALSE);
+        IDirect3DDevice9Ex_SetRenderState(dev, D3DRS_SCISSORTESTENABLE, FALSE);
+        IDirect3DDevice9Ex_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
+        IDirect3DDevice9Ex_SetRenderState(dev, D3DRS_FOGENABLE, FALSE);
+        IDirect3DDevice9Ex_SetRenderState(dev, D3DRS_SRGBWRITEENABLE, FALSE);
+        IDirect3DDevice9Ex_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);
+        IDirect3DDevice9Ex_SetVertexShader(dev, NULL);
+        IDirect3DDevice9Ex_SetPixelShader(dev, g_ps);
+        IDirect3DDevice9Ex_SetPixelShaderConstantF(dev, 0, c, 3);
+        IDirect3DDevice9Ex_SetTexture(dev, 0, (IDirect3DBaseTexture9 *)g_copy);
+        IDirect3DDevice9Ex_SetSamplerState(dev, 0, D3DSAMP_ADDRESSU, D3DTADDRESS_BORDER);
+        IDirect3DDevice9Ex_SetSamplerState(dev, 0, D3DSAMP_ADDRESSV, D3DTADDRESS_BORDER);
+        IDirect3DDevice9Ex_SetSamplerState(dev, 0, D3DSAMP_BORDERCOLOR, 0xFF000000u);
+        IDirect3DDevice9Ex_SetSamplerState(dev, 0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        IDirect3DDevice9Ex_SetSamplerState(dev, 0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        IDirect3DDevice9Ex_SetSamplerState(dev, 0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+        IDirect3DDevice9Ex_SetSamplerState(dev, 0, D3DSAMP_SRGBTEXTURE, FALSE);
+        IDirect3DDevice9Ex_SetFVF(dev, D3DFVF_XYZRHW | D3DFVF_TEX1);
+        if (SUCCEEDED(IDirect3DDevice9Ex_BeginScene(dev))) {
+            IDirect3DDevice9Ex_DrawPrimitiveUP(dev, D3DPT_TRIANGLESTRIP, 2, q, sizeof q[0]);
+            IDirect3DDevice9Ex_EndScene(dev);
+        }
+        IDirect3DDevice9Ex_SetTexture(dev, 0, NULL);
+        IDirect3DDevice9Ex_SetRenderTarget(dev, 0, rt);
+        IDirect3DDevice9Ex_SetDepthStencilSurface(dev, ds);
+        IDirect3DStateBlock9_Apply(sb);
+        if (rt)
+            IDirect3DSurface9_Release(rt);
+        if (ds)
+            IDirect3DSurface9_Release(ds);
+    }
+    IDirect3DSurface9_Release(copy);
+}
+
 void photo_before_overlay(void)
 {
     IDirect3DDevice9Ex *dev = d3d_device();
@@ -318,7 +485,15 @@ void photo_before_overlay(void)
     D3DLOCKED_RECT lr;
     WCHAR path[MAX_PATH];
     int ok = 0;
-    if (!g_active || !InterlockedExchange(&g_shot, 0) || !dev)
+    if (!g_active || !dev)
+        return;
+    if (photokit_needs_pass(&g_look) && SUCCEEDED(IDirect3DDevice9Ex_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb))) {
+        IDirect3DSurface9_GetDesc(bb, &desc);
+        look_pass(dev, bb, &desc);
+        IDirect3DSurface9_Release(bb);
+        bb = NULL;
+    }
+    if (!InterlockedExchange(&g_shot, 0))
         return;
     if (SUCCEEDED(IDirect3DDevice9Ex_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb))) {
         IDirect3DSurface9_GetDesc(bb, &desc);

@@ -1847,6 +1847,7 @@ static float widescreen_k(void)
 static void XBAPI hook_set_projection(void *self, int fov, float zn, float zf)
 {
     float *planes = (float *)(UINT_PTR)CULL_PLANES, k = ws_k(g_hw, g_hh); /* always wide: no pop-in after a menu */
+    fov = photo_fov(fov); /* photo mode's field of view (the game's own otherwise) */
     g_orig_set_projection(self, fov, zn, zf);
     {
         static int logged;

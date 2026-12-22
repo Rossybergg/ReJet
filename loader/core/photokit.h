@@ -31,3 +31,38 @@ void photokit_step(PhotoCam *c, const PhotoInput *in, const float centre[3]);
 void photokit_target(const PhotoCam *c, float out[3]);
 /* A stick value with its dead zone taken off and rescaled, so a resting stick doesn't drift: -1..1. */
 float photokit_stick(short raw, short dead);
+
+/* The look of the picture: rows of the photo mode panel, each a step through its values. */
+enum { PHOTO_ROW_FOV, PHOTO_ROW_ROLL, PHOTO_ROW_LENS, PHOTO_ROW_FILTER, PHOTO_ROW_VIGNETTE, PHOTO_ROWS };
+enum { PHOTO_LENS_NORMAL, PHOTO_LENS_WIDE, PHOTO_LENS_FISHEYE, PHOTO_LENSES };
+enum { PHOTO_FILTER_NONE, PHOTO_FILTER_VIVID, PHOTO_FILTER_BW, PHOTO_FILTER_NOIR, PHOTO_FILTER_SEPIA,
+       PHOTO_FILTER_CYAN, PHOTO_FILTER_FADED, PHOTO_FILTERS };
+
+typedef struct PhotoLook {
+    int fov;      /* steps of PHOTO_FOV_STEP from the game's own (0) */
+    int roll;     /* steps of PHOTO_ROLL_STEP degrees, + turns the picture clockwise */
+    int lens;     /* PHOTO_LENS_* */
+    int filter;   /* PHOTO_FILTER_* */
+    int vignette; /* 0 or 1 */
+} PhotoLook;
+
+#define PHOTO_FOV_STEP 0.05f /* the game's field of view times 1 + fov * this */
+#define PHOTO_FOV_MIN -10    /* half */
+#define PHOTO_FOV_MAX 12     /* 1.6 times */
+#define PHOTO_ROLL_STEP 5
+#define PHOTO_ROLL_MAX 9     /* 45 degrees either way */
+#define PHOTO_FOV_LIMIT 0x7800 /* the widest view asked of the game (binary angle, 169 degrees) */
+
+/* One step of `row` (dir -1 or +1): numbers stop at their ends, lists and switches go round. */
+void photokit_change(PhotoLook *l, int row, int dir);
+/* The row's name and its value as shown ("Field of view", "70°"); game_fov_deg is the game's own, 0 if unknown. */
+const char *photokit_row_name(int row);
+void photokit_row_value(const PhotoLook *l, int row, float game_fov_deg, char *out, unsigned n);
+/* What the game's field of view is multiplied by (the lens's widening included). */
+float photokit_fov_scale(const PhotoLook *l);
+/* 1 when the picture needs ReJet's pass (roll, the fisheye, a filter or the vignette). */
+int photokit_needs_pass(const PhotoLook *l);
+/* How much a picture turned by `radians` must be enlarged so its corners stay filled, on a screen `aspect` wide. */
+float photokit_roll_zoom(float radians, float aspect);
+/* The lens's barrel strength (0 for normal). */
+float photokit_lens_strength(int lens);

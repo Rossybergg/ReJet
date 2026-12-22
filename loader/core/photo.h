@@ -9,6 +9,7 @@
  * camera back. Only while skating (the follow camera, mode 3) and not in split screen. (Skipping the whole block of
  * managers round the walk also stopped the skater being drawn, and they fell out of the level afterwards.) */
 #pragma once
+#include "photokit.h" /* PHOTO_ROWS */
 
 /* Asks to go into photo mode, or out of it (the ReJet menu's Game page, F8). Any thread. */
 void photo_toggle(void);
@@ -16,6 +17,12 @@ void photo_toggle(void);
 int photo_active(void);
 /* Photo mode is on or asked for (camera.c puts the camera through mode 3's step while it is). */
 int photo_wanted(void);
+
+/* The renderer's SetProjection (d3d.c): the field of view to use, given the game's (binary angle). */
+int photo_fov(int game_fov);
+/* The panel (menu.c): the selected row, and a row's name and value as shown. */
+int photo_panel_row(void);
+void photo_panel_text(int row, const char **name, char *value, unsigned n);
 
 /* camera.c, on the game's thread, before the follow camera's own step: 1 when photo mode set the camera itself (the
  * game's step is then left out). `centre` is the skater's position. */

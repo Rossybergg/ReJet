@@ -65,3 +65,48 @@ void test_photokit(void)
         CHECK(near(c.pitch, -PHOTO_PITCH_MAX));
     }
 }
+
+void test_photokit_look(void)
+{
+    PhotoLook l = {0};
+    char v[48];
+    CHECK(!photokit_needs_pass(&l));
+    for (int i = 0; i < 40; i++)
+        photokit_change(&l, PHOTO_ROW_FOV, 1);
+    CHECK(l.fov == PHOTO_FOV_MAX);
+    CHECK(near(photokit_fov_scale(&l), 1.0f + PHOTO_FOV_MAX * PHOTO_FOV_STEP));
+    CHECK(!photokit_needs_pass(&l)); /* the field of view is the game's own projection */
+    photokit_row_value(&l, PHOTO_ROW_FOV, 90.0f, v, sizeof v);
+    CHECK(v[0] == '1' && v[1] == '4' && v[2] == '4'); /* 90 x 1.6 */
+    for (int i = 0; i < 40; i++)
+        photokit_change(&l, PHOTO_ROW_ROLL, -1);
+    CHECK(l.roll == -PHOTO_ROLL_MAX && photokit_needs_pass(&l));
+    photokit_change(&l, PHOTO_ROW_LENS, -1);
+    CHECK(l.lens == PHOTO_LENS_FISHEYE); /* lists go round */
+    {
+        PhotoLook w = {0};
+        w.lens = PHOTO_LENS_WIDE;
+        CHECK(photokit_fov_scale(&w) > 1.2f && !photokit_needs_pass(&w)); /* wide: more of the scene, not bent */
+        w.lens = PHOTO_LENS_FISHEYE;
+        CHECK(photokit_fov_scale(&w) > 1.5f && photokit_needs_pass(&w)); /* fisheye: more still, then bent */
+    }
+    photokit_change(&l, PHOTO_ROW_FILTER, -1);
+    CHECK(l.filter == PHOTO_FILTERS - 1);
+    photokit_change(&l, PHOTO_ROW_VIGNETTE, 1);
+    photokit_change(&l, PHOTO_ROW_VIGNETTE, 1);
+    CHECK(l.vignette == 0);
+    /* turned pictures are enlarged just enough to keep their corners */
+    CHECK(near(photokit_roll_zoom(0, 16.0f / 9), 1));
+    {
+        float a = 16.0f / 9, t = 0.5f, z = photokit_roll_zoom(t, a);
+        /* every screen corner, turned and shrunk by z, lands inside the picture */
+        for (int sx = -1; sx <= 1; sx += 2)
+            for (int sy = -1; sy <= 1; sy += 2) {
+                float x = sx * a, y = (float)sy;
+                float rx = (x * cosf(t) - y * sinf(t)) / z, ry = (x * sinf(t) + y * cosf(t)) / z;
+                CHECK(fabsf(rx) <= a + 1e-3f && fabsf(ry) <= 1 + 1e-3f);
+            }
+    }
+    CHECK(photokit_lens_strength(PHOTO_LENS_NORMAL) == 0 && photokit_lens_strength(PHOTO_LENS_WIDE) == 0 &&
+          photokit_lens_strength(PHOTO_LENS_FISHEYE) > 0);
+}
