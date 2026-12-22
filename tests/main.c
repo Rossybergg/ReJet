@@ -52,6 +52,7 @@ static const struct {
     {"menu button", test_padkit},
     {"3D sound", test_s3dkit},
     {"right-stick camera", test_camkit},
+    {"photo mode camera", test_photokit},
     {"disc address tables", test_disc},
     {"achievements", test_achkit},
     {"custom graffiti", test_graffkit},

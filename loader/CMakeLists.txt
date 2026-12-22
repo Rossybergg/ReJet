@@ -68,6 +68,8 @@ add_library(rejet SHARED
   core/cutscene.c
   core/camera.c
   core/camkit.c
+  core/photo.c
+  core/photokit.c
   core/ui/achievements.c
   core/ui/achkit.c
   core/ui/graffiti.c
@@ -130,6 +132,8 @@ add_executable(rejet_tests
   ../tests/test_padkit.c
   core/input/padkit.c
   ../tests/test_camkit.c
+  ../tests/test_photokit.c
+  core/photokit.c
   ../tests/test_disc.c
   core/disckit.c
   core/disc_maps.gen.c

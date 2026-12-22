@@ -21,6 +21,7 @@
 #include "ui/debugkit.h"
 #include "ui/hudkit.h"
 #include "disc.h"
+#include "photo.h"
 
 #define HUD_CODE_START GA(0x100000u) /* the HUD module's draw methods */
 #define HUD_CODE_END GA(0x10F000u)
@@ -479,7 +480,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                 hudkit_talk_box_showing(*(const DWORD *)(node + 0x48), *(const DWORD *)(node + 0x170)))
                 g_talk_frame = d3d_frame(); /* the DJ's call and other talk boxes: bottom left, where ReJet's area is */
             log_soul_nodes(draw, node);
-            int skip = g_hide == 1 && draw >= HUD_CODE_START && draw < HUD_CODE_END;
+            int skip = (g_hide == 1 || photo_active()) && draw >= HUD_CODE_START && draw < HUD_CODE_END; /* photo mode: no HUD */
             if (draw == GA(0x10DEA0)) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
                 float top = *(const float *)(node + 0x1D4);
                 g_values.speed = top > 0 ? *(const float *)(node + 0x1D0) / top : 0;

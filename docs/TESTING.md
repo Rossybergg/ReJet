@@ -45,6 +45,7 @@ The window title lists them. Each shows a short confirmation in the top left cor
 | **F12** | Screenshot of what's on screen: the game, ReJet's HUD and messages, or the ReJet menu | `Screenshots\jsrf_<date>_<time>.bmp` |
 | **F11** | **Bug capture** of the next frame: screenshot, every draw call with its state (the vertex-program constants that changed since the last draw, the model-space z range drawn, and the raw vertices of small draws), the pairs of draws meeting at the same depth (docs/SHIMMER.md), screen clears, materials and lights, each off-screen render texture as an image, and a summary with the Xbox render-state array | `captures\capture_NNN_<date>_<time>\` (`screen.bmp` the game's picture, `screen_hud.bmp` as seen with ReJet's HUD and messages, `draws.txt`, `rendertarget*.bmp`, `info.txt`) |
 | **F9** | **Screenshot burst**: every 4th frame for 4 seconds (60 images), to study an animation, ReJet's overlay included (works in menus too) | `Screenshots\burst_<date>_<time>\frame_NNN.bmp` |
+| **F8** | Photo mode on or off (the game stands still, a free camera; A or Space saves a PNG) | `Pictures\ReJet\rejet_<date>_<time>.png` |
 | **F10** | Marker: writes `MARK 1`, `MARK 2`, ... with the frame number into the log | `loader.log` |
 
 ## Reporting a problem
@@ -87,6 +88,8 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_TEXTLOG=1` | Each string the game prints through its 2D text functions (0x3DD60, 0x3DDA0), once per calling code, with position, scale and colour (`text:` lines; ui/gametext.c) |
 | `REJET_STAGELOG=1` | Each stage and mission load the world manager is asked for (vtable 0x1F1D08 slots 0, 3, 4), with the stage, the frame and the calling code (`stage:` lines; stagetrace.c): research for the debug menu's area jump |
 | `REJET_JUMP=<mission>` | The debug menu's area jump, asked for at start: it happens once the game is in play (for example `110` for Dogenzaka Hill, a stage-12 mission; the menu's Area list shows the others; use an area's first mission, such as `230` for Chuo Street, which opens with its fly-over). Saving is blocked from the jump on (not before: the game writes its title files on the hard disk as it starts). Used by the release gate |
+| `REJET_PHOTO=<frame>` | Photo mode at that frame, a photo 60 frames later, a turn and climb, another photo, then out 60 frames after (`photo: on / saved / off` in the log). For scripted checks. |
+| `REJET_PHOTODIR=<folder>` | Photos go to this folder instead of Pictures\ReJet, so scripted checks keep theirs apart. |
 | `REJET_PLAYERTOOLS=health,cans,nodamage` | The debug menu's player tools, asked for at start (any of the three, comma separated): done the first time the player's health is drawn, and logged (`debug: player tools: ...`). Saving is blocked. For scripted checks. |
 | `REJET_ACHTEST=1` | The achievement banner and sound every 15 s in play, to check them without earning anything (ui/achievements.c) |
 | `REJET_HUDTEST=<n>` | A HUD test state from the start (1 Boost ready, 2 Health, 3 Area name, 4 Objective, 5 Call, 6 Items, 7 Combo, 8 Soul, 9 Area done, 10 Race). `REJET_SHOTS` screenshots are taken before ReJet's HUD is drawn, so look at the window or use F12. |

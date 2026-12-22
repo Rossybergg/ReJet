@@ -145,6 +145,15 @@ XAPI wrappers around `ExQueryNonVolatileSetting`, named from their setting IDs:
   - Walls: the segment from target to eye against the geometry it gathered (+0xBC), `0x18230` (thiscall on the area's collision 0x236588, mask 0x33B7), then `0x19480` for the nearest hit.
   - The skater's dead-zoned right stick: `[[camera+0x24]+0x24]` +0x8CC (across), +0x8C8 (up and down). LT's recentre holds steering to the old heading (+0x234, set flag +0x238) until the stick is let go (`0xA8230`).
 
+## Photo mode (2026-12-22)
+
+The game's frame (0x123B0) updates its world in a block of calls from 0x12442 to 0x124D9: managers, then the object tree's update walk (0x11070 at 0x1248E: each object's vtable slot 1, children at +0x28, siblings at +0x30, skipped when +4 is negative), then more managers. Then 0x11CE0 walks the tree again calling slot 2, which finishes each object for the frame (the camera's finish, 0xA3150, runs here, and objects flagged 0x80000000 are deleted); drawing is a third walk (0x110A0, filtered by flags). Photo mode (`photo.c`):
+
+- **The freeze:** the call at 0x1248E is replaced by NOPs, and the player's slot 2 (vtable 0x1CE7E8, slot at 0x1CE7F0, 0x81470: its movement and collision) by a method that does nothing. The player's position (owner +0xCA4) is written in that step from its matrix (0x8F910, called through 0x90EE0); with only the update walk skipped the skater kept moving. Skipping the whole block of managers stopped the skater moving too, but the skater wasn't drawn, and after leaving they fell out of the level. Both are put back on leaving.
+- **The camera:** photo mode's free camera (`photokit.c`, tested) is set in mode 3's post step (camera.c); in other modes (grinds, wall rides) camera.c puts the camera in mode 3 for the finish's call and back straight after. Entering keeps the game's eye and target, leaving puts them back.
+- **Skate trails** (vtable 0x1C4FC0: update slot 1 0x14840 moves a ring of points, slot 3 0x146F0 draws a strip per ring with 0x14340): with photo mode's camera their far end follows its aim point, so their draw slot (0x1C4FCC) holds a method that does nothing (`ret 4`).
+- **HUD:** the game's HUD methods aren't drawn (hud.c), nor ReJet's; the photo is saved from the back buffer before ReJet draws anything over it (d3d.c), as a 24-bit PNG through WIC.
+
 ## Cutscenes (2026-12-15)
 
 - The game plays a **cutscene** (a story scene, or the fly-over that opens an area) as a task object: vtable `0x1C5668`, update `0x23C20` at slot 4 (`0x1C5678`), the cutscene's number at +0x8C. It moves the camera with captions and narration while the flow waits. Entering an area, the flow (state 18, `0x52CA0`) starts its fly-over this way.

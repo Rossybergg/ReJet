@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "capture.h"
+#include "photo.h"
 #include "d3d.h"
 #include "disc.h"
 #include "env.h"
@@ -41,6 +42,9 @@ int capture_key(unsigned vk)
         return 1;
     case VK_F11:
         InterlockedExchange(&g_capture_request, 1);
+        return 1;
+    case VK_F8: /* photo mode */
+        photo_toggle();
         return 1;
     case VK_F12:
         InterlockedExchange(&g_shot_request, 1);

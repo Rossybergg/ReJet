@@ -43,6 +43,7 @@
 #include "stagetrace.h"
 #include "ui/gametext.h"
 #include "version.gen.h"
+#include "photo.h"
 
 static MenuHost g_host;
 #define DEV ((IDirect3DDevice9Ex *)g_host.dev)
@@ -938,8 +939,8 @@ static float logo(float x, float y, float h, DWORD c)
 
 /* Controller buttons as icons, `h` canvas units tall at (x, y); return the width. Face buttons
  * in their Xbox colours with the letter; bumpers, triggers and the d-pad in dark grey; Menu
- * (Start) and View (Back) with their symbols. */
-enum { BTN_A, BTN_B, BTN_X, BTN_Y, BTN_LB, BTN_RB, BTN_LT, BTN_RT, BTN_START, BTN_BACK, BTN_DPAD };
+ * (Start) and View (Back) with their symbols; the sticks as dark rings with L or R. */
+enum { BTN_A, BTN_B, BTN_X, BTN_Y, BTN_LB, BTN_RB, BTN_LT, BTN_RT, BTN_START, BTN_BACK, BTN_DPAD, BTN_LS, BTN_RS };
 
 static float button_width(int b, float h)
 {
@@ -977,6 +978,11 @@ static float button_icon(int b, float x, float y, float h)
         shape(SHAPE_CIRCLE, x, y, h, h, dark);
         box(x + h * 0.36f, y + h * 0.28f, x + h * 0.68f, y + h * 0.56f, 0, C_WHITE);
         box(x + h * 0.30f, y + h * 0.44f, x + h * 0.62f, y + h * 0.72f, 0, 0xFFBFC6C6u);
+    }
+    else if (b == BTN_LS || b == BTN_RS) { /* a stick: a ring round a darker cap */
+        shape(SHAPE_CIRCLE, x, y, h, h, dark);
+        shape(SHAPE_CIRCLE, x + h * 0.16f, y + h * 0.16f, h * 0.68f, h * 0.68f, 0xFF242B2Cu);
+        text(FONT_SMALL, x + h / 2, y + (h - fh) / 2, 1, C_WHITE, b == BTN_LS ? "L" : "R");
     }
     else
         shape(SHAPE_CROSS, x, y, h, h, 0xFFD8DEDEu);
@@ -1374,7 +1380,7 @@ static int pad_open_combo(void)
 int menu_filter_pad(unsigned port, unsigned short *buttons)
 {
     (void)port;
-    if (g_open || g_swallow)
+    if (g_open || g_swallow || photo_wanted()) /* photo mode's buttons are its own */
         return 1;
     *buttons = padkit_game_buttons(*buttons); /* Back is ReJet's menu button; the game never reads it */
     return 0;
@@ -1942,6 +1948,8 @@ static Item g_game[] = {
            "A banner when you earn an achievement. Off, they still count: see Achievements."),
     TOGGLE("Achievement sound", g_settings.ach_sound, 0, changed_save,
            "The radio DJ calls it when you earn an achievement (a sound from your game)."),
+    ACTION("Photo mode", -1, photo_toggle,
+           "Stop the game and look round with a free camera, with no HUD; photos go to Pictures\\ReJet. Also F8."),
     ACTION("Custom graffiti", PAGE_GRAFFITI, NULL, "Turn your own pictures into graffiti designs for the game."),
     {IT_INFO, "Game files", NULL, NULL, 0, 0, -1, NULL, g_folder_text},
     ACTION("Choose other game files", -2, setup_again,
@@ -4047,6 +4055,45 @@ static void draw_skip_prompt(void)
     text(FONT_SMALL, x, y0 + 21, 0, C_WHITE, "to skip");
 }
 
+/* Photo mode's controls along the bottom, button icons with a controller and keys without one (Y or H hides them;
+ * photos never include them). */
+static void draw_photo_help(void)
+{
+    static const struct { int b1, b2; const char *label; } pad[] = {
+        {BTN_A, -1, "Photo"}, {BTN_LS, -1, "Move"}, {BTN_RS, -1, "Look"}, {BTN_LT, BTN_RT, "Down, up"},
+        {BTN_LS, -1, "Press: fast"}, {BTN_Y, -1, "Hide menu"}, {BTN_B, -1, "Leave"}};
+    static const struct { const char *key, *label; } keys[] = {
+        {"Space", "Photo"}, {"WASD", "Move"}, {"Arrows", "Look"}, {"Q  E", "Down, up"},
+        {"Shift", "Fast"}, {"H", "Hide menu"}, {"Esc", "Leave"}};
+    const float h = 34, gap = 10, sep = 32, bh = 60;
+    int icons = pad_connected(), n = 7;
+    float total = 0, x, y0, cx = (canvas_left() + canvas_right()) / 2;
+    for (int i = 0; i < n; i++)
+        total += (icons ? button_width(pad[i].b1, h) + (pad[i].b2 >= 0 ? 6 + button_width(pad[i].b2, h) : 0)
+                        : text_width(FONT_SMALL, keys[i].key)) +
+                 gap + text_width(FONT_SMALL, icons ? pad[i].label : keys[i].label) + sep;
+    total -= sep;
+    y0 = canvas_bottom() - DY(36) - bh;
+    g_fade = 1;
+    g_italic = 0;
+    box(cx - total / 2 - 24, y0, cx + total / 2 + 24, y0 + bh, 0, 0xD0111111u);
+    x = cx - total / 2;
+    for (int i = 0; i < n; i++) {
+        if (icons) {
+            x += button_icon(pad[i].b1, x, y0 + (bh - h) / 2, h);
+            if (pad[i].b2 >= 0)
+                x += 6 + button_icon(pad[i].b2, x, y0 + (bh - h) / 2, h);
+        }
+        else {
+            text(FONT_SMALL, x, y0 + 17, 0, V_CYAN, keys[i].key);
+            x += text_width(FONT_SMALL, keys[i].key);
+        }
+        x += gap;
+        text(FONT_SMALL, x, y0 + 17, 0, C_WHITE, icons ? pad[i].label : keys[i].label);
+        x += text_width(FONT_SMALL, icons ? pad[i].label : keys[i].label) + sep;
+    }
+}
+
 static void draw_ach_banner(void)
 {
     char name[128];
@@ -4270,6 +4317,18 @@ void menu_frame(unsigned long frame_draws)
         InterlockedExchange(&g_swallow, 0);
     {
         int key = InterlockedExchange(&g_open_request, 0) != 0, pad = pad_open_combo();
+        int help = photo_frame(key || pad); /* Back and F1 leave photo mode */
+        static int was_photo;
+        if (was_photo && !photo_wanted()) /* leaving: buttons still held don't reach the game */
+            InterlockedExchange(&g_swallow, 1);
+        was_photo = photo_wanted();
+        if (photo_active()) { /* no HUD, no menu */
+            if (help)
+                draw_photo_help();
+            draw_toasts();
+            flush();
+            return;
+        }
         if (key || pad) {
             log_printf("menu: open (%s)\n", key ? "F1" : "Back");
             run_menu();

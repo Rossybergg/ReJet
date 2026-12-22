@@ -79,6 +79,22 @@ Notifications and sound can be toggled separately under **Game > Achievement pop
 
 ![An achievement notification during gameplay](docs/images/achievement-banner.png)
 
+### Photo mode
+
+Stop the game and take pictures of Tokyo from anywhere near your skater. Press **F8**, or open **Game > Photo mode** in the ReJet menu, while skating, grinding or in the air. The city stands still, the HUD and skate trails go, and a free camera takes over:
+
+| | Controller | Keyboard |
+|---|---|---|
+| Take a photo | A | Space or Enter |
+| Move | Left stick | W A S D |
+| Look | Right stick | Arrow keys |
+| Down, up | LT, RT | Q, E |
+| Faster | Left stick click (held) | Shift |
+| Hide the controls | Y | H |
+| Leave | B or Back | Esc or F8 |
+
+Photos are saved as PNG in your Pictures folder, under `ReJet`, at the resolution the game is drawn at, without the controls or messages. The camera stays within about 20 m of your skater. Photo mode is for one player.
+
 ### Custom graffiti
 
 Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
@@ -240,7 +256,6 @@ ReJet's priority is making the original game as stable and compatible as possibl
 - Complete the remaining ReJet HUD elements.
 - Button remapping.
 - Custom soundtracks using music from your PC, based on the original Xbox feature.
-- A photo mode for screenshots of Tokyo.
 - Camera clipping and remaining Steam Deck visual fixes.
 - Support for the North American and Japanese releases.
 

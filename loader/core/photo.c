@@ -1,0 +1,344 @@
+/* Photo mode (photo.h). */
+#define WIN32_LEAN_AND_MEAN
+#define COBJMACROS
+#include <windows.h>
+#include <d3d9.h>
+#include <Xinput.h>
+#include <shlobj.h>
+#include <knownfolders.h>
+#include <wincodec.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+#include "photo.h"
+#include "photokit.h"
+#include "d3d/d3d.h"
+#include "disc.h"
+#include "env.h"
+#include "kernel.h"
+#include "ui/menu.h"
+
+#define FREEZE_CALL GA(0x1248Eu) /* in the frame (0x123B0): call 0x11070, the object tree's update walk */
+#define UPDATE_WALK GA(0x11070u)
+#define SKATER_STEP_SLOT GA(0x1CE7F0u) /* the player's vtable (0x1CE7E8) slot 2: its second-pass step (0x81470) */
+#define SKATER_STEP GA(0x81470u)
+#define TRAIL_DRAW_SLOT GA(0x1C4FCCu) /* the skate trails' vtable (0x1C4FC0) slot 3: their draw (0x146F0, ret 4) */
+#define TRAIL_DRAW GA(0x146F0u)
+#define CAM_EYE 0x20C
+#define CAM_TARGET 0x218
+#define ENTER_TIMEOUT 10 /* frames to wait for the follow camera before saying photo mode can't start */
+
+static volatile LONG g_want;    /* asked for: 1 in, 0 out */
+static volatile LONG g_active;  /* the game is frozen and the camera is ours */
+static volatile LONG g_shot;    /* a photo asked for */
+static int g_waiting;           /* frames g_want has waited for the follow camera */
+static unsigned char g_kept[5]; /* the update call, put back on leaving */
+static float g_game_eye[3], g_game_target[3];
+static PhotoCam g_cam;
+static int g_help = 1;          /* the controls line shows */
+static WORD g_prev_buttons;
+static int g_prev_keys;
+
+void photo_toggle(void)
+{
+    InterlockedExchange(&g_want, !g_want);
+    g_waiting = 0;
+}
+
+int photo_active(void)
+{
+    return g_active != 0;
+}
+
+int photo_wanted(void)
+{
+    return g_want || g_active;
+}
+
+static void __fastcall skater_still(void *self, void *edx)
+{
+    (void)self, (void)edx;
+}
+
+static void __fastcall trails_hidden(void *self, void *edx, void *arg)
+{
+    (void)self, (void)edx, (void)arg;
+}
+
+/* Swaps a vtable slot between the game's method and ReJet's stand-in. */
+static int swap_slot(UINT_PTR at, UINT_PTR game, void *ours, int on)
+{
+    void **slot = (void **)at;
+    DWORD old;
+    if (*slot != (on ? (void *)game : ours) || !VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &old))
+        return 0;
+    *slot = on ? ours : (void *)game;
+    VirtualProtect(slot, sizeof *slot, old, &old);
+    return 1;
+}
+
+/* The player's own step (movement, collision) runs in the second pass, not the update walk: while frozen its slot
+ * holds a step that does nothing. */
+static int hold_skater(int on)
+{
+    return swap_slot(SKATER_STEP_SLOT, SKATER_STEP, (void *)skater_still, on);
+}
+
+/* Leaves out the object tree's update call (a 5-byte call 0x11070, put back on leaving) and holds the player still. */
+static int freeze(int on)
+{
+    unsigned char *at = (unsigned char *)(UINT_PTR)FREEZE_CALL;
+    DWORD old;
+    if (on && (at[0] != 0xE8 || (UINT_PTR)at + 5 + *(int *)(at + 1) != UPDATE_WALK)) {
+        log_printf("photo: the game's update call isn't where expected; no photo mode\n");
+        return 0;
+    }
+    if (!hold_skater(on) && on) {
+        log_printf("photo: the player's step isn't where expected; no photo mode\n");
+        return 0;
+    }
+    /* no skate trails: once the camera is ours their far end follows its aim point (the user, 2026-12-22) */
+    swap_slot(TRAIL_DRAW_SLOT, TRAIL_DRAW, (void *)trails_hidden, on);
+    if (!VirtualProtect(at, 5, PAGE_EXECUTE_READWRITE, &old))
+        return 0;
+    if (on) {
+        memcpy(g_kept, at, 5);
+        memset(at, 0x90, 5);
+    }
+    else
+        memcpy(at, g_kept, 5);
+    VirtualProtect(at, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), at, 5);
+    return 1;
+}
+
+/* Keys count only while ReJet's window is in front. */
+static int key(int vk)
+{
+    HWND w = GetForegroundWindow();
+    DWORD pid = 0;
+    if (!w || (GetWindowThreadProcessId(w, &pid), pid != GetCurrentProcessId()))
+        return 0;
+    return (GetAsyncKeyState(vk) & 0x8000) != 0;
+}
+
+/* The first connected controller's state (photo mode is single player). */
+static int pad(XINPUT_GAMEPAD *g)
+{
+    XINPUT_STATE s;
+    for (DWORD p = 0; p < 4; p++)
+        if (XInputGetState(p, &s) == ERROR_SUCCESS) {
+            *g = s.Gamepad;
+            return 1;
+        }
+    memset(g, 0, sizeof *g);
+    return 0;
+}
+
+static float axis(int plus, int minus)
+{
+    return (float)(key(plus) - key(minus));
+}
+
+static void read_input(PhotoInput *in)
+{
+    XINPUT_GAMEPAD g;
+    pad(&g);
+    in->move_x = photokit_stick(g.sThumbLX, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE) + axis('D', 'A');
+    in->move_y = photokit_stick(g.sThumbLY, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE) + axis('W', 'S');
+    in->look_x = photokit_stick(g.sThumbRX, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE) + axis(VK_RIGHT, VK_LEFT);
+    in->look_y = photokit_stick(g.sThumbRY, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE) + axis(VK_UP, VK_DOWN);
+    in->rise = (g.bRightTrigger - g.bLeftTrigger) / 255.0f + axis('E', 'Q');
+    in->fast = (g.wButtons & XINPUT_GAMEPAD_LEFT_THUMB) || key(VK_SHIFT);
+}
+
+int photo_camera(unsigned char *cam, const float centre[3])
+{
+    float *eye = (float *)(cam + CAM_EYE), *target = (float *)(cam + CAM_TARGET);
+    if (g_want && !g_active) {
+        if (d3d_split_screen()) {
+            InterlockedExchange(&g_want, 0);
+            menu_toast("Photo mode is for one player");
+            return 0;
+        }
+        if (!freeze(1)) {
+            InterlockedExchange(&g_want, 0);
+            menu_toast("Photo mode isn't available on this disc yet");
+            return 0;
+        }
+        memcpy(g_game_eye, eye, sizeof g_game_eye);
+        memcpy(g_game_target, target, sizeof g_game_target);
+        photokit_begin(&g_cam, eye, target);
+        g_help = 1; /* the controls show each time photo mode opens (the user, 2026-12-22) */
+        InterlockedExchange(&g_active, 1);
+        log_printf("photo: on, frame %lu\n", d3d_frame());
+    }
+    else if (!g_want && g_active) {
+        freeze(0);
+        memcpy(eye, g_game_eye, sizeof g_game_eye); /* the game's camera as it was */
+        memcpy(target, g_game_target, sizeof g_game_target);
+        InterlockedExchange(&g_active, 0);
+        log_printf("photo: off, frame %lu\n", d3d_frame());
+        return 0;
+    }
+    if (!g_active)
+        return 0;
+    {
+        PhotoInput in;
+        read_input(&in);
+        photokit_step(&g_cam, &in, centre);
+        memcpy(eye, g_cam.eye, sizeof g_cam.eye);
+        photokit_target(&g_cam, target);
+    }
+    return 1;
+}
+
+/* REJET_PHOTO=<frame>: photo mode at that frame, a photo 60 frames later and one after turning, out 60 after that
+ * (scripted checks, docs/TESTING.md). */
+static void scripted(void)
+{
+    static long at = -2;
+    long f;
+    if (at == -2) {
+        char v[16];
+        at = env_get("REJET_PHOTO", v, sizeof v) ? atol(v) : -1;
+    }
+    if (at < 0)
+        return;
+    f = (long)d3d_frame();
+    if (f == at)
+        photo_toggle();
+    else if (f == at + 60 || f == at + 180)
+        InterlockedExchange(&g_shot, 1);
+    else if (f > at + 60 && f < at + 180 && g_active) /* turn and climb a little */
+        g_cam.heading += 0.01f, g_cam.eye[1] += 0.3f;
+    else if (f == at + 240 && g_want)
+        photo_toggle();
+}
+
+int photo_frame(int back_pressed)
+{
+    XINPUT_GAMEPAD g;
+    WORD b, pressed;
+    int keys, kp;
+    scripted();
+    if (g_want && !g_active && ++g_waiting > ENTER_TIMEOUT) { /* the follow camera never came: not skating */
+        InterlockedExchange(&g_want, 0);
+        menu_toast("Photo mode works while you're skating");
+    }
+    if (!g_active)
+        return 0;
+    pad(&g);
+    b = g.wButtons;
+    pressed = (WORD)(b & ~g_prev_buttons);
+    g_prev_buttons = b;
+    keys = key(VK_SPACE) | key(VK_RETURN) << 1 | key('H') << 2 | key(VK_ESCAPE) << 3 | key(VK_F8) << 4;
+    kp = keys & ~g_prev_keys;
+    g_prev_keys = keys;
+    if ((pressed & XINPUT_GAMEPAD_A) || (kp & 3))
+        InterlockedExchange(&g_shot, 1);
+    if ((pressed & XINPUT_GAMEPAD_Y) || (kp & 4))
+        g_help = !g_help;
+    if (back_pressed || (pressed & XINPUT_GAMEPAD_B) || (kp & 8)) /* F8 is handled by the window's keys */
+        InterlockedExchange(&g_want, 0);
+    return g_help;
+}
+
+/* Pictures\ReJet\rejet_<date>_<time>.png */
+static int photo_path(WCHAR *out, size_t n)
+{
+    PWSTR pics = NULL;
+    SYSTEMTIME t;
+    char dir[MAX_PATH];
+    if (env_get("REJET_PHOTODIR", dir, sizeof dir)) /* scripted checks keep their photos apart (docs/TESTING.md) */
+        swprintf(out, n, L"%hs", dir);
+    else {
+        if (FAILED(SHGetKnownFolderPath(&FOLDERID_Pictures, KF_FLAG_CREATE, NULL, &pics)))
+            return 0;
+        swprintf(out, n, L"%ls\\ReJet", pics);
+        CoTaskMemFree(pics);
+    }
+    CreateDirectoryW(out, NULL);
+    GetLocalTime(&t);
+    swprintf(out + wcslen(out), n - wcslen(out), L"\\rejet_%04u%02u%02u_%02u%02u%02u_%03u.png", t.wYear, t.wMonth,
+             t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+    return 1;
+}
+
+/* B8G8R8X8 rows as a 24-bit PNG through WIC. */
+static int save_png(const WCHAR *path, const BYTE *px, UINT pitch, UINT w, UINT h)
+{
+    IWICImagingFactory *wic = NULL;
+    IWICStream *stream = NULL;
+    IWICBitmapEncoder *enc = NULL;
+    IWICBitmapFrameEncode *frame = NULL;
+    WICPixelFormatGUID fmt = GUID_WICPixelFormat24bppBGR;
+    BYTE *row = (BYTE *)malloc((size_t)w * 3);
+    int ok = 0;
+    CoInitializeEx(NULL, COINIT_MULTITHREADED); /* this thread may not have COM yet */
+    if (row && SUCCEEDED(CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory,
+                                          (void **)&wic)) &&
+        SUCCEEDED(IWICImagingFactory_CreateStream(wic, &stream)) &&
+        SUCCEEDED(IWICStream_InitializeFromFilename(stream, path, GENERIC_WRITE)) &&
+        SUCCEEDED(IWICImagingFactory_CreateEncoder(wic, &GUID_ContainerFormatPng, NULL, &enc)) &&
+        SUCCEEDED(IWICBitmapEncoder_Initialize(enc, (IStream *)stream, WICBitmapEncoderNoCache)) &&
+        SUCCEEDED(IWICBitmapEncoder_CreateNewFrame(enc, &frame, NULL)) && SUCCEEDED(IWICBitmapFrameEncode_Initialize(frame, NULL)) &&
+        SUCCEEDED(IWICBitmapFrameEncode_SetSize(frame, w, h)) &&
+        SUCCEEDED(IWICBitmapFrameEncode_SetPixelFormat(frame, &fmt)) && IsEqualGUID(&fmt, &GUID_WICPixelFormat24bppBGR)) {
+        ok = 1;
+        for (UINT y = 0; y < h && ok; y++) {
+            const BYTE *src = px + (size_t)y * pitch;
+            for (UINT x = 0; x < w; x++)
+                row[x * 3] = src[x * 4], row[x * 3 + 1] = src[x * 4 + 1], row[x * 3 + 2] = src[x * 4 + 2];
+            ok = SUCCEEDED(IWICBitmapFrameEncode_WritePixels(frame, 1, w * 3, w * 3, row));
+        }
+        ok = ok && SUCCEEDED(IWICBitmapFrameEncode_Commit(frame)) && SUCCEEDED(IWICBitmapEncoder_Commit(enc));
+    }
+    if (frame)
+        IWICBitmapFrameEncode_Release(frame);
+    if (enc)
+        IWICBitmapEncoder_Release(enc);
+    if (stream)
+        IWICStream_Release(stream);
+    if (wic)
+        IWICImagingFactory_Release(wic);
+    free(row);
+    if (!ok)
+        DeleteFileW(path);
+    return ok;
+}
+
+void photo_before_overlay(void)
+{
+    IDirect3DDevice9Ex *dev = d3d_device();
+    IDirect3DSurface9 *bb = NULL, *sys = NULL;
+    D3DSURFACE_DESC desc;
+    D3DLOCKED_RECT lr;
+    WCHAR path[MAX_PATH];
+    int ok = 0;
+    if (!g_active || !InterlockedExchange(&g_shot, 0) || !dev)
+        return;
+    if (SUCCEEDED(IDirect3DDevice9Ex_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb))) {
+        IDirect3DSurface9_GetDesc(bb, &desc);
+        if ((desc.Format == D3DFMT_X8R8G8B8 || desc.Format == D3DFMT_A8R8G8B8) &&
+            SUCCEEDED(IDirect3DDevice9Ex_CreateOffscreenPlainSurface(dev, desc.Width, desc.Height, desc.Format,
+                                                                     D3DPOOL_SYSTEMMEM, &sys, NULL)) &&
+            SUCCEEDED(IDirect3DDevice9Ex_GetRenderTargetData(dev, bb, sys)) &&
+            SUCCEEDED(IDirect3DSurface9_LockRect(sys, &lr, NULL, D3DLOCK_READONLY))) {
+            ok = photo_path(path, MAX_PATH) && save_png(path, (const BYTE *)lr.pBits, (UINT)lr.Pitch, desc.Width, desc.Height);
+            IDirect3DSurface9_UnlockRect(sys);
+        }
+    }
+    if (sys)
+        IDirect3DSurface9_Release(sys);
+    if (bb)
+        IDirect3DSurface9_Release(bb);
+    if (ok) {
+        log_printf("photo: saved %ls\n", wcsrchr(path, L'\\') + 1); /* the name only: no user folders in logs */
+        menu_toast("Photo saved to Pictures\\ReJet");
+    }
+    else
+        menu_toast("Couldn't save the photo");
+}

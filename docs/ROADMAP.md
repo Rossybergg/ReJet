@@ -32,7 +32,7 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 From the user's picks (below), in this order:
 
-1. **Photo mode:** pause the game, move the camera freely, hide the HUD, save a PNG.
+1. **Done, play-checked (user): photo mode:** the game stands still, a free camera, no HUD or skate trails, a PNG saved (F8 or Game > Photo mode; works while grinding and in the air). Next, the user's picks from the camera and filter ideas (field of view, roll, fisheye, colour filters).
 2. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (find how the game uses the soundtrack API first).
 
 Also in alpha 10:

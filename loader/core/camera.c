@@ -25,6 +25,7 @@
 #include "camkit.h"
 #include "d3d/d3d.h"
 #include "kernel.h"
+#include "photo.h"
 #include "settings.h"
 #include "disc.h"
 
@@ -56,6 +57,7 @@
 
 typedef void(__fastcall *FinishFn)(void *self, void *edx_unused);
 static FinishFn g_finish, g_post;
+static int g_forced; /* photo mode has the camera in mode 3 for this call (camera_finish) */
 #define STALE_FRAMES 30 /* a camera not seen for this long is gone (an area change): a new one there starts fresh */
 static struct {
     void *cam;
@@ -153,6 +155,8 @@ static void __fastcall follow_post(void *self, void *edx)
         g_post(self, edx);
         return;
     }
+    if (photo_camera(cam, (const float *)(owner + PLAYER_POS)) || g_forced) /* photo mode's free camera instead; */
+        return; /* in another mode, the frame photo mode ends leaves the game's camera as photo mode put it back */
     o = orbit_for(self);
     if (g_settings.camera) {
         sx = *(const float *)(skater + SKATER_STICK_X), sy = *(const float *)(skater + SKATER_STICK_Y);
@@ -179,8 +183,15 @@ static void __fastcall follow_post(void *self, void *edx)
  * follow logic never sees the tilt. */
 static void __fastcall camera_finish(void *self, void *edx)
 {
+    int *mode = (int *)((unsigned char *)self + CAM_MODE), was = *mode;
     g_turned = NULL;
+    /* photo mode's camera goes in mode 3's post step: grinding, wall rides and the like use other modes, so for
+     * this call the camera is in mode 3, and its own mode is back straight after */
+    if (photo_wanted() && was != 3 && *(void **)((unsigned char *)self + CAM_OWNER))
+        *mode = 3, g_forced = 1;
     g_finish(self, edx);
+    *mode = was;
+    g_forced = 0;
     if (g_turned == (unsigned char *)self)
         memcpy(g_turned + CAM_EYE, g_saved, sizeof g_saved);
     g_turned = NULL;

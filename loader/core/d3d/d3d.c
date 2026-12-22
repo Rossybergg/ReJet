@@ -29,6 +29,7 @@
 #include "env.h"
 #include "boost.h"
 #include "capture.h"
+#include "photo.h"
 #include "d3d.h"
 #include "audio/adx_lock.h"
 #include "hle.h"
@@ -907,6 +908,7 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
     msaa_resolve(); /* everything below reads the device's back buffer */
     if (capture_active())
         probe_report();
+    photo_before_overlay(); /* a photo: the game's picture alone */
     capture_before_overlay(); /* before Present: the back buffer still holds this frame */
     if (g_dev) {
         menu_frame(g_frame_draws); /* splash, messages, FPS; runs the menu (game paused) when opened */
