@@ -28,6 +28,11 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 
 
+## Alpha 11 (in progress, 0.11.0-dev)
+
+1. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (moved from alpha 10; find how the game uses the soundtrack API first).
+2. **Portable setup** (issue 12): settings and saves beside ReJet.exe, as an option.
+
 ## Alpha 10 (released as 0.10.0, 2026-12-22)
 
 From the user's picks (below), in this order:
