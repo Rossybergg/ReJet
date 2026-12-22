@@ -32,6 +32,7 @@ Done (2026-12-13): the new ReJet HUD (the "Velocity" design from the HUD vision 
 
 1. **Custom soundtrack:** a Windows music folder played as the Xbox's hard-disk soundtrack, as the original allowed (moved from alpha 10; find how the game uses the soundtrack API first).
 2. **Portable setup** (issue 12): settings and saves beside ReJet.exe, as an option.
+3. **SDL controllers** (issue 11): DirectInput pads (such as an 8BitDo in D-Input mode) without Steam Input or DS4Windows, through SDL3 (ask before downloading it); look at mapping extra buttons (screenshot) too. ReJet reads controllers through XInput only today (`input/xpp.c`).
 
 ## Alpha 10 (released as 0.10.0, 2026-12-22)
 
