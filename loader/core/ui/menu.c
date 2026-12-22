@@ -1,3 +1,7 @@
+/* Based on ReJet (https://github.com/Rossybergg/ReJet). HUD and menu designs by the ReJet project.
+ * This code is GPL-3.0 with additional terms (LICENSE-ADDITIONAL-TERMS.md): keep this notice. ReJet's artwork,
+ * and its designs recreated other than through this code, are not open source (ASSETS-LICENSE.md). */
+
 /* The ReJet menu (see menu.h).
  *
  * Drawn with the game's own Direct3D 9Ex device at the end of each frame: a font atlas made

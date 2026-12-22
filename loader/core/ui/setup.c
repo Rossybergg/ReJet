@@ -1,3 +1,7 @@
+/* Based on ReJet (https://github.com/Rossybergg/ReJet). HUD and menu designs by the ReJet project.
+ * This code is GPL-3.0 with additional terms (LICENSE-ADDITIONAL-TERMS.md): keep this notice. ReJet's artwork,
+ * and its designs recreated other than through this code, are not open source (ASSETS-LICENSE.md). */
+
 /* First-run setup (see setup.h): find the player's own game files before the game starts.
  *
  * ReJet runs the original Default.xbe from an extracted copy of the disc. On a first start

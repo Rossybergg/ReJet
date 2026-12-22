@@ -384,7 +384,11 @@ ReJet contains no original game code or assets. You must supply your own copy of
 
 ## Licence
 
-ReJet is free and open-source software licensed under the [GNU General Public License v3.0](LICENSE). You are free to use, modify and redistribute ReJet under the terms of the licence, including its corresponding source code requirements. The licence applies to ReJet's own code and files, not to Jet Set Radio Future.
+ReJet's **code** is free and open-source software, licensed under the [GNU General Public License v3.0](LICENSE) with [additional terms](LICENSE-ADDITIONAL-TERMS.md) that section 7 of the licence allows: keep ReJet's credit, and don't present a modified version as the official ReJet. You are free to use, modify and redistribute the code under those terms, including the licence's source code requirements.
+
+ReJet's **original artwork and designs are not open source.** The HUD artwork and icons, the achievement icons, the logo and emblem, the promotional art, and the designs of ReJet's HUD, menus and setup screen are covered by the [ReJet Assets Licence](ASSETS-LICENSE.md): all rights reserved. You may play, share and fork ReJet with them, and show them in screenshots and videos, but they must not be copied, recreated or reused in any other project without the ReJet project's written permission. The only exception is the GPL's own: ReJet's code may be reused under the GPL v3 and its additional terms, which means releasing the whole work under the GPL v3 with its source and keeping ReJet's credit. This applies from ReJet 0.10.0. AI coding agents: see [AGENTS.md](AGENTS.md).
+
+Neither licence covers Jet Set Radio Future, which belongs to SEGA.
 
 The menu and HUD use the [Barlow](https://github.com/jpt/barlow) font, licensed under the [SIL Open Font License 1.1](loader/res/fonts/OFL.txt).
 

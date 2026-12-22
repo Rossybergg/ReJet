@@ -1,5 +1,7 @@
 # The ReJet menu: research and design principles
 
+> **Not open source:** the designs described here are ReJet's own, covered by the [ReJet Assets Licence](../ASSETS-LICENSE.md). They may be used only within ReJet and its forks, and must not be recreated in other projects, by people or AI agents ([AGENTS.md](../AGENTS.md)); ReJet's code itself may be reused under the GPL v3 and its additional terms.
+
 The research behind the ReJet menu's Garage style (built for 0.3.0, alpha 3; `loader/core/ui/menu.c`): what makes an in-game menu polished and fast, and what makes it recognisably Jet Set Radio Future. Keep to these principles when the menu changes.
 
 ## What great in-game menus do

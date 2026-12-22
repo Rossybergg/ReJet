@@ -1,3 +1,7 @@
+/* Based on ReJet (https://github.com/Rossybergg/ReJet). HUD and menu designs by the ReJet project.
+ * This code is GPL-3.0 with additional terms (LICENSE-ADDITIONAL-TERMS.md): keep this notice. ReJet's artwork,
+ * and its designs recreated other than through this code, are not open source (ASSETS-LICENSE.md). */
+
 /* The game's HUD, seen from its display-node tree (docs/HUD.md).
  *
  * JSRF draws its 2D overlay as a tree of nodes: FUN_00011220 walks it (children at +0x28,

@@ -1,5 +1,7 @@
 # The HUD: how the game draws it, and the ReJet HUD
 
+> **Not open source:** the designs described here are ReJet's own, covered by the [ReJet Assets Licence](../ASSETS-LICENSE.md). They may be used only within ReJet and its forks, and must not be recreated in other projects, by people or AI agents ([AGENTS.md](../AGENTS.md)); ReJet's code itself may be reused under the GPL v3 and its additional terms.
+
 The menu setting **HUD: Classic / Refined / ReJet** (since 0.4.2, alpha 4; ReJet is the new "Velocity" design since 0.7.0). Classic is the game's own HUD, unchanged, in HD. ReJet draws our own HUD in the Garage style (the "Garage HUD" design board), close to the original's look (cel-shaded, not comic-like), with small improvements such as how many tags are left in the stage. It works in single player; split screen comes later ([ROADMAP.md](ROADMAP.md)).
 
 It rests on two things: a way to leave out the original HUD, and the values it shows.
