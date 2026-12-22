@@ -277,16 +277,27 @@ static void dump_threads(const char *why)
         h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
         if (!h)
             continue;
+        /* While it's suspended, take only its registers and a copy of its stack: no logging, no module lookups.
+         * Both take locks (the log's, the Windows loader lock) that the suspended thread may hold, and then the
+         * dump waited for ever with the game stopped (the release gate's setup run, 2026-12-22). */
+        unsigned stack[1024]; /* 4 KB: the freeze watchdog and the timeout can dump at once */
+        SIZE_T copied = 0;
+        int got;
         SuspendThread(h);
         memset(&c, 0, sizeof c);
         c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
-        if (GetThreadContext(h, &c)) {
+        got = GetThreadContext(h, &c);
+        if (got && !ReadProcessMemory(GetCurrentProcess(), (const void *)(UINT_PTR)c.Esp, stack, sizeof stack, &copied))
+            ReadProcessMemory(GetCurrentProcess(), (const void *)(UINT_PTR)c.Esp, stack,
+                              0x1000 - (c.Esp & 0xFFF), &copied); /* to the end of its page, at least */
+        ResumeThread(h);
+        if (got) {
             log_printf("  thread %lu prio %d:", te.th32ThreadID, GetThreadPriority(h));
             log_module_address("eip", c.Eip);
             log_printf(" esp %08lX\n", c.Esp);
-            log_backtrace((const void *)(UINT_PTR)c.Esp, 10);
+            memset((unsigned char *)stack + copied, 0, sizeof stack - copied);
+            log_backtrace(stack, 10);
         }
-        ResumeThread(h);
         CloseHandle(h);
     }
     CloseHandle(snap);
