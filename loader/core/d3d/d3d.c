@@ -35,6 +35,7 @@
 #include "hle.h"
 #include "input/padkit.h"
 #include "kernel.h"
+#include "memstats.h"
 #include "memdump.h"
 #include "perf.h"
 #include "psh.h"
@@ -983,6 +984,8 @@ static unsigned log2u(unsigned v)
 
 static void *alloc_data(SIZE_T bytes)
 {
+    mem_add(MEM_CREATED, 1);
+    mem_add(MEM_CREATED_BYTES, (LONG)bytes);
     return VirtualAlloc(NULL, bytes ? bytes : 1, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 }
 
@@ -1220,7 +1223,15 @@ static ULONG XBAPI hle_D3DResource_Release(XD3DResource *Resource)
     ULONG refs = Resource->Common & XD3DCOMMON_REFCOUNT_MASK;
     if (refs)
         Resource->Common--;
-    /* Freeing comes with host-object tracking; leaking is safe for bring-up. */
+    /* Freeing comes with host-object tracking; leaking is safe for bring-up. Counted meanwhile (memstats.h), for the
+     * resources whose data ReJet allocated; a surface's is part of its texture's. */
+    if (refs == 1 && (Resource->Common & XD3DCOMMON_D3DCREATED) &&
+        (Resource->Common & XD3DCOMMON_TYPE_MASK) >> XD3DCOMMON_TYPE_SHIFT != XD3DCOMMON_TYPE_SURFACE) {
+        MEMORY_BASIC_INFORMATION m;
+        mem_add(MEM_DONE, 1);
+        if (VirtualQuery((const void *)(UINT_PTR)Resource->Data, &m, sizeof m))
+            mem_add(MEM_DONE_BYTES, (LONG)m.RegionSize);
+    }
     return refs ? refs - 1 : 0;
 }
 

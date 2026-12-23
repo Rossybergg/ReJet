@@ -37,6 +37,20 @@ static DWORD g_last_run;
 static volatile DWORD g_cur_mission; /* the current object's mission, kept as its update ran: the object itself may be
                                       * freed by the time flow_status asks (a crash when achievements asked in play) */
 
+/* REJET_TOUR=<mission>,<mission>,...: the scripted area jump over and over, round the list, REJET_TOUREVERY seconds
+ * (30) in each area: long unattended runs, for memory (tools/memory_tour.py). */
+static int g_tour[32], g_tour_n, g_tour_at;
+static ULONGLONG g_tour_ms, g_tour_next;
+
+static void tour_next(void)
+{
+    if (!g_tour_n || g_jump_pending || GetTickCount64() < g_tour_next)
+        return;
+    log_printf("flow: tour: lap %d, stop %d\n", g_tour_at / g_tour_n + 1, g_tour_at % g_tour_n + 1);
+    flow_request_jump(debugkit_mission_packed(g_tour[g_tour_at++ % g_tour_n]));
+    g_tour_next = GetTickCount64() + g_tour_ms;
+}
+
 static void note_mission(DWORD packed)
 {
     LONG n = g_nmissions;
@@ -75,6 +89,7 @@ static void after(int table, unsigned char *self, DWORD before)
         g_cur_state = now;
         g_state_frame = frame;
     }
+    tour_next();
     if (g_jump_pending) { /* why it can't go yet, for the panel and the log (once per reason) */
         DWORD mission = *(const DWORD *)(self + 0x58);
         const char *why = (mission >> 16) < 1                  ? "not in a story mission yet (load your game)"
@@ -136,6 +151,12 @@ int flow_install(void)
         if (file > 0 && file < 10000) {
             flow_request_jump(debugkit_mission_packed((int)file));
             log_printf("flow: REJET_JUMP: area jump to mission %04ld once in play; saving blocked from then\n", file);
+        }
+        char tour[160];
+        if (env_get("REJET_TOUR", tour, sizeof tour)) {
+            g_tour_ms = (ULONGLONG)env_long("REJET_TOUREVERY", 30) * 1000;
+            g_tour_n = debugkit_tour(tour, g_tour, sizeof g_tour / sizeof *g_tour);
+            log_printf("flow: REJET_TOUR: %d areas\n", g_tour_n);
         }
     }
     return 1;

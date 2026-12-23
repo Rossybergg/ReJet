@@ -27,6 +27,7 @@ add_library(rejet SHARED
   core/platform.c
   core/iso.c
   core/memdump.c
+  core/memstats.c
   core/widescreen.c
   core/popin.c
   core/popin_game.c
