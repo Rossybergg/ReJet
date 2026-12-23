@@ -522,5 +522,5 @@ From `hotfix/0.10.1`, off main: three fixes from alpha 11 and the music part of 
 From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix that frees the graphics memory the game has finished with (SUBSYSTEMS, "Graphics resources"). Nothing else.
 
 - **What went wrong up to 0.10.1**, reproduced by touring eight areas with and without the fix. Without it, the texture cache was full (4,096) after 47 area changes, and from there new textures didn't appear. After 53, a 32-byte allocation failed and the game used the null pointer (0x47BD8). ReJet had 1.3 GB in use, but every small graphics resource kept a 64 KB slice of the 4 GB address space, so about 40,000 of them had used up the rest.
-- **With the fix** the same tour stays at about 250 to 275 MB with 100 to 160 textures cached, and was still running normally after 260 area changes.
+- **With the fix** the same tour stayed between 248 and 294 MB with at most 211 textures cached through 267 area changes, until its window was closed by hand.
 - The tour now takes no damage (`REJET_PLAYERTOOLS=nodamage`), so a game over in a fight can't end it (`tools/memory_tour.py`).
