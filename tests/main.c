@@ -60,6 +60,7 @@ static const struct {
     {"sound banks", test_sfxbank},
     {"texture-stage state", test_xstate},
     {"texture cache lookup", test_ptrmap},
+    {"whole-file writes", test_filewhole},
     {"scripted input", test_inputscript},
 };
 
