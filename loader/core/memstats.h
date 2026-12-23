@@ -6,8 +6,8 @@
 enum {
     MEM_CREATED,       /* graphics resources the game asked Direct3D for */
     MEM_CREATED_BYTES, /* their data */
-    MEM_DONE,          /* of those, the ones it has finished with (its last Release), which ReJet doesn't free yet */
-    MEM_DONE_BYTES,
+    MEM_FREED,         /* of those, the ones it let go of, freed by ReJet */
+    MEM_FREED_BYTES,
     MEM_TEX,           /* host textures alive (tex.c's cache) */
     MEM_TEX_BYTES,     /* about: their levels, without the driver's padding */
     MEM_COUNT

@@ -59,6 +59,7 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 ## Logs
 
 - `loader.log` is the current session. When a new session starts, the previous one is moved to `logs\loader_<date>_<time>.log`, so nothing is lost between sessions.
+- `memory:` lines, one a minute and one 10 s into each area: ReJet's memory in use, the address space left (a 32-bit program has 4 GB), the graphics resources the game made and ReJet freed, and the textures cached. In use should settle, not climb with every area (`python tools/memory_tour.py` tests it).
 - If the game stops, the reason is at the end of the log (`stop:` and an `EXCEPTION` or `KERNEL` line with a backtrace).
 
 ## Before a release: the manual checklist

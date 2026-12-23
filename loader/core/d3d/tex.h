@@ -13,6 +13,9 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
 /* Nonzero for depth-buffer formats (sampled as shadow maps by the NV2A). */
 int tex_is_depth(const XD3DPixelContainer *x);
 
+/* The game has freed this texture header: drop its host texture. Render thread only, like the rest. */
+void tex_forget(const XD3DPixelContainer *x);
+
 /* Call once per presented frame: texture contents are re-checked at most once per frame. */
 void tex_new_frame(void);
 

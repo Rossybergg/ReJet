@@ -44,9 +44,9 @@ static void report(const char *why)
         p = next;
     }
     log_printf("memory: %s, stage %02ld: in use %u MB, address space free %u MB (largest %u MB); resources %ld made "
-               "(%u MB), %ld finished with (%u MB); textures %ld (%u MB)\n",
+               "(%u MB), %ld freed (%u MB); textures %ld (%u MB)\n",
                why, g_stage, mb(pmc.PrivateUsage), mb(free_bytes), mb(largest), g_mem[MEM_CREATED],
-               mb((ULONG)g_mem[MEM_CREATED_BYTES]), g_mem[MEM_DONE], mb((ULONG)g_mem[MEM_DONE_BYTES]), g_mem[MEM_TEX],
+               mb((ULONG)g_mem[MEM_CREATED_BYTES]), g_mem[MEM_FREED], mb((ULONG)g_mem[MEM_FREED_BYTES]), g_mem[MEM_TEX],
                mb((ULONG)g_mem[MEM_TEX_BYTES]));
 }
 

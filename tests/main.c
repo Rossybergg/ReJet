@@ -59,6 +59,7 @@ static const struct {
     {"custom graffiti", test_graffkit},
     {"sound banks", test_sfxbank},
     {"texture-stage state", test_xstate},
+    {"texture cache lookup", test_ptrmap},
     {"scripted input", test_inputscript},
 };
 
