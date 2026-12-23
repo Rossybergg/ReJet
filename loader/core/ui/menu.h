@@ -31,6 +31,7 @@ int menu_window_message(UINT msg, WPARAM wp);
 
 /* A short on-screen message (printf format), e.g. "Screenshot saved". Any thread. */
 void menu_toast(const char *fmt, ...);
+void menu_toast_for(unsigned long long ms, const char *fmt, ...); /* shown for `ms` milliseconds */
 /* The in-game achievement banner (right side, in the HUD's objective style) with `name` and achievement `icon`'s icon
  * (its place in achkit's list; -1 for the trophy, e.g. several at once); a new one replaces it. */
 void menu_ach_banner(const char *name, int icon);

@@ -129,6 +129,8 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
         n += (unsigned)flow_install();
     if (adx_lock_wanted()) { /* CRI ADX's priority lock can let two threads in (audio/adx_lock.c) */
         n += patch_table(g_adx_lock_patches, g_adx_lock_patch_count);
+        if (adx_calls_prepare())
+            n += patch_table(g_adx_call_patches, g_adx_call_patch_count);
         log_printf("hle: CRI ADX lock replaced by a real lock\n");
     } else {
         log_printf("hle: CRI ADX keeps its original lock (AudioLock=0 or REJET_ADXLOCK=0)\n");
