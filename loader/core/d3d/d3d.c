@@ -771,6 +771,7 @@ static int warning_skip(void)
 /* Returns 1 when the frame isn't to be shown (skipping the warning). */
 static int wait_swap(void)
 {
+    adx_stress_frame();
     ULONG now;
     if (warning_skip())
         return 1;

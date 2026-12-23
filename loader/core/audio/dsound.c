@@ -321,6 +321,7 @@ typedef struct Buffer {
     int effect;                    /* one of the engine's sounds, not CRI ADX's music and voices */
     DWORD loop_start, loop_frames; /* SetLoopRegion, in frames (0 frames = the whole buffer) */
     double pos;                    /* frames */
+    LONGLONG fed;                  /* when (g_mixed) the game last locked it to write, or started it */
     int can3d;                     /* created with DSBCAPS_CTRL3D: the only buffers the Xbox positions */
     int is3d;                      /* a 3D buffer the game has positioned (any 3D call) */
     S3dSource src;                 /* its 3D settings as the game last set them */
@@ -425,8 +426,12 @@ static void mix_chunk(short *out, unsigned frames)
         Buffer *b = g_buffers[i];
         if (!b->playing)
             continue;
-        if (!b->effect)
-            mix_buffer(b, acc, frames, 1.0f, 1.0f);
+        if (!b->effect) {
+            /* A music buffer holds about 0.4 s: with nothing new in it for a second CRI ADX is stuck, and silence is
+             * better than the same bit over and over. It still moves on, and is heard again once it's written to. */
+            float heard = g_mixed - b->fed > OUT_RATE ? 0.0f : 1.0f;
+            mix_buffer(b, acc, frames, heard, heard);
+        }
         else if (effects > 0.0f || effects_to > 0.0f)
             mix_buffer(b, acc, frames, effects, effects_to);
     }
@@ -743,6 +748,7 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_Lock(Buffer *b, DWORD offset, DWORD 
                                                  void **p2, DWORD *n2, DWORD flags)
 {
     (void)flags;
+    b->fed = g_mixed;
     if (!b->data || !b->bytes)
         return E_FAIL;
     offset %= b->bytes;
@@ -781,6 +787,7 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_Play(Buffer *b, DWORD r1, DWORD r2, 
     }
     EnterCriticalSection(&g_lock);
     b->playing = 1;
+    b->fed = g_mixed;
     b->looping = (flags & DSBPLAY_LOOPING) != 0;
     LeaveCriticalSection(&g_lock);
     return S_OK;
@@ -792,6 +799,21 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_Stop(Buffer *b)
     b->playing = 0;
     LeaveCriticalSection(&g_lock);
     return S_OK;
+}
+
+unsigned dsound_music_unfed_ms(void)
+{
+    LONGLONG most = 0;
+    if (!g_buffer_count) /* perhaps not started: no lock yet */
+        return 0;
+    EnterCriticalSection(&g_lock);
+    for (unsigned i = 0; i < g_buffer_count; i++) {
+        const Buffer *b = g_buffers[i];
+        if (!b->effect && b->playing && g_mixed - b->fed > most)
+            most = g_mixed - b->fed;
+    }
+    LeaveCriticalSection(&g_lock);
+    return (unsigned)(most * 1000 / OUT_RATE);
 }
 
 static HRESULT XBAPI hle_IDirectSoundBuffer_GetStatus(Buffer *b, DWORD *pStatus)

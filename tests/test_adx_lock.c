@@ -129,8 +129,37 @@ static void on_by_default_with_a_way_back(void)
     CHECK_EQ(adx_lock_choose("1", 0), 1);
 }
 
+/* A Steam Deck froze (2026-12-23) because the library's other locks still let a second thread in: each must be
+ * replaced too, the enter and the leave together, or the count goes wrong. */
+static void every_lock_is_replaced(void)
+{
+    static const unsigned at[] = {0x13BB50, 0x13BB90, 0x144260, 0x13CF20, 0x13CF40, 0x143FA0, 0x143FC0, 0x1429C0,
+                                 0x1403C0};
+    for (unsigned i = 0; i < sizeof at / sizeof at[0]; i++) {
+        int found = 0;
+        for (unsigned k = 0; k < g_adx_lock_patch_count; k++)
+            found += (unsigned)g_adx_lock_patches[k].address == at[i];
+        CHECK_EQ(found, 1);
+    }
+}
+
+/* It froze again: the game's own calls that change a stream need the lock too, each once. */
+static void every_stream_call_is_locked(void)
+{
+    static const unsigned at[] = {0x13B150, 0x13B530, 0x13B630, 0x13B730, 0x13B960};
+    CHECK_EQ(g_adx_call_patch_count, sizeof at / sizeof at[0]);
+    for (unsigned i = 0; i < sizeof at / sizeof at[0]; i++) {
+        int found = 0;
+        for (unsigned k = 0; k < g_adx_call_patch_count; k++)
+            found += (unsigned)g_adx_call_patches[k].address == at[i];
+        CHECK_EQ(found, 1);
+    }
+}
+
 void test_adx_lock(void)
 {
+    every_lock_is_replaced();
+    every_stream_call_is_locked();
     on_by_default_with_a_way_back();
     nesting_and_unlock_all();
     unlock_from_another_thread();
