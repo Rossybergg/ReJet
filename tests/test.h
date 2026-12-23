@@ -60,4 +60,5 @@ void test_hudkit(void);
 void test_env(void);
 void test_boost(void);
 void test_xstate(void);
+void test_ptrmap(void);
 void test_inputscript(void);

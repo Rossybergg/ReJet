@@ -48,6 +48,7 @@ add_library(rejet SHARED
   core/d3d/boost.c
   core/d3d/xstate.c
   core/d3d/psh.c
+  core/d3d/ptrmap.c
   core/d3d/shadercache.c
   core/d3d/tex.c
   core/d3d/texconv.c
@@ -124,6 +125,8 @@ add_executable(rejet_tests
   ../tests/test_boost.c
   core/d3d/boost.c
   ../tests/test_xstate.c
+  ../tests/test_ptrmap.c
+  core/d3d/ptrmap.c
   ../tests/test_fontmetrics.c
   ../tests/test_debugkit.c
   ../tests/test_inputscript.c

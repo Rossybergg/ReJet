@@ -97,7 +97,12 @@ static ULONG g_draws, g_skipped, g_untextured; /* per-600-frame counters for the
 static ULONG g_frame_draws;                   /* this frame's draws (the start-up splash) */
 static const struct RenderTarget *g_cur_rt; /* the current render target, NULL = the back buffer */
 
+#define D3D_INDEX_DATA_GLOBAL GA(0x0019E994u) /* D3D__IndexData: the current index buffer's data (SetIndices) */
+
 static void present(void);
+static void free_finished(void);
+static int rt_in_use(DWORD data);
+static void rt_forget(DWORD data);
 static void change_display(void);
 static void apply_window(void);
 static void widescreen_install(void);
@@ -924,6 +929,7 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
     perf_end(PERF_PRESENT, t0);
     tex_new_frame();
     g_frame++;
+    free_finished();
     if (g_frame <= 3 || g_frame % 600 == 0) {
         log_printf("d3d: frame %lu at vblank %lu (Swap flags %lX), draws %lu (untextured %lu), skipped %lu\n", g_frame,
                    vblank_now(), Flags, g_draws, g_untextured, g_skipped);
@@ -983,6 +989,29 @@ static unsigned log2u(unsigned v)
     return n;
 }
 
+/* Resource headers ReJet made: their own address follows them, so a header the game copied (flags and all) is never
+ * taken for one and freed. */
+static void *new_header(size_t size)
+{
+    unsigned char *h = (unsigned char *)calloc(1, size + sizeof(void *));
+    if (h)
+        *(void **)(h + size) = h;
+    return h;
+}
+
+static unsigned resource_type(const XD3DResource *r)
+{
+    return (r->Common & XD3DCOMMON_TYPE_MASK) >> XD3DCOMMON_TYPE_SHIFT;
+}
+
+static int made_here(const XD3DResource *r)
+{
+    unsigned type = resource_type(r);
+    size_t size = type == XD3DCOMMON_TYPE_SURFACE ? sizeof(XD3DSurface)
+                  : type == XD3DCOMMON_TYPE_TEXTURE ? sizeof(XD3DPixelContainer) : sizeof(XD3DResource);
+    return (r->Common & XD3DCOMMON_D3DCREATED) && *(void *const *)((const unsigned char *)r + size) == (const void *)r;
+}
+
 static void *alloc_data(SIZE_T bytes)
 {
     mem_add(MEM_CREATED, 1);
@@ -994,7 +1023,7 @@ static void *alloc_data(SIZE_T bytes)
 static XD3DPixelContainer *make_texture(UINT Width, UINT Height, UINT Depth, UINT Levels, DWORD Format, int volume,
                                         int cube)
 {
-    XD3DPixelContainer *t = (XD3DPixelContainer *)calloc(1, sizeof *t);
+    XD3DPixelContainer *t = (XD3DPixelContainer *)new_header(sizeof *t);
     unsigned levels = Levels ? Levels : log2u(Width > Height ? Width : Height) + 1, total = 0;
     unsigned faces = cube ? 6 : 1;
     unsigned w = Width, h = Height, d = Depth ? Depth : 1;
@@ -1071,7 +1100,7 @@ static unsigned level_offset(const XD3DPixelContainer *t, unsigned face, unsigne
 
 static XD3DSurface *make_surface(XD3DPixelContainer *parent, unsigned face, unsigned level)
 {
-    XD3DSurface *s = (XD3DSurface *)calloc(1, sizeof *s);
+    XD3DSurface *s = (XD3DSurface *)new_header(sizeof *s);
     unsigned w, h, off = level_offset(parent, face, level, &w, &h);
     s->Container.Resource.Common = 1 | (XD3DCOMMON_TYPE_SURFACE << XD3DCOMMON_TYPE_SHIFT) | XD3DCOMMON_D3DCREATED;
     s->Container.Resource.Data = parent->Resource.Data + off;
@@ -1088,11 +1117,14 @@ static HRESULT XBAPI hle_D3DTexture_GetSurfaceLevel(XD3DPixelContainer *Texture,
     return S_OK;
 }
 
+static ULONG XBAPI hle_D3DResource_Release(XD3DResource *Resource);
+
 /* CreateImageSurface (0x18D710 jumps to 0x18F2C0, ret 16). */
 static HRESULT XBAPI hle_D3DDevice_CreateImageSurface(UINT Width, UINT Height, DWORD Format, XD3DSurface **ppSurface)
 {
     XD3DPixelContainer *t = make_texture(Width, Height, 1, 1, Format, 0, 0);
     *ppSurface = make_surface(t, 0, 0);
+    hle_D3DResource_Release(&t->Resource); /* only the surface holds it */
     return S_OK;
 }
 
@@ -1179,7 +1211,7 @@ static HRESULT XBAPI hle_D3DVolumeTexture_LockBox(XD3DPixelContainer *Volume, UI
 
 static XD3DResource *make_buffer(UINT Length, unsigned type)
 {
-    XD3DResource *b = (XD3DResource *)calloc(1, sizeof *b);
+    XD3DResource *b = (XD3DResource *)new_header(sizeof *b);
     b->Common = 1 | (type << XD3DCOMMON_TYPE_SHIFT) | XD3DCOMMON_D3DCREATED;
     b->Data = (uint32_t)(UINT_PTR)alloc_data(Length);
     return b;
@@ -1219,19 +1251,92 @@ static ULONG XBAPI hle_D3DResource_AddRef(XD3DResource *Resource)
     return (++Resource->Common) & XD3DCOMMON_REFCOUNT_MASK;
 }
 
+/* Resources the game has let go of, waiting to be freed. The Xbox's D3D waits for the GPU, then frees (0x1932F0), or
+ * later if the device still has it set (the internal count in Common, 0x780000). ReJet frees at the end of a frame, a
+ * little later: any thread may let go of one, but the host textures belong to the render thread. */
+#define FREE_AFTER 120    /* frames */
+#define FREE_PER_FRAME 32 /* an area change lets go of about 1,700 at once: a little a frame, so none is late */
+typedef struct Freed {
+    struct Freed *next;
+    XD3DResource *r;
+    ULONG frame;
+} Freed;
+static SRWLOCK g_freed_lock = SRWLOCK_INIT;
+static Freed *g_freed, **g_freed_end = &g_freed;
+
+static void free_later(Freed *f)
+{
+    f->next = NULL;
+    f->frame = g_frame;
+    AcquireSRWLockExclusive(&g_freed_lock);
+    *g_freed_end = f;
+    g_freed_end = &f->next;
+    ReleaseSRWLockExclusive(&g_freed_lock);
+}
+
+static int still_set(const XD3DResource *r)
+{
+    for (unsigned s = 0; s < 4; s++)
+        if (g_textures[s] && &g_textures[s]->Resource == r)
+            return 1;
+    return g_stream_vb == r ||
+           (resource_type(r) == XD3DCOMMON_TYPE_INDEXBUFFER && *(const DWORD *)(UINT_PTR)D3D_INDEX_DATA_GLOBAL == r->Data) ||
+           rt_in_use(r->Data);
+}
+
+static void free_resource(XD3DResource *r)
+{
+    if (resource_type(r) != XD3DCOMMON_TYPE_SURFACE) { /* a surface's data is its texture's */
+        MEMORY_BASIC_INFORMATION m;
+        SIZE_T bytes = VirtualQuery((const void *)(UINT_PTR)r->Data, &m, sizeof m) ? m.RegionSize : 0;
+        if (resource_type(r) == XD3DCOMMON_TYPE_TEXTURE) {
+            tex_forget((const XD3DPixelContainer *)r);
+            rt_forget(r->Data);
+        }
+        VirtualFree((void *)(UINT_PTR)r->Data, 0, MEM_RELEASE);
+        mem_add(MEM_FREED, 1);
+        mem_add(MEM_FREED_BYTES, (LONG)bytes);
+    }
+    memset(r, 0, sizeof *r); /* a stale pointer to it is no longer a resource of ours */
+    free(r);
+}
+
+/* Once a frame, on the render thread. */
+static void free_finished(void)
+{
+    for (int n = 0; n < FREE_PER_FRAME; n++) {
+        Freed *f;
+        AcquireSRWLockExclusive(&g_freed_lock);
+        f = g_freed;
+        if (f && g_frame - f->frame < FREE_AFTER)
+            f = NULL;
+        if (f && !(g_freed = f->next))
+            g_freed_end = &g_freed;
+        ReleaseSRWLockExclusive(&g_freed_lock);
+        if (!f)
+            return;
+        if (still_set(f->r)) {
+            free_later(f);
+            continue;
+        }
+        free_resource(f->r);
+        free(f);
+    }
+}
+
 static ULONG XBAPI hle_D3DResource_Release(XD3DResource *Resource)
 {
     ULONG refs = Resource->Common & XD3DCOMMON_REFCOUNT_MASK;
     if (refs)
         Resource->Common--;
-    /* Freeing comes with host-object tracking; leaking is safe for bring-up. Counted meanwhile (memstats.h), for the
-     * resources whose data ReJet allocated; a surface's is part of its texture's. */
-    if (refs == 1 && (Resource->Common & XD3DCOMMON_D3DCREATED) &&
-        (Resource->Common & XD3DCOMMON_TYPE_MASK) >> XD3DCOMMON_TYPE_SHIFT != XD3DCOMMON_TYPE_SURFACE) {
-        MEMORY_BASIC_INFORMATION m;
-        mem_add(MEM_DONE, 1);
-        if (VirtualQuery((const void *)(UINT_PTR)Resource->Data, &m, sizeof m))
-            mem_add(MEM_DONE_BYTES, (LONG)m.RegionSize);
+    if (refs == 1 && made_here(Resource)) {
+        Freed *f = (Freed *)malloc(sizeof *f);
+        if (resource_type(Resource) == XD3DCOMMON_TYPE_SURFACE && ((XD3DSurface *)Resource)->Parent)
+            hle_D3DResource_Release(&((XD3DSurface *)Resource)->Parent->Resource); /* as the Xbox's does */
+        if (f) {
+            f->r = Resource;
+            free_later(f);
+        }
     }
     return refs ? refs - 1 : 0;
 }
@@ -2034,10 +2139,10 @@ typedef struct RenderTarget {
     int read_back;       /* logged once */
 } RenderTarget;
 static RenderTarget g_rt[MAX_RT];
-static unsigned g_rt_count;
+static unsigned g_rt_count; /* places used so far; some may be empty again (rt_forget) */
+static const RenderTarget *g_rt_shrink_to; /* the small target being drawn through the big one */
 
-/* (Re)create a render target's host texture and depth at the current render scale. */
-static int rt_create_host(RenderTarget *r)
+static void rt_release_host(RenderTarget *r)
 {
     if (r->depth)
         IDirect3DSurface9_Release(r->depth);
@@ -2047,6 +2152,12 @@ static int rt_create_host(RenderTarget *r)
         IDirect3DTexture9_Release(r->tex);
     r->tex = NULL;
     r->surf = r->depth = NULL;
+}
+
+/* (Re)create a render target's host texture and depth at the current render scale. */
+static int rt_create_host(RenderTarget *r)
+{
+    rt_release_host(r);
     r->hw = (UINT)(r->w * g_sx + 0.5f);
     r->hh = (UINT)(r->h * g_sy + 0.5f);
     if (r->hw > 4096)
@@ -2063,9 +2174,28 @@ static int rt_create_host(RenderTarget *r)
 static const RenderTarget *rt_find(DWORD data)
 {
     for (unsigned i = 0; i < g_rt_count; i++)
-        if (g_rt[i].data == data)
+        if (g_rt[i].data == data && data)
             return &g_rt[i];
     return NULL;
+}
+
+static int rt_in_use(DWORD data)
+{
+    return (g_cur_rt && g_cur_rt->data == data) || (g_rt_shrink_to && g_rt_shrink_to->data == data);
+}
+
+/* The game has freed the texture: its place in g_rt is empty (data 0) until rt_get needs one. */
+static void rt_forget(DWORD data)
+{
+    RenderTarget *r = (RenderTarget *)rt_find(data);
+    if (!r)
+        return;
+    if (r->shrunk)
+        IDirect3DSurface9_Release(r->shrunk);
+    if (r->sys)
+        IDirect3DSurface9_Release(r->sys);
+    rt_release_host(r);
+    memset(r, 0, sizeof *r);
 }
 
 static const RenderTarget *rt_get(const XD3DSurface *s)
@@ -2073,15 +2203,18 @@ static const RenderTarget *rt_get(const XD3DSurface *s)
     const XD3DPixelContainer *c = &s->Container;
     uint32_t f = XFMT_FORMAT(c->Format);
     RenderTarget *r;
+    unsigned n = 0;
     const RenderTarget *found = rt_find(c->Resource.Data);
     D3DFORMAT hf = (f == XD3DFMT_A8R8G8B8 || f == XD3DFMT_LIN_A8R8G8B8 || f == XD3DFMT_A4R4G4B4 ||
                     f == XD3DFMT_LIN_A4R4G4B4 || f == XD3DFMT_A1R5G5B5 || f == XD3DFMT_LIN_A1R5G5B5)
                        ? D3DFMT_A8R8G8B8 : D3DFMT_X8R8G8B8;
     if (found)
         return found;
-    if (g_rt_count >= MAX_RT || !c->Resource.Data)
+    while (n < g_rt_count && g_rt[n].data) /* a place rt_forget emptied, or a new one */
+        n++;
+    if (n >= MAX_RT || !c->Resource.Data)
         return NULL;
-    r = &g_rt[g_rt_count];
+    r = &g_rt[n];
     memset(r, 0, sizeof *r);
     r->data = c->Resource.Data;
     r->w = c->Size ? XSIZE_WIDTH(c->Size) : 1u << XFMT_USIZE(c->Format);
@@ -2092,11 +2225,14 @@ static const RenderTarget *rt_get(const XD3DSurface *s)
     r->format = hf;
     if (!rt_create_host(r)) {
         log_printf("d3d: render target %ux%u (format %02X) could not be created\n", r->w, r->h, f);
+        rt_release_host(r);
+        memset(r, 0, sizeof *r);
         return NULL;
     }
-    log_printf("d3d: render target #%u: %ux%u format %02X%s at %08X -> host %ux%u\n", g_rt_count, r->w, r->h, f,
+    log_printf("d3d: render target #%u: %ux%u format %02X%s at %08X -> host %ux%u\n", n, r->w, r->h, f,
                r->linear ? " (linear)" : "", r->data, r->hw, r->hh);
-    g_rt_count++;
+    if (n == g_rt_count)
+        g_rt_count++;
     return r;
 }
 
@@ -2155,7 +2291,6 @@ static void set_target_metrics(UINT w, UINT h, float sx, float sy)
  * game runs at 60 (the user: "like half animation speed"). ReJet draws the 128x128
  * frames into the 512x512 target too and shrunk into the small one afterwards, for
  * the blur that samples it: a new picture every frame. */
-static const RenderTarget *g_rt_shrink_to; /* the small target being drawn through the big one */
 
 static const RenderTarget *boost_big_target(const RenderTarget *r)
 {
@@ -2267,7 +2402,7 @@ static void change_display(void)
     }
     msaa_setup();
     for (unsigned i = 0; i < g_rt_count; i++)
-        if (!rt_create_host(&g_rt[i]))
+        if (g_rt[i].data && !rt_create_host(&g_rt[i]))
             log_printf("d3d: render target #%u could not be recreated\n", i);
     if (g_proj && (g_xform_set & 2)) { /* the new aspect into the game's projection */
         widescreen_projection(g_proj);
@@ -2302,6 +2437,8 @@ void d3d_capture_details(const char *dir, FILE *f)
 {
     char path[MAX_PATH];
     for (unsigned i = 0; i < g_rt_count; i++) {
+        if (!g_rt[i].data)
+            continue;
         snprintf(path, sizeof path, "%s\\rendertarget%u_%ux%u.bmp", dir, i, g_rt[i].w, g_rt[i].h);
         capture_save_surface(g_rt[i].surf, path);
     }
@@ -2425,8 +2562,6 @@ static void XBAPI hle_D3DDevice_GetTexture2(DWORD Stage, XD3DPixelContainer **pp
 /* Xbox index buffers are plain memory. The engine computes the index pointer for
  * DrawIndexedVertices as D3D__IndexData + start (0x15697A), so SetIndices sets it, as the
  * original does. */
-#define D3D_INDEX_DATA_GLOBAL GA(0x0019E994u)
-
 static HRESULT XBAPI hle_D3DDevice_SetIndices(const XD3DResource *pIndexData, UINT BaseVertexIndex)
 {
     *(DWORD *)(UINT_PTR)D3D_INDEX_DATA_GLOBAL = pIndexData ? pIndexData->Data : 0;

@@ -16,8 +16,8 @@ import tempfile
 import release_check as gate
 
 LINE = re.compile(r"memory: (\w+), stage (-?\d+): in use (\d+) MB, address space free (\d+) MB \(largest (\d+) MB\); "
-                  r"resources (\d+) made \((\d+) MB\), (\d+) finished with \((\d+) MB\); textures (\d+) \((\d+) MB\)")
-COLUMNS = ("in use", "free", "largest", "made", "made MB", "done", "done MB", "textures", "tex MB")
+                  r"resources (\d+) made \((\d+) MB\), (\d+) freed \((\d+) MB\); textures (\d+) \((\d+) MB\)")
+COLUMNS = ("in use", "free", "largest", "made", "made MB", "freed", "freed MB", "textures", "tex MB")
 
 
 def parse(log):

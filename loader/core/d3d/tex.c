@@ -19,13 +19,11 @@
 #include "kernel.h"
 #include "memstats.h"
 #include "perf.h"
+#include "ptrmap.h"
 #include "tex.h"
 #include "texconv.h"
 
-#define MAX_TEX 4096
-
 typedef struct Entry {
-    const XD3DPixelContainer *x;
     uint32_t data, format, size;
     unsigned long long hash; /* sample_hash: the texture's name for HD replacements */
     unsigned long long quick; /* quick_hash: the per-frame change check */
@@ -37,15 +35,9 @@ typedef struct Entry {
     LONG host_bytes; /* about: for the memory counters */
 } Entry;
 
-static Entry g_tex[MAX_TEX];
-static unsigned g_count;
-
-/* Lookup by Xbox header address (open addressing; entries are never removed). */
-#define SLOTS (MAX_TEX * 2)
-static unsigned short g_slot[SLOTS]; /* entry index + 1, 0 = empty */
+static Entry g_tex[PTRMAP_MAX];
+static PtrMap g_map; /* Xbox header address -> its entry in g_tex */
 static unsigned long g_tex_frame = 1;
-
-static unsigned slot_of(const XD3DPixelContainer *x);
 
 static void host_made(Entry *e, unsigned bytes)
 {
@@ -64,23 +56,26 @@ static void release_host(Entry *e)
 
 unsigned long long tex_name(const XD3DPixelContainer *x)
 {
-    unsigned k = slot_of(x);
-    while (g_slot[k] && g_tex[g_slot[k] - 1].x != x)
-        k = (k + 1) % SLOTS;
-    return g_slot[k] && g_tex[g_slot[k] - 1].x == x ? g_tex[g_slot[k] - 1].hash : 0;
+    int i = ptrmap_find(&g_map, x);
+    return i >= 0 ? g_tex[i].hash : 0;
+}
+
+void tex_forget(const XD3DPixelContainer *x)
+{
+    int i = ptrmap_remove(&g_map, x);
+    if (i < 0)
+        return;
+    if (g_tex[i].host)
+        release_host(&g_tex[i]);
+    if (g_tex[i].stage) {
+        IDirect3DBaseTexture9_Release(g_tex[i].stage);
+        g_tex[i].stage = NULL;
+    }
 }
 
 void tex_new_frame(void)
 {
     g_tex_frame++;
-}
-
-static unsigned slot_of(const XD3DPixelContainer *x)
-{
-    unsigned h = (unsigned)(UINT_PTR)x;
-    h ^= h >> 13;
-    h *= 0x9E3779B1u;
-    return (h >> 8) % SLOTS;
 }
 
 /* Copy one level into a locked host rect. */
@@ -267,21 +262,18 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
         total *= faces;
     }
     {
-        unsigned k = slot_of(x);
-        while (g_slot[k] && g_tex[g_slot[k] - 1].x != x)
-            k = (k + 1) % SLOTS;
-        if (g_slot[k])
-            e = &g_tex[g_slot[k] - 1];
-        else {
-            if (g_count == MAX_TEX) {
-                log_printf("tex: cache full\n");
+        int i = ptrmap_find(&g_map, x);
+        if (i < 0) {
+            i = ptrmap_add(&g_map, x);
+            if (i < 0) {
+                static LONG logged; /* it would be every draw */
+                if (!InterlockedExchange(&logged, 1))
+                    log_printf("tex: cache full, new textures won't show\n");
                 return NULL;
             }
-            e = &g_tex[g_count++];
-            memset(e, 0, sizeof *e);
-            e->x = x;
-            g_slot[k] = (unsigned short)g_count;
+            memset(&g_tex[i], 0, sizeof g_tex[i]);
         }
+        e = &g_tex[i];
     }
     /* Contents are checked (sampled hash) at most once per frame per texture. */
     if (e->host && e->data == x->Resource.Data && e->format == x->Format && e->size == x->Size) {
