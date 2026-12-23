@@ -79,6 +79,10 @@ def main():
     install.mkdir(parents=True, exist_ok=True)
     for f in files:
         shutil.copy2(stage / f, install / f)
+    # Each release's symbols stay on this machine: they turn a crash log's rejet.dll offsets into function names
+    symbols = ROOT / "dist" / "symbols"
+    symbols.mkdir(exist_ok=True)
+    shutil.copy2(BUILD / "rejet.pdb", symbols / f"rejet-{version}.pdb")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     print(f"{archive.relative_to(ROOT)}  ({archive.stat().st_size / 1e6:.1f} MB)  build {build}")
     print(f"SHA-256 {digest}")

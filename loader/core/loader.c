@@ -103,6 +103,80 @@ static void log_memory(const char *reg, DWORD value)
     log_printf("  [%s] %08lX: %08X %08X %08X %08X\n", reg, value, v[0], v[1], v[2], v[3]);
 }
 
+/* Return addresses into rejet.dll on the stack, as offsets: with the version's rejet.pdb (tools/make_release.py keeps
+ * each release's) they name ReJet's functions. */
+extern IMAGE_DOS_HEADER __ImageBase;
+static void log_host_backtrace(const void *stack, unsigned depth)
+{
+    const unsigned *sp = (const unsigned *)stack;
+    const unsigned base = (unsigned)(UINT_PTR)&__ImageBase;
+    const IMAGE_NT_HEADERS32 *nt = (const IMAGE_NT_HEADERS32 *)((const char *)&__ImageBase + __ImageBase.e_lfanew);
+    const unsigned lo = base + nt->OptionalHeader.BaseOfCode, hi = lo + nt->OptionalHeader.SizeOfCode;
+    unsigned found = 0;
+    log_printf("  rejet.dll:");
+    __try {
+        for (unsigned i = 0; i < 1024 && found < depth; i++) {
+            const unsigned char *r = (const unsigned char *)(UINT_PTR)sp[i];
+            if (sp[i] < lo + 6 || sp[i] >= hi)
+                continue;
+            if (r[-5] == 0xE8 || (r[-6] == 0xFF && r[-5] == 0x15) || (r[-2] == 0xFF && (r[-1] & 0xF8) == 0xD0) ||
+                (r[-3] == 0xFF && (r[-2] & 0x38) == 0x10)) {
+                log_printf(" +%X", sp[i] - base);
+                found++;
+            }
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    log_printf("\n");
+}
+
+/* The crash message comes from a second ReJet, started as this one ends: this one's window, locks and memory can't be
+ * trusted any more. REJET_CRASHED=<this process's id> (internal) tells it so. Not for timed runs: nobody is there. */
+static int g_attended;
+
+static void start_crash_message(void)
+{
+    static WCHAR exe[MAX_PATH], cmd[MAX_PATH + 2]; /* no heap: it may be what broke */
+    static STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    char pid[16];
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    swprintf(cmd, MAX_PATH + 2, L"\"%ls\"", exe);
+    snprintf(pid, sizeof pid, "%lu", GetCurrentProcessId());
+    SetEnvironmentVariableA("REJET_CRASHED", pid);
+    si.cb = sizeof si;
+    if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
+        log_printf("crash: couldn't show the message (error %lu)\n", GetLastError());
+}
+
+/* In that second ReJet; it has no log of its own, so the crashed one's stays where it is. */
+static void crash_message(const char *pid)
+{
+    HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, strtoul(pid, NULL, 10));
+    WCHAR exe[MAX_PATH], args[MAX_PATH + 16], *slash;
+    int wine = platform_get()->wine[0] != 0;
+    if (h) {
+        WaitForSingleObject(h, 15000);
+        CloseHandle(h);
+    }
+    if (MessageBoxW(NULL,
+                    wine ? L"Sorry, ReJet has crashed.\n\nWhat happened is in loader.log, next to ReJet.exe. To help fix "
+                           L"it, please attach that file to a bug report:\ngithub.com/Rossybergg/ReJet/issues\n\n"
+                           L"Starting ReJet again replaces loader.log; the old one is then in the logs folder."
+                         : L"Sorry, ReJet has crashed.\n\nWhat happened is in loader.log, next to ReJet.exe. To help fix "
+                           L"it, please attach that file to a bug report:\ngithub.com/Rossybergg/ReJet/issues\n\n"
+                           L"Starting ReJet again replaces loader.log; the old one is then in the logs folder.\n\n"
+                           L"Show loader.log in its folder now?",
+                    L"ReJet", (wine ? MB_OK : MB_YESNO) | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST) != IDYES)
+        return;
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    if ((slash = wcsrchr(exe, L'\\')) != NULL)
+        *slash = 0;
+    swprintf(args, MAX_PATH + 16, L"/select,\"%ls\\loader.log\"", exe);
+    ShellExecuteW(NULL, NULL, L"explorer.exe", args, NULL, SW_SHOWNORMAL);
+}
+
 static volatile LONG g_restart;
 
 void loader_request_restart(void)
@@ -136,7 +210,14 @@ static void restart_self(void)
 
 __declspec(noreturn) void loader_exit(unsigned code)
 {
-    if (g_restart)
+    if (code == EXIT_KERNEL || code == EXIT_GAME || code == EXIT_HOST) {
+        static LONG crashed;
+        if (InterlockedExchange(&crashed, 1))
+            Sleep(5000); /* another thread crashed first: let it finish */
+        else if (g_attended)
+            start_crash_message();
+    }
+    else if (g_restart)
         restart_self();
     log_printf("exit %u\n", code); /* log_printf flushes each line to the OS, so nothing is lost */
     TerminateProcess(GetCurrentProcess(), code);
@@ -159,10 +240,11 @@ __declspec(noreturn) void kernel_unimplemented(unsigned ordinal, void *caller, v
                args[0], args[1], args[2], args[3], args[4], args[5]);
     log_backtrace(stack, 12);
     log_printf("stop: kernel function not implemented\n");
-    loader_exit(3);
+    loader_exit(EXIT_KERNEL);
 }
 
 static void log_exception(EXCEPTION_POINTERS *ep);
+static void log_module_address(const char *what, DWORD addr);
 
 /* First-chance handler: only faults in XBE code (or jumps to low/null addresses) are ours.
  * Host DLLs such as graphics drivers raise and catch exceptions internally, so anything
@@ -188,7 +270,7 @@ static LONG CALLBACK on_exception(EXCEPTION_POINTERS *ep)
         er->ExceptionCode == EXCEPTION_PRIV_INSTRUCTION) {
         log_exception(ep);
         log_printf("stop: fatal fault in XBE code\n");
-        loader_exit(4);
+        loader_exit(EXIT_GAME);
     }
     return EXCEPTION_CONTINUE_SEARCH; /* game code may use SEH legitimately */
 }
@@ -197,7 +279,7 @@ static LONG WINAPI on_unhandled(EXCEPTION_POINTERS *ep)
 {
     log_exception(ep);
     log_printf("stop: unhandled exception in host code\n");
-    loader_exit(5);
+    loader_exit(EXIT_HOST);
 }
 
 static void log_exception(EXCEPTION_POINTERS *ep)
@@ -220,6 +302,7 @@ static void log_exception(EXCEPTION_POINTERS *ep)
                        ((unsigned *)t->tls)[1], ((unsigned *)t->tls)[2], ((unsigned *)t->tls)[3]);
         log_printf("\n");
         log_backtrace((const void *)(UINT_PTR)c->Esp, 12);
+        log_host_backtrace((const void *)(UINT_PTR)c->Esp, 16);
         log_memory("eip", c->Eip);
         log_memory("esp-16", c->Esp - 16);
         log_memory("esp", c->Esp);
@@ -231,6 +314,9 @@ static void log_exception(EXCEPTION_POINTERS *ep)
         log_memory("edx", c->Edx);
         log_memory("esi", c->Esi);
         log_memory("edi", c->Edi);
+        log_printf(" "); /* last: it needs the Windows loader's lock, which another thread may hold */
+        log_module_address("at", (DWORD)(UINT_PTR)er->ExceptionAddress);
+        log_printf("\n");
     }
 }
 
@@ -317,6 +403,23 @@ static DWORD WINAPI hangdump_thread(void *arg)
  * stops the game; at most FREEZE_DUMPS a session. */
 #define FREEZE_SECONDS 5
 #define FREEZE_DUMPS 3
+
+/* REJET_CRASHTEST=1 (a fault in ReJet's code) or 2 (in the game's, as far as the handlers can tell), 10 s in. */
+static void crash_test(void)
+{
+    static unsigned seconds;
+    if (++seconds != 10)
+        return;
+    switch (env_long("REJET_CRASHTEST", 0)) {
+    case 1:
+        *(volatile int *)0 = 1;
+        break;
+    case 2:
+        ((void(*)(void))(UINT_PTR)0x10)();
+        break;
+    }
+}
+
 static DWORD WINAPI freeze_watchdog(void *arg)
 {
     LONG last = 0;
@@ -331,6 +434,7 @@ static DWORD WINAPI freeze_watchdog(void *arg)
         LONG now;
         Sleep(1000);
         memstats_tick();
+        crash_test();
         if (host_layout) {
             unsigned moved = emu_keep_host_threads_off_xbox_core();
             if (moved && moved_logs < 10) {
@@ -515,6 +619,13 @@ static int run(void *image_base, unsigned image_size)
     HANDLE thread;
     unsigned run_seconds = 30;
 
+    {
+        char pid[16];
+        if (env_get("REJET_CRASHED", pid, sizeof pid)) {
+            crash_message(pid);
+            return 0;
+        }
+    }
     { /* a restart (restart_self): wait for the ReJet that started this one to be gone, so the two never share the
        * log, the window or the saves; up to 15 s */
         char pid[16];
@@ -612,6 +723,7 @@ static int run(void *image_base, unsigned image_size)
         }
     }
     log_printf("xbe: %s\n", xbe_path);
+    g_attended = !run_seconds;
 
     file = read_file(xbe_path, &file_size);
     if (!file) {

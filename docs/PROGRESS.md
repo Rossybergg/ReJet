@@ -517,3 +517,9 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 
 - **ReJet never freed the graphics memory the game had finished with.** Measured by touring Dogenzaka Hill, Shibuya Terminal and Chuo Street over and over for 10 minutes (`tools/memory_tour.py`): memory in use went from 310 to 760 MB, about 25 MB for every area visited, and the texture cache was on its way to its limit of 4,096, which about 40 visits would reach; from there new textures would not have appeared. The longest session in our logs, 21 minutes, was too short to meet it.
 - **Now freed** (SUBSYSTEMS, "Graphics resources"), and the texture cache's entries are used again (`d3d/ptrmap.c`, 8 checks). The same tour stays at about 255 MB from the first visit to the last, with 120 to 165 textures cached. Screenshots over seven visits, a game over and the title screen look right. Still to come: a long session of real play.
+
+## 2026-12-23 — Alpha 11: crashes say so, achievements are saved whole
+
+- **A crash used to close the window without a word.** Now a message says ReJet has crashed and offers to show `loader.log`. It comes from a second ReJet (`start_crash_message`, loader.c), since the crashed one's window and memory can't be trusted. Checked with a forced crash of each kind (`REJET_CRASHTEST`); not on the Steam Deck yet.
+- **The log names the place:** the module and offset of the fault, and ReJet's own calls on the stack as offsets into rejet.dll. Each release's symbols are now kept (`dist/symbols/`), so a player's log can be read.
+- **`achievements.ini` is written through a temporary file** (`filewhole.c`, 12 checks), as graffiti designs already were: a crash or power cut in the middle of a save used to be able to lose the skill achievements, which no save records.

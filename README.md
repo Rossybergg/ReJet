@@ -311,7 +311,7 @@ Community reports are a huge help in improving ReJet. The built-in reporting too
 3. ReJet saves a report folder in `captures\`, next to `ReJet.exe`. Compress the folder into a ZIP file.
 4. [Open a GitHub issue](https://github.com/Rossybergg/ReJet/issues/new/choose) and attach the ZIP and `loader.log` from the ReJet folder.
 
-If the game crashes or freezes, attaching `loader.log` is enough. This file contains your most recent session; the `logs\` folder contains older sessions. Logs and captures automatically include the ReJet version.
+If ReJet crashes, a message says so and can show you the file to send: `loader.log`. For a crash or a freeze, attaching it is enough. This file contains your most recent session; the `logs\` folder contains older sessions. Logs and captures automatically include the ReJet version.
 
 For release announcements, help and a chat with other players, join the [ReJet Discord](https://discord.gg/BWtm7c2KBj).
 
