@@ -36,6 +36,21 @@ unsigned long debugkit_mission_packed(int file)
     return (unsigned long)(file / 100) << 16 | (unsigned long)(100 + file % 100);
 }
 
+int debugkit_tour(const char *list, int *out, int cap)
+{
+    int n = 0;
+    for (;;) {
+        int file = 0, digits = 0;
+        for (; *list >= '0' && *list <= '9' && digits < 5; list++, digits++)
+            file = file * 10 + (*list - '0');
+        if (!digits || file <= 0 || file > 9999 || n == cap || (*list && *list != ','))
+            return 0;
+        out[n++] = file;
+        if (!*list++)
+            return n;
+    }
+}
+
 int debugkit_blocks_save(const wchar_t *host, const wchar_t *udata, unsigned long access, unsigned long disposition,
                          unsigned long options)
 {

@@ -114,4 +114,18 @@ void test_debugkit(void)
         CHECK_EQ(f.set_health, 0);
         CHECK_EQ(f.set_cans, 0);
     }
+
+    { /* REJET_TOUR's list: all of it or nothing, so a slip doesn't quietly tour somewhere else */
+        int t[3];
+        CHECK_EQ(debugkit_tour("110,230,0100", t, 3), 3);
+        CHECK_EQ(t[0], 110);
+        CHECK_EQ(t[1], 230);
+        CHECK_EQ(t[2], 100);
+        CHECK_EQ(debugkit_tour("110", t, 3), 1);
+        CHECK_EQ(debugkit_tour("", t, 3), 0);
+        CHECK_EQ(debugkit_tour("110,", t, 3), 0);
+        CHECK_EQ(debugkit_tour("110;230", t, 3), 0);
+        CHECK_EQ(debugkit_tour("12345", t, 3), 0);
+        CHECK_EQ(debugkit_tour("1,2,3,4", t, 3), 0); /* more than fit */
+    }
 }

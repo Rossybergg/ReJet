@@ -20,6 +20,7 @@
 #include "env.h"
 #include "hle.h"
 #include "kernel.h"
+#include "memstats.h"
 #include "settings.h"
 #include "ui/hud.h"
 #include "ui/debugkit.h"
@@ -712,6 +713,7 @@ void hud_stage_opened(const char *xbox_path, const wchar_t *host_path)
     }
     if (stage >= 0 && InterlockedExchange(&g_stage, stage) != stage) {
         InterlockedExchange(&g_stage_frame, (LONG)d3d_frame());
+        memstats_area(stage);
         log_printf("hud: area: stage %02d (%s)\n", stage, xbox_path);
     }
 }

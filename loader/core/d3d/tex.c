@@ -17,6 +17,7 @@
 #include "env.h"
 #include "hdtex.h"
 #include "kernel.h"
+#include "memstats.h"
 #include "perf.h"
 #include "tex.h"
 #include "texconv.h"
@@ -33,6 +34,7 @@ typedef struct Entry {
     IDirect3DBaseTexture9 *stage; /* system-memory copy, kept for textures that are re-uploaded */
     int hd; /* host is an HD replacement (hdtex.c), not sized like the original */
     int decoded; /* DXT decoded to A8R8G8B8 (FormatInfo.decode) */
+    LONG host_bytes; /* about: for the memory counters */
 } Entry;
 
 static Entry g_tex[MAX_TEX];
@@ -44,6 +46,21 @@ static unsigned short g_slot[SLOTS]; /* entry index + 1, 0 = empty */
 static unsigned long g_tex_frame = 1;
 
 static unsigned slot_of(const XD3DPixelContainer *x);
+
+static void host_made(Entry *e, unsigned bytes)
+{
+    e->host_bytes = (LONG)bytes;
+    mem_add(MEM_TEX, 1);
+    mem_add(MEM_TEX_BYTES, e->host_bytes);
+}
+
+static void release_host(Entry *e)
+{
+    IDirect3DBaseTexture9_Release(e->host);
+    e->host = NULL;
+    mem_add(MEM_TEX, -1);
+    mem_add(MEM_TEX_BYTES, -e->host_bytes);
+}
 
 unsigned long long tex_name(const XD3DPixelContainer *x)
 {
@@ -283,13 +300,13 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
     e->checked = g_tex_frame;
     t_up = perf_now();
     if (e->host && (e->hd || e->format != x->Format || e->size != x->Size)) {
-        IDirect3DBaseTexture9_Release(e->host);
-        e->host = NULL;
+        release_host(e);
     }
     e->hd = 0;
     if (!e->host && !volume && faces == 1 && hdtex_has(hash) &&
         (e->host = (IDirect3DBaseTexture9 *)hdtex_load(dev, hash)) != NULL) {
         e->hd = 1;
+        host_made(e, total);
         e->data = x->Resource.Data;
         e->format = x->Format;
         e->size = x->Size;
@@ -303,8 +320,7 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
         fi.host = D3DFMT_A8R8G8B8;
     }
     if (e->host && e->decoded != fi.decode) { /* transparency appeared or went: other host format */
-        IDirect3DBaseTexture9_Release(e->host);
-        e->host = NULL;
+        release_host(e);
     }
     e->decoded = fi.decode;
     /* Uploads go through a system-memory texture and UpdateTexture into an ordinary (static)
@@ -342,6 +358,7 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
             e->host = NULL;
             return NULL;
         }
+        host_made(e, fi.dxt && fi.decode ? total * 32 / fi.bpp : total);
     }
     if (!e->stage) {
         HRESULT hr;

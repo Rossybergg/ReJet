@@ -124,7 +124,7 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
     n += (unsigned)camera_install();   /* Controls > Right-stick camera */
     if (stagetrace_wanted())
         n += (unsigned)stagetrace_install();
-    if (env_present("REJET_JUMP")) /* the scripted area jump needs the flow hooks, which otherwise wait for the debug
+    if (env_present("REJET_JUMP") || env_present("REJET_TOUR")) /* the scripted area jump needs the flow hooks, which otherwise wait for the debug
                                    * menu or REJET_STAGELOG (the release gate missed its jump, 2026-12-14) */
         n += (unsigned)flow_install();
     if (adx_lock_wanted()) { /* CRI ADX's priority lock can let two threads in (audio/adx_lock.c) */

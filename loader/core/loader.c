@@ -20,6 +20,7 @@
 #include "hle.h"
 #include "disc.h"
 #include "kernel.h"
+#include "memstats.h"
 #include "audio/adx_lock.h"
 #include "audio/dsound.h"
 #include "perf.h"
@@ -357,6 +358,7 @@ static DWORD WINAPI freeze_watchdog(void *arg)
         LONG now;
         Sleep(1000);
         music_check();
+        memstats_tick();
         if (host_layout) {
             unsigned moved = emu_keep_host_threads_off_xbox_core();
             if (moved && moved_logs < 10) {
