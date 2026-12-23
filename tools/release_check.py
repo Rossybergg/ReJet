@@ -50,6 +50,8 @@ JUMP_MISSION = "110"  # Dogenzaka Hill (stage 12): busy streets, the pop-in and 
 JUMP_STAGE = "12"
 MEASURE_FROM_S = 50  # on Dogenzaka Hill by about 21 s, its tutorial dialogue A-pressed away by about 45 (2026-12-14)
 FRAME = 1000.0 / 60.0
+STRESS_SECONDS = 45  # the music under forced bad timing
+STRESS_FILE = r"D:\Media\Z_ADX\Env\effect_005.adx"  # the clip that was stopping when a Deck froze, 2026-12-23
 
 # Fixed settings, so runs compare: 1080p 16:9 in a window with a PC's recommended settings otherwise (settings.c,
 # settings_recommended: the ReJet HUD, 4x anti-aliasing, 16x filtering, Nearby draw distance; the user, 2026-12-14).
@@ -114,6 +116,27 @@ def find_game(arg):
 def step(name, ok, detail=""):
     print(f"  {'PASS' if ok else 'FAIL'}  {name}{': ' + detail if detail else ''}")
     return ok
+
+
+def music_trouble(log):
+    """The music watchdog's and the CRI ADX lock's complaints (adx_lock.c, loader.c)."""
+    return [l for l in log.splitlines() if l.startswith(("music:", "adx: LOCK FAILED", "adx: BUFFER INCONSISTENT"))]
+
+
+def check_music_stress(game, env):
+    """Stop and start a sound again and again at the worst moments (REJET_ADXSTRESS): without the lock around the
+    game's calls this fails in seconds, where play took half an hour."""
+    env = dict(env, REJET_ADXSTRESS="1", REJET_ADXSTRESSFILE=STRESS_FILE)
+    env.pop("REJET_PERFLOG", None)
+    print(f"  ....  music stress run ({STRESS_SECONDS} s; a game window opens)")
+    r = subprocess.run([os.path.join(BUILD, "ReJet.exe"), os.path.join(game, "default.xbe"), str(STRESS_SECONDS)],
+                       cwd=BUILD, env=env, timeout=STRESS_SECONDS + 60)
+    with open(os.path.join(BUILD, "loader.log"), errors="replace") as f:
+        log = f.read()
+    restarts = log.count("effect_005.adx'")
+    trouble = music_trouble(log)
+    return step("the music survives forced bad timing", r.returncode == 0 and restarts >= 10 and not trouble,
+                trouble[0] if trouble else f"{restarts} restarts")
 
 
 def metrics(csv_path):
@@ -282,11 +305,14 @@ def main():
         print(f"  ....  scripted run ({RUN_SECONDS} s; a game window opens)")
         r = subprocess.run([os.path.join(BUILD, "ReJet.exe"), os.path.join(game, "default.xbe"), str(RUN_SECONDS)],
                            cwd=BUILD, env=env, timeout=RUN_SECONDS + 120)
-    with open(os.path.join(BUILD, "loader.log"), errors="replace") as f:
-        log = f.read()
+        with open(os.path.join(BUILD, "loader.log"), errors="replace") as f:
+            log = f.read()
+        ok &= check_music_stress(game, env)
     fatal = [l for l in log.splitlines() if l.startswith("stop:") or l.startswith("EXCEPTION")]
     ok &= step("no crash", r.returncode == 0 and not fatal and "timeout: stopping" in log,
                fatal[0] if fatal else f"exit code {r.returncode}")
+    trouble = music_trouble(log)
+    ok &= step("the music never stuck", not trouble, trouble[0] if trouble else "")  # froze a Deck, 2026-12-23
     new_csv = sorted(set(glob.glob(os.path.join(BUILD, "logs", "perf_*.csv"))) - before)
     if not step("frame recording", bool(new_csv)):
         return 1

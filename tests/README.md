@@ -6,7 +6,7 @@ Before any build goes to testers, run:
 python tools/release_check.py
 ```
 
-`tools/make_release.py` runs it too, and won't package a build that fails it. The gate takes about four minutes and opens a game window for three of them.
+`tools/make_release.py` runs it too, and won't package a build that fails it. The gate takes about five minutes and opens a game window for four of them.
 
 ## What it checks
 
@@ -38,6 +38,7 @@ python tools/release_check.py
    - not reaching Dogenzaka Hill and 3D gameplay;
    - a D3D function or render state ReJet ignores that isn't listed in `baseline_unimplemented.txt` (a new code path reached it: look at it before adding it to the list);
    - performance worse than this machine's baseline: CPU time per frame (median and worst 1%), and stutters a minute.
+   - the music getting stuck (it froze a Steam Deck, 2026-12-23). A second run of 45 s, with its own game window, then stops and starts a sound at the worst moments (`REJET_ADXSTRESS=1`): it fails on any broken music buffer or stuck lock;
    - a stale Decomp Buddy listing (`.decompbuddy.json`): a supported disc it doesn't name, or an achievement count other than the run's ("achievements: N of M unlocked"). It said PAL only and 66 achievements after 0.10.0 (2026-12-22). Its headline features are a manual check (docs/TESTING.md).
 3. **First-run setup**, as a new player gets it: a fresh folder with only `ReJet.exe` and `rejet.dll`, the disc image (the `.iso` in the repository root, or `--iso`) fed to the setup screen. It fails unless setup extracts the game, saves the folder in the settings and the game then boots. A release can play fine on this machine and still ship a broken setup, so this runs whenever the setup path (`setup.c`, `iso.c`, `settings.c`, `loader.c`) changed since the last release tag, or with `--setup`; it extracts the whole disc (about 2.5 GB, a few minutes) into a temporary folder that is deleted afterwards.
 
