@@ -39,7 +39,9 @@ def main():
         with open(ini, "w") as f:
             f.write(gate.SETTINGS)
         env = dict(os.environ, REJET_INI=ini, REJET_INPUT=gate.route(), REJET_TOUR=args.areas,
-                   REJET_TOUREVERY=str(args.every), REJET_SKIPWARNING="1", LOCALAPPDATA=gate.GATE_APPDATA)
+                   REJET_TOUREVERY=str(args.every), REJET_SKIPWARNING="1",
+                   REJET_PLAYERTOOLS="nodamage",  # a game over in a fight would end the tour
+                   LOCALAPPDATA=gate.GATE_APPDATA)
         r = subprocess.run([os.path.join(gate.BUILD, "ReJet.exe"), os.path.join(gate.find_game(args.game), "default.xbe"),
                             str(seconds)], cwd=gate.BUILD, env=env, timeout=seconds + 120)
     with open(os.path.join(gate.BUILD, "loader.log"), errors="replace") as f:
