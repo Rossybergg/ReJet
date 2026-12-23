@@ -40,11 +40,11 @@ The current alpha's plan is in [ROADMAP.md](ROADMAP.md); these are the candidate
 
 | Idea | Why | What it needs |
 |---|---|---|
-| Button remapping | Players expect it on PC; keyboard layout is fixed now. | A Controls page that edits bindings, saved to `rejet.ini`. |
-| Custom soundtrack | The Xbox let JSRF play music ripped to the hard disk. Planned, alpha 10. | Map a Windows folder of music to the Xbox soundtrack API (XAPI soundtracks, DSound/WMA decode); check the game's use first. |
+| Button remapping | Players expect it on PC; keyboard layout is fixed now. Planned, alpha 12. | A Controls page that edits bindings, saved to `rejet.ini`. |
+| Custom soundtrack | The Xbox let JSRF play music ripped to the hard disk. Planned, alpha 12. | Map a Windows folder of music to the Xbox soundtrack API (XAPI soundtracks, DSound/WMA decode); check the game's use first. |
 | Controller prompts | Xbox 360/One button names match; PlayStation names would need a controller library (below). | Small. |
-| The US and Japanese discs | More players can use ReJet. Planned, alpha 11 or later. | Each disc's addresses from our own analysis, keyed by XBE hash. |
-| PlayStation and Switch controllers | Without Steam they aren't XInput, so ReJet doesn't see them. Not picked yet. | A controller library beside XInput, or the Windows Gaming Input API. |
+| The Japanese disc | More players can use ReJet. The US disc is done (alpha 10); the Japanese one is planned for alpha 13. | Each disc's addresses from our own analysis, keyed by XBE hash. |
+| PlayStation and Switch controllers | Without Steam they aren't XInput, so ReJet doesn't see them. Planned, alpha 12 (issue 11). | A controller library beside XInput, or the Windows Gaming Input API. |
 
 ## Tried and dropped
 

@@ -27,7 +27,7 @@
 
 Originally released for the Xbox in 2002, *Jet Set Radio Future* never made its way to PC. ReJet is a free, open-source fan project that lets you play the original game natively on Windows, without an emulator.
 
-Explore the streets of Tokyo at 60 FPS with high-resolution graphics, widescreen support, a choice of HUDs, achievements and improved local multiplayer. ReJet also runs on Steam Deck through Proton.
+Explore the streets of Tokyo-to at 60 FPS with high-resolution graphics, widescreen support, a choice of HUDs, achievements and improved local multiplayer. ReJet also runs on Steam Deck through Proton.
 
 The aim is to bring JSRF to modern hardware while staying true to the game that made it special. Play with modern enhancements or keep things closer to the original Xbox experience.
 
@@ -68,20 +68,20 @@ The ReJet HUD adapts to gameplay, moving area and objective information out of t
 
 ### Achievements
 
-There's another reason to explore every corner of Tokyo. Earn **72 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
+There's another reason to explore every corner of Tokyo-to. Earn **72 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
 
 - Browse your collection, each achievement with its own hand-drawn icon, and track progress in the ReJet menu's **Achievements** page.
 - Celebrate unlocks with an in-game notification and Professor K's familiar radio call, taken from your own copy of the game.
 - Receive credit for progress already recorded in your save, without starting over.
 - Keep earned achievements across playthroughs.
 
-Notifications and sound can be toggled separately under **Game > Achievement pop-ups** and **Achievement sound**.
+Notifications and sound can be toggled separately under **Game > Achievement pop-ups** and **Achievement sound**. How each one is counted: [achievement documentation](docs/ACHIEVEMENTS.md).
 
 ![An achievement notification during gameplay](docs/images/achievement-banner.png)
 
 ### Photo mode
 
-Stop the game and take pictures of Tokyo from anywhere near your skater. Press **F8**, or open **Game > Photo mode** in the ReJet menu, while skating, grinding or in the air. The city stands still, the HUD, talk boxes and skate trails go, and a free camera takes over:
+Stop the game and take pictures of Tokyo-to from anywhere near your skater. Press **F8**, or open **Game > Photo mode** in the ReJet menu, while skating, grinding or in the air. The city stands still, the HUD, talk boxes and skate trails go, and a free camera takes over:
 
 | | Controller | Keyboard |
 |---|---|---|
@@ -105,12 +105,12 @@ The options, top left, change the picture:
 
 They're kept between visits until ReJet closes, and they're in your photos. Photos are saved as PNG in your Pictures folder, under `ReJet`, at the resolution the game is drawn at, without the controls or messages. The camera stays within about 20 m of your skater. Photo mode is for one player.
 
-<img width="2560" height="1440" alt="jsrf_20261222_160005_839" src="https://github.com/user-attachments/assets/407ce2d7-8e9b-463d-b568-422b48ed6fb8" />
+<img width="100%" alt="A picture taken in photo mode" src="https://github.com/user-attachments/assets/407ce2d7-8e9b-463d-b568-422b48ed6fb8" />
 
 
 ### Custom graffiti
 
-Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
+Put your own pictures on the walls of Tokyo-to. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
 
 - A tab for each size, from SS to XL (LB / RB), showing how many designs you have of it, with a live preview of the picture on that size's canvas as you pick it.
 - **Whole picture** fits all of it with see-through edges; **Fill the design** covers the design and trims the overflow.
@@ -119,10 +119,8 @@ Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCAL
 
 You don't need to draw anything in the game's graffiti editor first, and ReJet never changes the designs you drew. The game has room for 280 designs. Designs belong to the disc you play: PAL and NTSC-U discs keep their own.
 
-<img width="2560" height="1440" alt="jsrf_20261222_125447_348" src="https://github.com/user-attachments/assets/f52e47db-d233-4dfd-b9d4-edece5eeeb8c" />
+<img width="100%" alt="A picture of the player's own as graffiti in the game" src="https://github.com/user-attachments/assets/f52e47db-d233-4dfd-b9d4-edece5eeeb8c" />
 
-
-See the [achievement documentation](docs/ACHIEVEMENTS.md) for more information.
 
 ### Local multiplayer
 
@@ -269,13 +267,9 @@ Keeps textures sharp when viewed at an angle, particularly on roads and rooftops
 
 ReJet's priority is making the original game as stable and compatible as possible while continuing to improve the PC experience.
 
-**Planned improvements:**
-
-- Complete the remaining ReJet HUD elements.
-- Button remapping.
-- Custom soundtracks using music from your PC, based on the original Xbox feature.
-- Camera clipping and remaining Steam Deck visual fixes.
-- Support for the Japanese release.
+- **Alpha 11 (in progress), start to finish:** the whole story played through and fixed where needed, stable long sessions, clearer crash reports and an optional portable setup.
+- **Alpha 12, your controls, your music:** more controllers, button remapping and custom soundtracks using music from your PC.
+- **Alpha 13, smooth everywhere:** better performance, above all on the Steam Deck, and the Japanese release.
 
 **Longer-term ideas:**
 
@@ -291,7 +285,7 @@ ReJet is still in development. The following limitations are currently worth bei
 - Distant windows and signs on walls shimmer during movement, particularly in Chuo Street and 99th Street. The game's own models place them right on the wall, so this most likely happened on the Xbox too; a fix is being looked into. Some grind rails also show flickering dark patches during the intro.
 - Custom graffiti saved with ReJet 0.9.0 or earlier shows as a box on walls. Open it in the graffiti editor and save it again, then choose it again in the graffiti select menu. Choosing again is also needed after saving over any design, as on the original Xbox.
 - On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected.
-- Three- and four-player versus use the Classic HUD. Later story areas, three- and four-player matches and custom soundtracks need further testing.
+- Three- and four-player versus use the Classic HUD. Later story areas and three- and four-player matches need further testing.
 - OBS Game Capture may omit the ReJet HUD when anti-aliasing is enabled. Use Window Capture or disable anti-aliasing as a workaround.
 - Practice Flag matches may briefly switch to 4:3.
 - The original Graffiti Soul pickup text may occasionally appear alongside the ReJet notification. Please report this while it is visible if you encounter it.
