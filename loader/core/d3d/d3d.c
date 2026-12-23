@@ -2401,6 +2401,16 @@ static HRESULT XBAPI hle_D3DDevice_SetTexture(DWORD Stage, const XD3DPixelContai
     return S_OK;
 }
 
+/* The texture set on a stage, with a reference for the caller (0x18E990). The game's one use (0x151A50) puts stage 0's
+ * texture on stage 3 as well, for a lightning effect (issue 13), then releases it. */
+static void XBAPI hle_D3DDevice_GetTexture2(DWORD Stage, XD3DPixelContainer **ppTexture)
+{
+    XD3DPixelContainer *t = Stage < 4 ? (XD3DPixelContainer *)g_textures[Stage] : NULL;
+    if (t && (t->Resource.Common & XD3DCOMMON_REFCOUNT_MASK)) /* at 0 it already waits to be freed: once is enough */
+        hle_D3DResource_AddRef(&t->Resource);
+    *ppTexture = t;
+}
+
 /* Xbox index buffers are plain memory. The engine computes the index pointer for
  * DrawIndexedVertices as D3D__IndexData + start (0x15697A), so SetIndices sets it, as the
  * original does. */
@@ -3566,7 +3576,6 @@ STUB(GetGammaRamp, 0, D a)
 STUB(GetTile, 0, D a, D b)
 STUB(SetTile, 0, D a, D b)
 STUB(DisplayQuery_18E120, 0, D a)
-STUB(GetTexture2, 0, D a, D b)
 #undef D
 #undef STUB
 #pragma warning(pop)
@@ -3658,7 +3667,7 @@ const HlePatch g_d3d_patches[] = {
     P(D3DDevice_GetTile, stub_GetTile),
     P(D3DDevice_SetTile, stub_SetTile),
     /* textures and streams */
-    P(D3DDevice_GetTexture2, stub_GetTexture2),
+    P(D3DDevice_GetTexture2, hle_D3DDevice_GetTexture2),
     P(D3DDevice_SetTexture, hle_D3DDevice_SetTexture),
     P(D3DDevice_SetIndices, hle_D3DDevice_SetIndices),
     P(D3DDevice_SetStreamSource, hle_D3DDevice_SetStreamSource),
