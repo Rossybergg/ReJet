@@ -33,6 +33,7 @@
 #include "hle.h"
 #include "kernel.h"
 #include "dsound.h"
+#include "photo.h"
 #include "settings.h"
 #include "audio/s3dkit.h"
 #include "ui/menu.h"
@@ -317,8 +318,10 @@ typedef struct Buffer {
     BYTE *data;
     DWORD bytes;
     int playing, looping;
+    int effect;                    /* one of the engine's sounds, not CRI ADX's music and voices */
     DWORD loop_start, loop_frames; /* SetLoopRegion, in frames (0 frames = the whole buffer) */
     double pos;                    /* frames */
+    LONGLONG fed;                  /* when (g_mixed) the game last locked it to write, or started it */
     int can3d;                     /* created with DSBCAPS_CTRL3D: the only buffers the Xbox positions */
     int is3d;                      /* a 3D buffer the game has positioned (any 3D call) */
     S3dSource src;                 /* its 3D settings as the game last set them */
@@ -362,7 +365,8 @@ static void check_clip(Voice *v, float l, float r)
     }
 }
 
-static void mix_buffer(Buffer *b, float *out, unsigned frames)
+/* `from` and `to` fade the buffer across these frames (1, 1: as it is). */
+static void mix_buffer(Buffer *b, float *out, unsigned frames, float from, float to)
 {
     DWORD total = b->data ? frames_in(&b->v.fmt, b->bytes) : 0;
     DWORD loop_start = 0, loop_end = total;
@@ -396,11 +400,12 @@ static void mix_buffer(Buffer *b, float *out, unsigned frames)
         a[0] += (c[0] - a[0]) * t;
         a[1] += (c[1] - a[1]) * t;
         {
+            float fade = from + (to - from) * (float)i / (float)frames;
             float l = amp * b->g3d[0] * (a[0] * b->v.gain[0][0] + a[1] * b->v.gain[1][0]);
             float r = amp * b->g3d[1] * (a[0] * b->v.gain[0][1] + a[1] * b->v.gain[1][1]);
             check_clip(&b->v, l, r);
-            out[2 * i] += l;
-            out[2 * i + 1] += r;
+            out[2 * i] += l * fade;
+            out[2 * i + 1] += r * fade;
         }
         b->pos += step;
     }
@@ -410,13 +415,29 @@ static void mix_buffer(Buffer *b, float *out, unsigned frames)
 static void mix_chunk(short *out, unsigned frames)
 {
     static float acc[CHUNK * 2];
+    /* While the ReJet menu or photo mode holds the game still, nothing in it can stop a looping sound (a grind, a
+     * spray can), so the effects wait where they are and carry on afterwards; the music plays on. One chunk's fade
+     * each way, so there is no click. */
+    static float effects = 1.0f;
+    float effects_to = menu_is_open() || photo_active() ? 0.0f : 1.0f;
     memset(acc, 0, frames * 2 * sizeof acc[0]);
     EnterCriticalSection(&g_lock);
-    for (unsigned i = 0; i < g_buffer_count; i++)
-        if (g_buffers[i]->playing)
-            mix_buffer(g_buffers[i], acc, frames);
+    for (unsigned i = 0; i < g_buffer_count; i++) {
+        Buffer *b = g_buffers[i];
+        if (!b->playing)
+            continue;
+        if (!b->effect) {
+            /* A music buffer holds about 0.4 s: with nothing new in it for a second CRI ADX is stuck, and silence is
+             * better than the same bit over and over. It still moves on, and is heard again once it's written to. */
+            float heard = g_mixed - b->fed > OUT_RATE ? 0.0f : 1.0f;
+            mix_buffer(b, acc, frames, heard, heard);
+        }
+        else if (effects > 0.0f || effects_to > 0.0f)
+            mix_buffer(b, acc, frames, effects, effects_to);
+    }
     if (g_ui.playing)
-        mix_buffer(&g_ui, acc, frames);
+        mix_buffer(&g_ui, acc, frames, 1.0f, 1.0f);
+    effects = effects_to;
     LeaveCriticalSection(&g_lock);
     {
         /* Every 10 s: busiest moment's voice count and the peak level, for the log. */
@@ -665,6 +686,7 @@ static HRESULT XBAPI hle_IDirectSound_CreateSoundBuffer(DsObject *ds, const XDSB
     b->g3d[0] = b->g3d[1] = 1.0f;
     voice_init(&b->v, desc->lpwfxFormat, desc->dwMixBinMask);
     b->bytes = desc->dwBufferBytes;
+    b->effect = !b->bytes; /* the engine makes its buffers empty and calls SetBufferData; ADX asks for its rings */
     if (b->bytes)
         b->data = (BYTE *)calloc(1, b->bytes);
     {
@@ -726,6 +748,7 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_Lock(Buffer *b, DWORD offset, DWORD 
                                                  void **p2, DWORD *n2, DWORD flags)
 {
     (void)flags;
+    b->fed = g_mixed;
     if (!b->data || !b->bytes)
         return E_FAIL;
     offset %= b->bytes;
@@ -764,6 +787,7 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_Play(Buffer *b, DWORD r1, DWORD r2, 
     }
     EnterCriticalSection(&g_lock);
     b->playing = 1;
+    b->fed = g_mixed;
     b->looping = (flags & DSBPLAY_LOOPING) != 0;
     LeaveCriticalSection(&g_lock);
     return S_OK;
@@ -775,6 +799,21 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_Stop(Buffer *b)
     b->playing = 0;
     LeaveCriticalSection(&g_lock);
     return S_OK;
+}
+
+unsigned dsound_music_unfed_ms(void)
+{
+    LONGLONG most = 0;
+    if (!g_buffer_count) /* perhaps not started: no lock yet */
+        return 0;
+    EnterCriticalSection(&g_lock);
+    for (unsigned i = 0; i < g_buffer_count; i++) {
+        const Buffer *b = g_buffers[i];
+        if (!b->effect && b->playing && g_mixed - b->fed > most)
+            most = g_mixed - b->fed;
+    }
+    LeaveCriticalSection(&g_lock);
+    return (unsigned)(most * 1000 / OUT_RATE);
 }
 
 static HRESULT XBAPI hle_IDirectSoundBuffer_GetStatus(Buffer *b, DWORD *pStatus)

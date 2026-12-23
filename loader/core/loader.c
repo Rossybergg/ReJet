@@ -21,6 +21,7 @@
 #include "disc.h"
 #include "kernel.h"
 #include "audio/adx_lock.h"
+#include "audio/dsound.h"
 #include "perf.h"
 #include "platform.h"
 #include "settings.h"
@@ -316,6 +317,32 @@ static DWORD WINAPI hangdump_thread(void *arg)
  * stops the game; at most FREEZE_DUMPS a session. */
 #define FREEZE_SECONDS 5
 #define FREEZE_DUMPS 3
+
+/* Music watchdog: a CRI ADX buffer still playing with nothing new written to it for 2 s repeats the same bit of music
+ * (a Steam Deck, skipping quickly into a new game, 2026-12-23). Log what CRI ADX is doing, twice, 200 ms apart, so
+ * the counts show which of its threads still run. */
+static void music_check(void)
+{
+    static unsigned dumps;
+    static int stuck;
+    unsigned ms = dsound_music_unfed_ms();
+    if (ms < 2000) {
+        if (stuck)
+            log_printf("music: written to again\n");
+        stuck = 0;
+        return;
+    }
+    if (stuck || dumps >= FREEZE_DUMPS)
+        return;
+    stuck = 1;
+    dumps++;
+    log_printf("music: playing for %u ms with nothing new written to it\n", ms);
+    adx_state_log();
+    Sleep(200);
+    adx_state_log();
+    dump_threads("music");
+}
+
 static DWORD WINAPI freeze_watchdog(void *arg)
 {
     LONG last = 0;
@@ -329,6 +356,7 @@ static DWORD WINAPI freeze_watchdog(void *arg)
     for (;;) {
         LONG now;
         Sleep(1000);
+        music_check();
         if (host_layout) {
             unsigned moved = emu_keep_host_threads_off_xbox_core();
             if (moved && moved_logs < 10) {

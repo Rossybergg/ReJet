@@ -14,6 +14,12 @@ void log_printf(const char *fmt, ...)
     (void)fmt;
 }
 
+void menu_toast_for(unsigned long long ms, const char *fmt, ...)
+{
+    (void)ms;
+    (void)fmt;
+}
+
 void log_backtrace(const void *stack, unsigned depth)
 {
     (void)stack, (void)depth;

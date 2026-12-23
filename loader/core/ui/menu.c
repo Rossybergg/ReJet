@@ -1129,7 +1129,7 @@ void menu_toast(const char *fmt, ...)
 }
 
 /* A toast shown for `ms` milliseconds (the start-up hint: long enough to read). */
-static void toast_for(ULONGLONG ms, const char *fmt, ...)
+void menu_toast_for(ULONGLONG ms, const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
@@ -3391,11 +3391,11 @@ static void draw_splash(unsigned long frame_draws)
         if (progress(g_splash_end, 500) >= 1) {
             g_splash_done = 1;
             if (pad_connected())
-                toast_for(8000, "ReJet %s   -   Menu:  [Back]   or   F1", REJET_VERSION);
+                menu_toast_for(8000, "ReJet %s   -   Menu:  [Back]   or   F1", REJET_VERSION);
             else
-                toast_for(8000, "ReJet %s   -   Menu:  F1   (or Back on a controller)", REJET_VERSION);
+                menu_toast_for(8000, "ReJet %s   -   Menu:  F1   (or Back on a controller)", REJET_VERSION);
             if (g_start_notice[0])
-                toast_for(8000, "%s", g_start_notice);
+                menu_toast_for(8000, "%s", g_start_notice);
             return;
         }
     }

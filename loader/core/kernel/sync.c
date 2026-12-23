@@ -12,6 +12,7 @@ static void note_name(const char *what, PXOBJECT_ATTRIBUTES oa)
 
 NTSTATUS XBAPI xbox_NtClose(HANDLE Handle)
 {
+    adx_stress_close();
     io_forget_handle(Handle);
     return CloseHandle(Handle) ? STATUS_SUCCESS : STATUS_INVALID_HANDLE;
 }
@@ -128,9 +129,17 @@ NTSTATUS XBAPI xbox_NtYieldExecution(void)
 
 NTSTATUS XBAPI xbox_KeDelayExecutionThread(KPROCESSOR_MODE WaitMode, BOOLEAN Alertable, PLARGE_INTEGER Interval)
 {
-    DWORD result;
+    DWORD result, ms = nt_timeout_ms(Interval);
     (void)WaitMode;
-    ADX_WAIT(nt_timeout_ms(Interval), SleepEx(ms_, Alertable));
+    if (!ms && !adx_in_turn()) {
+        /* CRI ADX's stop waits for a read with Sleep(0) (0x141010), and the read ends in the vblank thread's turn,
+         * which on the Xbox outranks the game's thread and needs no invitation: let it have the lock. */
+        int held = adx_wait_begin();
+        result = SleepEx(held ? 1 : 0, Alertable);
+        adx_wait_end(held);
+    } else {
+        ADX_WAIT(ms, SleepEx(ms_, Alertable));
+    }
     return result == WAIT_IO_COMPLETION ? (NTSTATUS)0x000000C0L : STATUS_SUCCESS;
 }
 
