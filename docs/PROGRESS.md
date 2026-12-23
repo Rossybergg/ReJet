@@ -545,3 +545,11 @@ From `hotfix/0.10.1`, off main: three fixes from alpha 11 and the music part of 
 - **A crash after the fight in Sky Dinosaurian Square** (issue 13, reported on 0.9.0, reproduced in 0.10.0): the scene that opens mission 0661 asks D3D for the texture in use (`GetTexture2`), which ReJet had only as a stub, so the game released a null pointer every time. It now gets the texture. The same report's crash in the Terror Drone fight (mission 0514) was not reproduced: 0.10.0 gets through its opening scene and into the fight, and the user played it on 0.10.1 from start to finish, the ending scene and the return to the Garage included, without a crash. The user saw the same electric effect in its cutscenes, which fits the report (skipping them avoided the crash), so it is very likely the same bug.
 - **The music freezing the game**, mostly on the Steam Deck: the game's calls into CRI ADX now take the same lock as its music thread. If the lock or a music buffer ever fails, the game goes on without the music and says to save and restart (SUBSYSTEMS, "CRI ADX's lock").
 - **Sounds looping behind the ReJet menu and photo mode** are held until it closes. The music fix builds on this one, which is why it's in.
+
+## 2026-12-23 — 0.10.2 (alpha 10 hotfix): memory running out in long sessions
+
+From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix that frees the graphics memory the game has finished with (SUBSYSTEMS, "Graphics resources"). Nothing else.
+
+- **What went wrong up to 0.10.1**, reproduced by touring eight areas with and without the fix. Without it, the texture cache was full (4,096) after 47 area changes, and from there new textures didn't appear. After 53, a 32-byte allocation failed and the game used the null pointer (0x47BD8). ReJet had 1.3 GB in use, but every small graphics resource kept a 64 KB slice of the 4 GB address space, so about 40,000 of them had used up the rest.
+- **With the fix** the same tour stayed between 248 and 294 MB with at most 211 textures cached through 267 area changes, until its window was closed by hand.
+- The tour now takes no damage (`REJET_PLAYERTOOLS=nodamage`), so a game over in a fight can't end it (`tools/memory_tour.py`).
