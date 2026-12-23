@@ -11,6 +11,7 @@
 
 #include "disc.h"
 #include "graffkit.h"
+#include "filewhole.h"
 #include "kernel.h"
 #include "xboxkrnl_impl.h"
 
@@ -53,26 +54,6 @@ static unsigned char *read_file(const WCHAR *path, size_t *len)
     CloseHandle(f);
     *len = buf ? (size_t)size.QuadPart : 0;
     return buf;
-}
-
-/* Write through a temporary file, so a failure leaves the old file whole. */
-static int write_file(const WCHAR *path, const unsigned char *buf, size_t len)
-{
-    WCHAR tmp[MAX_PATH];
-    HANDLE f;
-    DWORD put = 0;
-    int ok;
-    swprintf(tmp, MAX_PATH, L"%ls.rejet-new", path);
-    f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
-    if (f == INVALID_HANDLE_VALUE)
-        return 0;
-    ok = WriteFile(f, buf, (DWORD)len, &put, NULL) && put == (DWORD)len && FlushFileBuffers(f);
-    CloseHandle(f);
-    if (ok)
-        ok = MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
-    if (!ok)
-        DeleteFileW(tmp);
-    return ok;
 }
 
 static void sign_part(unsigned char *file, const GraffLayout *l, int part, UCHAR out[20])
@@ -342,9 +323,9 @@ int graffiti_create(int size, const char *name, int mode, int *number, char *msg
         goto done;
     }
     swprintf(path, MAX_PATH, L"%ls\\SaveMeta.xbx", dir);
-    ok = write_file(path, (const unsigned char *)meta, sizeof META - sizeof(WCHAR));
+    ok = file_write_whole(path, (const unsigned char *)meta, sizeof META - sizeof(WCHAR));
     swprintf(path, MAX_PATH, L"%ls\\save.dat", dir);
-    ok = ok && write_file(path, file, len);
+    ok = ok && file_write_whole(path, file, len);
     if (!ok) { /* leave no half-made design behind */
         swprintf(path, MAX_PATH, L"%ls\\SaveMeta.xbx", dir);
         DeleteFileW(path);

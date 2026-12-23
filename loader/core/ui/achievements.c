@@ -5,6 +5,7 @@
 #include <string.h>
 #include "d3d/d3d.h"
 #include "env.h"
+#include "filewhole.h"
 #include "flow.h"
 #include "kernel.h"
 #include "settings.h"
@@ -57,17 +58,10 @@ static void save(void)
 {
     char text[4096];
     int n = achkit_write(&g_state, text, sizeof text);
-    HANDLE h;
-    DWORD wrote;
     if (n < 0 || !g_file[0])
         return;
-    h = CreateFileW(g_file, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) {
+    if (!file_write_whole(g_file, text, (size_t)n))
         log_printf("achievements: can't write the file (error %lu)\n", GetLastError());
-        return;
-    }
-    WriteFile(h, text, (DWORD)n, &wrote, NULL);
-    CloseHandle(h);
 }
 
 void achievements_init(void)
