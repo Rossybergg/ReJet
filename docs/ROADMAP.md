@@ -123,6 +123,8 @@ Alpha 7 shipped without these; alpha 8 took the gate and debug-tool items (2026-
 | 0.7.0 | 2026-12-13 | 7 | The new ReJet HUD as the default (every area named, the goal on screen, out of the way of calls), the graffiti editor's small canvases and stamp preview fixed, a hidden debug menu for testers (jump to any area; saving off for that session). |
 | 0.7.1 | 2026-12-13 | 7 | Hotfix: a long objective shows in full on ReJet's strip (it stopped at the game's line wrap), and the tags counter no longer switches to the police count in a fight. |
 | 0.8.0 | 2026-12-14 | 8 | Achievements (66, a trophy wall, a banner with the DJ's call), local versus in widescreen with the ReJet HUD for 2 players, Graphics > Draw distance against pop-in (issue 6), the Deck's slowdown with black bars fixed (issue 5), Back alone opens the menu, ReJet's own font, Restart ReJet and more debug tools, a release gate that plays a real area. |
+| 0.10.0 | 2026-12-22 | 10 | Photo mode with its options, custom graffiti from your own pictures, the North American (NTSC-U) disc, 3D sound, six more achievements (72). |
+| 0.10.1 | 2026-12-23 | 10 | Hotfix: a crash that stopped the story in Chapter 6 (issue 13), the music freezing the game (mostly on the Steam Deck), and sounds looping behind the ReJet menu and photo mode. |
 
 Decisions that still shape the work:
 - **Single player before split screen** (user, 2026-10-30).
