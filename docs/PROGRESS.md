@@ -530,3 +530,10 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 - **Reproduced on the PC** by forcing the bad timing (`REJET_ADXSTRESS`): without the last fix the same error comes within a minute, with it 27 restarts on the PAL disc and 26 on the US one run clean. The release check now does this every time.
 - **A fallback, asked for by the user:** if the lock or a music buffer ever fails again, the game goes on without the music, says to save and restart, and logs what failed. Checked with a lock stuck on purpose; the message itself hasn't been seen on screen yet.
 - **Checked for the same assumption elsewhere:** nothing found. Not known: whether the intro music looping once after a quick skip into a new game had the same cause. Still to come: long play on the Deck.
+
+## 2026-12-23 — Issue 13: a crash that stopped the story in Chapter 6
+
+- **Reported** on 0.9.0: a crash every time after the fight in Sky Dinosaurian Square, cutscene skipped or not (and once in the Terror Drone fight, avoided by skipping its cutscenes). The log sent was from another session, without the crash.
+- **Reproduced in 0.10.0** by jumping to mission 0661 (`REJET_JUMP=661`), where mission 0660 leads by itself. Its opening scene draws lightning with the same texture on stages 0 and 3 (0x151A50), and asks D3D for stage 0's with `GetTexture2`, which ReJet had only as a stub: the game got no texture back and released a null pointer.
+- **Fixed:** `GetTexture2` returns the stage's texture with a reference, as the Xbox's does (0x18E990). It has one caller in the game. The other D3D stubs left are called in every session without harm.
+- **Checked** with scripted runs of missions 0660 (into 0661), 0661, 0665, 0666, 0514 and 0515, all without a crash; the lightning shows in the scene's screenshots. Not reproduced: the Terror Drone crash, which may be the same effect. Still to come: playing through the chapter.
