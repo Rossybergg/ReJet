@@ -35,6 +35,12 @@ Game code (0x11000–0x13B010) never calls Direct3D and calls DirectSound only t
 - Other engine graphics functions: CreateTexture/VolumeTexture `0x1501B0`, vertex/index buffers `0x14DF60`, CreateVertexShader `0x14ECD0`, CreatePixelShader `0x154260`/`0x1542F0`, vertex-shader constant upload `0x14E610` (matrix sets by code: 1–7 = matrices from renderer slot 26 (+0x68), 0x100 = 5 constants from 0x26B608, 0x1000–0x6000 = single matrix rows), lights `0x1504D0`–`0x1506B0`, gamma `0x152BF0`/`0x152C30`.
 - Draw entry points: `DrawVertices` 12 wrappers at 0x1565E0..., `DrawIndexedVertices` 4 at 0x156950–0x156A40 (each also calls `SetIndices`), stream source 0x156580.
 
+## Graphics resources: made and freed
+
+- The game makes textures, buffers and surfaces through D3D (`D3DDevice_Create*`), and lets them go with D3DResource_Release (0x193450): at the last one the original gives a surface's hold on its texture back, then frees at once, or later if the device still has the resource set (0x1932F0; the internal count is bits 0x780000 of Common).
+- ReJet gives each resource's data its own `VirtualAlloc`. At the last Release it is queued, and freed on the render thread 120 frames later, 32 a frame, unless it is still set (`free_finished`, d3d.c), with its host texture (`tex_forget`) and render target (`rt_forget`). Only headers ReJet made are freed: each is followed by its own address, so one the game copied is never taken for one.
+- An area change makes and lets go of about 1,700 resources (20 MB). The `memory:` lines in the log (docs/TESTING.md, "Logs") follow them; `tools/memory_tour.py` checks that they don't pile up.
+
 ## Video mode
 
 - The game fills the display descriptor in **`0x5FA70`** (renderer setup, also loads `D:\Media\Font\TNRoman.bin`). Fields (dwords): [0] size 0x38, [1] parameter (window/handle), **[2] width 640, [3] height 480, [4] 16 bpp**, [5] 2 back buffers, [6] multisample 0 → `D3DMULTISAMPLE_NONE` (0x11), [7] 1, [8] 1, **[9] vsync 1**, [10] 500, [11] 0x1000, [12] from 0x14D5B0.

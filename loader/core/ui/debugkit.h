@@ -19,6 +19,9 @@ int debugkit_mission_file(unsigned long packed);
  * game sets it when moving between areas in the story (110, 100, 120 for files 0110, 0100, 0120). */
 unsigned long debugkit_mission_packed(int file);
 
+/* A list of mission files ("110,230,100") into out; returns how many (0 if any part isn't a mission's number). */
+int debugkit_tour(const char *list, int *out, int cap);
+
 /* Whether an open of `host` (a path on the PC) would change the saves in `udata` (the save folder, with a trailing
  * backslash): a file opened for writing or with a disposition that creates or replaces it, or a folder created (a new
  * save slot). Reading stays allowed. Used once a debug tool has been used: saving is blocked for the session. */
