@@ -20,6 +20,7 @@
 #include "hle.h"
 #include "disc.h"
 #include "kernel.h"
+#include "xboxkrnl_impl.h"
 #include "memstats.h"
 #include "audio/adx_lock.h"
 #include "audio/dsound.h"
@@ -362,6 +363,22 @@ static void dump_threads(const char *why)
         CONTEXT c;
         if (te.th32OwnerProcessID != GetCurrentProcessId() || te.th32ThreadID == self)
             continue;
+        {
+            /* Windows can put back old registers when a thread that suspends itself is resumed around a
+             * GetThreadContext: it then ran on from a stale stack and crashed (CRI ADX's worker, woken every vblank,
+             * 2026-12-24). So such a thread isn't touched: show where it last suspended itself. */
+            const void *at = self_suspend_stack(te.th32ThreadID);
+            if (at) {
+                unsigned old[1024];
+                SIZE_T got_old = 0;
+                memset(old, 0, sizeof old);
+                if (!ReadProcessMemory(GetCurrentProcess(), at, old, sizeof old, &got_old))
+                    ReadProcessMemory(GetCurrentProcess(), at, old, 0x1000 - ((UINT_PTR)at & 0xFFF), &got_old);
+                log_printf("  thread %lu: suspends itself, last at esp %p\n", te.th32ThreadID, at);
+                log_backtrace(old, 10);
+                continue;
+            }
+        }
         h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
         if (!h)
             continue;
