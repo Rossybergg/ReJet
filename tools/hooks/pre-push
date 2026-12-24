@@ -1,0 +1,4 @@
+#!/bin/sh
+# Nothing broken, and nothing of the game's, leaves this PC. Switch it on once per clone:
+#   git config core.hooksPath tools/hooks
+exec python tools/quick_check.py

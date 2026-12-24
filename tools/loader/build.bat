@@ -14,6 +14,9 @@ python -I tools\loader\gen_kernel.py || exit /b 1
 python -I tools\loader\gen_xdk_addrs.py || exit /b 1
 python -I tools\loader\gen_version.py || exit /b 1
 rem fs_patches.gen.c needs orig\Default.xbe; it is committed, so only regenerate when present.
-if exist orig\Default.xbe python -I tools\loader\gen_fs_patches.py || exit /b 1
+rem It needs capstone too: a Python without it (a git hook may find another one) builds with the committed file.
+set "FS_PATCHES="
+if exist orig\Default.xbe python -I -c "import capstone" 2>nul && set "FS_PATCHES=1"
+if defined FS_PATCHES python -I tools\loader\gen_fs_patches.py || exit /b 1
 cmake -S loader -B build\loader -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
 cmake --build build\loader || exit /b 1

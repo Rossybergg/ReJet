@@ -1,5 +1,20 @@
 # Tests and the release gate
 
+## Every push: the quick check
+
+```
+python tools/quick_check.py
+```
+
+It takes about 15 seconds and needs nothing from the game: every public file is our own (no disc image, Xbox program, save or unknown kind of file), the loader builds, the unit tests pass and the discs' address table is current. It runs in two places:
+
+- **On your PC before each push**, once switched on for the clone with `git config core.hooksPath tools/hooks`.
+- **On GitHub** for every push and pull request (`.github/workflows/build.yml`), from a clean copy of what is public. That catches a file left out of a commit. Nothing of the game goes there and nothing built is uploaded, so GitHub can never play the game: the gate below does that.
+
+A new kind of file fails until it is added to `KINDS` on purpose. The check can't tell whose picture a PNG is, so look at new images yourself.
+
+## Before a release: the gate
+
 Before any build goes to testers, run:
 
 ```
@@ -54,7 +69,7 @@ Run-to-run noise on one machine is large. On the development PC, the median CPU 
 
 ## The README badges
 
-The badges at the top of the README come from [shields.io](https://shields.io). Release, downloads, open issues, last commit and licence are read live from GitHub. The tests don't run on GitHub, so two badges are files in this repository, which shields.io reads from `main`:
+The badges at the top of the README come from [shields.io](https://shields.io). Release, downloads, open issues, last commit and licence are read live from GitHub. The gate can't run on GitHub (it needs the game), so two badges are files in this repository, which shields.io reads from `main`:
 
 - `docs/badges/tests.json`: "unit tests: N passing", the checks counted by `rejet_tests.exe`;
 - `docs/badges/release-check.json`: "release check: passed for X.Y.Z".
