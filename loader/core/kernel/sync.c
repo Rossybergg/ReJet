@@ -1,5 +1,7 @@
 /* Ob handles and Nt synchronisation objects. Xbox handles for events, semaphores, mutants
  * and threads are host Windows handles. Object names are logged but not shared yet. */
+#include <intrin.h>
+
 #include "audio/adx_lock.h"
 #include "kernel.h"
 #include "xboxkrnl_impl.h"
@@ -153,12 +155,41 @@ NTSTATUS XBAPI xbox_NtResumeThread(HANDLE ThreadHandle, PULONG PreviousSuspendCo
     return STATUS_SUCCESS;
 }
 
+/* The threads that have suspended themselves (CRI ADX's worker), and where their stacks were when they last did. */
+#define SELF_SUSPENDERS 16
+static struct {
+    volatile LONG thread;
+    const void *volatile stack;
+} g_self_suspended[SELF_SUSPENDERS];
+
+static void note_self_suspend(DWORD thread, const void *stack)
+{
+    for (int i = 0; i < SELF_SUSPENDERS; i++) {
+        LONG was = InterlockedCompareExchange(&g_self_suspended[i].thread, (LONG)thread, 0);
+        if (!was || was == (LONG)thread) {
+            g_self_suspended[i].stack = stack;
+            return;
+        }
+    }
+}
+
+const void *self_suspend_stack(DWORD thread)
+{
+    for (int i = 0; i < SELF_SUSPENDERS; i++)
+        if (g_self_suspended[i].thread == (LONG)thread)
+            return g_self_suspended[i].stack;
+    return NULL;
+}
+
 NTSTATUS XBAPI xbox_NtSuspendThread(HANDLE ThreadHandle, PULONG PreviousSuspendCount)
 {
     /* suspending itself is a wait too (CRI ADX's worker, 0x13BDBD) */
     int self = GetThreadId(ThreadHandle) == GetCurrentThreadId();
     int held = self ? adx_wait_begin() : 0;
-    DWORD r = SuspendThread(ThreadHandle);
+    DWORD r;
+    if (self)
+        note_self_suspend(GetCurrentThreadId(), _AddressOfReturnAddress());
+    r = SuspendThread(ThreadHandle);
     adx_wait_end(held);
     if (r == (DWORD)-1)
         return nt_last_error_status();

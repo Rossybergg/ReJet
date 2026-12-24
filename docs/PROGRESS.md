@@ -512,6 +512,8 @@ Summarised from the old alpha plan when it became docs/ROADMAP.md (2026-12-07); 
 ## 2026-12-24 — Alpha 11: a check on every push
 
 - **`tools/quick_check.py`** (tests/README.md): only our own files are public, the loader builds, the unit tests pass, the discs' address table is current. It runs before each push on the PC (a git hook) and on GitHub for every push and pull request. The user's condition: no game code or data on GitHub, ever. Checked first: none in the tree or in its history. Tried with a fake disc image, Xbox program, save and oversized file, all refused.
+- **ReJet's thread report could crash the game** (found by a scripted run, at its end; the freeze watchdog writes the same report after 5 s without a frame): CRI ADX's worker suspends itself and is resumed every vblank, and a GetThreadContext around that made it run on from old registers (it returned to its own thread id). Reproduced in a small separate program: only a thread that suspends itself is affected. The report no longer touches such a thread and shows where it last suspended itself. Back to back, the old code crashed after 34 reports; the new one wrote 221.
+- **`REJET_INPUTLOG=1`** logs the player's presses in `REJET_INPUT`'s names and clock, for the save check's route (still to be recorded; not while the PC is rendering).
 - `fs_patches.gen.c` no longer carries each patched instruction's text as a comment; only its address and offsets are used.
 
 ## 2026-12-23 — Alpha 11: sounds looping while paused

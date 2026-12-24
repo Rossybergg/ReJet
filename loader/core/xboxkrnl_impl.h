@@ -109,6 +109,8 @@ void ktrace(const char *fmt, ...);
 DWORD nt_timeout_ms(const LARGE_INTEGER *timeout); /* NT relative/absolute 100 ns -> ms */
 NTSTATUS nt_wait_status(DWORD wait_result, DWORD count);
 NTSTATUS nt_last_error_status(void);
+/* Where a thread that suspends itself last did so on its stack, or NULL for one that never has. */
+const void *self_suspend_stack(DWORD thread);
 
 /* --- Ps: threads --- */
 NTSTATUS XBAPI xbox_PsCreateSystemThreadEx(PHANDLE ThreadHandle, ULONG ThreadExtensionSize,
