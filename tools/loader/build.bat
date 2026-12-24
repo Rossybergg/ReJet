@@ -1,7 +1,9 @@
 @echo off
 rem Build the ReJet loader (x86, Release) into build\loader.
-rem Usage: tools\loader\build.bat
+rem Usage: tools\loader\build.bat [folder instead of build\loader]
 setlocal
+set "OUT=%~1"
+if not defined OUT set "OUT=build\loader"
 set "PATH=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer;%PATH%"
 rem Find Visual Studio with the C++ tools (vswhere comes with the Visual Studio installer).
 set "VS="
@@ -18,5 +20,5 @@ rem It needs capstone too: a Python without it (a git hook may find another one)
 set "FS_PATCHES="
 if exist orig\Default.xbe python -I -c "import capstone" 2>nul && set "FS_PATCHES=1"
 if defined FS_PATCHES python -I tools\loader\gen_fs_patches.py || exit /b 1
-cmake -S loader -B build\loader -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
-cmake --build build\loader || exit /b 1
+cmake -S loader -B "%OUT%" -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
+cmake --build "%OUT%" || exit /b 1

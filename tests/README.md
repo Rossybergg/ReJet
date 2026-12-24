@@ -8,7 +8,7 @@ python tools/quick_check.py
 
 It takes about 15 seconds and needs nothing from the game: every public file is our own (no disc image, Xbox program, save or unknown kind of file), the loader builds, the unit tests pass and the discs' address table is current. It runs in two places:
 
-- **On your PC before each push**, once switched on for the clone with `git config core.hooksPath tools/hooks`.
+- **On your PC before each push**, once switched on for the clone with `git config core.hooksPath tools/hooks`. It also looks at every file in the commits being pushed, since one deleted again later would still be public in the history, and builds in `build/check`, so a game being played from `build/loader` isn't in its way.
 - **On GitHub** for every push and pull request (`.github/workflows/build.yml`), from a clean copy of what is public. That catches a file left out of a commit. Nothing of the game goes there and nothing built is uploaded, so GitHub can never play the game: the gate below does that.
 
 A new kind of file fails until it is added to `KINDS` on purpose. The check can't tell whose picture a PNG is, so look at new images yourself.
