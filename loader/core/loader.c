@@ -438,15 +438,17 @@ static void crash_test(void)
     }
 }
 
-/* Music watchdog: a CRI ADX buffer still playing with nothing new written to it for 2 s repeats the same bit of music
+/* Music watchdog: a CRI ADX buffer still playing with nothing new written to it for MUSIC_STUCK_MS repeats the same bit of music
  * (a Steam Deck, skipping quickly into a new game, 2026-12-23). Log what CRI ADX is doing, twice, 200 ms apart, so
- * the counts show which of its threads still run. */
+ * the counts show which of its threads still run. A short clip that has finished (effect_010, 1.2 s) is left playing
+ * like that for up to 5 s, on Windows as on a Deck, and dsound.c mutes it after one: not a fault (2026-12-24). */
+#define MUSIC_STUCK_MS 8000
 static void music_check(void)
 {
     static unsigned dumps;
     static int stuck;
     unsigned ms = dsound_music_unfed_ms();
-    if (ms < 2000) {
+    if (ms < MUSIC_STUCK_MS) {
         if (stuck)
             log_printf("music: written to again\n");
         stuck = 0;
