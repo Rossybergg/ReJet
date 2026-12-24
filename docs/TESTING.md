@@ -83,6 +83,7 @@ Set as environment variables before starting `ReJet.exe`:
 | Switch | Effect |
 |---|---|
 | `REJET_INPUT='<s>[@<port>]:<button>,...'` | Timed button presses (0.2 s each), e.g. `36:start,45:a,72:ls_up`. Sticks pushed fully: `ls_up`/`ls_down`/`ls_left`/`ls_right` and `rs_up`/`rs_down`/`rs_left`/`rs_right`; presses 0.2 s apart join into one hold |
+| `REJET_INPUTLOG=1` | Logs what is pressed on port 1 as `input: pressed <s>:<button> held <s>, frame <n>`, in `REJET_INPUT`'s names and clock: play a route by hand once, then script it |
 | `REJET_SHOTS=<n>` | `shot_NNNNN.bmp` every n frames (`tools/contact_sheet.py` makes a labelled sheet) |
 | `REJET_CAPTURE_AT=<frame>` | Bug capture of that frame (as F11) |
 | `REJET_DRAWLOG=<frame>` | That frame's draws in `loader.log` |

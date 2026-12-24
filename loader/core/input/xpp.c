@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "d3d/d3d.h"
 #include "env.h"
 #include "hle.h"
 #include "input/inputscript.h"
@@ -26,7 +27,8 @@
 #include "ui/menu.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
-#include "disc.h"
+
+#include "disc.h"
 
 #define GAMEPAD_TYPE ((const void *)(UINT_PTR)GA(0x001BD320)) /* XDEVICE_TYPE_GAMEPAD (pushed by the engine, 0x1677BA) */
 #define PORTS 4
@@ -156,10 +158,10 @@ static void script_apply(DWORD port, XB_GAMEPAD *g)
     ULONGLONG t;
     if (g_script_n < 0)
         script_load();
-    if (!g_script_n)
-        return;
     if (!g_script_t0)
         g_script_t0 = GetTickCount64();
+    if (!g_script_n)
+        return;
     t = GetTickCount64() - g_script_t0;
     for (int i = 0; i < g_script_n; i++) {
         const ScriptPress *p = &g_script[i];
@@ -196,6 +198,38 @@ static void script_apply(DWORD port, XB_GAMEPAD *g)
         else if (!strcmp(b, "rs_down")) g->sThumbRY = -32767;
         else if (!strcmp(b, "rs_left")) g->sThumbRX = -32767;
         else if (!strcmp(b, "rs_right")) g->sThumbRX = 32767;
+    }
+}
+
+/* Test hook (REJET_INPUTLOG=1): logs what is pressed on port 1 as "input: pressed <seconds>:<button> held <s>", in
+ * REJET_INPUT's names and its clock (seconds from the first poll), so a route played by hand can be scripted. */
+static void record_input(const XB_GAMEPAD *g)
+{
+    static const char *const names[] = {"up", "down", "left", "right", "start", "back", "a", "b", "x", "y", "black",
+                                        "white", "lt", "rt", "ls_up", "ls_down", "ls_left", "ls_right"};
+    static int enabled = -1;
+    static ULONGLONG t0, since[sizeof names / sizeof names[0]]; /* 0: up */
+    ULONGLONG now = GetTickCount64();
+    if (enabled < 0) {
+        enabled = env_long("REJET_INPUTLOG", 0) != 0;
+        t0 = g_script_t0;
+    }
+    if (!enabled)
+        return;
+    for (int i = 0; i < (int)(sizeof names / sizeof names[0]); i++) {
+        int down = i < 6    ? g->wButtons >> i & 1
+                   : i < 14 ? g->bAnalogButtons[i - 6] > 64
+                   : i == 14 ? g->sThumbLY > 16000
+                   : i == 15 ? g->sThumbLY < -16000
+                   : i == 16 ? g->sThumbLX < -16000
+                             : g->sThumbLX > 16000;
+        if (down && !since[i]) {
+            since[i] = now;
+        } else if (!down && since[i]) {
+            log_printf("input: pressed %.2f:%s held %.2f, frame %lu\n", (since[i] - t0) / 1000.0, names[i],
+                       (now - since[i]) / 1000.0, d3d_frame());
+            since[i] = 0;
+        }
     }
 }
 
@@ -345,6 +379,8 @@ static DWORD XBAPI hle_XInputGetState(HANDLE h, XB_INPUT_STATE *pState)
     XB_GAMEPAD g;
     if (!p || !read_port((DWORD)(p - g_ports), &g))
         return ERROR_DEVICE_NOT_CONNECTED;
+    if (p == g_ports)
+        record_input(&g);
     rumble_update(p);
     if (menu_filter_pad((unsigned)(p - g_ports), &g.wButtons)) /* ReJet menu open, or just closed */
         memset(&g, 0, sizeof g);
