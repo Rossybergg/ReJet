@@ -258,7 +258,10 @@ def listing_problems(log):
     with open(LISTING, encoding="utf-8") as f:
         listing = json.load(f)
     text = listing["description"] + " " + listing["install_notes"]
-    problems = [f"doesn't name {name}" for name in ["PAL"] + [o[3] for o in OTHERS if not o[2]]
+    limits = {"title": 80, "description": 600, "install_notes": 3000}  # decompbuddy.com/developers: one slip and
+    problems = [f"{k} is over {n} characters" for k, n in limits.items() if len(listing[k]) > n]  # all is ignored
+    problems += [f"{k} has < or >" for k, v in listing.items() if re.search("[<>]", v)]
+    problems += [f"doesn't name {name}" for name in ["PAL"] + [o[3] for o in OTHERS if not o[2]]
                 if name not in listing["description"] or name not in listing["install_notes"]]
     m = re.search(r"achievements: \d+ of (\d+) unlocked", log)
     if not m:
