@@ -31,7 +31,7 @@ Skate through Tokyo-to at 60 FPS in widescreen, turn your own artwork into graff
 >
 > **Jet Set Radio Future is 100% playable in ReJet, from start to finish:** the whole story can be completed.
 >
-> ReJet is still in **alpha**, so expect some bugs. The opening chapters and two-player versus have had the most testing. [Let us know if you hit a bug](#found-a-bug).
+> ReJet is still in **alpha**, so expect some bugs. The European (PAL) story has been played through in full; the North American (NTSC-U) version has had less testing. [Let us know if you hit a bug](#found-a-bug).
 
 | Picture and performance | Ways to play |
 |---|---|
