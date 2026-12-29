@@ -181,9 +181,10 @@ void gputime_after_present(IDirect3DDevice9Ex *dev)
     read_finished();
     if (g_head && g_head % CALIBRATE_EVERY == 0) {
         calibrate(dev);
-        fflush(g_csv);
         calibrated = 1;
     }
+    if (g_head % 300 == 0) /* every 5 s: closing the game loses little */
+        fflush(g_csv);
     if (g_head - g_tail >= RING) /* the card is far behind: skip a frame */
         return;
     f = &g_ring[g_head % RING];
