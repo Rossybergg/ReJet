@@ -1,7 +1,7 @@
 """The release gate (docs/ROADMAP.md, tests/README.md): run before any build goes to testers.
 
     python tools/release_check.py [--game <folder>] [--no-build] [--update-baseline]
-                                  [--setup | --no-setup] [--iso <disc image>]
+                                  [--setup | --no-setup] [--iso <disc image>] [--skip-runs]
 
 1. Builds the loader and runs the unit tests (rejet_tests.exe).
 2. Runs the game for about three minutes on a scripted route (logos, title, a new game, then the
@@ -23,6 +23,8 @@
 4. The Decomp Buddy listing (.decompbuddy.json; Decomp Buddy reads it from main) names every supported
    disc and the scripted run's achievement count. New headline features are a manual check
    (docs/TESTING.md).
+5. The functional runs (tools/release_runs.py): the US disc, a save written and loaded again, and memory over
+   many area changes, two at a time (about 5 minutes; --skip-runs leaves them out).
 Exit code 0 when everything passes. The game is the player's own copy; nothing from it is
 written outside build\\ and tests\\local\\ (both git-ignored).
 """
@@ -294,6 +296,7 @@ def main():
     ap.add_argument("--setup", action="store_true", help="always test the first-run setup")
     ap.add_argument("--no-setup", action="store_true", help="skip the first-run setup test")
     ap.add_argument("--iso", help="the disc image for the setup test (default: the .iso in the repository root)")
+    ap.add_argument("--skip-runs", action="store_true", help="skip the US disc, save and memory runs: no badges then")
     args = ap.parse_args()
     ok = True
 
@@ -392,8 +395,13 @@ def main():
     else:
         step("first-run setup", True, "skipped (--no-setup)" if args.no_setup else
              "skipped: setup code unchanged since the last release")
+    if args.skip_runs:
+        print("  ....  US disc, save and memory runs skipped (--skip-runs)")
+    else:
+        import release_runs  # it uses this module
+        ok &= release_runs.run(game)
     print("RELEASE CHECK PASSED" if ok else "RELEASE CHECK FAILED")
-    if ok:
+    if ok and not args.skip_runs:
         write_badges(unit_line)
     return 0 if ok else 1
 

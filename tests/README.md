@@ -58,6 +58,12 @@ python tools/release_check.py
    - a stale Decomp Buddy listing (`.decompbuddy.json`): a supported disc it doesn't name, or an achievement count other than the run's ("achievements: N of M unlocked"). It said PAL only and 66 achievements after 0.10.0 (2026-12-22). Its headline features are a manual check (docs/TESTING.md).
 3. **First-run setup**, as a new player gets it: a fresh folder with only `ReJet.exe` and `rejet.dll`, the disc image (the `.iso` in the repository root, or `--iso`) fed to the setup screen. It fails unless setup extracts the game, saves the folder in the settings and the game then boots. A release can play fine on this machine and still ship a broken setup, so this runs whenever the setup path (`setup.c`, `iso.c`, `settings.c`, `loader.c`) changed since the last release tag, or with `--setup`; it extracts the whole disc (about 2.5 GB, a few minutes) into a temporary folder that is deleted afterwards.
 
+5. **The functional runs** (`tools/release_runs.py`, 2026-12-29): two at a time, about 5 minutes, each in a folder and hard disk of its own under `tests/local/runs`. `--skip-runs` leaves them out, and then no badges are written. One alone: `python tools/release_runs.py save` (or `us`, `memory`).
+   - **The US disc** (`orig/us/game`): it boots, starts a new game and skates in Shibuya Terminal, with no crash and nothing newly unimplemented.
+   - **A save, written and loaded again:** loads a real save, talks to Roboy in the Garage (the only way to save), saves over it, starts again and loads that. The story progress must be the same. The route is the user's own presses. It needs a save in `tests/local/gate_save/49470018` whose Game File 3 loads into the Garage; it stays private, like all game data.
+   - **Memory:** three areas over and over; after the first lap a visit may add at most 5 MB. ReJet 0.10.1 ran out of memory in a long session.
+   - Tried on a build broken on purpose: one that never freed graphics memory added 19 MB a visit, and one that wrote a damaged save couldn't load it. Both failed.
+
 ## The performance baseline
 
 Performance only compares fairly on the same PC, so the baseline lives in `tests/local/perf_baseline.json`, which is git-ignored. Make one, or a new one after a change that is meant to cost time, with:

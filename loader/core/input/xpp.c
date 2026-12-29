@@ -166,7 +166,7 @@ static void script_apply(DWORD port, XB_GAMEPAD *g)
     for (int i = 0; i < g_script_n; i++) {
         const ScriptPress *p = &g_script[i];
         const char *b = p->button;
-        if (p->port != port || t < p->at_ms || t >= p->at_ms + 200)
+        if (p->port != port || t < p->at_ms || t >= p->at_ms + p->hold_ms)
             continue;
         { /* log each press once, when the game first sees it */
             static unsigned char logged[SCRIPT_MAX];

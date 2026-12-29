@@ -9,7 +9,7 @@ The opening chapters have had most of the testing so far. This alpha is about be
 1. **Long sessions:** measure how ReJet's memory grows as you move between areas, and free what the game has finished with.
 2. **Crashes and saved data:** say so when ReJet crashed, with a log that shows where, and never leave a half-written achievements file.
 3. **The whole story, played through** on the PAL disc, fixing what gets in the way. A save is kept at each chapter (privately: it's game data), so later builds can be checked anywhere in the story.
-4. **Checks that run by themselves:** the build and unit tests on GitHub for every push; in the release gate, the NTSC-U disc, a save and load, and a limit on memory growth.
+4. **Checks that run by themselves** (done): the build and unit tests on GitHub for every push; in the release gate, the NTSC-U disc, a save and load, and a limit on memory growth.
 5. **Smooth frame pacing** ([KNOWN_BUGS.md](KNOWN_BUGS.md)): frames are now finished before they're due, so they show for the right length of time even when the graphics card is saving power (99% in play at 240 Hz, from about 85%). 60 Hz and the Steam Deck are checked too, and the release gate now measures it. Still to do: look into the last few late frames.
 6. **Portable setup** ([issue 12](https://github.com/Rossybergg/ReJet/issues/12)): settings, saves and the shader cache beside ReJet.exe, as an option.
 
