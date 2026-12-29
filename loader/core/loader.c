@@ -762,13 +762,7 @@ static int run(void *image_base, unsigned image_size)
         if ((slash = wcsrchr(wexe, L'\\')) != NULL)
             *slash = 0;
         settings_game_folder(folder, MAX_PATH);
-        if (datadir_portable()) { /* its own copy first: a copied folder's rejet.ini still names the old place */
-            WCHAR own[MAX_PATH];
-            setup_shared_folder(own, MAX_PATH);
-            if (setup_folder_ok(own))
-                wcscpy_s(folder, MAX_PATH, own);
-        }
-        if (!setup_folder_ok(folder)) {
+        if (!setup_folder_ok(folder)) { /* a portable ReJet that was moved: its Game folder is the next one tried */
             swprintf(folder, MAX_PATH, L"%s\\Game", wexe);
             if (!setup_folder_ok(folder))
                 setup_shared_folder(folder, MAX_PATH);
