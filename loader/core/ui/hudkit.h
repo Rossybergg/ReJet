@@ -84,6 +84,15 @@ int hudkit_item_icon(int state, int held, int shown, int spin);
  * game's position node keeps it (stat 8: 1 at a race's start, when the game shows 1ST; seen in play 2026-12-14). */
 int hudkit_ordinal(int place);
 
+/* Whether a viewport narrower than the screen is a player's share of a split screen: about half the width, and half or
+ * all of the height. The game also sets small ones to clip a drawing: Jet Technique's score (159x19) made ReJet take
+ * the Test Run for split screen, and its timer, health and cans weren't drawn (2026-12-29). */
+int hudkit_split_viewport(unsigned long w, unsigned long h, unsigned long sw, unsigned long sh);
+
+/* The strip beside the game's timer: "RACE", or "TIME" in the Test Runs that aren't races (Jet Graffiti 30xx, Jet
+ * Technique 31xx, Jet Flag 33xx; 32xx is Jet Rush). `mission`: the mission's file number. */
+const char *hudkit_timer_label(int mission);
+
 /* Which player's HUD draws in viewport x, y, w x h on a sw x sh screen (Xbox pixels): 0 for the whole screen or the
  * top/left one, counting left to right, then top to bottom (split screen, 2026-12-14). */
 int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,

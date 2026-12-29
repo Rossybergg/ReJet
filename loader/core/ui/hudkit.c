@@ -379,6 +379,17 @@ int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, un
     return row * cols + col;
 }
 
+const char *hudkit_timer_label(int mission)
+{
+    int kind = mission / 100;
+    return kind == 30 || kind == 31 || kind == 33 ? "TIME" : "RACE";
+}
+
+int hudkit_split_viewport(unsigned long w, unsigned long h, unsigned long sw, unsigned long sh)
+{
+    return w < sw && w * 5 >= sw * 2 && h * 5 >= sh * 2;
+}
+
 float hudkit_combo_total_shown(float fade, int total)
 {
     return total > 0 && fade > 0 && fade < 1 ? 1.0f : 0.0f;

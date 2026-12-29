@@ -71,7 +71,7 @@ struct IDirect3DDevice9Ex *d3d_device(void) { return g_dev; }
  * Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
 static ULONG g_boost_frame = (ULONG)-10;
 int d3d_boosting(void) { return g_frame - g_boost_frame <= 2; }
-static ULONG g_split_frame = (ULONG)-10; /* the last frame a viewport narrower than the screen was set */
+static ULONG g_split_frame = (ULONG)-10; /* the last frame a player's share of the screen was set as the viewport */
 int d3d_split_screen(void) { return g_frame - g_split_frame <= 2; }
 
 /* Render resolution: the game draws for g_xw x g_xh (640x480); the host back buffer is
@@ -2104,7 +2104,7 @@ static HRESULT XBAPI hle_D3DDevice_SetViewport(const D3DVIEWPORT9 *pViewport)
         g_vp_rect.right = (LONG)((v->X + v->Width) * g_tsx + 0.5f);
         g_vp_rect.bottom = (LONG)((v->Y + v->Height) * g_tsy + 0.5f);
         g_vp_partial = !full;
-        if (v->Width < g_tw)
+        if (hudkit_split_viewport(v->Width, v->Height, g_tw, g_th))
             g_split_frame = g_frame;
         if (g_vp_partial)
             IDirect3DDevice9Ex_SetScissorRect(g_dev, &g_vp_rect);

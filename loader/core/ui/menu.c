@@ -3945,7 +3945,9 @@ static void draw_velocity_hud(HudValues v)
         float cx = (DX(0) + DX(1280)) / 2, w = draw_race_timer(v.race_time, V_IVORY, cx + VS(44), T - VS(6));
         float sx1 = cx + VS(44) - w / 2 - VS(10), h = VS(24), y = T - VS(6) + VS(14);
         float tx = vstrip(sx1 - VS(84), y, sx1, h);
-        text(FONT_SMALL, tx, y + (h - g_font_px[FONT_SMALL] / g_scale) / 2, 0, V_IVORY, "RACE");
+        FlowStatus flow;
+        flow_status(&flow);
+        text(FONT_SMALL, tx, y + (h - g_font_px[FONT_SMALL] / g_scale) / 2, 0, V_IVORY, hudkit_timer_label(debugkit_mission_file(flow.mission)));
     }
 }
 

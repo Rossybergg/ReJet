@@ -670,6 +670,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             if (hud_style_now() >= 1 &&
                 (draw == GA(0x106AD0) || draw == GA(0x10E680) || draw == GA(0x10DEA0) || (draw == GA(0x10A590) && item_hidden) || draw == GA(0x1009F0) ||
                  draw == GA(0x102940) || draw == GA(0x104AD0) || draw == GA(0x1054D0) || draw == GA(0x10F640) ||
+                 draw == GA(0x10B170) || /* Jet Technique's score: stat 6, the one ReJet's HUDs show */
                  (hud_style_now() == 2 && (draw == GA(0x1037D0) || draw == GA(0x104500))) || /* position, lap */
                  draw == GA(0xFBD40))) /* 0xFBD40: the soul pickup's 3D title, replaced by ReJet's "GET No. N" */
                 skip = 1;

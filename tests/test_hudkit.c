@@ -282,6 +282,16 @@ static void race_and_items(void)
 }
 
 /* Split screen: each viewport's player (2026-12-14). */
+static void timer_label(void)
+{
+    CHECK(!strcmp(hudkit_timer_label(3010), "TIME")); /* Jet Graffiti */
+    CHECK(!strcmp(hudkit_timer_label(3110), "TIME")); /* Jet Technique */
+    CHECK(!strcmp(hudkit_timer_label(3310), "TIME")); /* Jet Flag */
+    CHECK(!strcmp(hudkit_timer_label(3210), "RACE")); /* Jet Rush */
+    CHECK(!strcmp(hudkit_timer_label(230), "RACE"));  /* the story */
+    CHECK(!strcmp(hudkit_timer_label(2100), "RACE")); /* versus */
+}
+
 static void viewport_players(void)
 {
     CHECK_EQ(hudkit_viewport_player(0, 0, 640, 480, 640, 480), 0);     /* single player */
@@ -299,6 +309,14 @@ static void viewport_players(void)
     CHECK_EQ(hudkit_player_count(1, 1, 2), 2); /* split screen, two players sharing slot 1's tree count */
     CHECK_EQ(hudkit_player_count(1, 2, 2), 2);
     CHECK_EQ(hudkit_player_count(0, 0, 0), 0);
+    CHECK(hudkit_split_viewport(320, 480, 640, 480));  /* two players */
+    CHECK(hudkit_split_viewport(320, 240, 640, 480));  /* four players */
+    CHECK(hudkit_split_viewport(318, 238, 640, 480));  /* with a border between them */
+    CHECK(!hudkit_split_viewport(640, 480, 640, 480)); /* the whole screen */
+    CHECK(!hudkit_split_viewport(159, 19, 640, 480));  /* Jet Technique's score, clipped to its own box */
+    CHECK(!hudkit_split_viewport(320, 19, 640, 480));  /* a wide but low box */
+    CHECK(!hudkit_split_viewport(0, 0, 640, 480));
+    CHECK(!hudkit_split_viewport(0, 0, 0, 0));
     /* the combo: points x multiplier while it runs (fade 1, whatever +0x11C says), the total as it fades out */
     CHECK(hudkit_combo_total_shown(1.0f, 470) == 0);
     CHECK(hudkit_combo_total_shown(0.97f, 470) == 1);
@@ -356,6 +374,7 @@ static void viewport_players(void)
 void test_hudkit(void)
 {
     viewport_players();
+    timer_label();
     race_and_items();
     item_slot();
     area_strip();
