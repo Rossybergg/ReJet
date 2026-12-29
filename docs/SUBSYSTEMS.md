@@ -173,6 +173,10 @@ The game's frame (0x123B0) updates its world in a block of calls from 0x12442 to
 - The active controller's buttons: held at `0x258780`, pressed this frame `0x258788`, let go `0x25878C` (copies per port at `0x258680 + port*0x40`).
 - ReJet's hold-to-skip (`cutscene.c`) wraps slot 4 and uses the game's own skip, setting the seen bit first.
 
+## The title screen's Start (2026-12-29)
+
+- The title takes Start only in parts of its looping animation. Measured in frames with the graffiti warning skipped: ignored at 1020 to 1106, about 1300 to 1343 and about 1613; taken at about 1140 to 1226 and 1373 to 1523. Each press did reach the game, for one frame (`0x258688`). 0.10.3 does the same, so it's the game's own; not compared with an Xbox. Which code decides it isn't known. Scripted routes must try more than one moment.
+
 ## Areas, stages and missions (2026-12-13, `REJET_STAGELOG`)
 
 - Each area of the city is a **stage**, numbered as two digits packed in a DWORD (high word, low word): Stg12 is 0x00010002. Stage files are `Media\Stage\Stg%1d%1d_%s` (0x368E0 builds the name; a high digit of 4 or a low digit of 6 and up is a custom stage, from `A:\Media\Stage\Custom\`).

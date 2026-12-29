@@ -1,7 +1,7 @@
 """The release gate (docs/ROADMAP.md, tests/README.md): run before any build goes to testers.
 
     python tools/release_check.py [--game <folder>] [--no-build] [--update-baseline]
-                                  [--setup | --no-setup] [--iso <disc image>]
+                                  [--setup | --no-setup] [--iso <disc image>] [--skip-runs]
 
 1. Builds the loader and runs the unit tests (rejet_tests.exe).
 2. Runs the game for about three minutes on a scripted route (logos, title, a new game, then the
@@ -13,12 +13,18 @@
    - an unimplemented D3D function or render state not in tests/baseline_unimplemented.txt
      (a new code path reached something ReJet ignores);
    - performance worse than this machine's baseline (tests/local/perf_baseline.json, made with
-     --update-baseline): stutters, or the CPU time per frame (median, worst 1%).
+     --update-baseline): stutters, or the CPU time per frame (median, worst 1%);
+   - frames the graphics card finishes too late to show for an even time (ON_TIME_SHARE).
 3. First-run setup, as a new player gets it (a release can play fine on this machine and still
    ship a broken setup): a fresh folder with only ReJet.exe and rejet.dll, the disc image fed
    to the setup screen (REJET_SETUP_IMAGE), and it must extract the game, save the folder in
    the settings and boot it. It runs when the setup path changed since the last release tag
    (SETUP_SOURCES), or with --setup; it extracts the whole disc (~2.5 GB, a few minutes).
+4. The Decomp Buddy listing (.decompbuddy.json; Decomp Buddy reads it from main) names every supported
+   disc and the scripted run's achievement count. New headline features are a manual check
+   (docs/TESTING.md).
+5. The functional runs (tools/release_runs.py): the US disc, a save written and loaded again, and memory over
+   many area changes, two at a time (about 5 minutes; --skip-runs leaves them out).
 Exit code 0 when everything passes. The game is the player's own copy; nothing from it is
 written outside build\\ and tests\\local\\ (both git-ignored).
 """
@@ -40,6 +46,7 @@ LOCAL = os.path.join(ROOT, "tests", "local")
 BASELINE = os.path.join(LOCAL, "perf_baseline.json")
 BADGES = os.path.join(ROOT, "docs", "badges")
 UNIMPLEMENTED = os.path.join(ROOT, "tests", "baseline_unimplemented.txt")
+LISTING = os.path.join(ROOT, ".decompbuddy.json")
 GATE_APPDATA = os.path.join(LOCAL, "gate_appdata")  # the run's own %LOCALAPPDATA%: hard disk and saves
 RUN_SECONDS = 175
 JUMP_MISSION = "110"  # Dogenzaka Hill (stage 12): busy streets, the pop-in and letterbox work's test area
@@ -74,6 +81,12 @@ Language=1
 WORK_MEDIAN_SLACK = 1.25
 WORK_P99_SLACK = 1.30
 STUTTER_SLACK = 2.0  # per minute: baseline * this + 1
+
+# Smoothness: the share of frames the graphics card finishes within ON_TIME_MS of when they're due (gputime.c). At a
+# steady 60 fps with late, uneven finishes the picture still stutters. On the development PC (2026-12-29): 24% to 66%
+# when the HUD and the MSAA resolve came after the wait, 95% to 100% since.
+ON_TIME_MS = 3.0
+ON_TIME_SHARE = 85.0
 
 
 def route():
@@ -158,6 +171,22 @@ def metrics(csv_path):
     }
 
 
+def on_time_share(rows, from_s=MEASURE_FROM_S):
+    """The share (%) of a gpu_*.csv's rows, from `from_s` on, finished within ON_TIME_MS of being due; None without any."""
+    start = None
+    good = n = 0
+    for r in rows:
+        try:
+            due, end = float(r["due_ms"]), float(r["gpu_end_ms"])
+        except (TypeError, ValueError, KeyError):  # the last row, cut off as the game closes
+            continue
+        start = due if start is None else start
+        if due - start > from_s * 1000:
+            n += 1
+            good += end - due < ON_TIME_MS
+    return round(100.0 * good / n, 1) if n else None
+
+
 # What the first-run setup touches: a change to any of these since the last release runs step 3.
 SETUP_SOURCES = ("loader/core/ui/setup.c", "loader/core/ui/setup.h", "loader/core/iso.c", "loader/core/iso.h",
                  "loader/core/settings.c", "loader/core/settings.h", "loader/core/loader.c")
@@ -220,6 +249,28 @@ def unimplemented(log_text):
     return names
 
 
+def listing_problems(log):
+    """What the Decomp Buddy listing (.decompbuddy.json) gets wrong about this build: a supported disc it
+    doesn't name, or an achievement count other than the game's (the "achievements: N of M unlocked" log
+    line). It went stale once: PAL only and 66 achievements after 0.10.0 (user, 2026-12-22)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools", "loader"))
+    from gen_disc_maps import OTHERS
+    with open(LISTING, encoding="utf-8") as f:
+        listing = json.load(f)
+    text = listing["description"] + " " + listing["install_notes"]
+    limits = {"title": 80, "description": 600, "install_notes": 3000}  # decompbuddy.com/developers: one slip and
+    problems = [f"{k} is over {n} characters" for k, n in limits.items() if len(listing[k]) > n]  # all is ignored
+    problems += [f"{k} has < or >" for k, v in listing.items() if re.search("[<>]", v)]
+    problems += [f"doesn't name {name}" for name in ["PAL"] + [o[3] for o in OTHERS if not o[2]]
+                if name not in listing["description"] or name not in listing["install_notes"]]
+    m = re.search(r"achievements: \d+ of (\d+) unlocked", log)
+    if not m:
+        problems.append("no achievement count in the log")
+    elif not re.search(rf"\b{m.group(1)} achievements\b", text):
+        problems.append(f"doesn't say {m.group(1)} achievements")
+    return problems
+
+
 def write_badges(unit_line):
     """README badges (shields.io endpoint badges, read from main on GitHub): the unit-test count
     and the release check, written only when a release version passes the whole check, and
@@ -248,6 +299,7 @@ def main():
     ap.add_argument("--setup", action="store_true", help="always test the first-run setup")
     ap.add_argument("--no-setup", action="store_true", help="skip the first-run setup test")
     ap.add_argument("--iso", help="the disc image for the setup test (default: the .iso in the repository root)")
+    ap.add_argument("--skip-runs", action="store_true", help="skip the US disc, save and memory runs: no badges then")
     args = ap.parse_args()
     ok = True
 
@@ -279,6 +331,7 @@ def main():
         env = dict(os.environ, REJET_INI=ini, REJET_PERFLOG="1", REJET_INPUT=route(), REJET_JUMP=JUMP_MISSION,
                    REJET_SKIPWARNING="1", LOCALAPPDATA=GATE_APPDATA)
         before = set(glob.glob(os.path.join(BUILD, "logs", "perf_*.csv")))
+        gpu_before = set(glob.glob(os.path.join(BUILD, "logs", "gpu_*.csv")))
         print(f"  ....  scripted run ({RUN_SECONDS} s; a game window opens)")
         r = subprocess.run([os.path.join(BUILD, "ReJet.exe"), os.path.join(game, "default.xbe"), str(RUN_SECONDS)],
                            cwd=BUILD, env=env, timeout=RUN_SECONDS + 120)
@@ -302,10 +355,20 @@ def main():
                f"hud: area: stage {JUMP_STAGE}" in log, "the jump and the area's load are in the log")
     ok &= step("reached 3D gameplay", m["max_draws"] >= 150, f"up to {m['max_draws']:.0f} draws a frame")
 
+    share = None
+    for path in sorted(set(glob.glob(os.path.join(BUILD, "logs", "gpu_*.csv"))) - gpu_before)[:1]:  # the scripted run's
+        with open(path, newline="") as f:
+            share = on_time_share(csv.DictReader(f))
+    ok &= step("frames ready on time", share is not None and share >= ON_TIME_SHARE,
+               "no graphics card timings (gpu_*.csv)" if share is None else
+               f"{share}% within {ON_TIME_MS:g} ms of when they were due, at least {ON_TIME_SHARE:g}% wanted")
+
     with open(UNIMPLEMENTED) as f:
         known = {l.strip() for l in f if l.strip() and not l.startswith("#")}
     new = sorted(unimplemented(log) - known)
     ok &= step("no new unimplemented functions", not new, ", ".join(new))
+    problems = listing_problems(log)
+    ok &= step("Decomp Buddy listing", not problems, "; ".join(problems) or os.path.basename(LISTING))
 
     print(f"        this run: work median {m['work_median_ms']} ms, worst 1% {m['work_p99_ms']} ms, "
           f"{m['stutters_per_min']} stutters a minute, {m['loading_stalls']} loading stalls")
@@ -335,8 +398,14 @@ def main():
     else:
         step("first-run setup", True, "skipped (--no-setup)" if args.no_setup else
              "skipped: setup code unchanged since the last release")
+    if args.skip_runs:
+        print("  ....  US disc, save and memory runs skipped (--skip-runs)")
+    else:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))  # make_release.py starts this with -I, which leaves it out
+        import release_runs  # it uses this module
+        ok &= release_runs.run(game)
     print("RELEASE CHECK PASSED" if ok else "RELEASE CHECK FAILED")
-    if ok:
+    if ok and not args.skip_runs:
         write_badges(unit_line)
     return 0 if ok else 1
 

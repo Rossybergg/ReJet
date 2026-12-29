@@ -20,6 +20,10 @@ FIRST START
 4. The game starts, full screen at your screen's resolution with ReJet's improvements on.
    Next time, ReJet.exe starts the game straight away.
 
+Want everything in one folder, to move to another drive or PC? Create an empty file called
+portable.txt next to ReJet.exe. Saves, graffiti and game files are then kept in this folder.
+Your existing saves and graffiti are copied in the first time; the originals stay.
+
 Updating from an older ReJet? Your settings are kept. To get the new recommended ones, open
 the ReJet menu and choose Display > Use recommended settings. (Display > Use original
 settings gives you the Xbox's look.)
@@ -50,7 +54,7 @@ PLAYING
 
 Settings (resolution, widescreen, full screen, filtering, volume) are in the ReJet menu and are
 remembered between sessions (rejet.ini, next to ReJet.exe). Saves are kept in
-%LOCALAPPDATA%\rejet.
+%LOCALAPPDATA%\rejet, or in the data folder here with portable.txt.
 
 
 REPORTING BUGS

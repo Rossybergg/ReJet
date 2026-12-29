@@ -29,6 +29,7 @@
 #include "env.h"
 #include "boost.h"
 #include "capture.h"
+#include "gputime.h"
 #include "photo.h"
 #include "d3d.h"
 #include "audio/adx_lock.h"
@@ -71,7 +72,7 @@ struct IDirect3DDevice9Ex *d3d_device(void) { return g_dev; }
  * Velocity HUD turns pink from it (the user, 2026-12-13: only while really boosting). */
 static ULONG g_boost_frame = (ULONG)-10;
 int d3d_boosting(void) { return g_frame - g_boost_frame <= 2; }
-static ULONG g_split_frame = (ULONG)-10; /* the last frame a viewport narrower than the screen was set */
+static ULONG g_split_frame = (ULONG)-10; /* the last frame a player's share of the screen was set as the viewport */
 int d3d_split_screen(void) { return g_frame - g_split_frame <= 2; }
 
 /* Render resolution: the game draws for g_xw x g_xh (640x480); the host back buffer is
@@ -656,7 +657,8 @@ static ULONG g_swap_due; /* the vblank the next frame is due at; 0 = none yet */
  * the next, and a 240 Hz one showed a frame for 3 or 5 refreshes instead of 4. When the refresh
  * is a whole multiple of 60 (within 0.5%), the grid runs at the display's rate (every k-th
  * refresh) and in its phase: each frame is due half a refresh before a vblank, far from the
- * compositor's deadline either way. The phase is nudged at most 0.2 ms a frame, and a new period
+ * compositor's deadline either way, or on a fast display 3 ms (at most 3/4 of a refresh): at 240 Hz half
+ * was 2 ms, and a card saving power can take up to 4 for the copy to a window (gputime.c, 2026-12-29). The phase is nudged at most 0.2 ms a frame, and a new period
  * keeps the vblank count continuous (the game and CRI ADX count vblanks). Other refresh rates
  * (144, 165 Hz) can't divide evenly and keep the 60 Hz grid. REJET_PACING=60 forces it. */
 static int g_pacing = -1; /* -1 not decided yet, 0 the 60 Hz grid, 1 on the display */
@@ -703,9 +705,11 @@ static void pacing_sync(void)
             set_vblank_period(lock ? k * g_disp_period : (double)g_qpf.QuadPart / 60.0, (double)now.QuadPart);
         }
     }
-    if (g_pacing == 1 && g_swap_due) { /* due half a refresh before a display vblank */
+    if (g_pacing == 1 && g_swap_due) { /* due `lead` before a display vblank */
+        double half = 0.5 * g_disp_period, three = 0.003 * (double)g_qpf.QuadPart;
+        double lead = fmax(half, fmin(0.75 * g_disp_period, three));
         double due = g_vb_start + (double)g_swap_due * g_vb_period;
-        double err = fmod(due + 0.5 * g_disp_period - g_disp_vblank, g_disp_period);
+        double err = fmod(due + lead - g_disp_vblank, g_disp_period);
         double step = (double)g_qpf.QuadPart * 0.0002;
         if (err < 0)
             err += g_disp_period;
@@ -901,12 +905,29 @@ static void present(void)
  * old front buffer readable, for its screenshot path 0x14DBC0) and 4 (0x14DB80). */
 static void probe_report(void);
 
+/* Starts the card on everything drawn so far (Direct3D 9 collects commands until it's asked). Doesn't wait for it. */
+static void send_to_card(void)
+{
+    static IDirect3DQuery9 *q;
+    static int failed;
+    if (!q && !failed)
+        failed = FAILED(IDirect3DDevice9Ex_CreateQuery(g_dev, D3DQUERYTYPE_EVENT, &q));
+    if (q) {
+        BOOL done;
+        IDirect3DQuery9_Issue(q, D3DISSUE_END);
+        IDirect3DQuery9_GetData(q, &done, sizeof done, D3DGETDATA_FLUSH);
+    }
+}
+
 static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
 {
     LONGLONG t0;
+    int hidden;
     perf_frame(g_frame, g_frame_draws);
-    int hidden = wait_swap(); /* presentation interval ONE */
-    perf_wait_done();
+    /* The frame is finished and sent to the card before the wait, so that only the copy to the window is left when it's
+     * due. Resolving and drawing the HUD after the wait took a card saving power (a 4070 Ti at 400 MHz) 1 to 6 ms, a
+     * different time each frame: on a 240 Hz display up to a third of the frames showed for 3 or 5 refreshes instead of
+     * 4, with every Present on time (2026-12-29, gputime.c). */
     t0 = perf_now();
     if (g_dev && g_in_scene) {
         IDirect3DDevice9Ex_EndScene(g_dev);
@@ -920,11 +941,20 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
     if (g_dev) {
         menu_frame(g_frame_draws); /* splash, messages, FPS; runs the menu (game paused) when opened */
         capture_after_overlay();
+        send_to_card();
     }
+    perf_end(PERF_PRESENT, t0);
+    hidden = wait_swap(); /* presentation interval ONE */
+    perf_wait_done();
+    t0 = perf_now();
     if (g_dev) {
         g_frame_draws = 0;
-        if (!hidden)
+        if (!hidden) { /* gputime: when the card finishes it (REJET_PERFLOG) */
+            gputime_before_present(g_dev, g_frame, g_vb_start + (double)(g_swap_due - 1) * g_vb_period, g_disp_period,
+                                   g_disp_vblank);
             present();
+            gputime_after_present(g_dev);
+        }
     }
     perf_end(PERF_PRESENT, t0);
     tex_new_frame();
@@ -2104,7 +2134,7 @@ static HRESULT XBAPI hle_D3DDevice_SetViewport(const D3DVIEWPORT9 *pViewport)
         g_vp_rect.right = (LONG)((v->X + v->Width) * g_tsx + 0.5f);
         g_vp_rect.bottom = (LONG)((v->Y + v->Height) * g_tsy + 0.5f);
         g_vp_partial = !full;
-        if (v->Width < g_tw)
+        if (hudkit_split_viewport(v->Width, v->Height, g_tw, g_th))
             g_split_frame = g_frame;
         if (g_vp_partial)
             IDirect3DDevice9Ex_SetScissorRect(g_dev, &g_vp_rect);

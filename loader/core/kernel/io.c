@@ -6,12 +6,13 @@
  *
  * Devices:
  *   \Device\CdRom0                -> folder holding the XBE (read-only), with overrides\ on top
- *   \Device\Harddisk0\PartitionN  -> %LOCALAPPDATA%\rejet\hdd\PartitionN */
+ *   \Device\Harddisk0\PartitionN  -> hdd\PartitionN in ReJet's data folder (datadir.h) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 
+#include "datadir.h"
 #include "kernel.h"
 #include "ui/debugkit.h"
 #include "perf.h"
@@ -137,10 +138,7 @@ void io_init(const char *xbe_path)
     if (slash)
         *slash = 0;
     swprintf(g_override_dir, MAX_PATH, L"%ls\\overrides", g_disc_dir);
-    GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
-    wcscat_s(local, MAX_PATH, L"\\rejet");
-    CreateDirectoryW(local, NULL);
-    swprintf(g_hdd_dir, MAX_PATH, L"%ls\\hdd", local);
+    swprintf(g_hdd_dir, MAX_PATH, L"%ls\\hdd", datadir());
     swprintf(g_udata_dir, MAX_PATH, L"%ls\\Partition1\\UDATA\\", g_hdd_dir);
     CreateDirectoryW(g_hdd_dir, NULL);
 

@@ -84,6 +84,15 @@ int hudkit_item_icon(int state, int held, int shown, int spin);
  * game's position node keeps it (stat 8: 1 at a race's start, when the game shows 1ST; seen in play 2026-12-14). */
 int hudkit_ordinal(int place);
 
+/* Whether a viewport narrower than the screen is a player's share of a split screen: about half the width, and half or
+ * all of the height. The game also sets small ones to clip a drawing: Jet Technique's score (159x19) made ReJet take
+ * the Test Run for split screen, and its timer, health and cans weren't drawn (2026-12-29). */
+int hudkit_split_viewport(unsigned long w, unsigned long h, unsigned long sw, unsigned long sh);
+
+/* The strip beside the game's timer: "RACE", or "TIME" in the Test Runs that aren't races (Jet Graffiti 30xx, Jet
+ * Technique 31xx, Jet Flag 33xx; 32xx is Jet Rush). `mission`: the mission's file number. */
+const char *hudkit_timer_label(int mission);
+
 /* Which player's HUD draws in viewport x, y, w x h on a sw x sh screen (Xbox pixels): 0 for the whole screen or the
  * top/left one, counting left to right, then top to bottom (split screen, 2026-12-14). */
 int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, unsigned long h, unsigned long sw,
@@ -117,10 +126,37 @@ const char *hudkit_path_cut(const char *path, size_t from);
 #define HUDKIT_RESTART_NOTE "* applies the next time ReJet starts."
 void hudkit_help_line(char *out, size_t size, const char *help, int restart);
 
-/* How much of the combo's total to show in place of points x multiplier (0..1): only once the combo is over and its
- * popup fades out (fade < 1). The game's +0x11C reaches 1 a sixth of a second into every combo, so it isn't that
- * signal: going by it, the multiplier vanished from the second trick on and never showed x2..x16 (2026-12-17). */
-float hudkit_combo_total_shown(float fade, int total);
+/* What a combo has earned, added up as it goes. The game's own running total covers one multiplier chain, and starts
+ * again whenever the multiplier drops back to 1, which can happen many times in a combo: a 4-trick combo of 500, 1,000,
+ * 10 and 20 said 30 (2026-12-29). Fed each frame with the player's live trick count (0: no combo) and the chain's
+ * points; keeps the last combo's total until the next one starts or the mission changes (a Test Run's combo must not
+ * count for the story's achievements). Returns the total. */
+typedef struct HudComboSum {
+    int tricks, chain; /* as last seen */
+    int total;
+    unsigned long mission; /* the one it was made in */
+} HudComboSum;
+int hudkit_combo_sum(HudComboSum *s, int tricks, int chain, unsigned long mission);
+
+/* The combo strip: points x multiplier while the combo runs, on the game's own fade (2 s after the last trick). When
+ * the combo ends (its live trick count goes to 0) its total takes the strip and stays HUDKIT_COMBO_HOLD_MS, on
+ * ReJet's own clock: it used to show only while the game's popup faded, too short to read or missing (the user,
+ * 2026-12-29). A new trick takes the strip back at once; a lone trick, whose total is its points, just fades. */
+#define HUDKIT_COMBO_SWAP_MS 120.0f
+#define HUDKIT_COMBO_HOLD_MS 1600.0f
+#define HUDKIT_COMBO_OUT_MS 300.0f
+typedef struct HudCombo {
+    int tricks, best;        /* the live count last seen, and the combo's highest */
+    int points, mult, total; /* the running combo's, kept for its end */
+    int ended;               /* it ended at end_ms and its total is showing */
+    double end_ms;
+    /* what to draw */
+    float fade;  /* the strip (0: nothing) */
+    float swap;  /* 0 points x multiplier .. 1 the total */
+    float slide; /* its slide in, 0..1 */
+} HudCombo;
+void hudkit_combo_update(HudCombo *c, float fade, float slide, int points, int mult, int tricks, int total,
+                         double now_ms);
 
 /* Whether the tag counts walked at walk_frame belong to the area entered at stage_frame. Entering an area sets the
  * stage at once (the file layer), but its tag spots are walked twice a second: in between, the counts were the last

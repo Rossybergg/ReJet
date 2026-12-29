@@ -7,7 +7,7 @@ How to play-test and report problems so they can be found and fixed quickly. Eve
 - `play.bat` runs `build\loader\ReJet.exe` until you close the window. `play.bat <default.xbe> <seconds>` runs a given game for a while (0 = until closed).
 - Or run `ReJet.exe` without arguments: it uses the saved game folder (`[Game] Folder` in `rejet.ini`), else `Game\` next to it, else shows the first-run setup. `REJET_SETUP_IMAGE=<iso>` starts the setup with that image (tests).
 - Controller: an Xbox-style pad on port 1. Keyboard (when no pad is plugged in): WASD steer, Space or Z = A, X or Esc = B, C = X, V = Y, Q and E = triggers, Enter = Start, Backspace = Back, arrow keys = d-pad.
-- Saves are kept in `%LOCALAPPDATA%\rejet\hdd\Partition1\UDATA\49470018\` and survive restarts and rebuilds.
+- Saves are kept in `%LOCALAPPDATA%\rejet\hdd\Partition1\UDATA\49470018\` and survive restarts and rebuilds. With a `portable.txt` beside ReJet.exe they are in `data\hdd\...` there; the `data:` line near the top of `loader.log` says which.
 
 ## The ReJet menu
 
@@ -74,6 +74,7 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 6. **Sound:** music, effects and voices play; the menu's volume works.
 7. **The build string** in the menu (bottom right) matches the release.
 8. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it on `main` as well, since GitHub shows `main`'s README, then merge `main` into the new branch (tests/README.md, "The README badges").
+9. **The Decomp Buddy listing** (`.decompbuddy.json`): the release check fails if it misses a supported disc or the achievement count; also make sure its description mentions the release's headline features. Decomp Buddy reads it from `main`, so it goes live with the merge. It also fails if the file breaks one of their rules, since they then ignore all of it. Facts such as "playable start to finish" come from sentences in the README. After publishing, tell them there is a new version (they otherwise check once a day; it sends only the project's link): `curl -fsS -X POST https://tanookistudios.com/api/decomp-ping -d "repo=https://github.com/Rossybergg/ReJet"`.
 
 ## Switches for scripted runs (developers)
 
@@ -81,7 +82,8 @@ Set as environment variables before starting `ReJet.exe`:
 
 | Switch | Effect |
 |---|---|
-| `REJET_INPUT='<s>[@<port>]:<button>,...'` | Timed button presses (0.2 s each), e.g. `36:start,45:a,72:ls_up`. Sticks pushed fully: `ls_up`/`ls_down`/`ls_left`/`ls_right` and `rs_up`/`rs_down`/`rs_left`/`rs_right`; presses 0.2 s apart join into one hold |
+| `REJET_INPUT='<s>[@<port>]:<button>[/<held s>],...'` | Timed button presses (0.2 s each, the D-pad 0.1 s as the menus take a longer one as two, or as long as given: `36.8:ls_up/0.94`), e.g. `36:start,45:a,72:ls_up`. Sticks pushed fully: `ls_up`/`ls_down`/`ls_left`/`ls_right` and `rs_up`/`rs_down`/`rs_left`/`rs_right`; presses 0.2 s apart join into one hold |
+| `REJET_INPUTLOG=1` | Logs what is pressed on port 1 as `input: pressed <s>:<button> held <s>, frame <n>`, in `REJET_INPUT`'s names and clock: play a route by hand once, then script it |
 | `REJET_SHOTS=<n>` | `shot_NNNNN.bmp` every n frames (`tools/contact_sheet.py` makes a labelled sheet) |
 | `REJET_CAPTURE_AT=<frame>` | Bug capture of that frame (as F11) |
 | `REJET_DRAWLOG=<frame>` | That frame's draws in `loader.log` |
@@ -103,6 +105,7 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_DUMPHLSL=1` | The HLSL ReJet generates for each vertex program and combiner to `hlsl\vs_NNN.hlsl` / `hlsl\ps_NNN.hlsl` (NNN as in captures' `vs` / `ps` numbers) |
 | `REJET_HUDTEX=1` | Saves each texture the game's HUD uses as a PNG, once, into `hud_textures\` (git-ignored; your disc's art, for reference only, never committed) |
 | `REJET_TEXFULL=1` | Texture change checks read every word instead of a sample (to rule out missed CPU writes); texture changes after the first upload are always logged (`tex: changed`) |
+| `REJET_PERFLOG=1` (also) | `logs\gpu_<time>.csv`: when each frame was due, handed over and finished by the graphics card, with the display's refresh, to see how evenly frames can be shown |
 | `REJET_PACING=60` | Frame pacing on a fixed 60 Hz clock instead of the display's refresh (for comparisons) |
 | `REJET_SKIPWARNING=1` | Skip the graffiti warning at start-up without pressing anything |
 | `REJET_MEMDUMP=1` | Each F10 marker writes the game's memory to `memdump\mark<N>.bin` (hundreds of MB, game data: stays local); `python tools/memdiff.py <marks> --steps +,-1` finds a value from how it changed between marks |

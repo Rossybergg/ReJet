@@ -1,8 +1,8 @@
 {
   "title": "Jet Set Radio Future (ReJet)",
-  "description": "ReJet runs Jet Set Radio Future natively on Windows PC from your own European (PAL) or North American (NTSC-U) copy of the game. Skate Tokyo at 60 FPS in high resolution, up to 4K, in widescreen or ultrawide, with a choice of three HUD styles, 72 achievements, a photo mode, your own pictures as graffiti, improved local multiplayer and Steam Deck support through Proton. It's a free fan project, currently in alpha, so expect some bugs.",
+  "description": "ReJet runs Jet Set Radio Future natively on Windows PC from your own European (PAL) or North American (NTSC-U) copy of the game. It's playable from start to finish. Skate Tokyo-to at 60 FPS in high resolution, up to 4K, in widescreen or ultrawide, with a choice of three HUD styles, 72 achievements, a photo mode, your own pictures as graffiti, improved local multiplayer and Steam Deck support through Proton. It's a free fan project, currently in alpha, so expect some bugs.",
   "art": "docs/images/cover.png",
-  "install_notes": "Unzip the release, run ReJet.exe and select your PAL or NTSC-U game ISO when asked.",
+  "install_notes": "Unzip the release, run ReJet.exe and select your PAL or NTSC-U game ISO when asked, or a folder you've already extracted it to. ReJet checks it and starts the game; after that, ReJet.exe goes straight in. No BIOS is needed. Allow about 2.5 GB of free space.\n\nIn the game, press F1 on the keyboard or Back / View on a controller for the ReJet menu: display, HUD, sound, photo mode and achievements.\n\nUpdating keeps your saves, settings and achievements.\n\nSteam Deck: add ReJet.exe to Steam as a non-Steam game and force a Proton version under Properties, Compatibility.",
   "discord": "https://discord.gg/BWtm7c2KBj",
   "video": "https://www.youtube.com/watch?v=yMTxnX0gxN0"
 }

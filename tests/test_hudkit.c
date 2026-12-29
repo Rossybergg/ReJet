@@ -282,6 +282,70 @@ static void race_and_items(void)
 }
 
 /* Split screen: each viewport's player (2026-12-14). */
+static void combo_total(void)
+{
+    HudComboSum s;
+    HudCombo c;
+    /* the points: the user's play-check combo (500, 1,000, then the multiplier chain restarts: 10, 20) */
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(hudkit_combo_sum(&s, 0, 0, 110), 0);
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 500, 110), 500);
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 500, 110), 500);
+    CHECK_EQ(hudkit_combo_sum(&s, 2, 1500, 110), 1500);
+    CHECK_EQ(hudkit_combo_sum(&s, 2, 0, 110), 1500); /* the chain broken, the combo still on */
+    CHECK_EQ(hudkit_combo_sum(&s, 3, 10, 110), 1510);
+    CHECK_EQ(hudkit_combo_sum(&s, 4, 30, 110), 1530);
+    CHECK_EQ(hudkit_combo_sum(&s, 5, 20, 110), 1550); /* broken and started again between two frames */
+    CHECK_EQ(hudkit_combo_sum(&s, 0, 0, 110), 1550);  /* over: kept */
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 10, 110), 10);   /* the next one */
+    CHECK_EQ(hudkit_combo_sum(&s, 3, 70, 110), 70);
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 100, 110), 100); /* over and started again between two frames */
+    CHECK_EQ(hudkit_combo_sum(&s, 2, 300, 120), 300); /* the story moves on in mid-combo: it carries on */
+    CHECK_EQ(hudkit_combo_sum(&s, 0, 0, 120), 0);     /* another mission: the old total is gone */
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 50, 120), 50);
+    CHECK_EQ(hudkit_combo_sum(&s, 0, 0, 120), 50);
+
+    /* the strip */
+    memset(&c, 0, sizeof c);
+    hudkit_combo_update(&c, 0, 0, 0, 1, 0, 0, 0); /* no combo */
+    CHECK(c.fade == 0);
+    hudkit_combo_update(&c, 0.5f, 0.5f, 100, 1, 1, 100, 10); /* one starts, on the game's fade and slide */
+    CHECK(c.fade == 0.5f && c.slide == 0.5f && c.swap == 0);
+    hudkit_combo_update(&c, 1, 1, 470, 4, 5, 1880, 1000);
+    CHECK(c.fade == 1 && c.swap == 0 && c.points == 470 && c.mult == 4);
+    hudkit_combo_update(&c, 0, 1, 470, 4, 5, 1880, 9000); /* a long grind: the game's popup goes, the combo isn't over */
+    CHECK(c.fade == 0 && c.swap == 0);
+    hudkit_combo_update(&c, 0, 1, 470, 4, 0, 1880, 9016); /* over: the total, whatever the popup does */
+    CHECK(c.fade == 1 && c.total == 1880);
+    hudkit_combo_update(&c, 1, 1, 470, 4, 0, 1880, 9216);
+    CHECK(c.fade == 1 && c.swap == 1 && c.total == 1880 && c.slide == 1);
+    hudkit_combo_update(&c, 0, 0, 0, 1, 0, 1880, 9016 + HUDKIT_COMBO_HOLD_MS - 1);
+    CHECK(c.fade == 1);
+    hudkit_combo_update(&c, 0, 0, 0, 1, 0, 1880, 9016 + HUDKIT_COMBO_HOLD_MS + HUDKIT_COMBO_OUT_MS / 2);
+    CHECK(c.fade > 0.4f && c.fade < 0.6f);
+    hudkit_combo_update(&c, 1, 1, 0, 1, 0, 1880, 20000); /* gone, even with the game's popup still up */
+    CHECK(c.fade == 0);
+    /* a new combo takes the strip back at once, in the middle of the last one's total */
+    hudkit_combo_update(&c, 1, 1, 50, 2, 2, 100, 21000);
+    hudkit_combo_update(&c, 1, 1, 50, 2, 0, 100, 21016);
+    CHECK(c.fade == 1 && c.total == 100);
+    hudkit_combo_update(&c, 0.2f, 0.2f, 10, 1, 1, 10, 21200);
+    CHECK(c.fade == 0.2f && c.swap == 0 && c.points == 10);
+    /* a lone trick: its total is its points, so it goes on the game's fade */
+    hudkit_combo_update(&c, 0.6f, 1, 10, 1, 0, 10, 21300);
+    CHECK(c.fade == 0.6f && c.swap == 0);
+}
+
+static void timer_label(void)
+{
+    CHECK(!strcmp(hudkit_timer_label(3010), "TIME")); /* Jet Graffiti */
+    CHECK(!strcmp(hudkit_timer_label(3110), "TIME")); /* Jet Technique */
+    CHECK(!strcmp(hudkit_timer_label(3310), "TIME")); /* Jet Flag */
+    CHECK(!strcmp(hudkit_timer_label(3210), "RACE")); /* Jet Rush */
+    CHECK(!strcmp(hudkit_timer_label(230), "RACE"));  /* the story */
+    CHECK(!strcmp(hudkit_timer_label(2100), "RACE")); /* versus */
+}
+
 static void viewport_players(void)
 {
     CHECK_EQ(hudkit_viewport_player(0, 0, 640, 480, 640, 480), 0);     /* single player */
@@ -299,11 +363,15 @@ static void viewport_players(void)
     CHECK_EQ(hudkit_player_count(1, 1, 2), 2); /* split screen, two players sharing slot 1's tree count */
     CHECK_EQ(hudkit_player_count(1, 2, 2), 2);
     CHECK_EQ(hudkit_player_count(0, 0, 0), 0);
-    /* the combo: points x multiplier while it runs (fade 1, whatever +0x11C says), the total as it fades out */
-    CHECK(hudkit_combo_total_shown(1.0f, 470) == 0);
-    CHECK(hudkit_combo_total_shown(0.97f, 470) == 1);
-    CHECK(hudkit_combo_total_shown(0.5f, 0) == 0); /* a single trick: no total */
-    CHECK(hudkit_combo_total_shown(0.0f, 470) == 0);
+    CHECK(hudkit_split_viewport(320, 480, 640, 480));  /* two players */
+    CHECK(hudkit_split_viewport(320, 240, 640, 480));  /* four players */
+    CHECK(hudkit_split_viewport(318, 238, 640, 480));  /* with a border between them */
+    CHECK(!hudkit_split_viewport(640, 480, 640, 480)); /* the whole screen */
+    CHECK(!hudkit_split_viewport(159, 19, 640, 480));  /* Jet Technique's score, clipped to its own box */
+    CHECK(!hudkit_split_viewport(320, 19, 640, 480));  /* a wide but low box */
+    CHECK(!hudkit_split_viewport(0, 0, 640, 480));
+    CHECK(!hudkit_split_viewport(0, 0, 0, 0));
+    combo_total();
     /* tag counts: only once walked in the area now entered (else a complete last area unlocked this one's achievement) */
     CHECK(!hudkit_tags_current(16740, 16770)); /* walked before entering */
     CHECK(hudkit_tags_current(16770, 16770));
@@ -356,6 +424,7 @@ static void viewport_players(void)
 void test_hudkit(void)
 {
     viewport_players();
+    timer_label();
     race_and_items();
     item_slot();
     area_strip();

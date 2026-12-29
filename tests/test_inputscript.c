@@ -22,6 +22,11 @@ void test_inputscript(void)
     CHECK(g_out[2].port == 1 && !strcmp(g_out[2].button, "a"));
     CHECK(g_out[3].port == 3 && !strcmp(g_out[3].button, "ls_up"));
     CHECK(ports == 0xB);
+    CHECK(g_out[0].hold_ms == 200 && g_out[1].hold_ms == 100 && g_out[3].hold_ms == 200);
+
+    snprintf(text, sizeof text, "36.83:ls_up/0.94,9:down/0.3"); /* held as long as a recorded press was */
+    CHECK(inputscript_parse(text, g_out, INPUTSCRIPT_MAX, &ports) == 2);
+    CHECK(!strcmp(g_out[0].button, "ls_up") && g_out[0].hold_ms == 940 && g_out[1].hold_ms == 300);
 
     /* a route as long as the release gate's (about 460 presses, 5,400 characters) arrives whole, from the
      * environment as the game reads it: it used to be dropped altogether (2026-12-14) */

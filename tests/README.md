@@ -1,5 +1,20 @@
 # Tests and the release gate
 
+## Every push: the quick check
+
+```
+python tools/quick_check.py
+```
+
+It takes about 15 seconds and needs nothing from the game: every public file is our own (no disc image, Xbox program, save or unknown kind of file), the loader builds, the unit tests pass and the discs' address table is current. It runs in two places:
+
+- **On your PC before each push**, once switched on for the clone with `git config core.hooksPath tools/hooks`. It also looks at every file in the commits being pushed, since one deleted again later would still be public in the history, and builds in `build/check`, so a game being played from `build/loader` isn't in its way.
+- **On GitHub** for every push and pull request (`.github/workflows/build.yml`), from a clean copy of what is public. That catches a file left out of a commit. Nothing of the game goes there and nothing built is uploaded, so GitHub can never play the game: the gate below does that.
+
+A new kind of file fails until it is added to `KINDS` on purpose. The check can't tell whose picture a PNG is, so look at new images yourself.
+
+## Before a release: the gate
+
 Before any build goes to testers, run:
 
 ```
@@ -37,9 +52,17 @@ python tools/release_check.py
    - the scripted presses not reaching the game (until 2026-12-14 the route was longer than `REJET_INPUT` could hold, so the gate only ever saw the title's attract demo);
    - not reaching Dogenzaka Hill and 3D gameplay;
    - a D3D function or render state ReJet ignores that isn't listed in `baseline_unimplemented.txt` (a new code path reached it: look at it before adding it to the list);
-   - performance worse than this machine's baseline: CPU time per frame (median and worst 1%), and stutters a minute.
+   - performance worse than this machine's baseline: CPU time per frame (median and worst 1%), and stutters a minute;
+   - under 85% of frames finished by the graphics card within 3 ms of when they're due (`logs/gpu_*.csv`): a steady 60 fps stuttered because they finished at uneven times (2026-12-29);
    - the music getting stuck (it froze a Steam Deck, 2026-12-23). A second run of 45 s, with its own game window, then stops and starts a sound at the worst moments (`REJET_ADXSTRESS=1`): it fails on any broken music buffer or stuck lock;
+   - a stale Decomp Buddy listing (`.decompbuddy.json`): a supported disc it doesn't name, or an achievement count other than the run's ("achievements: N of M unlocked"). It said PAL only and 66 achievements after 0.10.0 (2026-12-22). Its headline features are a manual check (docs/TESTING.md).
 3. **First-run setup**, as a new player gets it: a fresh folder with only `ReJet.exe` and `rejet.dll`, the disc image (the `.iso` in the repository root, or `--iso`) fed to the setup screen. It fails unless setup extracts the game, saves the folder in the settings and the game then boots. A release can play fine on this machine and still ship a broken setup, so this runs whenever the setup path (`setup.c`, `iso.c`, `settings.c`, `loader.c`) changed since the last release tag, or with `--setup`; it extracts the whole disc (about 2.5 GB, a few minutes) into a temporary folder that is deleted afterwards.
+
+5. **The functional runs** (`tools/release_runs.py`, 2026-12-29): two at a time, about 5 minutes, each in a folder and hard disk of its own under `tests/local/runs`. `--skip-runs` leaves them out, and then no badges are written. One alone: `python tools/release_runs.py save` (or `us`, `memory`).
+   - **The US disc** (`orig/us/game`): it boots, starts a new game and skates in Shibuya Terminal, with no crash and nothing newly unimplemented.
+   - **A save, written and loaded again:** loads a real save, talks to Roboy in the Garage (the only way to save), saves over it, starts again and loads that. The story progress must be the same. The route is the user's own presses. It needs a save in `tests/local/gate_save/49470018` whose Game File 3 loads into the Garage; it stays private, like all game data.
+   - **Memory:** three areas over and over; after the first lap a visit may add at most 5 MB. ReJet 0.10.1 ran out of memory in a long session.
+   - Tried on a build broken on purpose: one that never freed graphics memory added 19 MB a visit, and one that wrote a damaged save couldn't load it. Both failed.
 
 ## The performance baseline
 
@@ -53,7 +76,7 @@ Run-to-run noise on one machine is large. On the development PC, the median CPU 
 
 ## The README badges
 
-The badges at the top of the README come from [shields.io](https://shields.io). Release, downloads, open issues, last commit and licence are read live from GitHub. The tests don't run on GitHub, so two badges are files in this repository, which shields.io reads from `main`:
+The badges at the top of the README come from [shields.io](https://shields.io). Release, downloads, open issues, last commit and licence are read live from GitHub. The gate can't run on GitHub (it needs the game), so two badges are files in this repository, which shields.io reads from `main`:
 
 - `docs/badges/tests.json`: "unit tests: N passing", the checks counted by `rejet_tests.exe`;
 - `docs/badges/release-check.json`: "release check: passed for X.Y.Z".

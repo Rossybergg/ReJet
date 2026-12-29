@@ -1,5 +1,5 @@
-/* REJET_INPUT, the scripted controller presses (docs/TESTING.md): "<seconds>[@<port 1-4>]:<button>,...", each press
- * held 0.2 s. Pure, so the limits are tested: the release gate's route is about 460 presses and 5,400 characters,
+/* REJET_INPUT, the scripted controller presses (docs/TESTING.md): "<seconds>[@<port 1-4>]:<button>[/<seconds held>]
+ * ,...", each press held 0.2 s unless it says (the D-pad 0.1: menus take a longer one as two, 2026-12-29). Pure, so the limits are tested: the release gate's route is about 460 presses and 5,400 characters,
  * past the 128 and 4,096 the reader had, so the whole switch was ignored and the gate never left the title's attract
  * demo (found 2026-12-14). */
 #pragma once
@@ -9,6 +9,7 @@
 
 typedef struct InputPress {
     unsigned long long at_ms;
+    unsigned long hold_ms;
     unsigned long port; /* 0 to 3 */
     char button[12];
 } InputPress;
