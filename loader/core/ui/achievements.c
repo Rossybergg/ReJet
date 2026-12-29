@@ -138,6 +138,7 @@ static void read_game(AchSnapshot *s)
     s->have_save = (s->characters & ((1u << ACH_CHARACTERS) - 1)) != 0; /* a new game starts with 3: 0 is none */
     if (s->have_save) {
         s->mission = *(const int *)(p + 0x08);
+        s->chapter = *(const int *)(p + 0x04);
         memcpy(s->graffiti, p + 0xF8, sizeof s->graffiti);
         s->soul_area = (const int *)(UINT_PTR)SOUL_AREAS;
     }
@@ -200,7 +201,8 @@ void achievements_frame(void)
     { /* what the save says, whenever it changes: for play-checks and bug reports */
         static AchSnapshot last;
         static int seen;
-        if (!seen || s.have_save != last.have_save || s.mission != last.mission || s.characters != last.characters ||
+        if (!seen || s.have_save != last.have_save || s.mission != last.mission || s.chapter != last.chapter ||
+            s.characters != last.characters ||
             memcmp(s.graffiti, last.graffiti, sizeof s.graffiti) || s.in_story != last.in_story ||
             (s.stage >= 0 && (s.stage != last.stage || s.tags_done != last.tags_done || s.tags_total != last.tags_total))) {
             int souls = 0, all = 0;
@@ -209,8 +211,8 @@ void achievements_frame(void)
                     all++;
                     souls += (int)(s.graffiti[i >> 5] >> (i & 31) & 1);
                 }
-            log_printf("achievements: read: save %d, mission %04d, characters %08X, souls %d/%d, story %d, stage %d, "
-                       "tags %d/%d, frame %lu\n", s.have_save, s.mission, s.characters, souls, all, s.in_story, s.stage,
+            log_printf("achievements: read: save %d, mission %04d, chapter %d, characters %08X, souls %d/%d, story %d, stage %d, "
+                       "tags %d/%d, frame %lu\n", s.have_save, s.mission, s.chapter, s.characters, souls, all, s.in_story, s.stage,
                        s.tags_done, s.tags_total, d3d_frame());
             last = s;
             seen = 1;

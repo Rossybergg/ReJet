@@ -171,15 +171,14 @@ static void souls(const AchSnapshot *s, int area, int *got, int *all)
     }
 }
 
-/* Chapter N is finished once the story reaches its closing missions (N94-N97, before the next chapter's N+1 00). */
-/* A chapter is finished once the next one has started (its missions are the next hundred: chapter 2's are 0200-0297),
- * not at its own closing missions (N94-N97), which may start before its ending is won (the user, 2026-12-14). The
- * last chapter has no next one: it counts at its closing missions. Missions from 1000 up are versus and Test Runs. */
-static int chapter_done(int mission, int chapter)
+/* A chapter is finished once the game's chapter count has moved past it, so its ending has been won (the user,
+ * 2026-12-14): 0x54300 adds one as each chapter ends. Nine chapters are listed but the count stops at 9, where the
+ * staff roll starts: that ends the story, and so chapters 8 and 9 together. The count is right as soon as a save is
+ * loaded. The mission, used until 2026-12-29, isn't: it's 0 until a story mission starts (the chapters unlocked late),
+ * and the game sets it back to 0 after the ending's save (0x7DAB0: "The Future Is Now" never unlocked). */
+static int chapter_done(const AchSnapshot *s, int chapter)
 {
-    if (mission >= 1000)
-        return 0;
-    return chapter >= 9 ? mission >= 994 : mission >= (chapter + 1) * 100;
+    return s->chapter > chapter || s->chapter >= ACH_STORY_DONE;
 }
 
 static int areas_tagged(const AchState *st)
@@ -228,7 +227,7 @@ void achkit_progress(int i, const AchState *st, const AchSnapshot *s, int *cur, 
         break;
     case ACH_CHAPTER:
         if (have)
-            *cur = chapter_done(s->mission, d->arg), *goal = 1;
+            *cur = chapter_done(s, d->arg), *goal = 1;
         break;
     case ACH_COMBO_MULT:
     case ACH_COMBO_TRICKS:

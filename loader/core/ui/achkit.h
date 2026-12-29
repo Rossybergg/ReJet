@@ -8,6 +8,7 @@
 #define ACH_CITY_AREAS 14
 #define ACH_SOULS_MAX 256 /* graffiti designs in the progress object's sets */
 #define ACH_MAX 96        /* room for the list (achkit_count) */
+#define ACH_STORY_DONE 9  /* the chapter count at the staff roll and after it (0x54300) */
 #define ACH_CHARACTERS 24 /* bits 0-23 of the unlocked characters (the select screen's list, 0x1FF4F8) */
 
 typedef enum AchKind {
@@ -63,6 +64,7 @@ typedef struct AchSnapshot {
     unsigned graffiti[8];           /* graffiti owned (+0xF8): a soul gives its design */
     unsigned characters;            /* characters unlocked (+0x14) */
     int mission;                    /* the story's mission, as its file's number (+0x08: 110 is mssn0110) */
+    int chapter;                    /* the story's chapter (+0x04): 1 in a new game, one more as each ends */
     const int *soul_area;           /* each design's area (the game's table at 0x1FE900; -1: not a soul), or 0 */
     int in_story;                   /* playing a story mission (not versus, practice or a test run) */
     int stage, tags_done, tags_total; /* the area played and its tags (the HUD's count; stage -1: none) */
