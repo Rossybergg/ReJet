@@ -46,7 +46,7 @@ NTSTATUS XBAPI xbox_PsCreateSystemThreadEx(PHANDLE ThreadHandle, ULONG ThreadExt
 {
     ThreadStart *s = (ThreadStart *)malloc(sizeof *s);
     DWORD id = 0;
-    HANDLE h;
+    HANDLE h, ready, go;
     SIZE_T stack = KernelStackSize > MIN_HOST_STACK ? KernelStackSize : MIN_HOST_STACK;
 
     (void)ThreadExtensionSize;
@@ -63,21 +63,23 @@ NTSTATUS XBAPI xbox_PsCreateSystemThreadEx(PHANDLE ThreadHandle, ULONG ThreadExt
      * it stays suspended holding that lock, and every thread start (XAudio2) and ExitProcess
      * waits for it. So the thread starts, reports ready from our own code, and is suspended there
      * before it may go on: the Xbox sees a thread created suspended (suspend count 1). */
-    s->ready = CreateEventW(NULL, TRUE, FALSE, NULL);
-    s->go = CreateEventW(NULL, TRUE, FALSE, NULL);
+    s->ready = ready = CreateEventW(NULL, TRUE, FALSE, NULL);
+    s->go = go = CreateEventW(NULL, TRUE, FALSE, NULL);
+    /* From here `s` is the thread's, which frees it at once. Reading the events from it afterwards hung about one
+     * start in 150 on a black screen (found 2026-12-29): the wait below failed, and the thread was suspended inside
+     * emu_thread_attach, holding its lock. */
     h = CreateThread(NULL, stack, xbox_thread_main, s, 0, &id);
     KTRACE("PsCreateSystemThreadEx(start %08X, ctx %08X, system %08X, tls %lu, stack %lu%s) -> thread %lu\n",
            (unsigned)(UINT_PTR)StartRoutine, (unsigned)(UINT_PTR)StartContext,
            (unsigned)(UINT_PTR)SystemRoutine, TlsDataSize, KernelStackSize,
            CreateSuspended ? ", suspended" : "", id);
     if (!h) {
-        CloseHandle(s->ready);
-        CloseHandle(s->go);
+        CloseHandle(ready);
+        CloseHandle(go);
         free(s);
         return STATUS_INSUFFICIENT_RESOURCES;
     }
     {
-        HANDLE ready = s->ready, go = s->go; /* s belongs to the thread now */
         WaitForSingleObject(ready, INFINITE);
         CloseHandle(ready);
         if (CreateSuspended)
