@@ -398,6 +398,7 @@ def main():
     if args.skip_runs:
         print("  ....  US disc, save and memory runs skipped (--skip-runs)")
     else:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))  # make_release.py starts this with -I, which leaves it out
         import release_runs  # it uses this module
         ok &= release_runs.run(game)
     print("RELEASE CHECK PASSED" if ok else "RELEASE CHECK FAILED")
