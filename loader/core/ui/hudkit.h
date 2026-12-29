@@ -129,12 +129,14 @@ void hudkit_help_line(char *out, size_t size, const char *help, int restart);
 /* What a combo has earned, added up as it goes. The game's own running total covers one multiplier chain, and starts
  * again whenever the multiplier drops back to 1, which can happen many times in a combo: a 4-trick combo of 500, 1,000,
  * 10 and 20 said 30 (2026-12-29). Fed each frame with the player's live trick count (0: no combo) and the chain's
- * points; keeps the last combo's total until the next one starts. Returns the total. */
+ * points; keeps the last combo's total until the next one starts or the mission changes (a Test Run's combo must not
+ * count for the story's achievements). Returns the total. */
 typedef struct HudComboSum {
     int tricks, chain; /* as last seen */
     int total;
+    unsigned long mission; /* the one it was made in */
 } HudComboSum;
-int hudkit_combo_sum(HudComboSum *s, int tricks, int chain);
+int hudkit_combo_sum(HudComboSum *s, int tricks, int chain, unsigned long mission);
 
 /* The combo strip: points x multiplier while the combo runs, on the game's own fade (2 s after the last trick). When
  * the combo ends (its live trick count goes to 0) its total takes the strip and stays HUDKIT_COMBO_HOLD_MS, on

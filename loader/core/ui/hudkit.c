@@ -390,10 +390,13 @@ int hudkit_split_viewport(unsigned long w, unsigned long h, unsigned long sw, un
     return w < sw && w * 5 >= sw * 2 && h * 5 >= sh * 2;
 }
 
-int hudkit_combo_sum(HudComboSum *s, int tricks, int chain)
+int hudkit_combo_sum(HudComboSum *s, int tricks, int chain, unsigned long mission)
 {
-    if (tricks <= 0) { /* no combo: the last one's total stays */
+    if (tricks <= 0) { /* no combo: the last one's total stays, in its mission */
         s->tricks = s->chain = 0;
+        if (mission != s->mission)
+            s->total = 0;
+        s->mission = mission;
         return s->total;
     }
     if (tricks < s->tricks || !s->tricks) /* a new combo */

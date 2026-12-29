@@ -288,18 +288,22 @@ static void combo_total(void)
     HudCombo c;
     /* the points: the user's play-check combo (500, 1,000, then the multiplier chain restarts: 10, 20) */
     memset(&s, 0, sizeof s);
-    CHECK_EQ(hudkit_combo_sum(&s, 0, 0), 0);
-    CHECK_EQ(hudkit_combo_sum(&s, 1, 500), 500);
-    CHECK_EQ(hudkit_combo_sum(&s, 1, 500), 500);
-    CHECK_EQ(hudkit_combo_sum(&s, 2, 1500), 1500);
-    CHECK_EQ(hudkit_combo_sum(&s, 2, 0), 1500); /* the chain broken, the combo still on */
-    CHECK_EQ(hudkit_combo_sum(&s, 3, 10), 1510);
-    CHECK_EQ(hudkit_combo_sum(&s, 4, 30), 1530);
-    CHECK_EQ(hudkit_combo_sum(&s, 5, 20), 1550); /* broken and started again between two frames */
-    CHECK_EQ(hudkit_combo_sum(&s, 0, 0), 1550);  /* over: kept */
-    CHECK_EQ(hudkit_combo_sum(&s, 1, 10), 10);   /* the next one */
-    CHECK_EQ(hudkit_combo_sum(&s, 3, 70), 70);
-    CHECK_EQ(hudkit_combo_sum(&s, 1, 100), 100); /* over and started again between two frames */
+    CHECK_EQ(hudkit_combo_sum(&s, 0, 0, 110), 0);
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 500, 110), 500);
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 500, 110), 500);
+    CHECK_EQ(hudkit_combo_sum(&s, 2, 1500, 110), 1500);
+    CHECK_EQ(hudkit_combo_sum(&s, 2, 0, 110), 1500); /* the chain broken, the combo still on */
+    CHECK_EQ(hudkit_combo_sum(&s, 3, 10, 110), 1510);
+    CHECK_EQ(hudkit_combo_sum(&s, 4, 30, 110), 1530);
+    CHECK_EQ(hudkit_combo_sum(&s, 5, 20, 110), 1550); /* broken and started again between two frames */
+    CHECK_EQ(hudkit_combo_sum(&s, 0, 0, 110), 1550);  /* over: kept */
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 10, 110), 10);   /* the next one */
+    CHECK_EQ(hudkit_combo_sum(&s, 3, 70, 110), 70);
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 100, 110), 100); /* over and started again between two frames */
+    CHECK_EQ(hudkit_combo_sum(&s, 2, 300, 120), 300); /* the story moves on in mid-combo: it carries on */
+    CHECK_EQ(hudkit_combo_sum(&s, 0, 0, 120), 0);     /* another mission: the old total is gone */
+    CHECK_EQ(hudkit_combo_sum(&s, 1, 50, 120), 50);
+    CHECK_EQ(hudkit_combo_sum(&s, 0, 0, 120), 50);
 
     /* the strip */
     memset(&c, 0, sizeof c);

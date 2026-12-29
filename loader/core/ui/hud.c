@@ -18,6 +18,7 @@
 
 #include "d3d/d3d.h"
 #include "env.h"
+#include "flow.h"
 #include "hle.h"
 #include "kernel.h"
 #include "memstats.h"
@@ -85,6 +86,7 @@ static void player_combo(int index, HudComboSum *sum, int *tricks, int *total)
     typedef unsigned char *(__fastcall * FindFn)(void *manager, void *edx_unused, int id);
     unsigned char *manager = *(unsigned char *const *)(UINT_PTR)GA(0x236580), *player, *found, *body = NULL;
     int chain = 0, was = sum->total, before = sum->tricks;
+    FlowStatus flow;
     *tricks = 0;
     if (manager && index >= 0 && (player = ((FindFn)(UINT_PTR)GA(0x12890))(manager, NULL, index)) != NULL &&
         (found = ((FindFn)(UINT_PTR)GA(0x12890))(manager, NULL, *(const int *)(player + 0x16B8))) != NULL)
@@ -93,7 +95,8 @@ static void player_combo(int index, HudComboSum *sum, int *tricks, int *total)
         *tricks = *(const int *)(body + 0x1050);
         chain = *(const int *)(body + 0x104C);
     }
-    *total = hudkit_combo_sum(sum, *tricks, chain);
+    flow_status(&flow);
+    *total = hudkit_combo_sum(sum, *tricks, chain, flow.mission);
     if (hud_logging() && (*total != was || *tricks != before)) /* REJET_HUDLOG=1: the live combo as it changes */
         log_printf("hud: combo: %d tricks, chain %d, total %d, frame %lu\n", *tricks, chain, *total, d3d_frame());
 }
