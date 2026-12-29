@@ -532,17 +532,16 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                     g_pl->index = index;
                     log_stats(index);
                     player_tools(index);
-                    if (hud_style_now() >= 1) { /* only ReJet's HUDs use these */
-                        g_values.score = player_stat(index, 6);
-                        g_values.trick_points = player_stat(index, 0xD);
-                        g_values.trick_mult = player_stat(index, 0xE);
-                        player_combo(index, &g_pl->combo_sum, &g_values.combo_tricks, &g_values.trick_total);
-                        g_values.tricks = player_stat(index, 0xA);
-                        if (d3d_frame() % 30 == 0) { /* walks the stage's tag spots: twice a second is plenty */
-                            stage_tags(&g_values.tags_done, &g_values.tags_total);
-                            g_area_tags_total = g_values.tags_total;
-                            g_tags_frame = d3d_frame();
-                        }
+                    /* with any HUD, Classic too: the achievements count combos and tags from these */
+                    g_values.score = player_stat(index, 6);
+                    g_values.trick_points = player_stat(index, 0xD);
+                    g_values.trick_mult = player_stat(index, 0xE);
+                    player_combo(index, &g_pl->combo_sum, &g_values.combo_tricks, &g_values.trick_total);
+                    g_values.tricks = player_stat(index, 0xA);
+                    if (d3d_frame() % 30 == 0) { /* walks the stage's tag spots: twice a second is plenty */
+                        stage_tags(&g_values.tags_done, &g_values.tags_total);
+                        g_area_tags_total = g_values.tags_total;
+                        g_tags_frame = d3d_frame();
                     }
                 }
             }
