@@ -10,7 +10,8 @@ The opening chapters have had most of the testing so far. This alpha is about be
 2. **Crashes and saved data:** say so when ReJet crashed, with a log that shows where, and never leave a half-written achievements file.
 3. **The whole story, played through** on the PAL disc, fixing what gets in the way. A save is kept at each chapter (privately: it's game data), so later builds can be checked anywhere in the story.
 4. **Checks that run by themselves:** the build and unit tests on GitHub for every push; in the release gate, the NTSC-U disc, a save and load, and a limit on memory growth.
-5. **Portable setup** ([issue 12](https://github.com/Rossybergg/ReJet/issues/12)): settings, saves and the shader cache beside ReJet.exe, as an option.
+5. **Smooth frame pacing** ([KNOWN_BUGS.md](KNOWN_BUGS.md)): find what makes a frame arrive a few milliseconds late every few seconds, measure when frames really reach the screen, and add the share of frames on time to the release gate.
+6. **Portable setup** ([issue 12](https://github.com/Rossybergg/ReJet/issues/12)): settings, saves and the shader cache beside ReJet.exe, as an option.
 
 ## Alpha 12: Your controls, your music
 
@@ -72,3 +73,4 @@ Not planned:
 | 0.10.0 | 2026-12-22 | 10 | Photo mode with its options, custom graffiti from your own pictures, the North American (NTSC-U) disc, 3D sound, six more achievements (72). |
 | 0.10.1 | 2026-12-23 | 10 | Hotfix: a crash that stopped the story in Chapter 6 (issue 13), the music freezing the game (mostly on the Steam Deck), and sounds looping behind the ReJet menu and photo mode. |
 | 0.10.2 | 2026-12-23 | 10 | Hotfix: textures going missing in a long session, and then a crash, because ReJet never freed the graphics memory the game had finished with. |
+| 0.10.3 | 2026-12-29 | 10 | ReJet says so when it crashes and offers its log, the achievements file is saved whole or not at all, and the freeze report can no longer crash the game. |
