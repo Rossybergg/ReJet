@@ -2,17 +2,6 @@
 
 What's being worked on, what comes after, and what each release delivered. Plans change with what testing finds. How things were done is in [PROGRESS.md](PROGRESS.md), open problems in [KNOWN_BUGS.md](KNOWN_BUGS.md), and enhancements in [ENHANCEMENTS.md](ENHANCEMENTS.md).
 
-## Alpha 11: The Butter Update (in progress, 0.11.0-dev)
-
-The opening chapters have had most of the testing so far. This alpha is about being able to play the whole game with confidence: finish the story, and stay stable in long sessions. A bug that blocks the story comes before anything else on this list.
-
-1. **Long sessions:** measure how ReJet's memory grows as you move between areas, and free what the game has finished with.
-2. **Crashes and saved data:** say so when ReJet crashed, with a log that shows where, and never leave a half-written achievements file.
-3. **The whole story, played through** (done, on a Steam Deck) on the PAL disc, fixing what gets in the way. A save is kept at each chapter (privately: it's game data), so later builds can be checked anywhere in the story.
-4. **Checks that run by themselves** (done): the build and unit tests on GitHub for every push; in the release gate, the NTSC-U disc, a save and load, and a limit on memory growth.
-5. **Smooth frame pacing** (done, [KNOWN_BUGS.md](KNOWN_BUGS.md)): frames are now finished before they're due, so they show for the right length of time even when the graphics card is saving power (99% in play at 240 Hz, from about 85%). 60 Hz and the Steam Deck are checked too, and the release gate now measures it. The last few late frames (0.3% to 0.5%) were looked into and left as they are.
-6. **Portable setup** ([issue 12](https://github.com/Rossybergg/ReJet/issues/12)): done. With a file called `portable.txt` beside ReJet.exe, the saves, graffiti, shader cache and game files stay in that folder too.
-
 ## Alpha 12: Your controls, your music
 
 - **Controllers** ([issue 11](https://github.com/Rossybergg/ReJet/issues/11)): pads that aren't XInput, such as an 8BitDo in D-Input mode or a PlayStation pad, without Steam Input. SDL is the likely way. It would be ReJet's first third-party library, so what it brings is looked at before deciding.
@@ -74,3 +63,4 @@ Not planned:
 | 0.10.1 | 2026-12-23 | 10 | Hotfix: a crash that stopped the story in Chapter 6 (issue 13), the music freezing the game (mostly on the Steam Deck), and sounds looping behind the ReJet menu and photo mode. |
 | 0.10.2 | 2026-12-23 | 10 | Hotfix: textures going missing in a long session, and then a crash, because ReJet never freed the graphics memory the game had finished with. |
 | 0.10.3 | 2026-12-29 | 10 | ReJet says so when it crashes and offers its log, the achievements file is saved whole or not at all, and the freeze report can no longer crash the game. |
+| 0.11.0 | 2026-12-29 | 11 | The Butter Update: frames finished before they're due, so motion is even; the whole PAL story played through on a Steam Deck; portable setup (issue 12); combo totals, Jet Technique's HUD (issue 15) and the story's last achievement (issue 16) fixed; a rare hang at start-up fixed. The release gate now also plays the NTSC-U disc, saves and loads, and limits memory growth. |
