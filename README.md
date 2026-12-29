@@ -340,7 +340,7 @@ The original game updates 60 times per second. See the [roadmap](#roadmap) for d
 
 ReJet's priority is making the original game as stable and compatible as possible while continuing to improve the PC experience.
 
-- **Alpha 11 (in progress), The Butter Update:** smoother frame pacing, stable long sessions, clearer crash reports, an optional [portable setup](#portable-setup), and our own play-through of the whole story, fixing what we find.
+- **Alpha 11 (in progress), The Butter Update:** smoother frame pacing, stable long sessions, clearer crash reports, an optional [portable setup](#portable-setup), and the whole story played through on a Steam Deck.
 - **Alpha 12, your controls, your music:** more controllers, button remapping and custom soundtracks using music from your PC.
 - **Alpha 13, smooth everywhere:** better performance, above all on the Steam Deck, and the Japanese release.
 
