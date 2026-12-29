@@ -24,7 +24,7 @@
 
 **ReJet** is a free, open-source fan project that runs the original Xbox game *Jet Set Radio Future* natively on Windows and on Steam Deck through Proton.
 
-Skate through Tokyo at 60 FPS in widescreen, turn your own artwork into graffiti and freeze a mid-air trick in photo mode. Pick up where you left off or chase all **72 achievements**.
+Skate through Tokyo-to at 60 FPS in widescreen, turn your own artwork into graffiti and freeze a mid-air trick in photo mode. Pick up where you left off or chase all **72 achievements**.
 
 > [!IMPORTANT]
 > You'll need your own **European (PAL) or North American (NTSC-U) Xbox copy** as an ISO or extracted game folder. No game files are included.
@@ -138,7 +138,7 @@ The ReJet HUD adapts to gameplay, moving area and objective information out of t
 
 ### Achievements
 
-There's another reason to explore every corner of Tokyo. Earn **72 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
+There's another reason to explore every corner of Tokyo-to. Earn **72 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
 
 - Browse your collection, each achievement with its own hand-drawn icon, and track progress in the ReJet menu's **Achievements** page.
 - Celebrate unlocks with an in-game notification and Professor K's familiar radio call, taken from your own copy of the game.
@@ -186,7 +186,7 @@ Settings last until you close ReJet. The camera stays within about 20 metres of 
 
 ### Custom graffiti
 
-Put your own pictures on the walls of Tokyo. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
+Put your own pictures on the walls of Tokyo-to. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
 
 - A tab for each size, from SS to XL (LB / RB), showing how many designs you have of it, with a live preview of the picture on that size's canvas as you pick it.
 - **Whole picture** fits all of it with see-through edges; **Fill the design** covers the design and trims the overflow.
