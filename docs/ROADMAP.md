@@ -10,7 +10,7 @@ The opening chapters have had most of the testing so far. This alpha is about be
 2. **Crashes and saved data:** say so when ReJet crashed, with a log that shows where, and never leave a half-written achievements file.
 3. **The whole story, played through** (done, on a Steam Deck) on the PAL disc, fixing what gets in the way. A save is kept at each chapter (privately: it's game data), so later builds can be checked anywhere in the story.
 4. **Checks that run by themselves** (done): the build and unit tests on GitHub for every push; in the release gate, the NTSC-U disc, a save and load, and a limit on memory growth.
-5. **Smooth frame pacing** ([KNOWN_BUGS.md](KNOWN_BUGS.md)): frames are now finished before they're due, so they show for the right length of time even when the graphics card is saving power (99% in play at 240 Hz, from about 85%). 60 Hz and the Steam Deck are checked too, and the release gate now measures it. Still to do: look into the last few late frames.
+5. **Smooth frame pacing** (done, [KNOWN_BUGS.md](KNOWN_BUGS.md)): frames are now finished before they're due, so they show for the right length of time even when the graphics card is saving power (99% in play at 240 Hz, from about 85%). 60 Hz and the Steam Deck are checked too, and the release gate now measures it. The last few late frames (0.3% to 0.5%) were looked into and left as they are.
 6. **Portable setup** ([issue 12](https://github.com/Rossybergg/ReJet/issues/12)): done. With a file called `portable.txt` beside ReJet.exe, the saves, graffiti, shader cache and game files stay in that folder too.
 
 ## Alpha 12: Your controls, your music
