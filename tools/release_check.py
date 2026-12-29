@@ -13,7 +13,8 @@
    - an unimplemented D3D function or render state not in tests/baseline_unimplemented.txt
      (a new code path reached something ReJet ignores);
    - performance worse than this machine's baseline (tests/local/perf_baseline.json, made with
-     --update-baseline): stutters, or the CPU time per frame (median, worst 1%).
+     --update-baseline): stutters, or the CPU time per frame (median, worst 1%);
+   - frames the graphics card finishes too late to show for an even time (ON_TIME_SHARE).
 3. First-run setup, as a new player gets it (a release can play fine on this machine and still
    ship a broken setup): a fresh folder with only ReJet.exe and rejet.dll, the disc image fed
    to the setup screen (REJET_SETUP_IMAGE), and it must extract the game, save the folder in
@@ -78,6 +79,12 @@ Language=1
 WORK_MEDIAN_SLACK = 1.25
 WORK_P99_SLACK = 1.30
 STUTTER_SLACK = 2.0  # per minute: baseline * this + 1
+
+# Smoothness: the share of frames the graphics card finishes within ON_TIME_MS of when they're due (gputime.c). At a
+# steady 60 fps with late, uneven finishes the picture still stutters. On the development PC (2026-12-29): 24% to 66%
+# when the HUD and the MSAA resolve came after the wait, 95% to 100% since.
+ON_TIME_MS = 3.0
+ON_TIME_SHARE = 85.0
 
 
 def route():
@@ -160,6 +167,22 @@ def metrics(csv_path):
         "stutters_per_min": round(stutters / max(minutes, 1e-9), 2),
         "loading_stalls": sum(1 for r in play if r["display"] > 100),
     }
+
+
+def on_time_share(rows, from_s=MEASURE_FROM_S):
+    """The share (%) of a gpu_*.csv's rows, from `from_s` on, finished within ON_TIME_MS of being due; None without any."""
+    start = None
+    good = n = 0
+    for r in rows:
+        try:
+            due, end = float(r["due_ms"]), float(r["gpu_end_ms"])
+        except (TypeError, ValueError, KeyError):  # the last row, cut off as the game closes
+            continue
+        start = due if start is None else start
+        if due - start > from_s * 1000:
+            n += 1
+            good += end - due < ON_TIME_MS
+    return round(100.0 * good / n, 1) if n else None
 
 
 # What the first-run setup touches: a change to any of these since the last release runs step 3.
@@ -302,6 +325,7 @@ def main():
         env = dict(os.environ, REJET_INI=ini, REJET_PERFLOG="1", REJET_INPUT=route(), REJET_JUMP=JUMP_MISSION,
                    REJET_SKIPWARNING="1", LOCALAPPDATA=GATE_APPDATA)
         before = set(glob.glob(os.path.join(BUILD, "logs", "perf_*.csv")))
+        gpu_before = set(glob.glob(os.path.join(BUILD, "logs", "gpu_*.csv")))
         print(f"  ....  scripted run ({RUN_SECONDS} s; a game window opens)")
         r = subprocess.run([os.path.join(BUILD, "ReJet.exe"), os.path.join(game, "default.xbe"), str(RUN_SECONDS)],
                            cwd=BUILD, env=env, timeout=RUN_SECONDS + 120)
@@ -324,6 +348,14 @@ def main():
     ok &= step("reached Dogenzaka Hill", f"area jump to mission {int(JUMP_MISSION):04d}" in log and
                f"hud: area: stage {JUMP_STAGE}" in log, "the jump and the area's load are in the log")
     ok &= step("reached 3D gameplay", m["max_draws"] >= 150, f"up to {m['max_draws']:.0f} draws a frame")
+
+    share = None
+    for path in sorted(set(glob.glob(os.path.join(BUILD, "logs", "gpu_*.csv"))) - gpu_before)[:1]:  # the scripted run's
+        with open(path, newline="") as f:
+            share = on_time_share(csv.DictReader(f))
+    ok &= step("frames ready on time", share is not None and share >= ON_TIME_SHARE,
+               "no graphics card timings (gpu_*.csv)" if share is None else
+               f"{share}% within {ON_TIME_MS:g} ms of when they were due, at least {ON_TIME_SHARE:g}% wanted")
 
     with open(UNIMPLEMENTED) as f:
         known = {l.strip() for l in f if l.strip() and not l.startswith("#")}
