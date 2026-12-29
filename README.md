@@ -29,7 +29,9 @@ Skate through Tokyo-to at 60 FPS in widescreen, turn your own artwork into graff
 > [!IMPORTANT]
 > You'll need your own **European (PAL) or North American (NTSC-U) Xbox copy** as an ISO or extracted game folder. No game files are included.
 >
-> ReJet is in **alpha**. The opening chapters and two-player versus have had the most testing. [Let us know if you hit a bug](#found-a-bug).
+> **Jet Set Radio Future is 100% playable in ReJet, from start to finish:** the whole story can be completed.
+>
+> ReJet is still in **alpha**, so expect some bugs. The opening chapters and two-player versus have had the most testing. [Let us know if you hit a bug](#found-a-bug).
 
 | Picture and performance | Ways to play |
 |---|---|
@@ -91,6 +93,17 @@ Your saves and settings are retained between sessions. To switch back to the ori
 Download the latest release and replace your existing ReJet files. Your saves, achievements and settings are retained.
 
 Existing settings are preserved rather than automatically overwritten. To apply the latest defaults, select **Display > Use recommended settings** after updating.
+
+### Portable setup
+
+Want everything in one folder, to keep on another drive or move to another PC? Create an empty file called **`portable.txt`** next to `ReJet.exe`. From the next start, ReJet keeps your saves, custom graffiti, shader cache and game files in its own folder, beside your settings and achievements.
+
+- Your existing saves and graffiti are copied in the first time. The originals stay where they were.
+- To move ReJet, close it and move the whole folder.
+- Already set up? Move the `Game` folder from `%LOCALAPPDATA%\rejet` next to `ReJet.exe` too, or leave it where it is if you're staying on this PC.
+- Photos are still saved to `Pictures\ReJet`.
+
+To go back, delete `portable.txt`. ReJet then uses the saves in `%LOCALAPPDATA%\rejet` again; anything saved while portable stays in the `data` folder.
 
 ### Playing on a Steam Deck
 
@@ -186,7 +199,7 @@ Settings last until you close ReJet. The camera stays within about 20 metres of 
 
 ### Custom graffiti
 
-Put your own pictures on the walls of Tokyo-to. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti`, then open **Game > Custom graffiti** in the ReJet menu:
+Put your own pictures on the walls of Tokyo-to. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti` (`data\graffiti` in a [portable setup](#portable-setup)), then open **Game > Custom graffiti** in the ReJet menu:
 
 - A tab for each size, from SS to XL (LB / RB), showing how many designs you have of it, with a live preview of the picture on that size's canvas as you pick it.
 - **Whole picture** fits all of it with see-through edges; **Fill the design** covers the design and trims the overflow.
@@ -327,7 +340,7 @@ The original game updates 60 times per second. See the [roadmap](#roadmap) for d
 
 ReJet's priority is making the original game as stable and compatible as possible while continuing to improve the PC experience.
 
-- **Alpha 11 (in progress), start to finish:** the whole story played through and fixed where needed, stable long sessions, smoother frame pacing, clearer crash reports and an optional portable setup.
+- **Alpha 11 (in progress), The Butter Update:** smoother frame pacing, stable long sessions, clearer crash reports, an optional [portable setup](#portable-setup), and our own play-through of the whole story, fixing what we find.
 - **Alpha 12, your controls, your music:** more controllers, button remapping and custom soundtracks using music from your PC.
 - **Alpha 13, smooth everywhere:** better performance, above all on the Steam Deck, and the Japanese release.
 
