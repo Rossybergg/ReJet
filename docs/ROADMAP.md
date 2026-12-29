@@ -2,7 +2,7 @@
 
 What's being worked on, what comes after, and what each release delivered. Plans change with what testing finds. How things were done is in [PROGRESS.md](PROGRESS.md), open problems in [KNOWN_BUGS.md](KNOWN_BUGS.md), and enhancements in [ENHANCEMENTS.md](ENHANCEMENTS.md).
 
-## Alpha 11: Start to finish (in progress, 0.11.0-dev)
+## Alpha 11: The Butter Update (in progress, 0.11.0-dev)
 
 The opening chapters have had most of the testing so far. This alpha is about being able to play the whole game with confidence: finish the story, and stay stable in long sessions. A bug that blocks the story comes before anything else on this list.
 
@@ -10,7 +10,7 @@ The opening chapters have had most of the testing so far. This alpha is about be
 2. **Crashes and saved data:** say so when ReJet crashed, with a log that shows where, and never leave a half-written achievements file.
 3. **The whole story, played through** on the PAL disc, fixing what gets in the way. A save is kept at each chapter (privately: it's game data), so later builds can be checked anywhere in the story.
 4. **Checks that run by themselves:** the build and unit tests on GitHub for every push; in the release gate, the NTSC-U disc, a save and load, and a limit on memory growth.
-5. **Smooth frame pacing** ([KNOWN_BUGS.md](KNOWN_BUGS.md)): find what makes a frame arrive a few milliseconds late every few seconds, measure when frames really reach the screen, and add the share of frames on time to the release gate.
+5. **Smooth frame pacing** ([KNOWN_BUGS.md](KNOWN_BUGS.md)): frames are now finished before they're due, so they show for the right length of time even when the graphics card is saving power (99% in play at 240 Hz, from about 85%). Still to do: try it at 60 Hz and on the Deck, look into the last few late frames, and add the share of frames on time to the release gate.
 6. **Portable setup** ([issue 12](https://github.com/Rossybergg/ReJet/issues/12)): settings, saves and the shader cache beside ReJet.exe, as an option.
 
 ## Alpha 12: Your controls, your music
