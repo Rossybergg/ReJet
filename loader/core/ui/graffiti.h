@@ -15,7 +15,8 @@ typedef struct GraffDesign {
     char label[32];     /* "Design 1 (M)" */
 } GraffDesign;
 
-/* ReJet's graffiti folder, %LOCALAPPDATA%\rejet\graffiti (made if missing). */
+/* ReJet's graffiti folder, `graffiti` in its data folder (datadir.h; made if missing), and how the menu names it. */
+const char *graffiti_folder_label(void);
 const wchar_t *graffiti_folder(void);
 /* The player's designs, by number. */
 int graffiti_designs(GraffDesign *out, int max);

@@ -12,6 +12,7 @@
 #include "disc.h"
 #include "graffkit.h"
 #include "filewhole.h"
+#include "datadir.h"
 #include "kernel.h"
 #include "xboxkrnl_impl.h"
 
@@ -20,19 +21,17 @@
 /* The key the game's save signatures use under ReJet's kernel (checked on every save before it is changed). */
 static UCHAR g_key[16];
 
+const char *graffiti_folder_label(void)
+{
+    return datadir_portable() ? "data\\graffiti, beside ReJet.exe" : "%LOCALAPPDATA%\\rejet\\graffiti";
+}
+
 const wchar_t *graffiti_folder(void)
 {
     static WCHAR dir[MAX_PATH];
-    WCHAR local[MAX_PATH], rejet[MAX_PATH];
-    if (!dir[0]) {
-        if (!GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH))
-            return L"";
-        swprintf(rejet, MAX_PATH, L"%ls\\rejet", local);
-        swprintf(dir, MAX_PATH, L"%ls\\graffiti", rejet);
-    }
-    else
-        swprintf(rejet, MAX_PATH, L"%.*ls", (int)(wcsrchr(dir, L'\\') - dir), dir);
-    CreateDirectoryW(rejet, NULL); /* each time: it may have been removed since */
+    if (!dir[0])
+        swprintf(dir, MAX_PATH, L"%ls\\graffiti", datadir());
+    CreateDirectoryW(datadir(), NULL); /* each time: it may have been removed since */
     CreateDirectoryW(dir, NULL);
     return dir;
 }

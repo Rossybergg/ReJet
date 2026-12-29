@@ -2034,7 +2034,7 @@ static void gr_delete(void)
 static void gr_open_folder(void)
 {
     if (!graffiti_open_folder())
-        menu_toast("Couldn't open it. The folder is %%LOCALAPPDATA%%\\rejet\\graffiti.");
+        menu_toast("Couldn't open it. The folder is %s.", graffiti_folder_label());
 }
 static Item g_graffiti[] = {
     {IT_CHOICE, "Design", &g_gr_design_i, GR_NONE, 1, 0, -1, gr_changed,
@@ -2081,7 +2081,7 @@ static void gr_tab_build(void)
     g_graffiti[1].nchoices = g_gr_npics + 1;
     graffkit_design_size(g_gr_tab, &w, &h);
     snprintf(g_gr_open_help, sizeof g_gr_open_help,
-             "%%LOCALAPPDATA%%\\rejet\\graffiti: put PNG or JPEG pictures there. %s designs are %u x %u.",
+             "%s: put PNG or JPEG pictures there. %s designs are %u x %u.", graffiti_folder_label(),
              graffkit_size_name(g_gr_tab), w, h);
     gr_changed();
 }

@@ -29,6 +29,7 @@ add_library(rejet SHARED
   core/memdump.c
   core/memstats.c
   core/filewhole.c
+  core/datadir.c
   core/widescreen.c
   core/popin.c
   core/popin_game.c
@@ -129,7 +130,9 @@ add_executable(rejet_tests
   ../tests/test_xstate.c
   ../tests/test_ptrmap.c
   ../tests/test_filewhole.c
+  ../tests/test_datadir.c
   core/filewhole.c
+  core/datadir.c
   core/d3d/ptrmap.c
   ../tests/test_fontmetrics.c
   ../tests/test_debugkit.c

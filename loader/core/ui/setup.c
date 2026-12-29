@@ -7,7 +7,8 @@
  * ReJet runs the original Default.xbe from an extracted copy of the disc. On a first start
  * (no files found) this screen asks for the disc image or an extracted folder, checks that its
  * Default.xbe is a release ReJet supports (PAL or NTSC-U, by SHA-1: hle_xbe_supported), and extracts an
- * image into %LOCALAPPDATA%\rejet\Game (beside the saves, shared by every ReJet version), with progress. The folder is remembered in
+ * image into %LOCALAPPDATA%\rejet\Game (beside the saves, shared by every ReJet version; portable: Game beside
+ * ReJet.exe, datadir.h), with progress. The folder is remembered in
  * rejet.ini ([Game] Folder). The window is drawn with GDI in the ReJet menu's Garage style (the game's
  * Direct3D device doesn't exist yet); mouse, keyboard and controller all work.
  *
@@ -25,6 +26,7 @@
 #include <string.h>
 #include <wchar.h>
 
+#include "datadir.h"
 #include "hle.h"
 #include "kernel.h"
 #include "iso.h"
@@ -59,11 +61,12 @@ static unsigned char *read_whole(const WCHAR *path, DWORD *size)
 
 void setup_shared_folder(WCHAR *folder, unsigned cap)
 {
-    WCHAR local[MAX_PATH] = L"";
     if (GetEnvironmentVariableW(L"REJET_GAMEDIR", folder, cap) && folder[0]) /* tests: a fresh folder */
         return;
-    GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
-    swprintf(folder, cap, L"%ls\\rejet\\Game", local);
+    if (datadir_portable()) /* beside ReJet.exe, so it moves with the rest: `data`'s neighbour */
+        swprintf(folder, cap, L"%.*ls\\Game", (int)(wcsrchr(datadir(), L'\\') - datadir()), datadir());
+    else
+        swprintf(folder, cap, L"%ls\\Game", datadir());
 }
 
 int setup_folder_ok(const WCHAR *folder)
@@ -151,8 +154,10 @@ static DWORD WINAPI extract_thread(void *arg)
     }
     if (ok && free_bytes.QuadPart < iso->total + (64ull << 20)) {
         WCHAR msg[256];
-        swprintf(msg, 256, L"There isn't enough free space. The game needs about %.1f GB on your Windows drive "
-                 L"(it goes in %%LOCALAPPDATA%%\\rejet\\Game).", (double)iso->total / (1 << 30));
+        swprintf(msg, 256, L"There isn't enough free space. The game needs about %.1f GB on %ls.",
+                 (double)iso->total / (1 << 30), datadir_portable() ? L"the drive ReJet is on"
+                                                                    : L"your Windows drive "
+                                                                      L"(it goes in %LOCALAPPDATA%\\rejet\\Game)");
         fail(msg);
         ok = 0;
     }
@@ -177,8 +182,8 @@ static DWORD WINAPI extract_thread(void *arg)
                 WCHAR msg[512];
                 swprintf(msg, 512,
                          L"ReJet couldn't save the game files (Windows error %lu). Check there's about 2.5 GB "
-                         L"free on drive C:, or choose a folder you've already extracted the game to.",
-                         GetLastError());
+                         L"free on %ls, or choose a folder you've already extracted the game to.",
+                         GetLastError(), datadir_portable() ? L"the drive ReJet is on" : L"drive C:");
                 fail(msg);
                 ok = 0;
                 break;

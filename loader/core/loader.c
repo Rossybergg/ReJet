@@ -15,6 +15,7 @@
 #include <string.h>
 #include <wchar.h>
 
+#include "datadir.h"
 #include "env.h"
 #include "emu_thread.h"
 #include "hle.h"
@@ -739,6 +740,15 @@ static int run(void *image_base, unsigned image_size)
         if (m.steam_deck)
             menu_start_notice("Steam Deck detected: using the Steam Deck settings");
     }
+    log_printf("data: %ls%s\n", datadir(),
+               datadir_result() == DATADIR_IMPORTED     ? " (portable; saves and graffiti copied from the usual folder)"
+               : datadir_result() == DATADIR_PORTABLE   ? " (portable)"
+               : datadir_result() == DATADIR_CANT_WRITE ? " (portable.txt is there, but its data folder can't be used)"
+                                                        : "");
+    if (datadir_result() == DATADIR_IMPORTED)
+        menu_start_notice("Portable: your saves were copied into ReJet's folder");
+    else if (datadir_result() == DATADIR_CANT_WRITE)
+        menu_start_notice("Portable mode is off: ReJet can't write to its own folder");
     argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argc >= 2) { /* developers: ReJet.exe <Default.xbe> [seconds, 0 = until closed] */
         WideCharToMultiByte(CP_ACP, 0, argv[1], -1, xbe_path, MAX_PATH, NULL, NULL);
@@ -752,6 +762,12 @@ static int run(void *image_base, unsigned image_size)
         if ((slash = wcsrchr(wexe, L'\\')) != NULL)
             *slash = 0;
         settings_game_folder(folder, MAX_PATH);
+        if (datadir_portable()) { /* its own copy first: a copied folder's rejet.ini still names the old place */
+            WCHAR own[MAX_PATH];
+            setup_shared_folder(own, MAX_PATH);
+            if (setup_folder_ok(own))
+                wcscpy_s(folder, MAX_PATH, own);
+        }
         if (!setup_folder_ok(folder)) {
             swprintf(folder, MAX_PATH, L"%s\\Game", wexe);
             if (!setup_folder_ok(folder))

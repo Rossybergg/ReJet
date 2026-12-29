@@ -1,7 +1,7 @@
 /* Shader compilation with an on-disk cache.
  *
  * D3DCompile takes 10-45 ms per translated NV2A program, which showed up as hitches in play.
- * Compiled bytecode is kept in %LOCALAPPDATA%\rejet\shadercache, named by a 64-bit hash
+ * Compiled bytecode is kept in ReJet's data folder (datadir.h), in shadercache, named by a 64-bit hash
  * of the HLSL source and profile, so each shader is compiled once per machine. The cache
  * holds only our own translator's output; deleting the folder is always safe. */
 #define WIN32_LEAN_AND_MEAN
@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "datadir.h"
 #include "env.h"
 #include "kernel.h"
 #include "shadercache.h"
@@ -28,35 +29,31 @@ static unsigned long long fnv64(unsigned long long h, const char *s)
     return h;
 }
 
-static int cache_path(char *out, size_t cap, unsigned long long key)
+static int cache_path(WCHAR *out, size_t cap, unsigned long long key)
 {
-    static char dir[MAX_PATH];
+    static WCHAR dir[MAX_PATH];
     if (!dir[0]) {
-        char base[MAX_PATH];
-        DWORD n = GetEnvironmentVariableA("LOCALAPPDATA", base, sizeof base);
-        if (!n || n >= sizeof base)
+        if (swprintf(dir, MAX_PATH, L"%ls\\shadercache", datadir()) < 0) {
+            dir[0] = 0;
             return 0;
-        snprintf(dir, sizeof dir, "%s\\rejet", base);
-        CreateDirectoryA(dir, NULL);
-        snprintf(dir, sizeof dir, "%s\\rejet\\shadercache", base);
-        CreateDirectoryA(dir, NULL);
+        }
+        CreateDirectoryW(dir, NULL);
     }
-    snprintf(out, cap, "%s\\%016llx.bin", dir, key);
-    return 1;
+    return swprintf(out, cap, L"%ls\\%016llx.bin", dir, key) > 0;
 }
 
 void *shader_compile(const char *src, const char *name, const char *profile, char *err, size_t errcap)
 {
     unsigned long long key = fnv64(fnv64(fnv64(1469598103934665603ull, CACHE_VERSION), profile), src);
-    char path[MAX_PATH];
-    int have_path = cache_path(path, sizeof path, key);
+    WCHAR path[MAX_PATH];
+    int have_path = cache_path(path, MAX_PATH, key);
     ID3DBlob *code = NULL, *errors = NULL;
     void *out = NULL;
     FILE *f;
 
     if (err && errcap)
         err[0] = 0;
-    if (have_path && (f = fopen(path, "rb")) != NULL) {
+    if (have_path && (f = _wfopen(path, L"rb")) != NULL) {
         long n;
         fseek(f, 0, SEEK_END);
         n = ftell(f);
@@ -79,13 +76,13 @@ void *shader_compile(const char *src, const char *name, const char *profile, cha
         if ((out = malloc(n)) != NULL) {
             memcpy(out, ID3D10Blob_GetBufferPointer(code), n);
             if (have_path) { /* write to a temp name, then rename, so a crash never leaves a torn file */
-                char tmp[MAX_PATH + 8];
-                snprintf(tmp, sizeof tmp, "%s.tmp", path);
-                if ((f = fopen(tmp, "wb")) != NULL) {
+                WCHAR tmp[MAX_PATH + 8];
+                swprintf(tmp, MAX_PATH + 8, L"%ls.tmp", path);
+                if ((f = _wfopen(tmp, L"wb")) != NULL) {
                     int ok = fwrite(out, 1, n, f) == n;
                     ok &= fclose(f) == 0;
-                    if (!ok || !MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING))
-                        DeleteFileA(tmp);
+                    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING))
+                        DeleteFileW(tmp);
                 }
             }
         }
