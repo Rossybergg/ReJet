@@ -81,12 +81,14 @@ def check_us(_game):
             ("US disc: no new unimplemented functions", not new, ", ".join(new))]
 
 
-def load_route():
+def load_route(start=24):
     """A through the logos (it does nothing at the title), Start, Down to Load Game, Down twice to Game File 3, Left to
-    Yes (it starts on No), then Left to Rhyth and A through the character select. The user's own route, 2026-12-29."""
+    Yes (it starts on No), then Left to Rhyth and A through the character select. The user's own route, 2026-12-29.
+    The title only takes Start in parts of its looping animation, about 60 to 150 frames at a time (0.10.3 and by hand
+    too), so play_loaded() tries it at different moments."""
     ev = [f"{t / 2:g}:a" for t in range(2, 41)]
-    ev += ["22.5:start", "24.5:down", "26:a", "30.5:down", "32:down", "33.5:a", "35.5:left", "37:a"]
-    return ev + ["42.5:left", "44:a", "47.5:a"]
+    ev += [f"{start}:start", "29:down", "30.5:a", "34.5:down", "36:down", "37.5:a", "39.5:left", "41:a"]
+    return ev + ["46.5:left", "48:a", "51.5:a"]
 
 
 # From the Garage's first moments, as the user pressed it (REJET_INPUTLOG, 2026-12-29), in seconds and held for: skate
@@ -96,17 +98,26 @@ def load_route():
 ROBOY = ((0, "ls_up", 0.40), (2.97, "rt", 0.12), (4.22, "a", 0.20),
          (4.59, "a", 0.16), (7.09, "a", 0.09), (8.05, "a", 0.17), (9.23, "down", 0.16), (9.51, "down", 0.11),
          (9.79, "a", 0.14), (10.23, "left", 0.12), (10.72, "a", 0.16), (13.17, "a", 0.06))
-GARAGE_S = 53.0
+GARAGE_S = 57.0
 
 
-def save_route():
-    return load_route() + [f"{GARAGE_S + t:.2f}:{b}/{held}" for t, b, held in ROBOY]
+def save_route(start=24):
+    return load_route(start) + [f"{GARAGE_S + t:.2f}:{b}/{held}" for t, b, held in ROBOY]
 
 
 def progress(log):
     """The story progress the last loaded save holds: (mission, chapter, characters, souls), or None."""
     found = READ.findall(log)
     return found[-1] if found else None
+
+
+def play_loaded(name, game, seconds, route, save):
+    """play(), pressing Start at another moment when the title ignored it: then no save is ever loaded."""
+    for start in (24, 22.5, 25.5, 27):
+        code, log = play(name, game, seconds, ",".join(route(start)), save=save)
+        if trouble(code, log) or progress(log):
+            break
+    return code, log
 
 
 def writes(log):
@@ -118,7 +129,7 @@ def check_save(game):
     if not os.path.isfile(os.path.join(SAVE, SAVE_DATA)):
         return [("save and load", False, "no save in tests/local/gate_save (tests/README.md)")]
     data = os.path.join(RUNS, "save", "app", "rejet", "hdd", "Partition1", "UDATA", SAVE_DATA)
-    code, log = play("save", game, 72, ",".join(save_route()), save=SAVE)
+    code, log = play_loaded("save", game, 76, save_route, SAVE)
     bad, before = trouble(code, log), progress(log)
     garage = log.rpartition(r"\Z:\Media\Stage\Stg00_.bin")[2]
     out = [("save: no crash", not bad, bad or ""),
@@ -126,9 +137,12 @@ def check_save(game):
            ("save: talked to Roboy", "SaveMeta.xbx" in garage, "the save screen looks at the saves")]
     with open(os.path.join(SAVE, SAVE_DATA), "rb") as a, open(data, "rb") as b:
         old, new = a.read(), b.read()
+    written = os.path.join(RUNS, "written", "49470018")  # apart from "save", in case that is played again
+    shutil.rmtree(os.path.dirname(written), ignore_errors=True)
+    shutil.copytree(os.path.dirname(os.path.dirname(data)), written)
     out.append(("save: the game saves", writes(log) > 0 and old != new and len(old) == len(new),
                 f"{sum(x != y for x, y in zip(old, new))} bytes changed"))
-    code, log = play("load", game, 56, ",".join(load_route()), save=os.path.dirname(os.path.dirname(os.path.dirname(data))))
+    code, log = play_loaded("load", game, 60, load_route, os.path.dirname(written))
     bad, after = trouble(code, log), progress(log)
     out.append(("save: no crash on loading it again", not bad, bad or ""))
     out.append(("save: what was saved loads", after is not None and after == before, f"{after}"))
