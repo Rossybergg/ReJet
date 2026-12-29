@@ -46,6 +46,7 @@ add_library(rejet SHARED
   core/kernel/xc.c
   core/d3d/d3d.c
   core/d3d/capture.c
+  core/d3d/gputime.c
   core/d3d/boost.c
   core/d3d/xstate.c
   core/d3d/psh.c

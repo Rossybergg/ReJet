@@ -52,8 +52,8 @@ static void csv_open(void)
             g_settings.fullscreen ? "full screen" : "window", g_settings.vsync, g_settings.anisotropy,
             dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency);
     /* interval: Swap to Swap; work: from the end of the vblank wait to this Swap (game + ReJet);
-     * wait: the vblank wait before it; the timed ReJet paths are part of work, except present,
-     * which is the previous frame's EndScene + Present */
+     * wait: from the last Swap to the end of its vblank wait, finishing that frame included; the timed ReJet
+     * paths are part of work, except present: the previous frame's finish (before the wait) and Present (after) */
     fprintf(g_csv, "frame,t_ms,interval_ms,work_ms,wait_ms");
     for (int i = 0; i < PERF_COUNT; i++)
         fprintf(g_csv, ",%s_ms,%s_n", NAMES[i], NAMES[i]);
