@@ -126,6 +126,7 @@ Alpha 7 shipped without these; alpha 8 took the gate and debug-tool items (2026-
 | 0.10.0 | 2026-12-22 | 10 | Photo mode with its options, custom graffiti from your own pictures, the North American (NTSC-U) disc, 3D sound, six more achievements (72). |
 | 0.10.1 | 2026-12-23 | 10 | Hotfix: a crash that stopped the story in Chapter 6 (issue 13), the music freezing the game (mostly on the Steam Deck), and sounds looping behind the ReJet menu and photo mode. |
 | 0.10.2 | 2026-12-23 | 10 | Hotfix: textures going missing in a long session, and then a crash, because ReJet never freed the graphics memory the game had finished with. |
+| 0.10.3 | 2026-12-29 | 10 | ReJet says so when it crashes and offers its log, the achievements file is saved whole or not at all, and the freeze report can no longer crash the game. |
 
 Decisions that still shape the work:
 - **Single player before split screen** (user, 2026-10-30).

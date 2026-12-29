@@ -5,6 +5,7 @@
 #include <string.h>
 #include "d3d/d3d.h"
 #include "env.h"
+#include "filewhole.h"
 #include "flow.h"
 #include "kernel.h"
 #include "settings.h"
@@ -53,21 +54,40 @@ static void load_sound(void)
     log_printf("achievements: unlock sound %s\n", g_have_sound ? "ready" : "not found in the bank");
 }
 
+/* The file is written on a thread of its own: getting it safely onto the disk takes about 7 ms on an SSD and more on
+ * a hard disk or an SD card, and save() is called in the middle of a frame, at every tag. */
+static SRWLOCK g_text_lock = SRWLOCK_INIT;
+static char g_text[4096]; /* the newest text; one still waiting is replaced */
+static int g_text_len;
+static HANDLE g_text_new;
+
+static DWORD WINAPI writer(void *arg)
+{
+    static char text[sizeof g_text];
+    (void)arg;
+    for (;;) {
+        int n;
+        WaitForSingleObject(g_text_new, INFINITE);
+        AcquireSRWLockExclusive(&g_text_lock);
+        n = g_text_len;
+        memcpy(text, g_text, (size_t)n);
+        ReleaseSRWLockExclusive(&g_text_lock);
+        if (!file_write_whole(g_file, text, (size_t)n))
+            log_printf("achievements: can't write the file (error %lu)\n", GetLastError());
+    }
+}
+
 static void save(void)
 {
-    char text[4096];
+    char text[sizeof g_text];
     int n = achkit_write(&g_state, text, sizeof text);
-    HANDLE h;
-    DWORD wrote;
-    if (n < 0 || !g_file[0])
+    if (n < 0 || !g_file[0] || !g_text_new)
         return;
-    h = CreateFileW(g_file, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) {
-        log_printf("achievements: can't write the file (error %lu)\n", GetLastError());
-        return;
-    }
-    WriteFile(h, text, (DWORD)n, &wrote, NULL);
-    CloseHandle(h);
+    AcquireSRWLockExclusive(&g_text_lock);
+    memcpy(g_text, text, (size_t)n);
+    g_text_len = n;
+    ReleaseSRWLockExclusive(&g_text_lock);
+    SetEvent(g_text_new);
 }
 
 void achievements_init(void)
@@ -77,6 +97,8 @@ void achievements_init(void)
     HANDLE h;
     InitializeCriticalSection(&g_lock);
     settings_file_beside(L"achievements.ini", g_file, MAX_PATH);
+    g_text_new = CreateEventW(NULL, FALSE, FALSE, NULL);
+    CloseHandle(CreateThread(NULL, 0, writer, NULL, 0, NULL));
     h = g_file[0] ? CreateFileW(g_file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL)
                   : INVALID_HANDLE_VALUE;
     if (h != INVALID_HANDLE_VALUE) {

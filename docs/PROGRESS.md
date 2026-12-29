@@ -517,6 +517,15 @@ From `hotfix/0.10.1`, off main: three fixes from alpha 11 and the music part of 
 - **The music freezing the game**, mostly on the Steam Deck: the game's calls into CRI ADX now take the same lock as its music thread. If the lock or a music buffer ever fails, the game goes on without the music and says to save and restart (SUBSYSTEMS, "CRI ADX's lock").
 - **Sounds looping behind the ReJet menu and photo mode** are held until it closes. The music fix builds on this one, which is why it's in.
 
+## 2026-12-29 — 0.10.3 (alpha 10 hotfix): crashes say so, achievements are saved whole
+
+From `hotfix/0.10.3`, off main: five finished commits from alpha 11, nothing else. `loader.c` is the same as alpha 11's, which has had 74 minutes of play on the Steam Deck.
+
+- **A crash used to close the window without a word.** Now a message says ReJet has crashed and offers to show `loader.log`. It comes from a second ReJet (`start_crash_message`, loader.c), since the crashed one's window and memory can't be trusted. The log names the module and offset of the fault, and ReJet's own calls as offsets into rejet.dll, to read with that release's symbols.
+- **`achievements.ini` is written through a temporary file** (`filewhole.c`, 12 checks), on a thread of its own: a crash or power cut in the middle of a save could lose the skill achievements, which no save records, and a tag never holds up a frame.
+- **ReJet's thread report could crash the game.** The freeze watchdog writes it after 5 s without a frame. CRI ADX's worker suspends itself, and reading its registers around a resume made it run on from old ones. The report no longer touches such a thread.
+- **The music watchdog waits 8 s instead of 2**, so a short clip that has finished isn't reported as stuck.
+
 ## 2026-12-23 — 0.10.2 (alpha 10 hotfix): memory running out in long sessions
 
 From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix that frees the graphics memory the game has finished with (SUBSYSTEMS, "Graphics resources"). Nothing else.

@@ -30,6 +30,11 @@ const wchar_t *io_disc_dir(void);
 /* The game's save folder on the PC (E:\UDATA), with a trailing backslash. */
 const wchar_t *io_udata_dir(void);
 
+/* loader_exit codes for a crash; it then shows the player a message. 0 to 2: a normal end, or one that said why. */
+#define EXIT_KERNEL 3 /* a kernel function ReJet doesn't have */
+#define EXIT_GAME 4   /* a fault in the game's code */
+#define EXIT_HOST 5   /* a fault in ReJet's, Windows' or the driver's, or the game's own stop (KeBugCheck) */
+
 /* Ends the process at once, with the game's threads still running: the log is closed first and
  * no DLL is unloaded under them (ExitProcess did that under Proton, and the game thread then
  * crashed in freed code on every quit, issue 2). The log and the game's files are already
