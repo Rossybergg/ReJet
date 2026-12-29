@@ -3577,13 +3577,14 @@ static void varrow(float x, float y, float w, float h, float fill)
 
 typedef struct {
     HudTrail trail;
+    HudCombo combo;
     double last_ms, boost_ms, ready_ms, mult_ms;
     int boosting, ready, mult;
     float away; /* 0..1: the area and objective strips slid out of the way of a talk box (the DJ's call) */
     double item_ms; /* the item slot's spin ended (its tile kicks) */
     int item_spin;  /* it was spinning last frame */
 } VelState;
-#define VEL_INIT {{0, -1, 0, 0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0, -1e9, 0}
+#define VEL_INIT {{0, -1, 0, 0}, {0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0, -1e9, 0}
 /* Each player's HUD animations (split screen draws one HUD per player). */
 static VelState g_vels[HUD_PLAYERS] = {VEL_INIT, VEL_INIT, VEL_INIT, VEL_INIT};
 static VelState *g_velp = &g_vels[0];
@@ -3715,31 +3716,34 @@ static void draw_velocity_hud(HudValues v)
                 g_vel.mult_ms = now;
             g_vel.mult = v.trick_mult;
         }
-        if (v.combo_fade > 0) {
+        hudkit_combo_update(&g_vel.combo, v.combo_fade, v.combo_slide, v.trick_points, v.trick_mult, v.combo_tricks,
+                            v.trick_total, now);
+        if (g_vel.combo.fade > 0) {
+            const HudCombo *c = &g_vel.combo;
             char p[16], m[16], t[16];
-            float slide = DW(420) * (1 - v.combo_slide), x0 = L - slide, cx, wp, wm, wt, w, ty = y + h / 2 - dh * 0.645f;
+            float slide = DW(420) * (1 - c->slide), x0 = L - slide, cx, wp, wm, wt, w, ty = y + h / 2 - dh * 0.645f;
             float accent = 1 + 0.25f * (1 - ease_out(progress(g_vel.mult_ms, 160))); /* a new multiplier: a short kick */
-            float tf = hudkit_combo_total_shown(v.combo_fade, v.trick_total);
-            hudkit_group_digits(v.trick_points, g_settings.language, p, sizeof p);
-            snprintf(m, sizeof m, "x%d", v.trick_mult);
-            hudkit_group_digits(v.trick_total, g_settings.language, t, sizeof t);
+            float tf = c->swap;
+            hudkit_group_digits(c->points, g_settings.language, p, sizeof p);
+            snprintf(m, sizeof m, "x%d", c->mult);
+            hudkit_group_digits(c->total, g_settings.language, t, sizeof t);
             wp = hud_number_width(p, dh);
             wm = hud_number_width(m, dh);
             wt = hud_number_width(t, dh) + VS(6) + sprite_width(SPR_WORD_PTS, dh * 0.55f);
             w = wp + VS(10) + wm;
             if (tf > 0 && wt > w)
                 w = wt;
-            g_fade = v.combo_fade;
+            g_fade = c->fade;
             cx = vstrip(x0, y, x0 + VS(62) + w + VS(18), h);
             if (tf < 1) {
-                g_fade = v.combo_fade * (1 - tf);
+                g_fade = c->fade * (1 - tf);
                 hud_number(p, cx, ty, dh, V_IVORY);
                 hud_number(m, cx + wp + VS(10) - wm * (accent - 1) * 0.5f, ty - dh * (accent - 1) * 0.5f, dh * accent,
                            V_YELLOW);
             }
             if (tf > 0) {
                 float x = cx;
-                g_fade = v.combo_fade * tf;
+                g_fade = c->fade * tf;
                 x += hud_number(t, x, ty, dh, V_YELLOW) + VS(6);
                 sprite(SPR_WORD_PTS, x, ty + dh * 0.42f, dh * 0.55f, V_YELLOW);
             }

@@ -76,6 +76,28 @@ static void player_set_stat(int index, int id, int value)
 }
 
 static int hud_logging(void);
+
+/* A player's combo from the character object the stat getter reads (the player's + 0x16B8 is its id, and its + 0x24 the
+ * object): + 0x1050 the tricks so far, + 0x104C the multiplier chain's points. The game clears both as the combo ends
+ * (0x9CC40). `index`: the player's object id, as for player_stat (in the thousands, not 0-3). */
+static void player_combo(int index, HudComboSum *sum, int *tricks, int *total)
+{
+    typedef unsigned char *(__fastcall * FindFn)(void *manager, void *edx_unused, int id);
+    unsigned char *manager = *(unsigned char *const *)(UINT_PTR)GA(0x236580), *player, *found, *body = NULL;
+    int chain = 0, was = sum->total, before = sum->tricks;
+    *tricks = 0;
+    if (manager && index >= 0 && (player = ((FindFn)(UINT_PTR)GA(0x12890))(manager, NULL, index)) != NULL &&
+        (found = ((FindFn)(UINT_PTR)GA(0x12890))(manager, NULL, *(const int *)(player + 0x16B8))) != NULL)
+        body = *(unsigned char *const *)(found + 0x24);
+    if (body) {
+        *tricks = *(const int *)(body + 0x1050);
+        chain = *(const int *)(body + 0x104C);
+    }
+    *total = hudkit_combo_sum(sum, *tricks, chain);
+    if (hud_logging() && (*total != was || *tricks != before)) /* REJET_HUDLOG=1: the live combo as it changes */
+        log_printf("hud: combo: %d tricks, chain %d, total %d, frame %lu\n", *tricks, chain, *total, d3d_frame());
+}
+
 /* Full health and Full cans: the frame each was asked for (0 never), and the ask each player last carried out
  * (debugkit_request_due: every player in split screen, once). */
 static volatile LONG g_want_health, g_want_cans, g_no_damage, g_tools_env_read;
@@ -210,6 +232,7 @@ typedef struct {
     int index;                                   /* the game's player index (from the health node), -1 unknown */
     int held;                                    /* the item held at the last look (stat 0xC), when no slot is seen */
     ULONG pickup_frame;                          /* when that item was picked up (ReJet's own spin) */
+    HudComboSum combo_sum;                       /* the combo's points, added up */
 } PlayerHud;
 static PlayerHud g_players[HUD_PLAYERS + 1] = {{.index = -1}, {.index = -1}, {.index = -1}, {.index = -1}, {.index = -1}};
 /* the last: the shared tree drawn over the whole screen in split screen */
@@ -513,7 +536,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                         g_values.score = player_stat(index, 6);
                         g_values.trick_points = player_stat(index, 0xD);
                         g_values.trick_mult = player_stat(index, 0xE);
-                        g_values.trick_total = player_stat(index, 0xF);
+                        player_combo(index, &g_pl->combo_sum, &g_values.combo_tricks, &g_values.trick_total);
                         g_values.tricks = player_stat(index, 0xA);
                         if (d3d_frame() % 30 == 0) { /* walks the stage's tag spots: twice a second is plenty */
                             stage_tags(&g_values.tags_done, &g_values.tags_total);

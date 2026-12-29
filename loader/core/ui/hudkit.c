@@ -390,9 +390,55 @@ int hudkit_split_viewport(unsigned long w, unsigned long h, unsigned long sw, un
     return w < sw && w * 5 >= sw * 2 && h * 5 >= sh * 2;
 }
 
-float hudkit_combo_total_shown(float fade, int total)
+int hudkit_combo_sum(HudComboSum *s, int tricks, int chain)
 {
-    return total > 0 && fade > 0 && fade < 1 ? 1.0f : 0.0f;
+    if (tricks <= 0) { /* no combo: the last one's total stays */
+        s->tricks = s->chain = 0;
+        return s->total;
+    }
+    if (tricks < s->tricks || !s->tricks) /* a new combo */
+        s->total = s->chain = 0;
+    if (chain > s->chain)
+        s->total += chain - s->chain;
+    else if (chain > 0 && chain < s->chain) /* the multiplier dropped: a new chain */
+        s->total += chain;
+    s->chain = chain > 0 ? chain : 0;
+    s->tricks = tricks;
+    return s->total;
+}
+
+void hudkit_combo_update(HudCombo *c, float fade, float slide, int points, int mult, int tricks, int total,
+                         double now_ms)
+{
+    float t;
+    if (tricks > 0) {
+        if (!c->tricks || tricks < c->tricks) /* a new combo */
+            c->ended = c->best = 0;
+        if (tricks > c->best)
+            c->best = tricks;
+        c->total = total;
+    }
+    else if (c->tricks > 0) { /* it's over */
+        if (total > c->total)
+            c->total = total;
+        c->ended = c->best > 1 && c->total > 0;
+        c->end_ms = now_ms;
+    }
+    c->tricks = tricks > 0 ? tricks : 0;
+    if (!c->ended) {
+        c->points = points;
+        c->mult = mult;
+        c->fade = fade;
+        c->slide = slide;
+        c->swap = 0;
+        return;
+    }
+    t = (float)(now_ms - c->end_ms);
+    c->swap = t < HUDKIT_COMBO_SWAP_MS ? t / HUDKIT_COMBO_SWAP_MS : 1;
+    c->fade = t <= HUDKIT_COMBO_HOLD_MS ? 1 : 1 - (t - HUDKIT_COMBO_HOLD_MS) / HUDKIT_COMBO_OUT_MS;
+    c->slide = 1;
+    if (c->fade < 0)
+        c->fade = 0;
 }
 
 int hudkit_tags_current(unsigned long walk_frame, unsigned long stage_frame)
@@ -527,6 +573,7 @@ void hudkit_test_state(struct HudValues *v, int test, float t)
         v->trick_points = 1250;
         v->trick_mult = 4;
         v->trick_total = 5000;
+        v->combo_tricks = phase < 3 ? 6 : 0;
         v->combo_fade = phase < 3 ? 1.0f : 0.0f;
         v->combo_slide = phase < 0.3f ? phase / 0.3f : 1;
         v->combo_total_fade = phase >= 3 ? 1.0f : 0.0f;
