@@ -149,8 +149,11 @@ static void __fastcall select_draw(void *self, void *edx, int pass)
         }
         v.asking = AT(self, 0x98) == SELECT_ASKING;
         v.answer = AT(self, 0x4E0);
-        if (menu_versus_select(&v))
+        if (menu_versus_select(&v)) {
+            if (AT(self, 0x98) == SELECT_NO_PAD)
+                menu_message(MESSAGE_LOST, AT(self, 0x4CC));
             return;
+        }
     }
     g_select(self, edx, pass);
 }
