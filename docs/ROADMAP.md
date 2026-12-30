@@ -43,7 +43,7 @@ After alpha 13, fixes only: finish the story on the NTSC-U disc, check every ver
 
 Not promised, in no order:
 
-- **The Japanese disc**, after 1.0.
+- **The Japanese disc**, if players ask for it.
 - **Precise depth:** a reversed floating-point depth buffer, so layers a model puts almost on top of each other keep their order on every graphics chip (the Garage's Graffiti icon on the Deck). It changes every 3D draw, so it needs a release's worth of testing.
 - **The ReJet HUD in OBS's Game Capture** with anti-aliasing on. OBS reads render target 0, so bind the back buffer just before PresentEx and the game's surface again after it, then restore the viewport, which SetRenderTarget resets.
 - **The ReJet HUD's last pieces:** the race finish time, race item 1 (shown as "!"), the yellow tile's other states, the unknown nodes 0x101BC0 and 0x105A90.
