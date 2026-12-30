@@ -183,6 +183,13 @@ The game's frame (0x123B0) updates its world in a block of calls from 0x12442 to
 
 - The title takes Start only in parts of its looping animation. Measured in frames with the graffiti warning skipped: ignored at 1020 to 1106, about 1300 to 1343 and about 1613; taken at about 1140 to 1226 and 1373 to 1523. Each press did reach the game, for one frame (`0x258688`). 0.10.3 does the same, so it's the game's own; not compared with an Xbox. Which code decides it isn't known. Scripted routes must try more than one moment.
 
+The title is one display object (methods at 0x1CE6E8: update 0x7DF80, draw 0x7E2D0), drawn by the HUD tree walk:
+
+- `+0x44` its state: 0 waits, 1 the logo flies in, 2 the logo alone (180 frames), 3 "Press Start" (420 frames), 4 the menu (600 frames), 5 the logo flies out, 6 the views of the city, 7 a row is chosen and the picture fades to black. Updates per state are at 0x212EC0, draws at 0x212EE8.
+- `+0x4C` frames in the state; `+0x54` the chosen row (0 New Game, 1 Load Game, 2 VS Mode); `+0x5C` the logo's animation frame; `+0x74` not zero when there are saves (without any, the menu skips Load Game).
+- The menu takes A or Start; it has no way back.
+- **ReJet's menu** (`ui/titlekit.c`, `menu_title_draw`) is drawn just before the object's own draw, so the logo goes over it. For states 3 and 4 the object is drawn as state 1, which is the same logo without the words; the state is put back straight after. B sets state 3 with its clock at 0. The logo's black bars wait just outside a 4:3 picture, where a wide screen would show them over the band, so they are cut off while it's up.
+
 ## Areas, stages and missions (2026-12-13, `REJET_STAGELOG`)
 
 - Each area of the city is a **stage**, numbered as two digits packed in a DWORD (high word, low word): Stg12 is 0x00010002. Stage files are `Media\Stage\Stg%1d%1d_%s` (0x368E0 builds the name; a high digit of 4 or a low digit of 6 and up is a custom stage, from `A:\Media\Stage\Custom\`).

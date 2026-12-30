@@ -44,7 +44,9 @@ static void load_clamp_and_round_trip(void)
     CHECK_EQ(defaults.camera_invert_x + defaults.camera_invert_y, 0);
     g_settings.height = 1440;
     g_settings.show_fps = 1;
+    CHECK_EQ(defaults.title_menu, 1); /* the ReJet title menu, the original one choice away */
     g_settings.hud_size = 70;
+    g_settings.title_menu = 0;
     settings_save();
     saved = g_settings;
     g_settings = defaults;

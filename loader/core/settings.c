@@ -14,7 +14,7 @@ Settings g_settings = {
     .width = 1280, .height = 960, .window_height = 960, .aspect = ASPECT_4_3,
     .vsync = 0, /* host vsync off: the emulated vblank paces the game */
     .fullscreen = 0, .anisotropy = 1, .show_fps = 0, .antialiasing = 1, .hud_style = 0,
-    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .game_buttons = 1, .volume = 100, .mute_in_background = 0, .radio = 0, .radio_shuffle = 1, .radio_volume = 100, .now_playing = 1,
+    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .game_buttons = 1, .title_menu = 1, .volume = 100, .mute_in_background = 0, .radio = 0, .radio_shuffle = 1, .radio_volume = 100, .now_playing = 1,
     .language = GAME_LANG_ENGLISH,
 };
 
@@ -53,6 +53,7 @@ void settings_recommended(Settings *s, const Machine *m)
         if (SETTINGS_WINDOW_H[i] <= m->scaled_h * 4 / 5)
             s->window_height = SETTINGS_WINDOW_H[i];
     s->fullscreen = 1;
+    s->title_menu = 1;
     s->hud_style = 2; /* the ReJet HUD (the user, 2026-12-13) */
     s->draw_distance = 1;
     s->ach_popups = 1;
@@ -77,6 +78,7 @@ void settings_original(Settings *s)
     s->aspect = ASPECT_4_3;
     s->width = ((int)(s->height * settings_aspect_ratio(ASPECT_4_3) + 0.5f) + 1) & ~1;
     s->hud_style = 0;
+    s->title_menu = 0;
     s->draw_distance = 0;
     s->ach_popups = 0; /* achievements still unlock, quietly: the menu lists them */
     s->ach_sound = 0;
@@ -140,6 +142,7 @@ void settings_load(void)
     GET("Game", "AchievementPopups", ach_popups, 0, 1);
     GET("Game", "AchievementSound", ach_sound, 0, 1);
     GET("Game", "HudSize", hud_size, 50, 150);
+    GET("Game", "TitleMenu", title_menu, 0, 1);
     GET("Game", "Rumble", rumble, 0, 100);
     GET("Game", "Camera", camera, 0, 1);
     GET("Game", "CameraSpeed", camera_speed, 0, 2);
@@ -194,6 +197,7 @@ void settings_save(void)
     PUT("Game", "AchievementPopups", ach_popups);
     PUT("Game", "AchievementSound", ach_sound);
     PUT("Game", "HudSize", hud_size);
+    PUT("Game", "TitleMenu", title_menu);
     PUT("Game", "Rumble", rumble);
     PUT("Game", "Camera", camera);
     PUT("Game", "CameraSpeed", camera_speed);

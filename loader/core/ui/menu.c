@@ -42,6 +42,7 @@
 #include "ui/fontmetrics.h"
 #include "ui/debugkit.h"
 #include "ui/btnkit.h"
+#include "ui/titlekit.h"
 #include "ui/fonts.h"
 #include "input/padkit.h"
 #include "input/pads.h"
@@ -299,6 +300,8 @@ enum {
     SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL, SPR_PICT_TAG, SPR_PICT_TUBE, SPR_PICT_CANX1, SPR_PICT_CANX20,
     /* words, in the digits' style */
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
+    /* the title menu's words, large then small (each kept at the size it's drawn), in the game's row order */
+    SPR_TITLE_NEW, SPR_TITLE_LOAD, SPR_TITLE_VS, SPR_TITLE_START, SPR_TITLE_NEW_S, SPR_TITLE_LOAD_S, SPR_TITLE_VS_S,
     /* the menu's tile icons (white, tinted when drawn) */
     SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT, SPR_MENU_ACH,
     /* each achievement's own icon (white, tinted when drawn), by its place in the list: resource ACH_<its key> */
@@ -316,6 +319,8 @@ static struct {
     {L"HUD_PICT_BOMB2", 60}, {L"HUD_PICT_BOMB3", 60}, {L"HUD_PICT_SKULL", 60}, {L"HUD_PICT_SPRAY", 60},
     {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60}, {L"HUD_PICT_TUBE", 60}, {L"HUD_PICT_CANX1", 60}, {L"HUD_PICT_CANX20", 60},
     {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
+    {L"TITLE_NEW_GAME", 66}, {L"TITLE_LOAD_GAME", 66}, {L"TITLE_VS_MODE", 66}, {L"TITLE_PRESS_START", 66},
+    {L"TITLE_NEW_GAME", 34}, {L"TITLE_LOAD_GAME", 34}, {L"TITLE_VS_MODE", 34},
     {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_GRAPHICS", 64}, {L"MENU_AUDIO", 64},
     {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64}, {L"MENU_ACHIEVEMENTS", 64},
 };
@@ -1090,6 +1095,8 @@ static void draw_binding(int act, float right, float cy, DWORD c)
         text(FONT_SMALL, right, ty, 2, button == PB_NONE && act < ACT_GAME_COUNT ? C_UNSET : c, bind_extra_name(button));
 }
 
+static int g_flush_scene; /* flush() draws into the game's own frame, begun and with its target set (menu_title_draw) */
+
 static void flush(void)
 {
     IDirect3DSurface9 *bb = NULL, *old_rt = NULL;
@@ -1103,7 +1110,8 @@ static void flush(void)
     IDirect3DStateBlock9_Capture(g_state);
     IDirect3DDevice9Ex_GetRenderTarget(DEV, 0, &old_rt);
     IDirect3DDevice9Ex_GetBackBuffer(DEV, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb);
-    IDirect3DDevice9Ex_SetRenderTarget(DEV, 0, bb);
+    if (!g_flush_scene)
+        IDirect3DDevice9Ex_SetRenderTarget(DEV, 0, bb);
     IDirect3DDevice9Ex_SetViewport(DEV, &vp);
     IDirect3DDevice9Ex_SetVertexShader(DEV, NULL);
     IDirect3DDevice9Ex_SetPixelShader(DEV, NULL);
@@ -1140,7 +1148,8 @@ static void flush(void)
     IDirect3DDevice9Ex_SetSamplerState(DEV, 0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
     IDirect3DDevice9Ex_SetSamplerState(DEV, 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
     IDirect3DDevice9Ex_SetSamplerState(DEV, 0, D3DSAMP_SRGBTEXTURE, FALSE);
-    IDirect3DDevice9Ex_BeginScene(DEV);
+    if (!g_flush_scene)
+        IDirect3DDevice9Ex_BeginScene(DEV);
     if (g_nv)
         IDirect3DDevice9Ex_DrawPrimitiveUP(DEV, D3DPT_TRIANGLELIST, (UINT)g_nv / 3, g_v, sizeof(Vertex));
     if (g_nsv && g_spr_tex) { /* the HUD sprites, over the batch */
@@ -1148,10 +1157,12 @@ static void flush(void)
         IDirect3DDevice9Ex_DrawPrimitiveUP(DEV, D3DPT_TRIANGLELIST, (UINT)g_nsv / 3, g_sv, sizeof(Vertex));
     }
     g_nsv = 0;
-    IDirect3DDevice9Ex_EndScene(DEV);
+    if (!g_flush_scene)
+        IDirect3DDevice9Ex_EndScene(DEV);
     g_nv = 0;
     IDirect3DStateBlock9_Apply(g_state);
-    IDirect3DDevice9Ex_SetRenderTarget(DEV, 0, old_rt);
+    if (!g_flush_scene)
+        IDirect3DDevice9Ex_SetRenderTarget(DEV, 0, old_rt);
     if (old_rt)
         IDirect3DSurface9_Release(old_rt);
     if (bb)
@@ -1539,6 +1550,7 @@ static const int ANISO[] = {1, 2, 4, 8, 16};
 static const char *const ANISO_NAMES[] = {"Original", "2x", "4x", "8x", "16x"};
 static const int AA[] = {1, 2, 4, 8};
 static const char *const AA_NAMES[] = {"Off (original)", "2x MSAA", "4x MSAA", "8x MSAA"};
+static const char *const TITLE_NAMES[] = {"Classic", "ReJet"};
 static const char *const HUD_NAMES[] = {"Classic", "Refined", "ReJet"}; /* rejet.ini Hud=0/1/2 */
 static const int HUD_SIZE[] = {50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}; /* [Game] HudSize, percent */
 static const int RUMBLE[] = {0, 25, 50, 75, 100}; /* [Game] Rumble, percent */
@@ -2076,6 +2088,8 @@ static Item g_game[] = {
            "Classic: the game's own HUD. Refined: the game's HUD, redrawn sharp and clean. ReJet: our own HUD."),
     CHOICE("HUD size", g_hud_size_i, HUD_SIZE_NAMES, 0, changed_hud_size,
            "How big the ReJet HUD is. Smaller keeps more of the city in view; bigger reads better on a small screen."),
+    CHOICE("Title menu", g_settings.title_menu, TITLE_NAMES, 0, changed_save,
+           "The menu on the title screen. ReJet's is in English only: other languages keep the Classic one."),
     CHOICE("Language", g_settings.language, LANG_NAMES, 1, changed_save, "Text and voice language."),
     TOGGLE("Achievement pop-ups", g_settings.ach_popups, 0, changed_save,
            "A banner when you earn an achievement. Off, they still count: see Achievements."),
@@ -4717,6 +4731,289 @@ static void draw_rejet_hud(void)
         stroke(x0, y1, x1, y1, 2.5f, 0xFF1A1A1Au);
     }
     g_fade = saved;
+}
+
+/* ------------------------------------------------------------------ the title menu */
+
+/* The ReJet title menu (ui/titlekit.h, docs/MENU_DESIGN.md): a tilted yellow band across the screen behind the game's
+ * logo, the chosen row on it, the other two on black strips under it, and a black footer. Laid out on a 2560x1440
+ * board centred on the screen; everything is drawn straight, then turned about a point (turn_drawn). */
+#define TB(v) ((v) / 1.5f)                         /* a board length on the canvas */
+#define TX(x) (640 + ((x) - 1280) / 1.5f)          /* a board place on the canvas */
+#define TITLE_TILT 3.0f                            /* degrees, the right side up */
+#define T_BAND_Y 672
+#define T_BAND_H 236
+
+/* Turns what was drawn since `v0` / `s0` anticlockwise about (cx, cy) on the canvas. */
+static void turn_drawn(int v0, int s0, float degrees, float cx, float cy)
+{
+    const float a = degrees * 3.14159265f / 180, co = cosf(a), si = sinf(a), px = X(cx), py = Y(cy);
+    for (int pass = 0; pass < 2; pass++) {
+        Vertex *v = pass ? g_sv + s0 : g_v + v0;
+        for (int n = pass ? g_nsv - s0 : g_nv - v0; n > 0; n--, v++) {
+            float dx = v->x - px, dy = v->y - py;
+            v->x = px + dx * co + dy * si;
+            v->y = py - dx * si + dy * co;
+        }
+    }
+}
+
+/* A box whose edges fade over one pixel outside it: smooth when turned, whatever Anti-aliasing is set to. */
+static void soft_box(float x0, float y0, float x1, float y1, DWORD c)
+{
+    const float p = 1 / g_scale;
+    const DWORD o = c & 0x00FFFFFFu;
+    box(x0, y0, x1, y1, 0, c);
+    tri3(x0, y0, c, x1, y0, c, x1 + p, y0 - p, o), tri3(x0, y0, c, x1 + p, y0 - p, o, x0 - p, y0 - p, o);
+    tri3(x0, y1, c, x1, y1, c, x1 + p, y1 + p, o), tri3(x0, y1, c, x1 + p, y1 + p, o, x0 - p, y1 + p, o);
+    tri3(x0, y0, c, x0, y1, c, x0 - p, y1 + p, o), tri3(x0, y0, c, x0 - p, y1 + p, o, x0 - p, y0 - p, o);
+    tri3(x1, y0, c, x1, y1, c, x1 + p, y1 + p, o), tri3(x1, y0, c, x1 + p, y1 + p, o, x1 + p, y0 - p, o);
+}
+
+/* A word (white in its picture) at most `w` wide and `h` high, its left edge at x, centred on cy. */
+static void title_word(int id, float x, float cy, float w, float h, DWORD c)
+{
+    const float full = sprite_width(id, h);
+    if (full > w)
+        h *= w / full;
+    sprite(id, x, cy - h / 2, h, c);
+}
+
+/* A square icon tile, z across: cyan, or white with a pulsing cyan glow for the chosen row. */
+static void title_tile(float x, float y, float z, int row, int on, float dim, float flash)
+{
+    static const int icons[TITLE_ROWS] = {SPR_PICT_RUNNER, SPR_MENU_GAME, SPR_PICT_BOLT};
+    const float o = z / 24, saved = g_fade;
+    if (flash > 0) { /* chosen: white bursts out of the tile */
+        float g = o * (2 + 7 * (1 - flash));
+        soft_box(x - g - o, y - g - o, x + z + g + o, y + z + g + o, with_alpha(C_WHITE, flash));
+    }
+    else if (on) {
+        float pulse = 0.5f + 0.5f * sinf((float)(now_ms() / 1000.0) * 6.2831853f / 1.1f), g = o * (2.0f + 0.9f * pulse);
+        soft_box(x - g - o, y - g - o, x + z + g + o, y + z + g + o, (DWORD)(150 + 90 * pulse) << 24 | 0x0000E5FFu);
+    }
+    soft_box(x + o * 0.6f, y + o * 0.6f, x + z + o * 2.4f, y + z + o * 2.4f, C_INK);
+    soft_box(x - o, y - o, x + z + o, y + z + o, C_INK);
+    g_fade = saved * dim;
+    soft_box(x, y, x + z, y + z, on ? C_WHITE : C_CYAN);
+    sprite(icons[row], x, y, z, mix(C_INK, C_WHITE, flash));
+    g_fade = saved;
+}
+
+/* The arrows running along the band toward the menu, and the crossed circle turning beside them. */
+static void title_arrows(float cy, double t, float left)
+{
+    const float x0 = TX(560), z = TB(150), step = z * 0.62f, r = TB(63), cx = TX(400);
+    const int n = 5;
+    const float run = (float)fmod(t / 1000.0 * 1.1, 1.0);
+    for (int i = 0; i < n; i++) {
+        float at = (float)i + run, a = at / (float)n, x = x0 - step * 0.5f + at * step;
+        DWORD c = with_alpha(C_ORANGE, a < 0.75f ? a / 0.75f : (1 - a) / 0.25f); /* in from nothing, out at the skull */
+        for (int s = -1; s <= 1; s += 2) {
+            float y = (float)s * z / 2;
+            tri(x, cy + y, x + z * 0.32f, cy + y, x + z * 0.8f, cy, c);
+            tri(x, cy + y, x + z * 0.8f, cy, x + z * 0.45f, cy, c);
+        }
+    }
+    if (cx - r > left + 8) { /* 4:3 has no room for it */
+        const float spin = (float)(t / 1000.0 * 0.6), w = TB(14);
+        for (int i = 0; i < 48; i++) {
+            float a = 6.2831853f * (float)i / 48, b = 6.2831853f * (float)(i + 1) / 48, in = r - w;
+            tri(cx + r * cosf(a), cy + r * sinf(a), cx + r * cosf(b), cy + r * sinf(b), cx + in * cosf(b), cy + in * sinf(b), C_ORANGE);
+            tri(cx + r * cosf(a), cy + r * sinf(a), cx + in * cosf(b), cy + in * sinf(b), cx + in * cosf(a), cy + in * sinf(a), C_ORANGE);
+        }
+        stroke(cx - (r - w) * cosf(spin), cy - (r - w) * sinf(spin), cx + (r - w) * cosf(spin), cy + (r - w) * sinf(spin), w, C_ORANGE);
+    }
+}
+
+/* The orange bars standing on the band: a slow equaliser. */
+static void title_bars(float x, float y, float h, int up_side, const float *w, int n, double t)
+{
+    for (int i = 0; i < n; i++) {
+        float s = (float)(t / 1000.0), up = 0.62f + 0.5f * fabsf(sinf(s * (2.6f + 0.7f * i) + i * 1.9f) * cosf(s * (1.1f + 0.4f * i)));
+        soft_box(x, up_side ? y - h * up : y, x + TB(w[i]), up_side ? y : y + h * up, C_ORANGE);
+        x += TB(w[i] + 14);
+    }
+}
+
+/* "[button] label" in the footer, ending at `right`; returns where the next one ends. */
+static float title_hint(int icon_id, const char *key, const char *label, float right, float cy)
+{
+    const float h = 32, ty = cy - g_font_px[FONT_SMALL] / g_scale / 2;
+    text(FONT_SMALL, right, ty, 2, C_WHITE, label);
+    right -= text_width(FONT_SMALL, label) + 10;
+    if (icon_id >= 0) {
+        right -= button_width(icon_id, h);
+        button_icon(icon_id, right, cy - h / 2, h);
+    }
+    else {
+        text(FONT_SMALL, right, ty, 2, C_FIELD, key);
+        right -= text_width(FONT_SMALL, key);
+    }
+    return right - 30;
+}
+
+/* A hint for one of the game's actions, wherever the player has put it. */
+static float title_act_hint(int act, const char *label, float right, float cy)
+{
+    const int button = g_settings.binds.pad[act];
+    if (pad_connected())
+        return title_hint(bind_icon(button), bind_extra_name(button), label, right, cy);
+    return title_hint(-1, act == ACT_MAP && !g_settings.binds.key[act] ? "Enter" : key_text(g_settings.binds.key[act]), label, right, cy);
+}
+
+static void title_footer(int shows, int sel, float in, float cap)
+{
+    static const char *const help[TITLE_ROWS] = {"Start a new story from the beginning.", "Pick up where you left off.",
+                                                 "Take on your friends in local multiplayer."};
+    const float h = TB(96), line = TB(8), y = canvas_bottom() + line - (h + line) * in, cy = y + h / 2;
+    const float x = canvas_left() + TB(64);
+    float right = canvas_right() - TB(64);
+    box(canvas_left() - 4, y, canvas_right() + 4, y + h + 4, 0, C_INK);
+    box(canvas_left() - 4, y - line, canvas_right() + 4, y, 0, C_FIELD);
+    for (int i = 0; i < 3; i++)
+        box(x + TB(17) * i, cy - TB(20), x + TB(17) * i + TB(8), cy + TB(20), 0, C_WHITE);
+    right = title_hint(pad_connected() ? BTN_BACK : -1, "F1", "ReJet menu", right, cy);
+    if (shows == TITLE_STATE_START)
+        title_act_hint(ACT_MAP, "Start", right, cy);
+    else
+        title_act_hint(ACT_JUMP, "Select", title_act_hint(ACT_BOOST, "Back", right, cy), cy);
+    g_fade = cap;
+    text(FONT_SMALL, x + TB(76), cy - g_font_px[FONT_SMALL] / g_scale / 2, 0, C_WHITE,
+         shows == TITLE_STATE_START ? "Welcome back to Tokyo-to." : help[sel]);
+    g_fade = 1;
+}
+
+/* What the band holds: a row's tile and word, or (row TITLE_ROWS) "PRESS START". `roll` turns it as if on a drum: 0
+ * facing us, -1 gone over the top, 1 still underneath. `dx` slides it, in board units. */
+static void title_content(int row, float fit, float dx, float roll, float fade, float pop, float flash)
+{
+    const float h = TB(T_BAND_H), cy = TB(T_BAND_Y) + h / 2, x = TX(1462) + TB(dx), full = (h - TB(68)) * fit;
+    const int v0 = g_nv, s0 = g_nsv;
+    if (fade <= 0 || roll <= -1 || roll >= 1)
+        return;
+    g_fade = fade;
+    if (row == TITLE_ROWS)
+        title_word(SPR_TITLE_START, x + TB(8), cy, TB(1010) * fit, TB(118), C_INK);
+    else {
+        const float z = full * pop;
+        title_tile(x + (full - z) / 2, cy - z / 2, z, row, 1, 1, flash);
+        title_word(SPR_TITLE_NEW + row, x + TB(228) * fit, cy, TB(800) * fit, TB(124), C_INK);
+    }
+    g_fade = 1;
+    if (roll != 0) {
+        const float squash = cosf(roll * 1.5708f), py = Y(cy), off = sinf(roll * 1.5708f) * h * 0.46f * g_scale;
+        for (int i = v0; i < g_nv; i++)
+            g_v[i].y = py + off + (g_v[i].y - py) * squash;
+        for (int i = s0; i < g_nsv; i++)
+            g_sv[i].y = py + off + (g_sv[i].y - py) * squash;
+    }
+}
+
+static TitleAnim g_title;
+static int g_title_saves;
+
+/* Everything but the game's logo, which goes over it. */
+static void title_draw(void)
+{
+    static const float bars_a[] = {26, 60, 20, 88, 20}, bars_b[] = {20, 70}, bars_c[] = {20, 88, 20, 60}, bars_d[] = {60, 20, 20};
+    const float y = TB(T_BAND_Y), h = TB(T_BAND_H), L = canvas_left() - 200, R = canvas_right() + 200;
+    const TitleAnim *a = &g_title;
+    const double t = now_ms();
+    const int shows = a->state ? a->state : a->left, sel = a->sel, start = shows == TITLE_STATE_START;
+    const float in = titlekit_in(a, t), slide = (R - L) * (titlekit_leaving(a, t) ? 1 - in : in - 1); /* in from the left, out to the right */
+    const float right = 1280 + (canvas_right() - 640) * 1.5f, fit = titlekit_fit(right), since = (float)(t - a->t_state);
+    const float e = a->dir ? ease_out((float)((t - a->t_sel) / TITLE_SEL_MS)) : 1; /* the move between rows */
+    float rows; /* how far in the two lower rows are, 0..1 */
+    int v0, s0;
+    if (!d3d_begin_overlay())
+        return;
+    g_fade = 1;
+    g_italic = 0;
+
+    v0 = g_nv, s0 = g_nsv;
+    g_ox += slide * g_scale; /* everything on the band moves with it (and canvas_left() / right(): use L and R) */
+    title_bars(TX(1985), y - TB(6), TB(62), 1, bars_a, 5, t);
+    title_bars(TX(2262), y - TB(6), TB(62), 1, bars_b, 2, t + 900);
+    title_bars(TX(170), y - TB(6), TB(62), 1, bars_c, 4, t + 400);
+    title_bars(TX(2050), y + h + TB(34), TB(30), 0, bars_d, 3, t + 1700);
+    soft_box(L, y - TB(14), R, y + h + TB(34), C_INK);
+    soft_box(L, y, R, y + h, C_FIELD);
+    box(L, y + h * 0.55f, R, y + h, 0, 0xFFF9B216u);
+    { /* a light band sweeping along it */
+        float sweep = L - 100 + (float)fmod(t / 3200.0, 1.0) * (R - L + 200);
+        box(sweep, y, sweep + TB(150), y + h, TB(110), 0x38FFF3D0u);
+        box(sweep + TB(190), y, sweep + TB(215), y + h, TB(110), 0x38FFF3D0u);
+    }
+    title_arrows(y + h / 2, t, L + 200);
+    {
+        const float swap = clamp01(since / (float)TITLE_SWAP_MS), gone = clamp01(swap / 0.5f), come = clamp01((swap - 0.3f) / 0.7f);
+        /* Press Start blinks slowly, as the original's, once it has arrived */
+        const float beat = 0.62f + 0.38f * cosf((since > 400 ? since - 400 : 0) / 1000.0f * 6.2831853f / 1.6f);
+        if (start) {
+            int back = a->was == TITLE_STATE_MENU;
+            if (back)
+                title_content(sel, fit, 260 * gone * gone, 0, 1 - gone, 1, 0);
+            title_content(TITLE_ROWS, fit, back ? 420 * (1 - ease_out(come)) : 0, 0, back ? come * beat : beat, 1, 0);
+        }
+        else if (shows == TITLE_STATE_MENU && a->was == TITLE_STATE_START && swap < 1) {
+            title_content(TITLE_ROWS, fit, 420 * gone * gone, 0, 1 - gone, 1, 0);
+            title_content(sel, fit, 0, 0, clamp01(come * 3), 0.6f + 0.4f * ease_back(come), 0); /* snaps in */
+        }
+        else {
+            float flash = shows == TITLE_STATE_CHOSEN ? 1 - clamp01(since / 320) : 0;
+            if (e < 1)
+                title_content(a->prev, fit, 0, -(float)a->dir * e, 1, 1, 0);
+            title_content(sel, fit, 0, (float)a->dir * (1 - e), 1, 1, flash);
+        }
+    }
+    g_ox -= slide * g_scale;
+    turn_drawn(v0, s0, TITLE_TILT, 640, TB(790));
+
+    /* the other two rows on their black strips: in from the right with the menu, back out with it */
+    v0 = g_nv, s0 = g_nsv;
+    for (int i = 0; i < TITLE_ROWS - 1; i++) {
+        const float zf = titlekit_rows_fit(right), pitch = TB(138) * zf, sh = TB(124) * zf, z = TB(88) * zf;
+        const int row = titlekit_below(sel, i), entering = a->dir && i == (a->dir > 0 ? TITLE_ROWS - 2 : 0);
+        const float dim = titlekit_can_pick(row, g_title_saves) ? 1 : 0.35f;
+        const float moved = (entering ? 0.4f : 1) * (float)a->dir * pitch * (1 - e), yy = TB(952) + pitch * (float)i + moved;
+        float x;
+        if (shows == TITLE_STATE_MENU)
+            rows = ease_out((since - 60 - 50 * (float)i) / 190);
+        else
+            rows = start && a->was != TITLE_STATE_MENU ? 0 : 1 - clamp01((since - 40 * (float)(1 - i)) / 150);
+        if (!a->state)
+            rows = start ? 0 : in * (shows == TITLE_STATE_MENU);
+        if (rows <= 0)
+            continue;
+        x = canvas_right() - TB(600) * zf + TB(760) * (1 - rows);
+        g_fade = entering ? e : 1;
+        soft_box(x, yy, R + 200, yy + sh, C_INK);
+        title_tile(x + TB(20) * zf, yy + (sh - z) / 2, z, row, 0, dim, 0);
+        g_fade *= dim;
+        title_word(SPR_TITLE_NEW_S + row, x + TB(142) * zf, yy + sh / 2, TB(430) * zf, TB(58) * zf, 0xFFFFF3D9u);
+    }
+    g_fade = 1;
+    turn_drawn(v0, s0, TITLE_TILT, canvas_right() - TB(600), TB(1000));
+
+    title_footer(shows, sel, in, start ? 1 : e);
+    g_fade = 1;
+    g_flush_scene = 1;
+    flush();
+    g_flush_scene = 0;
+}
+
+int menu_title_draw(int state, int sel, int saves)
+{
+    if (!g_settings.title_menu || !DEV || !ready() || !g_spr[SPR_TITLE_START].aw)
+        return 0; /* the game's own */
+    g_title_saves = saves;
+    if (titlekit_step(&g_title, state, sel, saves, now_ms()) && !photo_active()) {
+        title_draw();
+        /* the logo's black bars are parked just outside a 4:3 picture, where a wide screen shows them over the band */
+        d3d_clip_sides(titlekit_in(&g_title, now_ms()));
+    }
+    return 1;
 }
 
 /* ReJet's own actions on a controller, if the player has given them a button: a screenshot, photo mode. */

@@ -147,6 +147,8 @@ Choose your preferred HUD under **Game > HUD** in the ReJet menu.
 
 **Game > HUD size** makes the ReJet HUD smaller or bigger, from 50% to 150%.
 
+**Game > Title menu** chooses the menu on the title screen: ReJet's, or Classic, the game's own. ReJet's is in English only, so the other languages keep the Classic one.
+
 The ReJet HUD adapts to gameplay, moving area and objective information out of the way during radio calls. Objectives are displayed in the game's selected language.
 
 ### Achievements

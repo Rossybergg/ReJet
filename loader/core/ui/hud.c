@@ -26,6 +26,8 @@
 #include "ui/hud.h"
 #include "ui/debugkit.h"
 #include "ui/hudkit.h"
+#include "ui/menu.h"
+#include "ui/titlekit.h"
 #include "disc.h"
 #include "photo.h"
 
@@ -711,7 +713,28 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             if (!skip) {
                 ((MatrixFn)(UINT_PTR)GA(0x1BB480))();
                 g_hud_in_draw = draw >= HUD_CODE_START && draw < HUD_CODE_END;
-                ((NodeDraw)(UINT_PTR)draw)(node, NULL, 0);
+                if (draw == GA(0x7E2D0)) { /* the title: ReJet's menu goes under the logo */
+                    int *state = (int *)(node + 0x44), was = *state;
+                    const unsigned char *pads = (const unsigned char *)(UINT_PTR)GA(0x258688); /* just pressed, 0x40 apart */
+                    const unsigned char pressed[4] = {pads[0], pads[0x40], pads[0x80], pads[0xC0]};
+                    /* our lettering is English: in the game's other languages its own menu, which is translated, stays */
+                    const int ours = g_settings.title_menu && *(const int *)(UINT_PTR)GA(0x258818) == 1;
+                    if (ours && titlekit_back(was, pressed)) {
+                        *state = was = TITLE_STATE_START; /* as its own way in: that state with its clock at 0 */
+                        *(int *)(node + 0x4C) = 0;
+                        ((void(__cdecl *)(int, int, int))(UINT_PTR)GA(0x119F10))(8, 2, 0); /* the menus' "back" sound */
+                    }
+                    /* "Press Start" and the menu's rows are the logo's picture plus words: as state 1 the same method
+                     * draws the logo alone, at the same frame (+0x5C). Once a row is chosen the game drops the logo itself. */
+                    if (ours && menu_title_draw(was, *(const int *)(node + 0x54), *(const int *)(node + 0x74)) &&
+                        (was == TITLE_STATE_START || was == TITLE_STATE_MENU))
+                        *state = 1;
+                    ((NodeDraw)(UINT_PTR)draw)(node, NULL, 0);
+                    d3d_clip_sides(0);
+                    *state = was;
+                }
+                else
+                    ((NodeDraw)(UINT_PTR)draw)(node, NULL, 0);
                 g_hud_in_draw = 0;
                 ((MatrixFn)(UINT_PTR)GA(0x1BB510))();
             }

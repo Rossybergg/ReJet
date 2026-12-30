@@ -3894,6 +3894,31 @@ const HlePatch g_d3d_patches[] = {
 #undef P
 const unsigned g_d3d_patch_count = sizeof g_d3d_patches / sizeof g_d3d_patches[0];
 
+void d3d_clip_sides(float how)
+{
+    RECT r = {0, 0, (LONG)g_hw, (LONG)g_hh};
+    LONG side = ((LONG)g_hw - (LONG)g_hh * 4 / 3) / 2;
+    if (!g_dev)
+        return;
+    side = side > 0 && how > 0 ? (LONG)((float)side * how) : 0;
+    r.left += side;
+    r.right -= side;
+    if (side)
+        IDirect3DDevice9Ex_SetScissorRect(g_dev, &r);
+    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, side != 0);
+}
+
+int d3d_begin_overlay(void)
+{
+    if (!g_dev || g_cur_rt)
+        return 0;
+    if (!g_in_scene) {
+        IDirect3DDevice9Ex_BeginScene(g_dev);
+        g_in_scene = 1;
+    }
+    return 1;
+}
+
 void d3d_viewport(unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h, unsigned long *sw,
                   unsigned long *sh)
 {

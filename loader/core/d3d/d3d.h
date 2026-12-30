@@ -12,6 +12,11 @@ int d3d_boosting(void);
 int d3d_split_screen(void);
 /* Set by the HUD while the ReJet HUD draws every item itself: the game's item slot draws nothing. */
 extern volatile int g_hide_game_item_slot;
+/* The ReJet title menu is about to draw in the middle of the game's frame, under what the game draws next: makes sure
+ * the frame has begun. Returns 0 if the game is drawing into a texture, not the screen. */
+int d3d_begin_overlay(void);
+/* Cuts what the game draws next at the sides of a wide screen, `how` far (0 not at all, 1 to the 4:3 middle). */
+void d3d_clip_sides(float how);
 /* The game's current viewport and screen size (Xbox pixels). */
 void d3d_viewport(unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h, unsigned long *sw,
                   unsigned long *sh);

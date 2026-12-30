@@ -36,6 +36,10 @@ void menu_toast_for(unsigned long long ms, const char *fmt, ...); /* shown for `
  * (its place in achkit's list; -1 for the trophy, e.g. several at once); a new one replaces it. */
 void menu_ach_banner(const char *name, int icon);
 
+/* The game is about to draw its title (hud.c): has the ReJet title menu drawn under its logo, for its `state`, chosen
+ * row and whether there are saves (ui/titlekit.h). Returns 1 if the game's own menu isn't needed. */
+int menu_title_draw(int state, int sel, int saves);
+
 /* A message shown once the start-up splash ends, under the welcome one ("Steam Deck detected"). */
 void menu_start_notice(const char *text);
 

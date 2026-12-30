@@ -68,6 +68,7 @@ add_library(rejet SHARED
   core/ui/fonts.c
   core/ui/btnart.c
   core/ui/btnkit.c
+  core/ui/titlekit.c
   core/input/padkit.c
   core/ui/hud.c
   core/ui/debugkit.c
@@ -152,7 +153,9 @@ add_executable(rejet_tests
   ../tests/test_padkit.c
   ../tests/test_padmap.c
   ../tests/test_btnkit.c
+  ../tests/test_titlekit.c
   core/ui/btnkit.c
+  core/ui/titlekit.c
   ../tests/test_bindkit.c
   core/input/bindkit.c
   core/input/padmap.c

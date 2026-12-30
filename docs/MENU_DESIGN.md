@@ -51,3 +51,18 @@ F9 bursts of the game's Load and Garage screens show they never stand still. The
 ## Polish after alpha 7 (2026-12-14)
 
 From screenshots of every page: the selected row leans like the page tag (JSRF's tilted panels); short pages (up to 5 rows) use taller rows and a larger face rather than leaving the field empty; small chevrons, like the pause page's arrows, replace "<" and ">"; values on unselected rows sit in solid pale tags for contrast. Magenta and lime are kept back for an "(experimental)" sticker when the first experimental setting arrives.
+
+## The title menu (2026-12-30)
+
+The user chose the band from mock-ups, and set the motion and the wording. The band stays for the whole menu and the game's skull and logo stand in front of it, so the menu is part of the picture, not a panel on top.
+
+| When | What moves |
+|---|---|
+| The band arrives | in from the left along its own slope, 280 ms; the footer comes up |
+| Press Start | the words slide out, the chosen row snaps in, the other two slide in from the right |
+| Down, up | the chosen row rolls away over the top (or under), the next one rolls in: 150 ms |
+| Idle | the orange bars bounce like an equaliser, the arrows travel toward the skull, a light band passes, the crossed circle turns, the chosen tile's cyan glow pulses, "Press Start" fades slowly |
+| Chosen | a white flash from the icon, the other rows leave, then the band, before the game's fade ends |
+| Back | the other rows go back out, "Press Start" returns |
+
+Nothing waits for an animation: the game still runs the menu, and ReJet only draws it. The words are ReJet's own lettering (`tools/art/title_words.py`). VS Mode's lightning bolt is a stand-in.
