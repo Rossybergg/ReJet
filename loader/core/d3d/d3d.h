@@ -12,6 +12,8 @@ int d3d_boosting(void);
 int d3d_split_screen(void);
 /* Set by the HUD while the ReJet HUD draws every item itself: the game's item slot draws nothing. */
 extern volatile int g_drop_draws;
+/* The first texture a dropped draw would have used since this was last set to NULL (hud.c, the caller's picture). */
+extern struct IDirect3DBaseTexture9 *g_dropped_tex;
 /* The ReJet title menu is about to draw in the middle of the game's frame, under what the game draws next: makes sure
  * the frame has begun. Returns 0 if the game is drawing into a texture, not the screen. */
 int d3d_begin_overlay(void);

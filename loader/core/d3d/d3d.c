@@ -3061,12 +3061,17 @@ static int after_call(DWORD a);
 
 volatile int g_drop_draws; /* the game's item slot is drawing, and ReJet draws its own (hud.c, item_slot_draw) */
 
+IDirect3DBaseTexture9 *g_dropped_tex;
 static int prepare_draw(void)
 {
     if (!g_dev)
         return 0;
-    if (g_drop_draws)
+    if (g_drop_draws) {
+        float scale[2];
+        if (!g_dropped_tex && g_drop_draws == 2 && g_textures[0])
+            g_dropped_tex = tex_get((IDirect3DDevice9 *)g_dev, g_textures[0], scale);
         return 0;
+    }
     if (g_paint.f && !(g_cur_vs & 1) && (g_cur_vs & D3DFVF_NORMAL) && !paint_draw())
         return 0;
     { /* REJET_HIDEPATH=vs or ff: hide every draw by vertex programs, or every fixed-function draw (debugging which

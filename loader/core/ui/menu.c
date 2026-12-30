@@ -870,6 +870,7 @@ static void glyph_bounds(void)
 
 static void box(float x0, float y0, float x1, float y1, float skew, DWORD c);
 static void soft_box(float x0, float y0, float x1, float y1, DWORD c);
+static void turn_drawn(int v0, int s0, float degrees, float cx, float cy);
 static void tri(float ax, float ay, float bx, float by, float cx, float cy, DWORD c);
 static void soft_shape(const float *p, int n, float ox, float oy, float k, DWORD c);
 
@@ -1195,6 +1196,9 @@ static void draw_binding(int act, float right, float cy, DWORD c)
 
 static int g_flush_scene; /* flush() draws into the game's own frame, begun and with its target set (menu_title_draw) */
 
+/* One picture that isn't ReJet's (a caller's, from the disc), drawn in the batch after its first `at` corners. */
+static struct { IDirect3DTexture9 *tex; int at; Vertex v[6]; } g_face;
+
 static void flush(void)
 {
     IDirect3DSurface9 *bb = NULL, *old_rt = NULL;
@@ -1248,8 +1252,20 @@ static void flush(void)
     IDirect3DDevice9Ex_SetSamplerState(DEV, 0, D3DSAMP_SRGBTEXTURE, FALSE);
     if (!g_flush_scene)
         IDirect3DDevice9Ex_BeginScene(DEV);
-    if (g_nv)
+    if (g_face.tex && g_face.at <= g_nv) {
+        if (g_face.at)
+            IDirect3DDevice9Ex_DrawPrimitiveUP(DEV, D3DPT_TRIANGLELIST, (UINT)g_face.at / 3, g_v, sizeof(Vertex));
+        IDirect3DDevice9Ex_SetRenderState(DEV, D3DRS_ALPHABLENDENABLE, FALSE);
+        IDirect3DDevice9Ex_SetTexture(DEV, 0, (IDirect3DBaseTexture9 *)g_face.tex);
+        IDirect3DDevice9Ex_DrawPrimitiveUP(DEV, D3DPT_TRIANGLELIST, 2, g_face.v, sizeof(Vertex));
+        IDirect3DDevice9Ex_SetRenderState(DEV, D3DRS_ALPHABLENDENABLE, TRUE);
+        IDirect3DDevice9Ex_SetTexture(DEV, 0, (IDirect3DBaseTexture9 *)g_atlas);
+        if (g_nv > g_face.at)
+            IDirect3DDevice9Ex_DrawPrimitiveUP(DEV, D3DPT_TRIANGLELIST, (UINT)(g_nv - g_face.at) / 3, g_v + g_face.at, sizeof(Vertex));
+    }
+    else if (g_nv)
         IDirect3DDevice9Ex_DrawPrimitiveUP(DEV, D3DPT_TRIANGLELIST, (UINT)g_nv / 3, g_v, sizeof(Vertex));
+    g_face.tex = NULL;
     if (g_nsv && g_spr_tex) { /* the HUD sprites, over the batch */
         IDirect3DDevice9Ex_SetTexture(DEV, 0, (IDirect3DBaseTexture9 *)g_spr_tex);
         IDirect3DDevice9Ex_DrawPrimitiveUP(DEV, D3DPT_TRIANGLELIST, (UINT)g_nsv / 3, g_sv, sizeof(Vertex));
@@ -3140,25 +3156,32 @@ void menu_start_notice(const char *text)
     snprintf(g_start_notice, sizeof g_start_notice, "%s", text);
 }
 
-static void splash_picture(double t, float come, float go);
+static void splash_picture(double t, float from, float to, float detail, float back);
+#define SPLASH_OUT_MS 450
 
 static void draw_splash(unsigned long frame_draws)
 {
     double t = now_ms();
-    float o, saved = g_fade;
+    float from = 0, to, detail, back = 1, saved = g_fade;
     if (g_splash_done)
         return;
     if (g_splash_start < 0)
         g_splash_start = t;
     if (!g_splash_end) {
         g_drawn_frames = frame_draws ? g_drawn_frames + 1 : 0;
-        if ((g_drawn_frames >= 10 && t - g_splash_start > 1500) || t - g_splash_start > 30000)
+        if ((g_drawn_frames >= 10 && t - g_splash_start > 1800) || t - g_splash_start > 30000)
             g_splash_end = t;
     }
-    o = ease_out(progress(g_splash_start, 400));
+    /* the band wipes in from the left, then the logo fades up on it; at the end the logo fades, and the band wipes away the
+     * same way while the teal clears. The band itself never moves: sliding it looked like a slide show (the user). */
+    to = ease_out(progress(g_splash_start, 260));
+    detail = ease_out(progress(g_splash_start + 200, 180));
     if (g_splash_end) {
-        o *= 1 - ease_out(progress(g_splash_end, 500));
-        if (progress(g_splash_end, 500) >= 1) {
+        const float w = progress(g_splash_end + 110, 240);
+        detail *= 1 - progress(g_splash_end, 140);
+        from = w * w * (3 - 2 * w);
+        back = 1 - progress(g_splash_end + 210, SPLASH_OUT_MS - 210);
+        if (progress(g_splash_end, SPLASH_OUT_MS) >= 1) {
             g_splash_done = 1;
             if (g_settings.title_menu && *(const int *)(UINT_PTR)GA(0x258818) == 1)
                 ; /* ReJet's title menu (English) says how to open the menu itself */
@@ -3171,8 +3194,7 @@ static void draw_splash(unsigned long frame_draws)
             return;
         }
     }
-    g_fade = g_splash_end ? o : 1;
-    splash_picture(t, g_splash_end ? 0 : 1 - o, g_splash_end ? 1 - o : 0);
+    splash_picture(t, from, to, detail, back);
     g_fade = saved;
 }
 
@@ -4077,9 +4099,120 @@ static void draw_now_playing(void)
     g_fade = saved_f;
 }
 
+/* Text in FONT_SMALL at x, its baseline at y, `scale` times its size, letters first to end; the marked ones yellow.
+ * Returns how wide it is. */
+static float call_words(const HudCall *c, int first, int end, float x, float y, float scale, int draw)
+{
+    const float x0 = x, saved = g_tscale;
+    g_tscale = scale;
+    for (int i = first; i < end;) {
+        char run[sizeof c->text];
+        const int mark = c->marked[i];
+        int n = 0;
+        while (i < end && c->marked[i] == mark)
+            run[n++] = c->text[i++] == '\n' ? ' ' : c->text[i - 1];
+        run[n] = 0;
+        if (draw)
+            text(FONT_SMALL, x, y - g_font_base[FONT_SMALL] * scale / g_scale, 0, mark ? V_YELLOW : V_IVORY, run);
+        x += text_width(FONT_SMALL, run);
+    }
+    g_tscale = saved;
+    return x - x0;
+}
+
+/* A call in the ReJet HUD, on air (docs/HUD.md): the caller's picture on a cyan tile, and beside it a slim black strip
+ * with their words, their name on a tab when it's known, and moving sound bars. The tile comes up from below and the
+ * strip runs out of it; both go back the same way. */
+static void draw_call(const HudValues *test)
+{
+    static double last, talked;
+    static float up;
+    const double now = now_ms();
+    const float dt = last > 0 && now - last < 100 ? (float)(now - last) / 1000 : 0.016f;
+    HudCall c;
+    int on = hud_call(&c), v0, s0, n, cut = -1, typing;
+    float x, y, z = VS(84), wide = VS(520), tile, out, scale, most = VS(452), w = 0;
+    const char *name;
+    last = now;
+    if (test && test->talking) { /* the debug menu's HUD test */
+        memset(&c, 0, sizeof c);
+        strcpy_s(c.text, sizeof c.text, "This is a test call.\nSpray every tag you can find.");
+        memset(c.marked + 21, 1, strlen(c.text) - 21);
+        c.shown = (int)strlen(c.text), c.caller = 19;
+        on = 1;
+    }
+    up = clamp01(up + (on ? 1 : -1) * dt / 0.36f);
+    if (up <= 0 || g_font_cap[FONT_SMALL] <= 0)
+        return;
+    tile = ease_out(clamp01(up / 0.55f)), out = ease_out(clamp01((up - 0.45f) / 0.55f));
+    x = (DX(0) + DX(1280)) / 2 - VS(310), y = DY(588) + (1 - tile) * (canvas_bottom() - DY(560));
+    scale = VS(15.2f) * g_scale / g_font_cap[FONT_SMALL];
+    g_fade = 1;
+    v0 = g_nv, s0 = g_nsv;
+    if (out > 0.01f) {
+        const float x0 = x + z - VS(2), x1 = x + z + wide * out;
+        soft_box(x0, y + VS(8), x1, y + VS(78), C_INK);
+        soft_box(x0, y + VS(74), x1, y + VS(76), V_YELLOW);
+    }
+    soft_box(x - VS(3), y - VS(3), x + z + VS(3), y + z + VS(3), V_CYAN);
+    if (out >= 1) {
+        n = (int)strlen(c.text);
+        hudkit_call_lines(c.text, c.marked, call_words(&c, 0, n, 0, 0, scale, 0) <= most);
+        for (int i = 0; i < n; i++)
+            if (c.text[i] == '\n')
+                cut = i;
+        w = call_words(&c, 0, cut < 0 ? n : cut, 0, 0, scale, 0);
+        if (cut >= 0)
+            w = fmaxf(w, call_words(&c, cut + 1, n, 0, 0, scale, 0));
+        if (w > most) /* a long line: smaller */
+            scale *= most / w;
+        name = hudkit_caller(c.caller);
+        if (name) {
+            const float cap = VS(11), nw = letters_wide(name) * cap;
+            soft_box(x + z + VS(10), y - VS(3), x + z + VS(26) + nw, y + VS(16), V_CYAN);
+            letters(name, x + z + VS(18), y + VS(6.5f), VS(400), cap, C_INK);
+        }
+        if (cut < 0)
+            call_words(&c, 0, c.shown < n ? c.shown : n, x + z + VS(16), y + VS(name ? 52 : 48.5f), scale, 1);
+        else {
+            call_words(&c, 0, c.shown < cut ? c.shown : cut, x + z + VS(16), y + VS(42), scale, 1);
+            if (c.shown > cut + 1)
+                call_words(&c, cut + 1, c.shown < n ? c.shown : n, x + z + VS(16), y + VS(66), scale, 1);
+        }
+        typing = c.shown < n;
+        if (typing)
+            talked = now;
+        for (int i = 0; i < 5; i++) { /* the sound bars: they settle once the page is out */
+            static const float tall[5] = {9, 18, 12, 22, 14};
+            const float t = (float)fmod(now, 1e6) / 1000, calm = clamp01((float)(now - talked - 900) / 500);
+            const float move = 0.3f + 0.7f * fabsf(sinf(t * (6.1f + 1.3f * (float)i) + (float)i * 1.9f));
+            const float h = VS(tall[i]) * (move + (0.35f - move) * calm), bx = x + z + VS(484 + (float)i * 5.5f), by = y + VS(43);
+            soft_box(bx, by - h / 2, bx + VS(3), by + h / 2, V_CYAN);
+        }
+    }
+    if (!c.picture)
+        sprite(SPR_MENU_AUDIO, x + z / 2 - sprite_width(SPR_MENU_AUDIO, z * 0.7f) / 2, y + z * 0.15f, z * 0.7f, C_INK);
+    turn_drawn(v0, s0, 2, x + z / 2, y + z / 2);
+    if (c.picture) { /* the caller, turned with the rest, then the tile's edge over its own, which nothing smooths */
+        const float a = 2 * 3.14159265f / 180, co = cosf(a), si = sinf(a), px = X(x + z / 2), py = Y(y + z / 2), r = z / 2 * g_scale;
+        static const int corner[6] = {0, 1, 2, 1, 3, 2};
+        for (int i = 0; i < 6; i++) {
+            const int k = corner[i];
+            const float dx = k & 1 ? r : -r, dy = k & 2 ? r : -r;
+            g_face.v[i] = (Vertex){px + dx * co + dy * si, py - dx * si + dy * co, 0, 1, C_WHITE, k & 1 ? 1.0f : 0.0f, k & 2 ? 1.0f : 0.0f};
+        }
+        g_face.tex = (IDirect3DTexture9 *)c.picture, g_face.at = g_nv;
+        v0 = g_nv, s0 = g_nsv;
+        soft_box(x - VS(3), y - VS(3), x + z + VS(3), y + VS(0.8f), V_CYAN), soft_box(x - VS(3), y + z - VS(0.8f), x + z + VS(3), y + z + VS(3), V_CYAN);
+        soft_box(x - VS(3), y, x + VS(0.8f), y + z, V_CYAN), soft_box(x + z - VS(0.8f), y, x + z + VS(3), y + z, V_CYAN);
+        turn_drawn(v0, s0, 2, x + z / 2, y + z / 2);
+    }
+}
+
 static void draw_rejet_hud(void)
 {
     HudValues v;
+    int playing = 1;
     float saved = g_fade;
     if (hud_style_now() != 1 && hud_style_now() != 2)
         return;
@@ -4101,7 +4234,13 @@ static void draw_rejet_hud(void)
         hud_values(&v);
         hudkit_test_state(&v, g_dbg_hudtest, (float)((now_ms() - g_dbg_hudtest_ms) / 1000.0));
     }
-    else if (!hud_values(&v)) { /* the gameplay HUD is off (as in a soul pickup's camera spin): only the popups the
+    else
+        playing = hud_values(&v);
+    if (hud_style_now() == 2) { /* a call shows whether the rest of the HUD is up or not, as the game's does */
+        draw_call(g_dbg_hudtest ? &v : NULL);
+        g_fade = saved;
+    }
+    if (!playing) { /* the gameplay HUD is off (as in a soul pickup's camera spin): only the popups the
                             * game still draws, such as the soul's, may show */
         v.show_health = v.show_cans = v.show_speed = 0;
         v.combo_fade = v.tricks_fade = v.tag_fade = 0;
@@ -4718,22 +4857,40 @@ static void screen_end(void)
     g_flush_scene = 0;
 }
 
-/* The start-up splash: the load screen's teal, with the title menu's band across it carrying the logo. The band comes in
- * from the left (`come`, 1..0: how much of the way is left) and goes out to the right (`go`, 0..1) as the game takes over. */
-static void splash_picture(double t, float come, float go)
+/* A stripe of the splash's band between board heights y0 and y1, its ends leaning. */
+static void splash_stripe(float x0, float x1, float y0, float y1, DWORD c)
+{
+    const float lean = 0.35f, m = TB(710);
+    const float p[8] = {x0 + (m - TB(y0)) * lean, TB(y0), x1 + (m - TB(y0)) * lean, TB(y0), x1 + (m - TB(y1)) * lean, TB(y1), x0 + (m - TB(y1)) * lean, TB(y1)};
+    soft_shape(p, 4, 0, 0, 1, c);
+}
+
+/* The start-up splash: the load screen's teal, with the title menu's band across it carrying the logo. The band shows
+ * `from` .. `to` of the way across (0..1), `detail` (0..1) is how much of what's on it does, `back` how much of the teal. */
+static void splash_picture(double t, float from, float to, float detail, float back)
 {
     static const float above[] = {34, 34, 34, 34, 34, 34, 34}, below[] = {34, 34, 34, 34, 34};
-    const float L = canvas_left() - 200, R = canvas_right() + 200, slide = (R - L) * (go * go - come), w = SPLASH_LOGO_H * g_logo_aspect;
+    const float L = canvas_left() - 200, R = canvas_right() + 200, w = SPLASH_LOGO_H * g_logo_aspect;
+    const float x0 = L + (R - L) * from, x1 = L + (R - L) * to;
     int v0, s0;
+    g_fade = back;
     screen_back(0xFF007A82u, 0xFF00606Au, 800, 0xFF00606Au, t);
+    g_fade = fminf(back, detail);
+    text(FONT_SMALL, canvas_right() - TB(64), canvas_bottom() - TB(76), 2, 0xFF9FD0D3u, REJET_BUILD);
+    if (to <= from)
+        return;
     v0 = g_nv, s0 = g_nsv;
-    title_bars(TX(2060), TB(436), TB(120), 1, above, 7, t);
-    title_bars(TX(420), TB(984), TB(90), 0, below, 5, t + 1100);
-    soft_box(L, TB(430), R, TB(990), C_INK);
-    soft_box(L, TB(452), R, TB(968), C_FIELD);
-    box(L, TB(760), R, TB(968), 0, 0xFFF9B216u);
-    soft_box(L, TB(474), R, TB(482), C_INK);
-    soft_box(L, TB(938), R, TB(946), C_INK);
+    g_fade = 1;
+    if (detail > 0) {
+        title_bars(TX(2060), TB(436), TB(120) * detail, 1, above, 7, t);
+        title_bars(TX(420), TB(984), TB(90) * detail, 0, below, 5, t + 1100);
+    }
+    splash_stripe(x0, x1, 430, 990, C_INK);
+    splash_stripe(x0, x1, 452, 968, C_FIELD);
+    splash_stripe(x0, x1, 760, 968, 0xFFF9B216u);
+    splash_stripe(x0, x1, 474, 482, C_INK);
+    splash_stripe(x0, x1, 938, 946, C_INK);
+    g_fade = detail;
     {
         const float sweep = L - 100 + (float)fmod(t / 3200.0, 1.0) * (R - L + 200); /* a light band, as the title's */
         box(sweep, TB(484), sweep + TB(150), TB(936), TB(110), 0x38FFF3D0u);
@@ -4744,15 +4901,10 @@ static void splash_picture(double t, float come, float go)
         run_arrows(canvas_left() + TB(60), TB(712), TB(140), (int)fminf(6, room / (TB(140) * 0.62f)), t, C_ORANGE);
     }
     if (g_logo_px)
-        sprite(SPR_LOGO, 640 + TB(50) - w / 2 - TB(500) * come, TB(712) - SPLASH_LOGO_H / 2.0f, SPLASH_LOGO_H, C_WHITE);
+        sprite(SPR_LOGO, 640 + TB(50) - w / 2, TB(712) - SPLASH_LOGO_H / 2.0f, SPLASH_LOGO_H, C_WHITE);
     else
         text(FONT_TITLE, 640, TB(712) - 32, 1, C_INK, "REJET");
     turn_drawn(v0, s0, TITLE_TILT, 640, TB(710));
-    for (int i = v0; i < g_nv; i++)
-        g_v[i].x += slide * g_scale;
-    for (int i = s0; i < g_nsv; i++)
-        g_sv[i].x += slide * g_scale;
-    text(FONT_SMALL, canvas_right() - TB(64), canvas_bottom() - TB(76), 2, 0xFF9FD0D3u, REJET_BUILD);
 }
 
 int menu_loading_draw(void)

@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "d3d/d3d.h"
+#include "d3d/tex.h"
 #include "env.h"
 #include "flow.h"
 #include "hle.h"
@@ -461,6 +462,95 @@ static void log_soul_nodes(DWORD draw, const unsigned char *node)
 
 static void __fastcall hud_draw_tree_walk(unsigned char *node);
 
+/* A call: the bubble's node (0xFE6E0, or 0xFBD40 for a mission's spoken ones) with the caller's picture (0x1004A0) and the
+ * message window typing the words (0xF8A40) under it. docs/SUBSYSTEMS.md, "The DJ's calls". */
+static HudCall g_call;
+static ULONG g_call_frame = (ULONG)-1000;
+
+/* If ReJet's strip shows the call held by `bubble`, takes it in and returns 1: the game's is then left out. The rest
+ * stay the game's own: talks you answer or press a button through (they stop you and need its prompts), and Japanese. */
+static int read_call(unsigned char *bubble, int before)
+{
+    unsigned char *face = NULL, *words = NULL;
+    const unsigned char *page;
+    HudCall c;
+    ULONG f = d3d_frame();
+    DWORD state;
+    int n = 0;
+    if (hud_style_now() != 2 || d3d_split_screen() || photo_active())
+        return 0;
+    for (unsigned char *k = *(unsigned char **)(bubble + 0x28); k && n < 16; k = *(unsigned char **)(k + 0x30), n++) {
+        DWORD draw = (*(DWORD **)k)[3];
+        if (draw == GA(0x1004A0))
+            face = k;
+        else if (draw == GA(0xF8A40) && !(*(const DWORD *)(k + 0x48) & 0x40000000u))
+            words = k;
+    }
+    if (!words) /* not made yet, or already gone: the bubble outlives its words by a few frames */
+        return before >= 0 ? before : face != NULL;
+    if (!face || !*(const unsigned char *const *)(words + 0x50) || *(const DWORD *)(words + 0x1A4))
+        return 0;
+    state = *(const DWORD *)(words + 0x170);
+    if (state == 6) /* a question */
+        return 0;
+    if (state < 1 || state > 4) /* starting, or closing: nothing to read, and the strip is on its way */
+        return before != 0;
+    page = *(const unsigned char *const *)(words + 0x50) + *(const DWORD *)(words + 0x15C) * 0x114u;
+    memset(&c, 0, sizeof c);
+    /* state 1 waits to start the next page: the last one's letters may still be there */
+    if (!hudkit_call_text(page, state == 1 ? NULL : words + 0x54, c.text, c.marked, sizeof c.text, &c.shown))
+        return 0;
+    c.caller = *(const int *)(face + 0x44);
+    c.picture = g_call.picture;
+    if (hud_logging() && strcmp(c.text, g_call.text))
+        log_printf("hud: call from picture %d, frame %lu: %s\n", c.caller, f, c.text);
+    if (!c.picture || c.caller != g_call.caller || f - g_call_frame > 30) { /* its picture, from the draw that would have used it */
+        g_dropped_tex = NULL;
+        g_drop_draws = 2;
+        ((void(__fastcall *)(void *, void *, int))(UINT_PTR)(*(DWORD **)face)[3])(face, NULL, 0);
+        g_drop_draws = 0;
+        if (g_dropped_tex && IDirect3DBaseTexture9_GetType(g_dropped_tex) != D3DRTYPE_TEXTURE)
+            g_dropped_tex = NULL;
+        if (g_dropped_tex)
+            IDirect3DBaseTexture9_AddRef(g_dropped_tex);
+        if (g_call.picture)
+            IDirect3DBaseTexture9_Release((IDirect3DBaseTexture9 *)g_call.picture);
+        c.picture = g_dropped_tex;
+        g_dropped_tex = NULL;
+    }
+    g_call = c;
+    g_call_frame = f;
+    return 1;
+}
+
+/* The same, keeping to what was decided for this bubble, so the game's never shows for a moment as a call comes or goes. */
+static int take_call(unsigned char *bubble)
+{
+    static struct { const unsigned char *bubble; ULONG frame; int taken; } seen[4]; /* a banner's can be up with a call's */
+    const ULONG f = d3d_frame();
+    int k = 0, before = -1;
+    for (int i = 0; i < 4; i++) {
+        if (seen[i].bubble == bubble && f - seen[i].frame <= 2) {
+            k = i, before = seen[i].taken;
+            break;
+        }
+        if (seen[i].frame < seen[k].frame)
+            k = i;
+    }
+    seen[k].bubble = bubble;
+    seen[k].frame = f;
+    seen[k].taken = read_call(bubble, before);
+    if (hud_logging() && seen[k].taken != before)
+        log_printf("hud: talk box %p is %s, frame %lu\n", (const void *)bubble, seen[k].taken ? "ReJet's" : "the game's", f);
+    return seen[k].taken;
+}
+
+int hud_call(HudCall *out)
+{
+    *out = g_call;
+    return d3d_frame() - g_call_frame <= 8; /* one call may follow another at once */
+}
+
 /* The game's item slot (0x10A590), with its draws dropped while the ReJet HUD shows the item. Leaving it out of the HUD
  * walk isn't enough: in split screen player 1's is drawn only through a deferred 3D list (0x5F0D0, 0x1080A0, 0x46EF0).
  * This was told from the return addresses on the stack until 2026-12-30, and ones left over from the slot's last draw
@@ -527,6 +617,7 @@ static void __fastcall hud_draw_tree(unsigned char *node)
 
 static void __fastcall hud_draw_tree_walk(unsigned char *node)
 {
+    static const unsigned char *taken; /* the bubble whose call is on ReJet's strip */
     if (g_hide < 0) {
         int ch = env_char("REJET_HUDHIDE");
         g_hide = ch == 'c' ? 2 : ch == '1';
@@ -552,6 +643,13 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
              * the node that holds them, which live outside the HUD module */
             if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540) || draw == GA(0xFBD40) ||
                                    draw == GA(0xFA1D0) || gamemenus_news_method(draw)))
+                skip = 1;
+            if (draw == GA(0xFE6E0) || draw == GA(0xFBD40)) {
+                taken = take_call(node) ? node : NULL;
+                if (taken)
+                    skip = 1;
+            }
+            else if (taken && (draw == GA(0x1004A0) || draw == GA(0xF8A40)) && *(const unsigned char *const *)(node + 0x24) == taken)
                 skip = 1;
             if (draw == GA(0x10DEA0)) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
                 float top = *(const float *)(node + 0x1D4);

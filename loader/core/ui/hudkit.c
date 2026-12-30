@@ -3,6 +3,7 @@
  * and its designs recreated other than through this code, are not open source (ASSETS-LICENSE.md). */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 /* The pure parts of the Velocity HUD (see hudkit.h; drawn by menu.c, docs/HUD.md). */
 #include "ui/hud.h"
@@ -87,6 +88,115 @@ int hudkit_message_text(const unsigned char *s, char *out, int cap)
     }
     out[n] = 0;
     return n > 0;
+}
+
+/* The next letter of marked-up text: 0 at its end, -1 for Japanese. Follows the colour. */
+static int call_letter(const unsigned char **at, int *mark)
+{
+    const unsigned char *s = *at;
+    int c = 0;
+    while (*s && !c) {
+        if (*s != '$' || !s[1]) {
+            c = *s++;
+            if (c >= 0x7F && c < 0xA0)
+                c = -1;
+            else if (c < 0x20)
+                c = ' ';
+            continue;
+        }
+        s += 2;
+        switch (s[-1]) {
+        case 'n': c = '\n'; break;
+        case 'c':
+            *mark = *s != '1';
+            if (*s >= '0' && *s <= '9')
+                s++;
+            break;
+        case 'x': case 'y': case 'f': case 'm': case 'h': case 'o':
+            while (*s >= '0' && *s <= '9')
+                s++;
+            break;
+        default: break;
+        }
+    }
+    *at = s;
+    return c;
+}
+
+/* All of it into text and marked (either may be NULL to only count): how many letters, or -1. */
+static int call_letters(const unsigned char *s, char *text, unsigned char *marked, int cap)
+{
+    int n = 0, gap = 0, mark = 0, c;
+    while ((c = call_letter(&s, &mark)) > 0) {
+        if (c == ' ' || c == '\n') {
+            gap = c == '\n' || gap == '\n' ? '\n' : ' ';
+            continue;
+        }
+        if (n + 2 >= cap)
+            return -1;
+        if (gap && n) {
+            if (text)
+                text[n] = (char)gap, marked[n] = (unsigned char)mark;
+            n++;
+        }
+        if (text) { /* a full stop goes with the words before it */
+            text[n] = (char)c;
+            marked[n] = (unsigned char)(mark || (!gap && n && marked[n - 1] && strchr(".,!?", c)));
+        }
+        gap = 0;
+        n++;
+    }
+    if (text)
+        text[n] = 0;
+    return c < 0 ? -1 : n;
+}
+
+int hudkit_call_text(const unsigned char *page, const unsigned char *typed, char *text, unsigned char *marked, int cap, int *shown)
+{
+    int n;
+    *shown = 0;
+    if (cap < 1)
+        return 0;
+    n = page ? call_letters(page, text, marked, cap) : 0;
+    if (n <= 0) {
+        text[0] = 0;
+        return 0;
+    }
+    *shown = typed ? call_letters(typed, NULL, NULL, cap) : 0;
+    *shown = *shown < 0 ? 0 : *shown > n ? n : *shown;
+    return n;
+}
+
+void hudkit_call_lines(char *text, const unsigned char *marked, int one_line)
+{
+    int breaks = 0, at = -1, n = (int)strlen(text), best = -1;
+    for (int i = 0; i < n; i++)
+        if (text[i] == '\n')
+            breaks++, at = i;
+    if (!breaks || (breaks == 1 && (!one_line || (at > 0 && marked[at - 1] != marked[at + 1]))))
+        return;
+    for (int i = 0; i < n; i++) {
+        if (text[i] == '\n')
+            text[i] = ' ';
+        if (text[i] == ' ' && (best < 0 || abs(2 * i - n) < abs(2 * best - n)))
+            best = i;
+    }
+    if (!one_line && best > 0)
+        text[best] = '\n';
+}
+
+const char *hudkit_caller(int picture)
+{
+    switch (picture) { /* 23, 27, 28, 31, 33, 36 and 37 are the game's own placeholders: a number on white */
+    case 0: return "BEAT";
+    case 1: case 25: return "GUM";
+    case 2: case 26: return "CORN";
+    case 3: return "COMBO";
+    case 8: case 32: return "YO-YO";
+    case 18: return "POTS";
+    case 19: return "DJ PROFESSOR K";
+    default: return NULL;
+    }
 }
 
 int hudkit_mission_from_path(const char *path)

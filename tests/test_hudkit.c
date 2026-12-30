@@ -241,6 +241,34 @@ static void messages(void)
     CHECK(!hudkit_message_text(NULL, out, sizeof out));
 }
 
+/* The words of a call, as ReJet's strip lays them out. */
+static void calls(void)
+{
+    static const unsigned char sjis[] = {'$', 'x', '9', 0x83, 0x43, 0};
+    const unsigned char *page = (const unsigned char *)"$x148Run into the cops!$n$c5Spray those on the ground$c1.";
+    char s[64];
+    unsigned char m[64];
+    int shown, n = hudkit_call_text(page, (const unsigned char *)"$x148Run into the cops!$n$c", s, m, sizeof s, &shown);
+    CHECK(n == 45 && !strcmp(s, "Run into the cops!\nSpray those on the ground."));
+    CHECK(shown == 18 && !m[0] && !m[17] && m[19] && m[43] && m[44]);
+    hudkit_call_lines(s, m, 1);
+    CHECK(s[18] == '\n'); /* what to do keeps its own line */
+    n = hudkit_call_text((const unsigned char *)"If you are slow, they are$ngonna grab you. ", (const unsigned char *)"If you", s, m, sizeof s, &shown);
+    CHECK(n == 41 && shown == 6 && s[25] == '\n');
+    hudkit_call_lines(s, m, 0);
+    CHECK(s[25] == '\n'); /* too long for one line: the game's break */
+    hudkit_call_lines(s, m, 1);
+    CHECK(!strcmp(s, "If you are slow, they are gonna grab you."));
+    strcpy(s, "one\ntwo three\nfour"), memset(m, 0, sizeof m);
+    hudkit_call_lines(s, m, 0); /* three lines into two */
+    CHECK(!strcmp(s, "one two\nthree four"));
+    CHECK(!hudkit_call_text(sjis, NULL, s, m, sizeof s, &shown) && !s[0]);
+    CHECK(!hudkit_call_text((const unsigned char *)"Far too long for that", NULL, s, m, 8, &shown));
+    CHECK(!hudkit_call_text(NULL, NULL, s, m, sizeof s, &shown));
+    CHECK(hudkit_call_text(page, NULL, s, m, sizeof s, &shown) == 45 && shown == 0);
+    CHECK(!strcmp(hudkit_caller(19), "DJ PROFESSOR K") && !hudkit_caller(23) && !hudkit_caller(-1));
+}
+
 /* The area strip covered the lap and position display in a race (user, 2026-12-14). */
 static void area_strip(void)
 {
@@ -424,6 +452,7 @@ void test_hudkit(void)
     race_and_items();
     item_slot();
     area_strip();
+    calls();
     messages();
     grouping();
     stages();

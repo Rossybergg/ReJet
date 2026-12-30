@@ -230,6 +230,7 @@ The tiles' pictures are flat models, not textures, so ReJet can draw them sharp 
 
 - A call is a bubble object, class 0xFE240 (vtable 0x1D5970, draw 0xFE6E0), with a portrait (vtable 0x1D5A38, draw 0x1004A0, the speaker at `+0x4C`). A mission's spoken calls use another, vtable 0x1D58E8, draw 0xFBD40: state `+0x98` (3 to 5 while up), its bubble model `+0x94`, its words `+0xB8` (drawn by 0xFA1D0).
 - Until 0.12 the ReJet HUD hid 0xFBD40, taken for the soul pickup's title, and dropped the portrait in races: draws of the item slot (0x10A590) were told by return addresses on the stack, and old ones left there matched. The slot's own draw method now marks its draws (`item_slot_draw`).
+- The portrait's picture number is at `+0x44` (19 is DJ Professor K), its animation frame at `+0x48`. The words (draw 0xF8A40) keep their pages in an array at `+0x50`, 0x114 bytes each, the current one at `+0x15C`; what's typed so far at `+0x54`; the state at `+0x170` (6 is a question); `+0x1A4` is set for a talk you press through.
 
 ## Areas, stages and missions (2026-12-13, `REJET_STAGELOG`)
 

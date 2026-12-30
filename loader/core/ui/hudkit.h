@@ -13,6 +13,20 @@ int hudkit_trick_ascii(const unsigned char *s, char *out, int cap);
  * Returns 1 if there is text left; 0 otherwise, or if it does not fit (never cut). */
 int hudkit_message_text(const unsigned char *s, char *out, int cap);
 
+/* A caller's words for ReJet's call strip, from the page the game is typing out (`page`: all of it; `typed`: as far as it
+ * has got; the markup of hudkit_message_text). `text` gets the page's plain text with '\n' for its line breaks, `marked`
+ * a 1 for each letter the game colours (what to press or do: $c with anything but 1), and `shown` how many letters are
+ * typed. Knowing the whole page lets the strip lay it out before it's typed. Returns the letters in all: 0 if there are
+ * none, for Japanese text, or if it doesn't fit in `cap`. */
+int hudkit_call_text(const unsigned char *page, const unsigned char *typed, char *text, unsigned char *marked, int cap, int *shown);
+
+/* The call strip's one or two lines: `text`'s '\n's are moved. One line if `one_line` says it fits, unless the break is
+ * where the marking changes; more than two become two, split at the space nearest the middle. */
+void hudkit_call_lines(char *text, const unsigned char *marked, int one_line);
+
+/* A caller's name by the number of their picture (Media\Disp\charicon), for the ones there's no doubt about, or NULL. */
+const char *hudkit_caller(int picture);
+
 /* Whether a tag popup's numbers ("N/M" when something is sprayed) are the area's tags, so the counter can take
  * them at once: its total must be the area's (`area_total`, from walking the area's tag spots). Spraying the
  * police in a fight shows a popup counting them instead (seen 2026-12-13: the counter flicked between 35/35 and
