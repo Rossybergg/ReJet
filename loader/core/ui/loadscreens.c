@@ -5,7 +5,7 @@
 /* ReJet's file screen and Now Loading (docs/SUBSYSTEMS.md, "The file screen and Now Loading"; drawn by ui/menu.c).
  *
  * The game still runs both: ReJet wraps their draw methods (vtable slots), reads what they are showing and draws that
- * instead. With Title and loading on Classic, or in the game's other languages, the game's own methods draw.
+ * instead. With Menus on Classic, or in the game's other languages, the game's own methods draw.
  *
  * Now Loading is one object (vtable 0x1CBCD0): on screen while +0x98 is 1, or behind one of the game's messages while
  * +0xA4 has bit 8; bit 2 there means a black screen instead.

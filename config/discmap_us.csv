@@ -9,3 +9,4 @@ pal,here,note
 0x0006F4D0,0x0006EC80,the message box's draw method: slot 3 of its vtable on both discs (the US function itself differs)
 0x001CDC44,0x001CC66C,the message box's vtable (0x1CDC38 / 0x1CC660) slot 3: the US table with the same methods around it (moved by -0x8E0)
 0x000FA1D0,0x00115F40,the scrolling line on the map: its draw method (same code; the only match)
+0x001D839C,0x001D3794,that method in its vtable (0x1D8390 / 0x1D3788) slot 3

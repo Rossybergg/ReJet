@@ -78,6 +78,7 @@ add_library(rejet SHARED
   core/flow.c
   core/cutscene.c
   core/ui/loadscreens.c
+  core/ui/gamemenus.c
   core/camera.c
   core/camkit.c
   core/photo.c

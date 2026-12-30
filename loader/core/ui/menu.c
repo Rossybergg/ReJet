@@ -37,6 +37,7 @@
 #include "ui/achievements.h"
 #include "ui/graffiti.h"
 #include "ui/graffkit.h"
+#include "ui/letters.gen.h"
 #include "ui/menu.h"
 #include "cutscene.h"
 #include "ui/fontmetrics.h"
@@ -304,6 +305,8 @@ enum {
     SPR_TITLE_NEW, SPR_TITLE_LOAD, SPR_TITLE_VS, SPR_TITLE_START, SPR_TITLE_NEW_S, SPR_TITLE_LOAD_S, SPR_TITLE_VS_S,
     /* the file screen's and Now Loading's */
     SPR_TITLE_SAVE, SPR_TITLE_LOADING, SPR_TITLE_FILE, SPR_TITLE_FILE_S = SPR_TITLE_FILE + 3, SPR_TITLE_YES = SPR_TITLE_FILE_S + 3, SPR_TITLE_NO,
+    /* the title menu's whole alphabet, a strip each, for names (letters.gen.h): large then small */
+    SPR_LETTERS, SPR_LETTERS_S = SPR_LETTERS + 3, SPR_LETTERS_END = SPR_LETTERS_S + 2,
     SPR_TITLE_ICON_NEW, SPR_TITLE_ICON_LOAD, SPR_TITLE_ICON_VS, /* its tiles, drawn far bigger than the menu's */
     /* the menu's tile icons (white, tinted when drawn) */
     SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT, SPR_MENU_ACH,
@@ -326,6 +329,8 @@ static struct {
     {L"TITLE_NEW_GAME", 34}, {L"TITLE_LOAD_GAME", 34}, {L"TITLE_VS_MODE", 34},
     {L"TITLE_SAVE_GAME", 45}, {L"TITLE_NOW_LOADING", 50}, {L"TITLE_FILE_1", 66}, {L"TITLE_FILE_2", 66}, {L"TITLE_FILE_3", 66},
     {L"TITLE_FILE_1", 36}, {L"TITLE_FILE_2", 36}, {L"TITLE_FILE_3", 36}, {L"TITLE_YES", 26}, {L"TITLE_NO", 26},
+    {L"TITLE_LETTERS_1", 87}, {L"TITLE_LETTERS_2", 87}, {L"TITLE_LETTERS_3", 87},
+    {L"TITLE_LETTERS_1", 44}, {L"TITLE_LETTERS_2", 44}, {L"TITLE_LETTERS_3", 44},
     {L"TITLE_ICON_NEW", 112}, {L"MENU_GAME", 112}, {L"TITLE_ICON_VS", 112},
     {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_GRAPHICS", 64}, {L"MENU_AUDIO", 64},
     {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64}, {L"MENU_ACHIEVEMENTS", 64},
@@ -671,6 +676,7 @@ static Vertex g_v[MAX_VERTS];
 static int g_nv;
 static IDirect3DStateBlock9 *g_state;
 static float g_fade = 1.0f; /* opacity for what is drawn next (animations) */
+static ULONG g_map_frame = 0x80000000u; /* the last with ReJet's map on screen (menu_map_front) */
 static float g_italic;      /* slant for text drawn next: the top of each glyph shifts right by this much of its height */
 
 static float X(float x) { return g_ox + x * g_scale; }
@@ -2096,8 +2102,8 @@ static Item g_game[] = {
            "Classic: the game's own HUD. Refined: the game's HUD, redrawn sharp and clean. ReJet: our own HUD."),
     CHOICE("HUD size", g_hud_size_i, HUD_SIZE_NAMES, 0, changed_hud_size,
            "How big the ReJet HUD is. Smaller keeps more of the city in view; bigger reads better on a small screen."),
-    CHOICE("Title and loading", g_settings.title_menu, TITLE_NAMES, 0, changed_save,
-           "The title menu, the file screen and Now Loading. ReJet's are in English only: other languages keep the Classic ones."),
+    CHOICE("Menus", g_settings.title_menu, TITLE_NAMES, 0, changed_save,
+           "The game's own menus, from the title to the map. ReJet's are in English only: other languages keep the Classic ones."),
     CHOICE("Language", g_settings.language, LANG_NAMES, 1, changed_save, "Text and voice language."),
     TOGGLE("Achievement pop-ups", g_settings.ach_popups, 0, changed_save,
            "A banner when you earn an achievement. Off, they still count: see Achievements."),
@@ -4591,6 +4597,8 @@ static void draw_rejet_hud(void)
             }
         }
     }
+    if (d3d_frame() - g_map_frame <= 1) /* ReJet's map is up: the HUD's values last a frame or two longer */
+        return;
     if (g_dbg_hudtest) { /* the debug menu's HUD test: one state, shown whatever the game's HUD is doing */
         hud_values(&v);
         hudkit_test_state(&v, g_dbg_hudtest, (float)((now_ms() - g_dbg_hudtest_ms) / 1000.0));
@@ -4787,11 +4795,10 @@ static void title_word(int id, float x, float cy, float w, float h, DWORD c)
     sprite(id, x, cy - h / 2, h, c);
 }
 
-/* A square icon tile, z across: cyan, or white with a pulsing cyan glow for the chosen row. */
-static void title_tile(float x, float y, float z, int row, int on, float dim, float flash)
+/* A square tile with picture `id` (-1: none) `iz` high, z across: cyan, or white with a pulsing cyan glow for the chosen one. */
+static void picture_tile(float x, float y, float z, int id, float iz, int on, float dim, float flash)
 {
-    /* a cassette, the menu's disc, a fist bump (the user's picks); the disc's picture has a wider margin */
-    const float o = z / 24, saved = g_fade, iz = row == TITLE_ROW_LOAD ? z * 1.2f : z;
+    const float o = z / 24, saved = g_fade;
     if (flash > 0) { /* chosen: white bursts out of the tile */
         float g = o * (2 + 7 * (1 - flash));
         soft_box(x - g - o, y - g - o, x + z + g + o, y + z + g + o, with_alpha(C_WHITE, flash));
@@ -4804,8 +4811,20 @@ static void title_tile(float x, float y, float z, int row, int on, float dim, fl
     soft_box(x - o, y - o, x + z + o, y + z + o, C_INK);
     g_fade = saved * dim;
     soft_box(x, y, x + z, y + z, on ? C_WHITE : C_CYAN);
-    sprite(SPR_TITLE_ICON_NEW + row, x - (iz - z) / 2, y - (iz - z) / 2, iz, mix(C_INK, C_WHITE, flash));
+    sprite(id, x + (z - sprite_width(id, iz)) / 2, y - (iz - z) / 2, iz, mix(C_INK, C_WHITE, flash));
     g_fade = saved;
+}
+
+static void menu_tile(float x, float y, float z, int id, int on, float dim, float flash)
+{
+    const float iz = z * 0.86f, w = sprite_width(id, iz); /* a wide picture stays inside too */
+    picture_tile(x, y, z, id, w > iz && w > 0 ? iz * iz / w : iz, on, dim, flash);
+}
+
+/* A title row's: a cassette, the menu's disc, a fist bump (the user's picks); the disc's picture has a wider margin. */
+static void title_tile(float x, float y, float z, int row, int on, float dim, float flash)
+{
+    picture_tile(x, y, z, SPR_TITLE_ICON_NEW + row, row == TITLE_ROW_LOAD ? z * 1.2f : z, on, dim, flash);
 }
 
 /* `n` arrows z high running to the right from x0, fading in at one end and out at the other. */
@@ -4876,7 +4895,8 @@ static float title_act_hint(int act, const char *label, float right, float cy)
 }
 
 /* The black footer, `in` (0..1) of the way up: a line of help (faded by `cap`) and the buttons for `keys`. */
-enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON };
+enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON, KEYS_SKATER, KEYS_SKATER_BACK, KEYS_MAP, KEYS_BOOK };
+static int g_map_hints; /* 1: L R shows the city, 2: goes back to the area, 4: the map turns, 8: there are more pages */
 static void title_footer(const char *help, int keys, float in, float cap)
 {
     const float h = TB(96), line = TB(8), y = canvas_bottom() + line - (h + line) * in, cy = y + h / 2;
@@ -4893,6 +4913,26 @@ static void title_footer(const char *help, int keys, float in, float cap)
         title_act_hint(ACT_JUMP, "Continue", right, cy);
     else if (keys == KEYS_PICK)
         title_act_hint(ACT_JUMP, "Select", title_act_hint(ACT_BOOST, "Back", right, cy), cy);
+    else if (keys == KEYS_SKATER || keys == KEYS_SKATER_BACK) {
+        if (keys == KEYS_SKATER_BACK)
+            right = title_act_hint(ACT_BOOST, "Back", right, cy);
+        right = title_act_hint(ACT_JUMP, "Select", right, cy);
+        title_hint(pad_connected() ? BTN_DPAD : -1, "< >", "Choose", right, cy);
+    }
+    else if (keys == KEYS_BOOK) {
+        right = title_act_hint(ACT_BOOST, "Back", right, cy);
+        if (g_map_hints & 8)
+            title_hint(pad_connected() ? BTN_DPAD : -1, "< >", "Area", right, cy);
+    }
+    else if (keys == KEYS_MAP) {
+        const int pad = pad_connected();
+        right = title_act_hint(ACT_BOOST, "Back", right, cy);
+        right = title_act_hint(ACT_JUMP, "Select", right, cy);
+        if ((g_map_hints & 4) && pad)
+            right = title_hint(BTN_RS, "", "Turn", right, cy);
+        if (g_map_hints & 3)
+            title_act_hint(ACT_SPRAY, g_map_hints & 2 ? "This area" : "Whole city", right, cy);
+    }
     g_fade = cap;
     text(FONT_SMALL, x + TB(76), cy - g_font_px[FONT_SMALL] / g_scale / 2, 0, C_WHITE, help);
     g_fade = 1;
@@ -4930,15 +4970,10 @@ static void title_content(int row, float fit, float dx, float roll, float fade, 
         roll_drawn(v0, s0, roll, h, cy);
 }
 
-/* The yellow band itself, from L to R with its top at y: its black edge, the bars standing on it, a light sweeping along. */
-static void title_band(float y, float L, float R, double t)
+/* The yellow band itself, from L to R with its top at y: its black edge and a light sweeping along. */
+static void plain_band(float y, float L, float R, double t)
 {
-    static const float bars_a[] = {26, 60, 20, 88, 20}, bars_b[] = {20, 70}, bars_c[] = {20, 88, 20, 60}, bars_d[] = {60, 20, 20};
     const float h = TB(T_BAND_H);
-    title_bars(TX(1985), y - TB(6), TB(62), 1, bars_a, 5, t);
-    title_bars(TX(2262), y - TB(6), TB(62), 1, bars_b, 2, t + 900);
-    title_bars(TX(170), y - TB(6), TB(62), 1, bars_c, 4, t + 400);
-    title_bars(TX(2050), y + h + TB(34), TB(30), 0, bars_d, 3, t + 1700);
     soft_box(L, y - TB(14), R, y + h + TB(34), C_INK);
     soft_box(L, y, R, y + h, C_FIELD);
     box(L, y + h * 0.55f, R, y + h, 0, 0xFFF9B216u);
@@ -4947,6 +4982,17 @@ static void title_band(float y, float L, float R, double t)
         box(sweep, y, sweep + TB(150), y + h, TB(110), 0x38FFF3D0u);
         box(sweep + TB(190), y, sweep + TB(215), y + h, TB(110), 0x38FFF3D0u);
     }
+}
+
+/* With orange bars standing on it. */
+static void title_band(float y, float L, float R, double t)
+{
+    static const float bars_a[] = {26, 60, 20, 88, 20}, bars_b[] = {20, 70}, bars_c[] = {20, 88, 20, 60}, bars_d[] = {60, 20, 20};
+    title_bars(TX(1985), y - TB(6), TB(62), 1, bars_a, 5, t);
+    title_bars(TX(2262), y - TB(6), TB(62), 1, bars_b, 2, t + 900);
+    title_bars(TX(170), y - TB(6), TB(62), 1, bars_c, 4, t + 400);
+    title_bars(TX(2050), y + TB(T_BAND_H + 34), TB(30), 0, bars_d, 3, t + 1700);
+    plain_band(y, L, R, t);
 }
 
 static TitleAnim g_title;
@@ -5340,6 +5386,720 @@ int menu_files_draw(const FileScreen *f)
                  f->asking && f->file[f->sel].used ? "The story saved in it will be replaced." :
                  f->saving ? "Choose where to keep your story." : "Pick up where you left off.",
                  f->message == FILES_SAVED ? KEYS_GO_ON : f->busy ? KEYS_NONE : KEYS_PICK, 1, 1);
+    screen_end();
+    return 1;
+}
+
+/* ------------------------------------------------------------------ the player select */
+
+/* How wide the title menu's letters make a name, for each unit of height. */
+static float letters_wide(const char *s)
+{
+    enum { N = sizeof LETTERS / sizeof LETTERS[0] };
+    float wide = -LETTER_GAP;
+    for (; *s; s++) {
+        int i = 0;
+        while (i < N && LETTERS[i].c != *s)
+            i++;
+        wide += i < N ? LETTERS[i].w + LETTER_GAP : LETTER_SPACE;
+    }
+    return wide;
+}
+
+/* How tall they are when they mustn't be wider than w. */
+static float letters_height(const char *s, float w, float h)
+{
+    const float wide = letters_wide(s);
+    return wide * h > w ? w / wide : h;
+}
+
+/* A name in them; returns its width. */
+static float letters(const char *s, float x, float cy, float w, float h, DWORD c)
+{
+    enum { N = sizeof LETTERS / sizeof LETTERS[0] };
+    const float wide = letters_wide(s);
+    int big;
+    h = letters_height(s, w, h);
+    big = h > 44;
+    for (; *s; s++) {
+        int i = 0;
+        while (i < N && LETTERS[i].c != *s)
+            i++;
+        if (i == N) {
+            x += LETTER_SPACE * h;
+            continue;
+        }
+        sprite_part((big ? SPR_LETTERS : SPR_LETTERS_S) + LETTERS[i].strip, x, cy - h / 2, h, (float)LETTERS[i].cell / LETTER_CELLS,
+                    ((float)LETTERS[i].cell + LETTERS[i].w / LETTER_CELL) / LETTER_CELLS, c);
+        x += (LETTERS[i].w + LETTER_GAP) * h;
+    }
+    return wide * h;
+}
+
+/* The same on two lines where one would be small. */
+static void letters_two(const char *s, float x, float cy, float w, float h, DWORD c)
+{
+    const char *gap = strchr(s, ' ');
+    char first[32];
+    if (!gap || (size_t)(gap - s) >= sizeof first || letters_height(s, w, h) > h * 0.6f) {
+        letters(s, x, cy, w, h, c);
+        return;
+    }
+    memcpy(first, s, (size_t)(gap - s));
+    first[gap - s] = 0;
+    letters(first, x, cy - h * 0.42f, w, h * 0.68f, c);
+    letters(gap + 1, x, cy + h * 0.42f, w, h * 0.68f, c);
+}
+
+/* The screen's edges in board units. */
+static float board_left(void) { return 1280 + (canvas_left() - 640) * 1.5f; }
+static float board_right(void) { return 1280 + (canvas_right() - 640) * 1.5f; }
+
+/* A shape given in board points. */
+static void board_shape(const float *p, int n, DWORD c)
+{
+    float q[32];
+    for (int i = 0; i < n && i < 16; i++) {
+        q[2 * i] = TX(p[2 * i]);
+        q[2 * i + 1] = TB(p[2 * i + 1]);
+    }
+    soft_shape(q, n, 0, 0, 1, c);
+}
+
+/* A line of thickness w round a shape given in board points. */
+static void board_frame(const float *p, int n, float w, DWORD c)
+{
+    for (int i = 0; i < n; i++) {
+        const float *a = p + 2 * i, *b = p + 2 * ((i + 1) % n);
+        soft_line(TX(a[0]), TB(a[1]), TX(b[0]), TB(b[1]), TB(w), 0, 0, 1, c);
+        soft_disc(TX(a[0]), TB(a[1]), TB(w) / 2, 0, 0, 1, c);
+    }
+}
+
+/* The game's 3D views, as it has just drawn them on the screen. */
+static IDirect3DTexture9 *g_views;
+static UINT g_views_w, g_views_h;
+
+static int views_take(void)
+{
+    IDirect3DSurface9 *rt = NULL, *dst = NULL;
+    int ok = 0;
+    if (g_views && (g_views_w != g_bw || g_views_h != g_bh)) {
+        IDirect3DTexture9_Release(g_views);
+        g_views = NULL;
+    }
+    if (!g_views && FAILED(IDirect3DDevice9Ex_CreateTexture(DEV, g_bw, g_bh, 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &g_views, NULL)))
+        return 0;
+    g_views_w = g_bw, g_views_h = g_bh;
+    IDirect3DDevice9Ex_GetRenderTarget(DEV, 0, &rt);
+    IDirect3DTexture9_GetSurfaceLevel(g_views, 0, &dst);
+    if (rt && dst)
+        ok = SUCCEEDED(IDirect3DDevice9Ex_StretchRect(DEV, rt, NULL, dst, NULL, D3DTEXF_NONE));
+    if (dst)
+        IDirect3DSurface9_Release(dst);
+    if (rt)
+        IDirect3DSurface9_Release(rt);
+    return ok;
+}
+
+/* A four-sided piece of that picture (board points), where it was. What was drawn before goes first. */
+static void views_quad(const float *p)
+{
+    static const int at[6] = {0, 1, 2, 0, 2, 3};
+    IDirect3DTexture9 *atlas = g_atlas;
+    screen_end();
+    for (int i = 0; i < 6; i++) {
+        float x = X(TX(p[2 * at[i]])), y = Y(TB(p[2 * at[i] + 1]));
+        g_v[g_nv++] = (Vertex){x - 0.5f, y - 0.5f, 0, 1, C_WHITE, x / (float)g_bw, y / (float)g_bh};
+    }
+    g_atlas = g_views;
+    screen_end();
+    g_atlas = atlas;
+}
+
+typedef struct SkaterBoard {
+    float big[8], side[8], stats[8]; /* the panels, corner by corner from the top left */
+    float cx;                        /* the band's middle */
+} SkaterBoard;
+
+static void skater_board(SkaterBoard *b)
+{
+    const float wide = board_right() - board_left(), w = wide < 2900 ? wide : 2900, l = 1280 - w / 2 + 70, r = 1280 + w / 2 - 70;
+    const float s = l + (r - l) * 0.59f;
+    const SkaterBoard at = {{l, 330, s, 255, s - 120, 1030, l, 1090},
+                            {s + 80, 150, r, 102, r, 480, s + 25, 530},
+                            {s + 10, 604, r, 552, r, 1010, s - 60, 1064}, wide < 2200 ? 1230.0f : 1280.0f};
+    *b = at;
+}
+
+int menu_skater_views(SkaterViews *v)
+{
+    SkaterBoard b;
+    if (!g_settings.title_menu || !DEV || !ready() || !g_spr[SPR_LETTERS].aw || photo_active())
+        return 0;
+    skater_board(&b);
+    for (int i = 0; i < 2; i++) {
+        const float *p = i ? b.side : b.big;
+        float x0 = p[0] < p[6] ? p[0] : p[6], x1 = p[2] > p[4] ? p[2] : p[4], y0 = p[1] < p[3] ? p[1] : p[3], y1 = p[5] > p[7] ? p[5] : p[7];
+        float *out = i ? v->side : v->big;
+        out[0] = X(TX(x0)) * 640 / (float)g_bw;
+        out[1] = Y(TB(y0)) * 480 / (float)g_bh;
+        out[2] = X(TX(x1)) * 640 / (float)g_bw;
+        out[3] = Y(TB(y1)) * 480 / (float)g_bh;
+        v->shape[i] = (x1 - x0) / (y1 - y0);
+    }
+    v->stretch = (float)g_bw / (float)g_bh * 0.75f;
+    return 1;
+}
+
+static struct {
+    double last, t_in, t_move, t_chosen; /* last drawn; came up; the skater changed; was chosen (ms) */
+    int sel, dir;
+    float stat[SKATER_STATS]; /* the bars, on their way to the skater's */
+} g_skater;
+
+#define S_BAND_Y 1080
+
+/* One of the game's emblems, centred on a board point of the band, which leans. */
+static void skater_emblem(SkaterEmblem *e, float x, float y, float w, float h, DWORD c)
+{
+    const float a = TITLE_TILT * 3.14159265f / 180, dx = TX(x) - 640, dy = TB(y - S_BAND_Y - 110);
+    e->x = X(640 + dx * cosf(a) + dy * sinf(a)) * 640 / (float)g_bw;
+    e->y = Y(TB(S_BAND_Y + 110) - dx * sinf(a) + dy * cosf(a)) * 480 / (float)g_bh;
+    e->w = TB(w) * g_scale * 480 / (float)g_bh;
+    e->h = TB(h) * g_scale * 480 / (float)g_bh;
+    e->turn = a;
+    e->colour = c;
+}
+
+/* The heading, top left: a picture (a sprite, or an area's own icon) and words, from board x on; slide: canvas units. */
+static void heading(const char *words, int id, float x, float slide)
+{
+    const int v0 = g_nv, s0 = g_nsv;
+    const float at = TX(x + 230) + slide, w = letters(words, at, TB(196), TB(840), TB(84), C_FIELD);
+    soft_box(canvas_left() - 200, TB(130), at + w + TB(50), TB(262), C_INK);
+    menu_tile(TX(x + 92) + slide, TB(146), TB(100), id, 0, 1, 0);
+    turn_drawn(v0, s0, TITLE_TILT, TX(x + 600), TB(196));
+}
+
+static void page_heading(const char *words, int id, float in) { heading(words, id, board_left(), TB(1300) * (in - 1)); }
+
+int menu_skater_draw(const SkaterScreen *k, SkaterEmblem out[3])
+{
+    static const char *const names[SKATER_STATS] = {"Stamina", "Graffiti stamina", "Spray", "Graffiti", "Acceleration", "Cornering", "Grind"};
+    const double t = now_ms();
+    const float L = canvas_left() - 200, R = canvas_right() + 200;
+    SkaterBoard b;
+    float e, in, slide, x, cx;
+    int v0, s0;
+    if (!g_spr[SPR_LETTERS].aw || !screen_begin())
+        return 0;
+    if (!views_take()) {
+        screen_end();
+        return 0;
+    }
+    skater_board(&b);
+    if (t - g_skater.last > 500) { /* it has just come up */
+        memset(&g_skater, 0, sizeof g_skater);
+        g_skater.t_in = t;
+        g_skater.t_move = -1000;
+        g_skater.sel = k->sel;
+    }
+    if (k->sel != g_skater.sel) {
+        g_skater.dir = k->sel == g_skater.sel + 1 || (k->sel < g_skater.sel && k->sel != g_skater.sel - 1) ? 1 : -1;
+        g_skater.sel = k->sel;
+        g_skater.t_move = t;
+    }
+    if (!k->chosen)
+        g_skater.t_chosen = 0;
+    else if (g_skater.t_chosen == 0)
+        g_skater.t_chosen = t;
+    for (int i = 0; i < SKATER_STATS; i++) {
+        float step = clamp01((float)(t - g_skater.last) / 90);
+        g_skater.stat[i] += (k->stat[i] - g_skater.stat[i]) * step;
+    }
+    g_skater.last = t;
+    e = ease_out((float)((t - g_skater.t_move) / 180));
+    in = ease_out((float)((t - g_skater.t_in) / 240));
+    slide = (R - L) * (in - 1);
+
+    screen_back(0xFF007A82u, 0xFF00606Au, 800, 0xFF00606Au, t);
+    board_frame(b.big, 4, 44, C_INK);
+    board_frame(b.side, 4, 44, C_INK);
+    views_quad(b.big);
+    views_quad(b.side);
+    board_frame(b.big, 4, 6, C_INK); /* smooths the pictures' edges */
+    board_frame(b.side, 4, 6, C_INK);
+
+    board_frame(b.stats, 4, 44, C_INK); /* the stats */
+    board_shape(b.stats, 4, C_FIELD);
+    for (int i = 0; i < SKATER_STATS; i++) {
+        const float *p = b.stats, w = p[2] - p[0] - 90, x0 = p[0] + 60 - 7 * (float)i, y = 634 + 58 * (float)i, h = 36;
+        const float bx = x0 + w * 0.47f, seg = w * 0.53f / 10;
+        info_line(FONT_SMALL, 1.12f, TX(x0), TB(y), C_INK, names[i]);
+        for (int j = 0; j < 10; j++) {
+            const float full = clamp01(g_skater.stat[i] * 10 - (float)j), a = bx + seg * (float)j;
+            soft_box(TX(a), TB(y - h / 2), TX(a + seg - 6), TB(y + h / 2), 0xFFD67A0Au);
+            if (full > 0)
+                soft_box(TX(a), TB(y - h / 2), TX(a + (seg - 6) * full), TB(y + h / 2), C_CYAN);
+        }
+    }
+
+    x = b.big[0] - 70;
+    heading("PICK A SKATER", SPR_PICT_RUNNER, x, 0);
+
+    v0 = g_nv, s0 = g_nsv; /* the band: the skater, and those either side */
+    g_ox += slide * g_scale;
+    {
+        static const float bars[] = {20, 88, 20, 60};
+        title_bars(TX(x + 170), TB(S_BAND_Y - 6), TB(62), 1, bars, 4, t);
+    }
+    plain_band(TB(S_BAND_Y), L, R, t);
+    cx = b.cx;
+    {
+        const float y = S_BAND_Y + 118, z = 168, move = (float)g_skater.dir * 160 * (1 - e), pop = 0.55f + 0.45f * ease_back((float)((t - g_skater.t_move) / 260));
+        const float flash = k->chosen ? 1 - clamp01((float)((t - g_skater.t_chosen) / 320)) : 0;
+        const float nudge = 8 * (float)fabs(sin(t / 1000.0 * 4)), l0 = board_left() + 30 > 250 ? board_left() + 30 : 250, r1 = board_right() - 30 < 2440 ? board_right() - 30 : 2440;
+        const float left[] = {cx - 410 - nudge, y - 50, cx - 410 - nudge, y + 50, cx - 474 - nudge, y};
+        const float right[] = {cx + 510 + nudge, y - 50, cx + 510 + nudge, y + 50, cx + 574 + nudge, y};
+        const float side[2][2] = {{l0, cx - 510}, {cx + 640, r1}};
+        menu_tile(TX(cx - 350), TB(y - z / 2), TB(z), -1, 1, 1, flash);
+        g_fade = e;
+        letters(k->name[1], TX(cx - 120 + move), TB(y), TB(580), TB(128), C_INK);
+        g_fade = 1;
+        board_shape(left, 3, C_INK);
+        board_shape(right, 3, C_INK);
+        skater_emblem(&out[1], cx - 350 + z / 2, y, pop * 140, pop * 140, C_INK);
+        for (int i = 0; i < 2; i++) {
+            const float x0 = side[i][0], x1 = side[i][1];
+            soft_box(TX(x0), TB(y - 70), TX(x1), TB(y + 70), C_INK);
+            g_fade = 0.35f + 0.65f * e;
+            letters_two(k->name[2 * i], TX(x0 + 170), TB(y), TB(x1 - x0 - 200), TB(58), 0xFFFFF3D9u);
+            g_fade = 1;
+            skater_emblem(&out[2 * i], x0 + 86, y, 118, 92, C_CYAN);
+        }
+    }
+    g_ox -= slide * g_scale;
+    turn_drawn(v0, s0, TITLE_TILT, 640, TB(S_BAND_Y + 110));
+    for (int i = 0; i < 3; i++)
+        out[i].x += slide * g_scale * 640 / (float)g_bw;
+
+    title_footer("Who are you skating as?", k->busy ? KEYS_NONE : k->can_go_back ? KEYS_SKATER_BACK : KEYS_SKATER, 1, 1);
+    screen_end();
+    return 1;
+}
+
+/* ------------------------------------------------------------------ the map */
+
+/* The areas in the game's order for the map (menu_map_area): as a heading, and for the map's labels. */
+static const struct { short stage; const char *title, *label; } AREAS[] = {
+    {10, "SHIBUYA TERMINAL", "Shibuya Terminal"},
+    {11, "CHUO STREET", "Chuo Street"},
+    {12, "DOGENZAKA HILL", "Dogenzaka Hill"},
+    {13, "HIKAGE STREET", "Hikage Street"},
+    {20, "ROKKAKU-DAI HEIGHTS", "Rokkaku-dai Heights"},
+    {21, "SEWAGE FACILITY", "Underground Sewage Facility"},
+    {22, "KIBOGAOKA HILL", "Kibogaoka Hill"},
+    {23, "BOTTOM OF THE SEWAGE", "Bottom Point of the Sewage Facility"},
+    {24, "FORTIFIED ZONE", "Fortified Residential Zone"},
+    {30, "99TH STREET", "99th Street"},
+    {31, "DINOSAURIAN SQUARE", "Sky Dinosaurian Square"},
+    {32, "ROKKAKU EXPO STADIUM", "Future Site of Rokkaku Expo Stadium"},
+    {33, "HIGHWAY ZERO", "Highway Zero"},
+    {34, "SKYSCRAPER DISTRICT", "Skyscraper District and Pharaoh Park"},
+};
+
+static const char *area_label(int i)
+{
+    return i == MAP_GARAGE ? "Garage" : i >= 0 && i < (int)(sizeof AREAS / sizeof AREAS[0]) ? AREAS[i].label : NULL;
+}
+
+/* An achievement's picture, where it says the same thing here. */
+static int ach_picture(int kind, int arg, int goal, int without)
+{
+    for (int i = 0; i < achkit_count(); i++) {
+        const AchDef *d = achkit_def(i);
+        if ((int)d->kind == kind && d->arg == arg && d->goal == goal && g_spr[SPR_ACH0 + i].aw)
+            return SPR_ACH0 + i;
+    }
+    return without;
+}
+
+static int area_icon(int stage) { return ach_picture(ACH_AREA_TAGS, achkit_area_of_stage(stage), 0, SPR_PICT_TAG); }
+static int soul_icon(void) { return ach_picture(ACH_SOULS, 0, 1, SPR_PICT_TAG); }
+
+/* The drawing paper all the map's pages are on. */
+static void paper_back(double t)
+{
+    const float L = canvas_left() - 4, R = canvas_right() + 4, step = TB(82);
+    screen_back(0xFF007A82u, 0xFF00646Eu, TB(900), 0xFF00606Au, t);
+    for (float x = 640 - step * ceilf((640 - L) / step); x < R; x += step)
+        box(x, canvas_top() - 4, x + TB(4), canvas_bottom() + 4, 0, 0xFF006C75u);
+    for (float y = TB(24); y < canvas_bottom(); y += step)
+        box(L, y, R, y + TB(4), 0, 0xFF006C75u);
+}
+
+/* Where the list of what to do starts; the map has the rest. */
+static float map_split(void)
+{
+    const float wide = board_right() - board_left();
+    return board_right() - (wide < 2200 ? 740 : 920);
+}
+
+static struct {
+    double last, t_in, t_move;
+    int choice, dir;
+} g_map;
+
+int menu_map_back(MapPlace *p)
+{
+    const float l = board_left() + 60, r = map_split() - 40;
+    float s, cx;
+    if (!g_spr[SPR_LETTERS].aw || !screen_begin())
+        return 0;
+    paper_back(now_ms());
+    screen_end();
+    s = (r - l) / 1420;
+    s = s > 1.03f ? 1.03f : s;
+    cx = (l + r) / 2;
+    p->scale = s;
+    p->dx = 2 * X(TX(cx)) / (float)g_bw - 1;
+    p->dy = 1 - 2 * Y(TB(715)) / (float)g_bh;
+    p->line_x = 2 * TB(7) * g_scale / (float)g_bw;
+    p->line_y = 2 * TB(7) * g_scale / (float)g_bh;
+    return 1;
+}
+
+static void picture_book(float x, float y, float z)
+{
+    const float cx = x + z / 2, cy = y + z / 2;
+    for (int s = -1; s <= 1; s += 2) {
+        const float p[] = {cx + (float)s * z * 0.03f, cy - z * 0.24f, cx + (float)s * z * 0.36f, cy - z * 0.32f,
+                           cx + (float)s * z * 0.36f, cy + z * 0.22f, cx + (float)s * z * 0.03f, cy + z * 0.32f};
+        soft_shape(p, 4, 0, 0, 1, C_INK);
+    }
+}
+
+/* The map's names on labels, each with its middle at its place, kept left of the list and off each other. */
+static void map_label(const char *s, float x, float y, int here);
+
+static void map_labels(const MapScreen *m)
+{
+    float x[MAP_LABELS], y[MAP_LABELS], w[MAP_LABELS];
+    const float h = TB(60);
+    const char *s[MAP_LABELS];
+    int n = 0, here = -1;
+    for (int i = 0; i < m->labels; i++) {
+        float l, r;
+        if ((s[n] = area_label(m->label[i].area)) == NULL)
+            continue;
+        if (m->city && m->label[i].area == m->here)
+            here = n;
+        w[n] = text_width(FONT_SMALL, s[n]) + TB(42);
+        l = canvas_left() + TB(20) + w[n] / 2, r = TX(map_split() - 20) - w[n] / 2;
+        x[n] = (m->label[i].x - g_ox) / g_scale;
+        x[n] = x[n] < l ? l : x[n] > r ? r : x[n];
+        y[n] = (m->label[i].y - g_oy) / g_scale;
+        n++;
+    }
+    for (int again = 0; again < 9; again++) {
+        for (int i = 0; i < n; i++) { /* below the heading, which rises to the right, and the line under it */
+            const float left = x[i] - w[i] / 2, end = TX(board_left() + (m->news ? 960.0f : 1100.0f));
+            const float under = TB(m->news ? 344 : 280) + (TX(board_left() + 600) - left) * tanf(TITLE_TILT * 3.14159265f / 180);
+            if (left < end && y[i] < under + h / 2 + TB(8))
+                y[i] = under + h / 2 + TB(8);
+        }
+        for (int i = 0; again < 8 && i < n; i++) /* off what matters more than a name: souls, people, targets, the player */
+            for (int j = 0; j < m->marks; j++) {
+                const float mx = (m->mark[j].x - g_ox) / g_scale, my = (m->mark[j].y - g_oy) / g_scale, off = h / 2 + TB(18);
+                if (fabsf(x[i] - mx) < w[i] / 2 + TB(12) && fabsf(y[i] - my) < off)
+                    y[i] = my + (y[i] < my ? -off : off);
+            }
+        for (int i = 0; again < 8 && i < n; i++)
+            for (int j = 0; j < i; j++)
+                if (fabsf(x[i] - x[j]) < (w[i] + w[j]) / 2 && fabsf(y[i] - y[j]) < h) {
+                    const float by = (h - fabsf(y[i] - y[j])) / 2 * (y[i] < y[j] ? -1.0f : 1.0f);
+                    y[i] += by;
+                    y[j] -= by;
+                }
+    }
+    for (int i = 0; i < n; i++)
+        map_label(s[i], x[i], y[i], i == here);
+}
+
+static void map_label(const char *s, float x, float y, int here)
+{
+    const float w = text_width(FONT_SMALL, s) + TB(36), h = TB(56);
+    soft_box(x - w / 2, y - h / 2, x + w / 2, y + h / 2, C_INK);
+    if (here)
+        soft_box(x - w / 2 + TB(5), y - h / 2 + TB(5), x + w / 2 - TB(5), y + h / 2 - TB(5), C_FIELD);
+    text(FONT_SMALL, x, y - g_font_px[FONT_SMALL] / g_scale / 2, 1, here ? C_INK : C_WHITE, s);
+}
+
+static float count_line(float x, float cy, int id, const char *number, const char *what)
+{
+    menu_tile(x, cy - TB(38), TB(76), id, 0, 1, 0);
+    info_line(FONT_ITEM, 1.0f, x + TB(104), cy, C_FIELD, number);
+    x += TB(122) + text_width(FONT_ITEM, number);
+    info_line(FONT_SMALL, 1.0f, x, cy + TB(4), C_WHITE, what);
+    return x + text_width(FONT_SMALL, what);
+}
+
+/* The game's scrolling line on the map, on a strip of its own under the area's name. */
+static void map_news(const char *s, double t, float in)
+{
+    const int v0 = g_nv, s0 = g_nsv;
+    const float x = board_left(), l = canvas_left(), slide = TB(1300) * (in - 1), r = TX(x + 960) + slide, k = 1.15f;
+    float w, at;
+    soft_box(l - 200, TB(276), r, TB(344), C_INK);
+    g_tscale = k;
+    w = text_width(FONT_SMALL, s);
+    g_tscale = 1;
+    at = r - (float)fmod(t * TB(210) / 1000, (double)(r - l + w + TB(80)));
+    g_clip_x0 = X(l);
+    g_clip_x1 = X(r - TB(14));
+    if (g_clip_x1 > g_clip_x0)
+        info_line(FONT_SMALL, k, at, TB(310), C_WHITE, s);
+    g_clip_x0 = g_clip_x1 = 0;
+    turn_drawn(v0, s0, TITLE_TILT, TX(x + 600), TB(196));
+}
+
+int menu_map_front(const MapScreen *m)
+{
+    static const struct { const char *name, *help; int id; } DO[] = {
+        {"CHANGE SKATER", "Pick someone else to skate as.", SPR_PICT_RUNNER},
+        {"SAVE", "Keep your story so far.", SPR_MENU_GAME},
+        {"GG NOTEBOOK", "Every challenge, and how you did.", -1},
+        {"BACK TO GAME", "Carry on skating.", SPR_MENU_RESUME},
+        {"START OVER", "Go back to the start and try again.", SPR_PICT_BOLT},
+    };
+    const double t = now_ms();
+    const float x0 = map_split(), R = board_right() + 300, y = 410;
+    float in, e;
+    int v0, s0, n = m->n;
+    char number[16], what[32];
+    if (!screen_begin())
+        return 0;
+    if (t - g_map.last > 500) {
+        memset(&g_map, 0, sizeof g_map);
+        g_map.t_in = t;
+        g_map.t_move = -1000;
+        g_map.choice = m->choice;
+    }
+    if (m->choice != g_map.choice) {
+        g_map.dir = (m->choice - g_map.choice + n) % n == 1 ? 1 : -1;
+        g_map.choice = m->choice;
+        g_map.t_move = t;
+    }
+    g_map.last = t;
+    g_map_frame = d3d_frame();
+    in = ease_out((float)((t - g_map.t_in) / 240));
+    e = ease_out((float)((t - g_map.t_move) / 160));
+
+    map_labels(m);
+    if (m->city)
+        page_heading("TOKYO-TO", SPR_PICT_TAG, in);
+    else if (m->here >= 0 && m->here < (int)(sizeof AREAS / sizeof AREAS[0]))
+        page_heading(AREAS[m->here].title, area_icon(AREAS[m->here].stage), in);
+    else
+        page_heading(m->here == MAP_GARAGE ? "GARAGE" : "MAP", SPR_PICT_TAG, in);
+
+    if (m->news)
+        map_news(m->news, t - g_map.t_in, in);
+
+    if (m->counts) {
+        const float x = canvas_left() + TB(64);
+        if (!m->city) {
+            soft_box(x, TB(1090), x + TB(580), TB(1300), C_INK);
+            sprintf_s(number, sizeof number, "%d", m->souls);
+            count_line(x + TB(26), TB(1146), soul_icon(), number, m->souls == 1 ? "graffiti soul" : "graffiti souls");
+            sprintf_s(number, sizeof number, "%d", m->tags);
+            if (m->percent >= 100)
+                strcpy_s(what, sizeof what, "tags, all sprayed");
+            else
+                sprintf_s(what, sizeof what, "tags, %d%% sprayed", m->percent);
+            count_line(x + TB(26), TB(1244), SPR_PICT_TAG, number, what);
+        }
+        sprintf_s(number, sizeof number, "%d", m->souls_all);
+        soft_box(TX(board_right() - 450), TB(150), canvas_right() + 4, TB(250), C_INK);
+        count_line(TX(board_right() - 432), TB(200), soul_icon(), number, "souls in all");
+    }
+
+    v0 = g_nv, s0 = g_nsv; /* the list: the chosen one on the band, the rest after it in turn */
+    {
+        static const float bars[] = {26, 60, 20, 88, 20};
+        title_bars(TX(x0 + 330), TB(y - 20), TB(62), 1, bars, 5, t);
+        soft_box(TX(x0), TB(y - 14), TX(R), TB(y + 224), C_INK);
+        soft_box(TX(x0 + 16), TB(y), TX(R), TB(y + 116), C_FIELD);
+        soft_box(TX(x0 + 16), TB(y + 116), TX(R), TB(y + 210), 0xFFFFB217u);
+        for (int i = 0; i < n; i++) {
+            const int w = m->list[(m->choice + i) % n], on = m->enabled[(m->choice + i) % n];
+            const float back = (float)g_map.dir * (1 - e), dim = on ? 1.0f : 0.35f;
+            if (i == 0) {
+                const float z = TB(150), x = TX(x0 + 50), yy = TB(y + 30);
+                picture_tile(x, yy, z, DO[w].id, z * (w == 1 ? 1.0f : 0.8f), 1, 1, 0);
+                if (DO[w].id < 0)
+                    picture_book(x, yy, z);
+                g_fade = e * (on ? 1.0f : 0.5f);
+                letters(DO[w].name, TX(x0 + 250) + TB(60) * back, TB(y + 105), TX(board_right() - 50) - TX(x0 + 250), TB(104), C_INK);
+                g_fade = 1;
+            }
+            else {
+                const float yy = y + 286 + (float)(i - 1) * 140 + 60 * back, x = x0 + 150;
+                g_fade = dim;
+                soft_box(TX(x), TB(yy), TX(R), TB(yy + 118), C_INK);
+                menu_tile(TX(x + 20), TB(yy + 17), TB(84), DO[w].id, 0, 1, 0);
+                g_fade = dim;
+                if (DO[w].id < 0)
+                    picture_book(TX(x + 20), TB(yy + 17), TB(84));
+                letters(DO[w].name, TX(x + 140), TB(yy + 59), TX(board_right() - 50) - TX(x + 140), TB(52), 0xFFFFF3D9u);
+                g_fade = 1;
+            }
+        }
+    }
+    turn_drawn(v0, s0, TITLE_TILT, TX(x0 + 360), TB(720));
+    for (int i = v0; i < g_nv; i++)
+        g_v[i].x += TB(1100) * (1 - in) * g_scale;
+    for (int i = s0; i < g_nsv; i++)
+        g_sv[i].x += TB(1100) * (1 - in) * g_scale;
+
+    g_map_hints = (m->can_change ? m->city ? 2 : 1 : 0) | (m->city ? 0 : 4);
+    title_footer(DO[m->list[m->choice]].help, KEYS_MAP, 1, e);
+    screen_end();
+    return 1;
+}
+
+/* ------------------------------------------------------------------ the GG notebook */
+
+int menu_notebook_draw(const NotebookScreen *b)
+{
+    static double last, t_in, t_move;
+    static int page;
+    const double t = now_ms();
+    const float wide = board_right() - board_left(), w = wide < 2200 ? 1640.0f : 1800.0f, l = 1280 - w / 2, r = 1280 + w / 2;
+    float in, e, y = 390;
+    int v0, s0;
+    if (!g_spr[SPR_LETTERS].aw || b->area < 0 || b->area >= (int)(sizeof AREAS / sizeof AREAS[0]) || !screen_begin())
+        return 0;
+    if (t - last > 500) {
+        t_in = t;
+        t_move = -1000;
+        page = b->area;
+    }
+    if (page != b->area) {
+        page = b->area;
+        t_move = t;
+    }
+    last = t;
+    in = ease_out((float)((t - t_in) / 240));
+    e = ease_out((float)((t - t_move) / 180));
+    paper_back(t);
+    page_heading(AREAS[b->area].title, area_icon(AREAS[b->area].stage), in * e);
+    info_line(FONT_ITEM, 1.0f, canvas_right() - TB(64) - text_width(FONT_ITEM, "GG notebook"), TB(200), C_FIELD, "GG notebook");
+    v0 = g_nv, s0 = g_nsv;
+    for (int i = 0; i < NOTEBOOK_LINES; i++) {
+        const int done = b->done[i];
+        const float h = i ? 100.0f : 124.0f, cy = y + h / 2;
+        if (!b->text[i][0]) {
+            if (i)
+                y += h + 14;
+            continue;
+        }
+        if (i < 2) {
+            letters(i ? "STREET CHALLENGES" : "GRAFFITI", TX(l), TB(y + 4), TB(w), TB(52), 0xFFFFF3D9u);
+            y += 50;
+        }
+        soft_box(TX(l), TB(y), TX(r), TB(y + h), C_INK);
+        if (done) {
+            soft_box(TX(r - 330), TB(y + 8), TX(r - 8), TB(y + h - 8), C_FIELD);
+            letters("CLEARED", TX(r - 300), TB(y + h / 2), TB(264), TB(50), C_INK);
+        }
+        menu_tile(TX(l + 18), TB(y + h / 2 - 35), TB(70), i ? SPR_PICT_BOLT : SPR_PICT_SPRAY, done, 1, 0);
+        info_line(FONT_SMALL, 1.25f, TX(l + 120), TB(y + h / 2), done ? 0xFF8FA0A4u : C_WHITE, b->text[i]);
+        (void)cy;
+        y += h + (i ? 14 : 60);
+    }
+    for (int i = v0; i < g_nv; i++)
+        g_v[i].x += TB(500) * (1 - in * e) * g_scale;
+    for (int i = s0; i < g_nsv; i++)
+        g_sv[i].x += TB(500) * (1 - in * e) * g_scale;
+    if (b->arrows) {
+        const float n = 10 * (float)fabs(sin(t / 1000.0 * 4)), a = l - 60 - n, c = r + 60 + n;
+        const float left[] = {a, 670, a, 790, a - 76, 730}, right[] = {c, 670, c, 790, c + 76, 730};
+        board_frame(left, 3, 14, C_INK);
+        board_frame(right, 3, 14, C_INK);
+        board_shape(left, 3, C_FIELD);
+        board_shape(right, 3, C_FIELD);
+    }
+    g_map_hints = b->arrows ? 8 : 0;
+    title_footer("Every challenge, area by area.", KEYS_BOOK, 1, 1);
+    screen_end();
+    return 1;
+}
+
+/* ------------------------------------------------------------------ change skater, from the map */
+
+int menu_grid_draw(const GridScreen *k, SkaterEmblem out[GRID_SLOTS + 1])
+{
+    static double last, t_in, t_move;
+    static int sel;
+    const double t = now_ms();
+    const float wide = board_right() - board_left(), w = wide < 2200 ? 1780.0f : 2200.0f, l = 1280 - w / 2, cw = w / 4;
+    const float L = canvas_left() - 200, R = canvas_right() + 200;
+    float in, e;
+    int v0, s0;
+    if (!g_spr[SPR_LETTERS].aw || k->sel < 0 || k->sel >= GRID_SLOTS || !screen_begin())
+        return 0;
+    if (t - last > 500) {
+        t_in = t;
+        t_move = -1000;
+        sel = k->sel;
+    }
+    if (sel != k->sel) {
+        sel = k->sel;
+        t_move = t;
+    }
+    last = t;
+    in = ease_out((float)((t - t_in) / 240));
+    e = ease_out((float)((t - t_move) / 180));
+    memset(out, 0, (GRID_SLOTS + 1) * sizeof out[0]);
+    paper_back(t);
+    page_heading("CHANGE SKATER", SPR_PICT_RUNNER, in);
+    for (int i = 0; i < GRID_SLOTS; i++) {
+        const float x0 = l + cw * (float)(i % 4), x1 = x0 + cw - 16, y = 312 + 116 * (float)(i / 4), h = 102;
+        const int on = i == k->sel, there = k->name[i] != NULL;
+        if (on) {
+            const float g = 8 + 4 * sinf((float)fmod(t / 1000.0, 6283.1853) * 5);
+            soft_box(TX(x0 - g), TB(y - g), TX(x1 + g), TB(y + h + g), C_CYAN);
+        }
+        g_fade = there ? 1.0f : 0.4f;
+        soft_box(TX(x0), TB(y), TX(x1), TB(y + h), on ? C_WHITE : C_INK);
+        g_fade = 1;
+        if (!there)
+            continue;
+        out[i].x = X(TX(x0 + 80)) * 640 / (float)g_bw;
+        out[i].y = Y(TB(y + h / 2)) * 480 / (float)g_bh;
+        out[i].w = TB(116) * g_scale * 480 / (float)g_bh;
+        out[i].h = TB(72) * g_scale * 480 / (float)g_bh;
+        out[i].colour = on ? C_INK : k->open[i] ? C_CYAN : 0xFF4A5256u;
+        info_line(FONT_SMALL, 1.2f, TX(x0 + 160), TB(y + h / 2), on ? C_INK : k->open[i] ? C_WHITE : 0xFF7A8488u, k->name[i]);
+    }
+    v0 = g_nv, s0 = g_nsv;
+    plain_band(TB(S_BAND_Y), L, R, t);
+    menu_tile(TX(660), TB(S_BAND_Y + 34), TB(168), -1, 1, 1, 0);
+    if (k->name[k->sel]) {
+        const float pop = 0.55f + 0.45f * ease_back((float)((t - t_move) / 260));
+        char name[32];
+        strcpy_s(name, sizeof name, k->name[k->sel]);
+        CharUpperA(name);
+        g_fade = e;
+        letters(name, TX(890) + TB(90) * (1 - e), TB(S_BAND_Y + 118), TB(900), TB(128), C_INK);
+        g_fade = 1;
+        skater_emblem(&out[GRID_SLOTS], 744, S_BAND_Y + 118, pop * 140, pop * 140, C_INK);
+    }
+    turn_drawn(v0, s0, TITLE_TILT, 640, TB(S_BAND_Y + 110));
+    g_map_hints = 0;
+    title_footer("Who are you skating as?", KEYS_SKATER_BACK, 1, 1);
     screen_end();
     return 1;
 }

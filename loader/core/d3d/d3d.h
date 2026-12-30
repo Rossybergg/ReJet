@@ -17,6 +17,17 @@ extern volatile int g_drop_draws;
 int d3d_begin_overlay(void);
 /* Cuts what the game draws next at the sides of a wide screen, `how` far (0 not at all, 1 to the 4:3 middle). */
 void d3d_clip_sides(float how);
+/* While the game draws a 3D view ReJet has placed: how much wider than square its pixels are shown (0: no longer). */
+void d3d_own_view(float stretch);
+/* While `f` is set, the game's plain lit draws (the map) are ReJet's to paint: `f` gets the material's colour and where the
+ * object's own origin lands on the screen (pixels), and gives the new colour, or 0 to leave the draw out. How much of the
+ * colour the light doesn't touch is `flat`. A 2 draws it larger, about that origin (the map's targets, which are tiny). They're drawn `scale` as large and moved by dx, dy (of half the screen,
+ * y up); `depth` 0: over everything, leaving no depth; 2: over everything so far. NULL ends it. */
+typedef int (*D3dPaintFn)(const float material[4], float x, float y, DWORD *colour, float *flat);
+void d3d_own_paint(D3dPaintFn f, float scale, float dx, float dy, int depth);
+/* Until it's called with NULL, nothing is drawn: `box` gets the left, bottom, right and top of the vertices instead, in the
+ * models' own units. */
+void d3d_measure(float box[4]);
 /* The game's current viewport and screen size (Xbox pixels). */
 void d3d_viewport(unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h, unsigned long *sw,
                   unsigned long *sh);

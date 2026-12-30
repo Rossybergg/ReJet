@@ -1983,6 +1983,15 @@ static int menu_on_stack(void)
     return 0;
 }
 
+static float g_own_view; /* d3d_own_view */
+
+void d3d_own_view(float stretch)
+{
+    g_own_view = stretch;
+    if (stretch > 0)
+        g_menu_frame = g_frame; /* what else is in the frame is a menu's: not squeezed */
+}
+
 static float widescreen_k(void)
 {
     if (g_frame - g_menu_frame <= 1) /* a menu screen: stretched 4:3 */
@@ -1992,7 +2001,7 @@ static float widescreen_k(void)
 
 static void XBAPI hook_set_projection(void *self, int fov, float zn, float zf)
 {
-    float *planes = (float *)(UINT_PTR)CULL_PLANES, k = ws_k(g_hw, g_hh); /* always wide: no pop-in after a menu */
+    float *planes = (float *)(UINT_PTR)CULL_PLANES, k = g_own_view > 0 ? g_own_view : ws_k(g_hw, g_hh); /* always wide: no pop-in after a menu */
     fov = photo_fov(fov); /* photo mode's field of view (the game's own otherwise) */
     g_orig_set_projection(self, fov, zn, zf);
     {
@@ -2026,7 +2035,7 @@ static void widescreen_projection(D3DMATRIX *m)
 {
     static WsProjection st;
     g_proj = m;
-    ws_patch_projection(&st, m, widescreen_k());
+    ws_patch_projection(&st, m, g_own_view > 0 ? g_own_view : widescreen_k());
 }
 
 static HRESULT XBAPI hle_D3DDevice_SetTransform(DWORD State, const D3DMATRIX *pMatrix)
@@ -2971,6 +2980,75 @@ static void apply_lazy_states(void)
     rs(D3DRS_AMBIENT, XRENDER_STATE[105]);
 }
 
+static struct { /* d3d_own_paint */
+    D3dPaintFn f;
+    float scale, dx, dy;
+    int depth;
+    float grow, cx, cy; /* this draw: larger, about its origin's place in the view (-1 to 1) */
+} g_paint;
+
+#define PAINT_GROW 1.8f
+
+void d3d_own_paint(D3dPaintFn f, float scale, float dx, float dy, int depth)
+{
+    if (!f && g_paint.f && g_dev) { /* back to what the game set */
+        IDirect3DDevice9Ex_SetMaterial(g_dev, &g_material);
+        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZENABLE, g_rs[D3DRS_ZENABLE]);
+        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZWRITEENABLE, g_rs[D3DRS_ZWRITEENABLE]);
+    }
+    if (depth == 2 && g_dev)
+        IDirect3DDevice9Ex_Clear(g_dev, 0, NULL, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+    g_paint.f = f;
+    g_paint.scale = scale;
+    g_paint.dx = dx;
+    g_paint.dy = dy;
+    g_paint.depth = depth;
+    g_paint.grow = 1;
+}
+
+static void paint_place(D3DMATRIX *p)
+{
+    for (int r = 0; r < 4; r++) {
+        p->m[r][0] = p->m[r][0] * g_paint.scale + p->m[r][3] * g_paint.dx;
+        p->m[r][1] = p->m[r][1] * g_paint.scale + p->m[r][3] * g_paint.dy;
+        p->m[r][0] = p->m[r][0] * g_paint.grow + p->m[r][3] * g_paint.cx * (1 - g_paint.grow);
+        p->m[r][1] = p->m[r][1] * g_paint.grow + p->m[r][3] * g_paint.cy * (1 - g_paint.grow);
+    }
+}
+
+/* 0: leave this draw out. */
+static int paint_draw(void)
+{
+    D3DMATRIX p = g_xform[1], wv = mat_mul(&g_xform[6], &g_xform[0]), wvp;
+    D3DMATERIAL9 m = {0};
+    DWORD c = 0;
+    float flat = 1, w;
+    int kind;
+    g_paint.grow = 1;
+    paint_place(&p);
+    wvp = mat_mul(&wv, &p);
+    w = wvp._44 > 0.001f || wvp._44 < -0.001f ? wvp._44 : 1;
+    kind = g_paint.f(&g_material.Diffuse.r, (wvp._41 / w + 1) / 2 * (float)g_hw, (1 - wvp._42 / w) / 2 * (float)g_hh, &c, &flat);
+    if (!kind)
+        return 0;
+    if (kind == 2) {
+        g_paint.grow = PAINT_GROW;
+        g_paint.cx = wvp._41 / w;
+        g_paint.cy = wvp._42 / w;
+    }
+    m.Emissive.r = (float)((c >> 16) & 255) / 255 * flat;
+    m.Emissive.g = (float)((c >> 8) & 255) / 255 * flat;
+    m.Emissive.b = (float)(c & 255) / 255 * flat;
+    m.Diffuse.r = (float)((c >> 16) & 255) / 255 * (1 - flat);
+    m.Diffuse.g = (float)((c >> 8) & 255) / 255 * (1 - flat);
+    m.Diffuse.b = (float)(c & 255) / 255 * (1 - flat);
+    m.Diffuse.a = (float)(c >> 24) / 255;
+    IDirect3DDevice9Ex_SetMaterial(g_dev, &m);
+    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZENABLE, g_paint.depth ? g_rs[D3DRS_ZENABLE] : FALSE);
+    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZWRITEENABLE, g_paint.depth ? g_rs[D3DRS_ZWRITEENABLE] : FALSE);
+    return 1;
+}
+
 /* Bind the current vertex program (or FVF), constants, textures and pixel shader (ReWhacked).
  * Returns 0 to skip the draw. */
 static int after_call(DWORD a);
@@ -2982,6 +3060,8 @@ static int prepare_draw(void)
     if (!g_dev)
         return 0;
     if (g_drop_draws)
+        return 0;
+    if (g_paint.f && !(g_cur_vs & 1) && (g_cur_vs & D3DFVF_NORMAL) && !paint_draw())
         return 0;
     { /* REJET_HIDEPATH=vs or ff: hide every draw by vertex programs, or every fixed-function draw (debugging which
        * path a layer is drawn by, 2026-12-16: the shimmering shop front in Chuo Street) */
@@ -3319,6 +3399,8 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
         }
         if (capture_active() && p._34 == 0.0f) /* where 2D lands */
             capture_printf("      squeeze: x %.3f..%.3f, scale %.3f, projection _31 %.3f\n", mn, mx, sq, p._31);
+        if (g_paint.f)
+            paint_place(&p);
         IDirect3DDevice9Ex_SetTransform(g_dev, D3DTS_PROJECTION, &p);
         return sq != 1.0f;
     }
@@ -3510,6 +3592,17 @@ static int boost_composite(const BYTE *verts, UINT count, UINT stride, const WOR
     return x0 <= 0.5f && y0 <= 0.5f && x1 >= (float)g_xw - 0.5f && y1 >= (float)g_xh - 0.5f;
 }
 
+static float *g_measure; /* d3d_measure */
+
+void d3d_measure(float box[4])
+{
+    g_measure = box;
+    if (box) {
+        box[0] = box[1] = 1e30f;
+        box[2] = box[3] = -1e30f;
+    }
+}
+
 static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, const WORD *idx)
 {
     D3DPRIMITIVETYPE pt;
@@ -3531,6 +3624,16 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
     }
     else
         g_dl_verts = NULL; /* not the last draw's vertices with this draw's count */
+    if (g_measure) {
+        for (UINT i = 0; verts && stride >= 12 && i < count; i++) {
+            const float *q = (const float *)(verts + (SIZE_T)(idx ? idx[i] : i) * stride);
+            for (int k = 0; k < 2; k++) {
+                g_measure[k] = q[k] < g_measure[k] ? q[k] : g_measure[k];
+                g_measure[2 + k] = q[k] > g_measure[2 + k] ? q[k] : g_measure[2 + k];
+            }
+        }
+        return;
+    }
     if (!verts || !stride || !convert_prim(xprim, count, &pt, &prims, &quads) || !prepare_draw())
         return;
     if (!g_cur_rt) /* the boost's blur overlay, drawn from the small target */

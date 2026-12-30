@@ -55,6 +55,68 @@ typedef struct FileScreen {
 int menu_files_draw(const FileScreen *f);
 int menu_loading_draw(void);
 
+/* The player select (ui/gamemenus.c reads it and draws the emblems, menu.c the rest). Places on the screen are in the
+ * game's 640x480 pixels, which a wide screen stretches sideways. */
+#define SKATER_STATS 7
+typedef struct SkaterViews {
+    float big[4], side[4]; /* where the game's two 3D views go: left, top, right, bottom */
+    float shape[2];        /* their widths over their heights, as seen */
+    float stretch;         /* how much wider than 4:3 the screen is */
+} SkaterViews;
+typedef struct SkaterScreen {
+    int sel;                   /* the chosen one's place in the list */
+    const char *name[3];       /* the one before, the chosen one, the next, in capitals */
+    float stat[SKATER_STATS];  /* 0 to 1 */
+    int chosen, busy, can_go_back;
+} SkaterScreen;
+typedef struct SkaterEmblem {
+    float x, y;  /* its middle */
+    float w, h;  /* the room it has: it's drawn as large as fits, in 480ths of the screen's height */
+    float turn;  /* anticlockwise, in radians */
+    DWORD colour;
+} SkaterEmblem;
+int menu_skater_views(SkaterViews *v); /* 0 if the game's own should be drawn */
+int menu_skater_draw(const SkaterScreen *k, SkaterEmblem out[3]);
+
+/* The map (ui/gamemenus.c). Areas are numbered as the game's map does: 0 to 13, and the Garage. */
+#define MAP_GARAGE 22
+#define MAP_LABELS 24
+#define MAP_MARKS 32
+typedef struct MapPlace {
+    float scale, dx, dy; /* how the game's 3D map goes on ReJet's page (d3d_own_paint) */
+    float line_x, line_y; /* its outline's thickness, of half the screen */
+} MapPlace;
+typedef struct MapScreen {
+    int here, city;             /* the area; the whole city is showing */
+    int counts, souls_all, souls, tags, percent;
+    int can_change;             /* L R shows the other map */
+    int n, list[4], enabled[4]; /* what there is to do: 0 skater, 1 save, 2 notebook, 3 back to the game, 4 start over */
+    int choice;
+    const char *news; /* what there is to do now, or NULL: it scrolls under the area's name */
+    int labels;
+    struct { int area; float x, y; } label[MAP_LABELS]; /* pixels */
+    int marks; /* souls, people, targets and the player: labels keep off them */
+    struct { float x, y; } mark[MAP_MARKS];
+} MapScreen;
+int menu_map_back(MapPlace *p); /* the page under the map; 0 if the game's own should be drawn */
+int menu_map_front(const MapScreen *m);
+
+#define NOTEBOOK_LINES 6
+typedef struct NotebookScreen {
+    int area, arrows;
+    char text[NOTEBOOK_LINES][80]; /* the graffiti, then the street challenges */
+    int done[NOTEBOOK_LINES];
+} NotebookScreen;
+int menu_notebook_draw(const NotebookScreen *b);
+
+#define GRID_SLOTS 24 /* four across */
+typedef struct GridScreen {
+    int sel;
+    const char *name[GRID_SLOTS]; /* NULL: not met yet */
+    int open[GRID_SLOTS];         /* can be picked */
+} GridScreen;
+int menu_grid_draw(const GridScreen *k, SkaterEmblem out[GRID_SLOTS + 1]); /* the last is the chosen one's, large */
+
 /* A message shown once the start-up splash ends, under the welcome one ("Steam Deck detected"). */
 void menu_start_notice(const char *text);
 
