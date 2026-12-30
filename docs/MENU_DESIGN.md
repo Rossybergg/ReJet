@@ -94,6 +94,8 @@ The user's pick from mock-ups, "A2, game's pictures": the yellow page of the tit
 - **Practice** shows the lesson's name on a television, and new lessons have a NEW tag. **Sound** is a record deck: the record turns and the arm is on it while that track plays.
 - **Pick graffiti** keeps the game's wall, where the graffiti in use really are. The design hangs in a black frame, with its name under it. The designs found uncover a graffiti soul on the grid, as a picture was uncovered in the original.
 
+- **Creating graffiti** (the user's pick, B: a straight dock, so the screen you draw on stays calm): the canvas, the cursor and everything you draw are the game's. The tools are tiles on a black dock joined to the footer, the one chosen large and white with its name above; what it works with is at the right (the game's 128 colours and the nib, the stamps, the zoom, the letters written). While a tool is in use the others dim. Lettering brings up its keyboard over the dock. The size page and the questions lean like the other menus, and saving uses the Pick graffiti page.
+
 ## The ReJet menu's own look (2026-12-30)
 
 The user's pick from mock-ups: the ReJet menu joins the menus above, so everything ReJet draws is one family. How it works did not change, only how it looks.

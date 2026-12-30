@@ -7,3 +7,10 @@
  * `size` x `size` coverage (0 to 255). Its tile's border and fill are left out and the tile fills the square; a model
  * without a tile is fitted into it. Returns 0 if it isn't there or isn't such a model. */
 int pickit_trace(const unsigned char *file, size_t bytes, int list, int index, unsigned char *out, int size);
+
+/* The square texture numbered `id` in a packed file of them: returns its DXT data (level 0, whole), its width in *width and
+ * whether it's DXT3 (else DXT1) in *dxt3. NULL if it isn't there. */
+const unsigned char *pickit_texture(const unsigned char *file, size_t bytes, unsigned id, int *width, int *dxt3);
+
+/* A w x h piece of coverage (`pitch` bytes a row) made `k` times larger into `out`, with its edges kept sharp. */
+void pickit_enlarge(const unsigned char *in, int pitch, int w, int h, int k, unsigned char *out);

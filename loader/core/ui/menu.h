@@ -134,10 +134,38 @@ typedef struct {
     unsigned char have[28];   /* the designs on the sheet that can be chosen */
     unsigned char tag[28];    /* own ones: the size they're for */
     int in_use;               /* the one being sprayed, or -1 */
+    int saving;               /* the editor's: choosing where to save; SAVE_... while there's a message */
     int shown, drawn;         /* the size of the design on show, or -1; the game has drawn it where menu_garage_pick_place says */
     const char *name, *shown_name; /* the game's names for the one under the cursor and the one on show */
 } PickPage;
+enum { SAVE_NO, SAVE_CHOOSING, SAVE_BUSY, SAVE_CANT_LOAD, SAVE_FULL };
 int menu_garage_pick(const PickPage *p);
+
+/* The graffiti editor's own pages, over the game's canvas and scenery. */
+#define EDIT_TOOLS 7 /* on the dock; then the lettering's */
+#define EDIT_LETTER_TOOLS 8
+#define EDIT_SLOTS 15
+enum { EDIT_SPRAY, EDIT_ERASER, EDIT_ZOOM, EDIT_STAMP, EDIT_LETTERING, EDIT_ERASE_ALL, EDIT_SAVE,
+       EDIT_WRITE, EDIT_FONTS, EDIT_MOVE, EDIT_SIZE, EDIT_TURN, EDIT_VIEW, EDIT_DESIGN, EDIT_DELETE };
+typedef struct {
+    int sizes;                /* choosing the size of a new one; its tiles are this far in: */
+    float in;
+    int size, old;            /* 0 to 4; it was saved before */
+    int tool, in_use;         /* the tool under the cursor, and whether it's being used */
+    int asked, no;            /* a question (1 leave, 2 erase all, 3 save) and the answer under the cursor */
+    int written;              /* letters on the canvas: with none, only EDIT_WRITE can be used */
+    const unsigned char *palette; /* 16 x 8 colours, 3 bytes each */
+    int colour_x, colour_y, nib, stamp, zoom, view; /* nib 0 to 4, zoom 0 to 2, view 1 to 7 */
+    DWORD colour;
+    float keyboard;           /* how far up it is */
+    int page, row, col;       /* the key under the cursor */
+    int key[4][18];           /* the game's codes for the keys */
+    int slot, letter[EDIT_SLOTS]; /* the slot written to, and the letters as places in the game's sheet, or -1 */
+    int chosen;               /* the letter being changed; below 0 all of them (-2 the English, -1 the Japanese ones for EDIT_FONTS) */
+    int font, design;         /* the chosen letter's */
+} EditorPage;
+int menu_editor_ready(void); /* the disc's pictures could be read */
+void menu_editor(const EditorPage *p);
 /* Where a design of a size goes on the game's 640 x 480 screen; returns how much wider than square its pixels are shown. */
 float menu_garage_pick_place(int size, float *x, float *y, float *height);
 int menu_garage_sound(int track, int number, int tracks, int playing, const char *title, const char *artist); /* the game's words, "$n" between lines */

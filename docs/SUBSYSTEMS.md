@@ -223,9 +223,18 @@ ReJet (`ui/garagemenus.c`) wraps each page's draw method (slot 3 of its vtable; 
   - A byte for each model to draw is at `+0x31EE` and the models at `+0x2C78`. 0 to 6 and 0xA are the wall; 0x19 to 0x34 the designs the player has, so they say which those are. ReJet clears the rest while the game draws. The frame (9), the Back button (0x7B) and OK / Cancel (`+0x2510`, seven) are switched on by the draw itself, so an empty model stands in for them; text is left out by hiding object 0x1166.
   - The design on show is flat, its place and scale for each size at 0x22C4E4 (0x121450 draws it). ReJet moves it into its frame, and `d3d_own_flat` keeps its proportions on a wide screen. Names are at 0x22D9D8, 28 a size.
 
+- **Creating graffiti:** draw 0x12BC50 (slot 0x1DF8AC, pass 9), step 0x129B50, state `+0x44` (1 the size, 2 the tools, 3 using one, 4 "leave?", 5 leaving), size `+0x48`, cursor `+0x50`, letters written `+0x12C`. The rest is on object 0x1DE2:
+  - `+0x1C8` which tools (2 the main ones, 3 lettering, 4 saving), `+0x1CC` the one in use, `+0x1D4` the size page's step (5 appearing, 6 a message about free space, left to the game).
+  - Colour column and row `+0xB9C` / `+0xBA0` (floats; the 16 x 8 palette at 0x22E950, 3 bytes each) and as mixed `+0xB68`, nib `+0xBC0`, stamp `+0xBC4`, zoom `+0xB74`, view `+0x1084`. Answers under the cursor: leave `+0x1130`, erase all `+0x1134`, save `+0x1138`.
+  - Lettering: 15 slots of 0x30 bytes from `+0xDA8` (code, -1 empty; mark `+4`; font `+6`; design `+8`), slot written to `+0x1108`, letter being changed `+0xDA4` (below 0 all). Keyboard page, column and row from `+0x10EC`; a key's code is `[0x22D31C + 4 * (page + 4 * n)]` with n from `[0x22CFB8 + 4 * (column + 18 * (row + 4 * page))]`.
+  - Saving: step `+0x214` (0 and 3 choosing, 1 the question, 6 saving, 7 can't load, 9 no room), drawn at the same place as the Pick page's designs.
+  - The tools' models are at `+0x2498` (128), the keyboard's at `+0x28DC` (70). ReJet puts empty ones in their place while the game draws, except the cursors over the canvas (0x13 to 0x15, 0x3E, 0x3F, 0x58 to 0x5C). The palette is drawn through the object at 0x25F990: one whose begin fails stands in, and the game skips it.
+
 ### Menu pictures
 
 The tiles' pictures are flat models, not textures, so ReJet can draw them sharp at any size (`ui/pickit.c`). A packed file starts `MULT` or `NORM`, a count at `+4`, and from `+16` a chain of {data offset, next node, size (0 if empty), flag}, all relative to the file or list. Item 2 of `Media\Garage\Garage10.dat` is a list: 19 Jet Flag, 21 Jet Graffiti, 23 Jet Dash, 25 Jet Tech, 56 sound effects, 57 music, 58 vibration, 68 laptop, 69 head, 70 smiley, 71 arrow, 72 ear, 73 thumb, 76 tools, 77 folder. `Media\Mark\Wall.dat` is one list: 9 pick, 10 create, 11 edit. A model (`MDLB`) has one mesh with a part in black and a part in the tile's colour; ReJet keeps the black, without the tile's own plate.
+
+The editor's are textures, all in `Media\Mark\tex_eng.dat`: a header of 32 bytes (the texture's id first, its width at `+0x14`, its format's low byte at `+0x18`: 5 DXT1, 6 DXT3), then plain DXT data. 0x38BE087E and 0x38BE087B are the tools (64-pixel cells), 0x398C844B the 64 stamps (32), 0x4FB8F88F the letters (26, 19 across). `pickit_enlarge` makes them larger with sharp edges. If they can't be read, the game's own editor is shown.
 
 ## The DJ's calls (2026-12-30)
 

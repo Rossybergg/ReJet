@@ -178,3 +178,45 @@ int pickit_trace(const unsigned char *file, size_t bytes, int list, int index, u
     free(t);
     return ok;
 }
+
+const unsigned char *pickit_texture(const unsigned char *file, size_t bytes, unsigned id, int *width, int *dxt3)
+{
+    const File f = {file, bytes};
+    int ok = 1;
+    const unsigned count = u32(f, 4, &ok);
+    size_t entry = 16;
+    for (unsigned i = 0; ok && i < count; i++) { /* data and the next entry, from the start of the file */
+        const size_t data = u32(f, entry, &ok), next = u32(f, entry + 4, &ok);
+        if (ok && u32(f, data, &ok) == id && ok) {
+            const unsigned w = u32(f, data + 0x14, &ok), format = u32(f, data + 0x18, &ok) & 0xFF;
+            const size_t need = (size_t)w * w / (format == 5 ? 2 : 1);
+            if (!ok || w < 4 || w > 4096 || (w & 3) || (format != 5 && format != 6) || bytes - data < 32 || bytes - data - 32 < need)
+                return NULL;
+            *width = (int)w;
+            *dxt3 = format == 6;
+            return file + data + 32;
+        }
+        if (next <= entry)
+            return NULL;
+        entry = next;
+    }
+    return NULL;
+}
+
+void pickit_enlarge(const unsigned char *in, int pitch, int w, int h, int k, unsigned char *out)
+{
+    for (int y = 0; y < h * k; y++)
+        for (int x = 0; x < w * k; x++) {
+            const float u = ((float)x + 0.5f) / (float)k - 0.5f, v = ((float)y + 0.5f) / (float)k - 0.5f;
+            const int ix = (int)floorf(u), iy = (int)floorf(v);
+            float sum = 0;
+            for (int j = 0; j < 2; j++)
+                for (int i = 0; i < 2; i++) {
+                    const int a = ix + i < 0 ? 0 : ix + i >= w ? w - 1 : ix + i, b = iy + j < 0 ? 0 : iy + j >= h ? h - 1 : iy + j;
+                    const float fx = u - (float)ix, fy = v - (float)iy;
+                    sum += (float)in[b * pitch + a] * (i ? fx : 1 - fx) * (j ? fy : 1 - fy);
+                }
+            sum = (sum / 255 - 0.5f) * (float)k * 0.75f + 0.5f; /* blended edges back to about a pixel wide */
+            out[y * w * k + x] = (unsigned char)(sum <= 0 ? 0 : sum >= 1 ? 255 : sum * 255 + 0.5f);
+        }
+}

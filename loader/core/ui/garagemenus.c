@@ -31,7 +31,7 @@ enum { LIST_HOME = 0, LIST_PRACTICE = 3, LIST_SOUND = 5, LIST_RUN = 6 };      /*
 enum { ENTRY_NUMBER = 0, ENTRY_OPEN = 8, ENTRY_VALUE = 12, ENTRY_SIZE = 16 }; /* what an entry holds */
 
 typedef void(__fastcall *DrawFn)(void *self, void *edx_unused, int pass);
-static DrawFn g_home, g_system, g_options, g_practice, g_sound, g_run, g_graffiti, g_pick;
+static DrawFn g_home, g_system, g_options, g_practice, g_sound, g_run, g_graffiti, g_pick, g_editor;
 
 static int ours(int pass) /* our lettering is English */
 {
@@ -174,6 +174,16 @@ static int pick_page(const unsigned char *self, const unsigned char *o, PickPage
     return 1;
 }
 
+/* Has the game show designs of size i in ReJet's frame. */
+static float pick_place(int i, float *places)
+{
+    static const float TALL[PICK_SIZES] = {128, 128, 256, 256, 256};
+    float height;
+    const float stretch = menu_garage_pick_place(i, &places[i * 3], &places[i * 3 + 1], &height);
+    places[i * 3 + 2] = height / TALL[i];
+    return stretch;
+}
+
 static void __fastcall pick_draw(void *self, void *edx, int pass)
 {
     unsigned char *objects = *(unsigned char **)(UINT_PTR)GAME_OBJECTS, *o = objects ? *(unsigned char **)(objects + 0x98 + OBJ_GRAFFITI * 4) : NULL;
@@ -193,12 +203,8 @@ static void __fastcall pick_draw(void *self, void *edx, int pass)
     for (int i = 0; i < MODELS; i++) /* the wall and what's on it stay */
         if (i > 6 && i != 0x0A)
             o[SHOWN + i] = 0;
-    for (int i = 0; i < PICK_SIZES; i++) {
-        static const float TALL[PICK_SIZES] = {128, 128, 256, 256, 256};
-        float height;
-        stretch = menu_garage_pick_place(i, &places[i * 3], &places[i * 3 + 1], &height);
-        places[i * 3 + 2] = height / TALL[i];
-    }
+    for (int i = 0; i < PICK_SIZES; i++)
+        stretch = pick_place(i, places);
     for (int i = 0; i < 8; i++)
         blank_methods[i] = (void *)blank_draw;
     blank[0] = blank_methods;
@@ -226,6 +232,190 @@ static void __fastcall pick_draw(void *self, void *edx, int pass)
         menu_garage_pick(&p);
 }
 
+/* ---------------------------------------------------------------- creating graffiti */
+
+/* The canvas, the wall behind it and the cursor stay the game's. Its tools, buttons and keyboard are models: empty ones
+ * stand in for them while it draws. Its palette is drawn with one of its own objects: one that won't start stands in. */
+#define PALETTE_OBJECT GA(0x25F990u)
+#define PALETTE GA(0x22E950u)      /* 16 x 8 colours */
+#define KEY_PLACES GA(0x22CFB8u)   /* the keyboard: page, row, column to a key */
+#define KEY_CODES GA(0x22D31Cu)    /* a key's code, 4 numbers apart, for each page */
+enum { TOOL_MODELS = 0x2498, TOOL_COUNT = 128, KEY_MODELS = 0x28DC, KEY_COUNT = 0x46 };
+enum { ED_SIZE = 1, ED_TOOLS = 2, ED_USING = 3, ED_LEAVE = 4, ED_LEAVING = 5 }; /* its state, at +0x44 */
+enum { MODE_TOOLS = 2, MODE_LETTERS = 3, MODE_SAVE = 4 };                       /* the graffiti object's, at +0x1C8 */
+enum { USE_ERASE_ALL = 4, USE_SAVE = 6, USE_LEAVE = 7, USE_KEYBOARD = 8 };
+
+static int __stdcall fx_begin(void *self, int a, int b) { (void)self, (void)a, (void)b; return 0; }
+static int __stdcall fx_end(void *self, int a) { (void)self, (void)a; return 0; }
+static int __stdcall palette_begin(void *self) { (void)self; return -1; }
+
+static int tool_kept(int i) /* the eraser, can and stamp over the canvas, and what marks the chosen letter */
+{
+    return (i >= 0x13 && i <= 0x15) || i == 0x3E || i == 0x3F || (i >= 0x58 && i <= 0x5C);
+}
+
+static int scenery_kept(int i) { return i <= 6 || i == 0x0A || (i >= 0x7C && i <= 0x80); } /* the last: the sizes on the walls */
+
+/* A slot's letter as a place in the game's sheet of them. */
+static int letter_place(const unsigned char *slot)
+{
+    const int code = *(const int *)slot, mark = slot[4];
+    if (code < 0 || code > 0x83)
+        return -1;
+    if (code >= 0x5E)
+        return code + 0x3B;
+    if (mark == 1)
+        return code + 0x38;
+    if (mark == 2 && code >= 0x3D && code <= 0x41)
+        return code - 0x3D + 0x94;
+    return code == 0x5D ? 0x5B : code;
+}
+
+static int in_range(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
+
+static void editor_page(const unsigned char *self, const unsigned char *o, EditorPage *p)
+{
+    const int state = AT(self, 0x44), mode = AT(o, 0x1C8), using = AT(o, 0x1CC), step = AT(o, 0x1D4);
+    const unsigned char *slots = o + 0xDA8;
+    memset(p, 0, sizeof *p);
+    p->size = in_range(AT(self, 0x48), 0, PICK_SIZES - 1);
+    p->old = *(const short *)(o + 0x90C) != 0;
+    if (state == ED_SIZE || state == ED_LEAVING || state == 0) {
+        p->sizes = 1;
+        p->in = step == 5 ? FAT(o, 0x4158) : state && (step == 0 || step == 2) ? 1.0f : 0.0f;
+        return;
+    }
+    p->tool = mode == MODE_LETTERS ? EDIT_TOOLS + in_range(AT(self, 0x50), 0, EDIT_LETTER_TOOLS - 1) : in_range(AT(self, 0x50), 0, EDIT_TOOLS - 1);
+    p->in_use = state == ED_USING && using != USE_LEAVE;
+    if (state == ED_LEAVE || (state == ED_USING && using == USE_LEAVE))
+        p->asked = 1, p->no = AT(o, 0x1130);
+    else if (state == ED_USING && using == USE_ERASE_ALL)
+        p->asked = 2, p->no = AT(o, 0x1134);
+    else if (state == ED_USING && using == USE_SAVE)
+        p->asked = 3, p->no = AT(o, 0x1138);
+    p->written = AT(self, 0x12C);
+    p->palette = (const unsigned char *)(UINT_PTR)PALETTE;
+    p->colour_x = in_range((int)FAT(o, 0xB9C), 0, 15);
+    p->colour_y = in_range((int)FAT(o, 0xBA0), 0, 7);
+    p->colour = 0xFF000000u | (DWORD)(AT(o, 0xB68) & 0xFF) << 16 | (DWORD)(AT(o, 0xB6C) & 0xFF) << 8 | (DWORD)(AT(o, 0xB70) & 0xFF);
+    p->nib = in_range(AT(o, 0xBC0), 0, 4);
+    p->stamp = in_range(AT(o, 0xBC4), 0, 63);
+    p->zoom = in_range(AT(o, 0xB74), 0, 2);
+    p->view = AT(o, 0x1084);
+    for (int i = 0; i < EDIT_SLOTS; i++)
+        p->letter[i] = letter_place(slots + i * 0x30);
+    p->chosen = p->in_use && mode == MODE_LETTERS && using > USE_KEYBOARD ? in_range(AT(o, 0xDA4), -2, EDIT_SLOTS - 1) : 0;
+    p->font = p->chosen >= 0 ? *(const unsigned short *)(slots + p->chosen * 0x30 + 6) : *(const unsigned short *)(o + (p->chosen == -2 ? 0x111A : 0x111C));
+    p->design = *(const unsigned short *)(p->chosen >= 0 ? slots + p->chosen * 0x30 + 8 : o + 0x111E);
+    if (p->in_use && mode == MODE_LETTERS && using == USE_KEYBOARD) {
+        p->keyboard = in_range((int)(FAT(self, 0x88) * 1000), 1, 1000) / 1000.0f;
+        p->slot = in_range(AT(o, 0x1108), 0, EDIT_SLOTS - 1);
+        p->page = in_range(AT(o, 0x10EC), 0, 2);
+        p->col = AT(o, 0x10F0);
+        p->row = AT(o, 0x10F4);
+        for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 18; c++)
+                p->key[r][c] = ((const int *)(UINT_PTR)KEY_CODES)[p->page + 4 * ((const int *)(UINT_PTR)KEY_PLACES)[c + 18 * (r + 4 * p->page)]];
+    }
+}
+
+/* The page where it's saved: the sheets of the player's own graffiti, as when picking one. */
+static int save_page(const unsigned char *self, const unsigned char *o, PickPage *p)
+{
+    const int step = AT(o, 0x214), size = AT(self, 0x84);
+    memset(p, 0, sizeof *p);
+    p->page = PICK_SIZES;
+    p->x = AT(o, 0xB48);
+    p->y = AT(o, 0xB4C);
+    p->sheet = AT(o, 0xB40);
+    p->sheets = OWN_SHEETS;
+    p->in_use = p->shown = -1;
+    if (step == -1 || step == 13 || p->sheet < 0 || p->sheet >= OWN_SHEETS || p->y < 0 || p->y > 3) /* on its way */
+        return 0;
+    p->choosing = step == 1 ? 2 : 1;
+    p->no = AT(o, 0x1138) != 0;
+    p->saving = step == 6 ? SAVE_BUSY : step == 7 || step == 8 ? SAVE_CANT_LOAD : step == 9 ? SAVE_FULL : SAVE_CHOOSING;
+    for (int i = 0; i < 28; i++) {
+        p->have[i] = o[OWN_THERE + p->sheet * 28 + i] != 0;
+        p->tag[i] = o[OWN_SIZE + p->sheet * 28 + i];
+    }
+    if ((step == 1 || step == 10 || step == 11) && size >= 0 && size < PICK_SIZES) { /* what's there already */
+        p->shown = size;
+        p->drawn = 1;
+        p->shown_name = "Your own graffiti";
+    }
+    return 1;
+}
+
+static void __fastcall editor_draw(void *self, void *edx, int pass)
+{
+    static void *fx_methods[16], *fx[2], *palette_methods[16], *palette[2], *blank_methods[8], *blank[64];
+    unsigned char *objects = *(unsigned char **)(UINT_PTR)GAME_OBJECTS, *o = objects ? *(unsigned char **)(objects + 0x98 + OBJ_GRAFFITI * 4) : NULL;
+    void **text = (void **)(objects + 0x98 + OBJ_TEXT * 4), **tools, **keys, **models, **pal = (void **)(UINT_PTR)PALETTE_OBJECT, *text_was, *pal_was;
+    void *kept[TOOL_COUNT + KEY_COUNT + MODELS];
+    float *places = (float *)(UINT_PTR)GRAFFITI_PLACES, places_were[PICK_SIZES * 3], stretch = 0;
+    int saving;
+    if (pass != 9 || !ours(0) || !o || AT(o, 0x1E0) || !menu_editor_ready() || /* its messages stay the game's */
+        ((AT(self, 0x44) == ED_SIZE || AT(self, 0x44) == ED_LEAVING) && AT(o, 0x1D4) == 6)) {
+        g_editor(self, edx, pass);
+        return;
+    }
+    saving = AT(self, 0x44) == ED_USING && AT(o, 0x1C8) == MODE_SAVE;
+    fx_methods[0x30 / 4] = fx_methods[0x38 / 4] = (void *)fx_begin;
+    fx_methods[0x34 / 4] = (void *)fx_end;
+    fx[0] = fx_methods;
+    palette_methods[0x0C / 4] = (void *)palette_begin;
+    palette_methods[0x28 / 4] = (void *)fx_end;
+    palette[0] = palette_methods;
+    for (int i = 0; i < 8; i++)
+        blank_methods[i] = (void *)blank_draw;
+    blank[0] = blank_methods;
+    blank[1] = fx;
+    blank[3] = NULL; /* no materials */
+    tools = (void **)(o + TOOL_MODELS), keys = (void **)(o + KEY_MODELS), models = (void **)(o + MODEL_POINTERS);
+    memcpy(kept, tools, TOOL_COUNT * sizeof *kept);
+    memcpy(kept + TOOL_COUNT, keys, KEY_COUNT * sizeof *kept);
+    memcpy(kept + TOOL_COUNT + KEY_COUNT, models, MODELS * sizeof *kept);
+    for (int i = 0; i < TOOL_COUNT; i++)
+        if (!tool_kept(i))
+            tools[i] = blank;
+    for (int i = 0; i < KEY_COUNT; i++)
+        keys[i] = blank;
+    for (int i = 0; i < MODELS; i++)
+        if (!scenery_kept(i))
+            models[i] = blank;
+    if (saving) {
+        memcpy(places_were, places, sizeof places_were);
+        for (int i = 0; i < PICK_SIZES; i++)
+            stretch = pick_place(i, places);
+        d3d_own_flat(stretch);
+    }
+    text_was = *text;
+    pal_was = *pal;
+    *text = NULL;
+    *pal = palette;
+    g_editor(self, edx, pass);
+    *pal = pal_was;
+    *text = text_was;
+    if (saving) {
+        d3d_own_flat(0);
+        memcpy(places, places_were, sizeof places_were);
+    }
+    memcpy(tools, kept, TOOL_COUNT * sizeof *kept);
+    memcpy(keys, kept + TOOL_COUNT, KEY_COUNT * sizeof *kept);
+    memcpy(models, kept + TOOL_COUNT + KEY_COUNT, MODELS * sizeof *kept);
+    if (saving) {
+        PickPage p;
+        if (save_page(self, o, &p))
+            menu_garage_pick(&p);
+    }
+    else {
+        EditorPage p;
+        editor_page(self, o, &p);
+        menu_editor(&p);
+    }
+}
+
 void garagemenus_install(void)
 {
     const struct { DWORD slot, method; void *ours, **game; } w[] = {
@@ -237,6 +427,7 @@ void garagemenus_install(void)
         {GA(0x1DD41Cu), GA(0x11D120u), (void *)run_draw, (void **)&g_run},
         {GA(0x1DF81Cu), GA(0x1255A0u), (void *)pick_draw, (void **)&g_pick},
         {GA(0x1DF85Cu), GA(0x127A50u), (void *)graffiti_draw, (void **)&g_graffiti},
+        {GA(0x1DF8ACu), GA(0x12BC50u), (void *)editor_draw, (void **)&g_editor},
     };
     DWORD old;
     if (g_home)

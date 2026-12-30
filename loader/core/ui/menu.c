@@ -32,6 +32,7 @@
 #include "settings.h"
 #include "audio/radio.h"
 #include "d3d/capture.h"
+#include "d3d/texconv.h"
 #include "ui/hud.h"
 #include "ui/hudkit.h"
 #include "ui/achievements.h"
@@ -317,8 +318,12 @@ enum {
     SPR_GAME_SYSTEM, SPR_GAME_SKATER, SPR_GAME_PRACTICE, SPR_GAME_GRAFFITI, SPR_GAME_SOUND, SPR_GAME_RUN, SPR_GAME_SAVE, SPR_GAME_OPTIONS,
     SPR_GAME_JETGRAFFITI, SPR_GAME_JETTECH, SPR_GAME_JETDASH, SPR_GAME_JETFLAG, SPR_GAME_VIBRATION, SPR_GAME_MUSIC, SPR_GAME_EFFECTS,
     SPR_GAME_PICK, SPR_GAME_CREATE, SPR_GAME_EDIT, SPR_GAME_END,
+    /* the graffiti editor's, also from the disc: its tools, its 64 stamps (8 x 8) and its letters (19 across) */
+    SPR_EDIT_SPRAY = SPR_GAME_END, SPR_EDIT_ERASER, SPR_EDIT_ZOOM, SPR_EDIT_STAMP, SPR_EDIT_LETTERING, SPR_EDIT_ERASE_ALL, SPR_EDIT_SAVE,
+    SPR_EDIT_WRITE, SPR_EDIT_FONTS, SPR_EDIT_MOVE, SPR_EDIT_SIZE, SPR_EDIT_TURN, SPR_EDIT_VIEW, SPR_EDIT_DESIGN, SPR_EDIT_TOOLS_END,
+    SPR_EDIT_STAMPS = SPR_EDIT_TOOLS_END, SPR_EDIT_LETTERS, SPR_EDIT_END,
     /* each achievement's own icon (white, tinted when drawn), by its place in the list: resource ACH_<its key> */
-    SPR_ACH0 = SPR_GAME_END,
+    SPR_ACH0 = SPR_EDIT_END,
     SPR_LOGO = SPR_ACH0 + ACH_MAX, /* the ReJet logo as large as the splash draws it (elsewhere it's in the font atlas) */
     SPR_COUNT
 };
@@ -457,6 +462,8 @@ static unsigned char *disc_file(const WCHAR *name, size_t *size)
     return all;
 }
 
+static void edit_pictures(void);
+
 static void game_pictures(void)
 {
     static int tried;
@@ -489,6 +496,80 @@ static void game_pictures(void)
     free(cover);
     if (missing)
         log_printf("menu: %d of the game's menu pictures couldn't be read; ReJet's own stand in\n", missing);
+    edit_pictures();
+}
+
+/* The graffiti editor's pictures are textures, all in one file: sheets of cells, as coverage. */
+#define EDIT_LETTERS_ACROSS 19
+#define EDIT_LETTER_ROWS 10 /* from the second: the digits and most of the alphabet are drawn in ReJet's own lettering */
+static unsigned char *edit_sheet(const unsigned char *file, size_t size, unsigned id, int alpha, int *width)
+{
+    int dxt3 = 0;
+    const unsigned char *in = file ? pickit_texture(file, size, id, width, &dxt3) : NULL;
+    const size_t n = in ? (size_t)*width * (size_t)*width : 0;
+    FormatInfo fi = {0};
+    DWORD *px = n ? malloc(n * sizeof *px) : NULL;
+    unsigned char *cover = n ? malloc(n) : NULL;
+    if (!px || !cover) {
+        free(px);
+        free(cover);
+        return NULL;
+    }
+    fi.dxt = 1;
+    fi.bpp = dxt3 ? 8 : 4;
+    fi.host = fi.host_dxt = dxt3 ? D3DFMT_DXT3 : D3DFMT_DXT1;
+    dxt_decode(&fi, in, (unsigned)*width, (unsigned)*width, px);
+    for (size_t i = 0; i < n; i++) /* black shapes on nothing, or white ones on black */
+        cover[i] = (unsigned char)(alpha ? px[i] >> 24 : (px[i] >> 8 & 0xFF) * (px[i] >> 24) / 255);
+    free(px);
+    return cover;
+}
+
+/* A w x h piece of a sheet as sprite `id`, k times larger. */
+static int edit_sprite(int id, const unsigned char *sheet, int width, int x, int y, int w, int h, int k, float canvas_h)
+{
+    const size_t n = (size_t)(w * k) * (size_t)(h * k);
+    unsigned char *big;
+    if (!sheet || x + w > width || y + h > width || (big = malloc(n)) == NULL)
+        return 0;
+    pickit_enlarge(sheet + y * width + x, width, w, h, k, big);
+    g_spr[id].px = malloc(n * sizeof(DWORD));
+    for (size_t i = 0; g_spr[id].px && i < n; i++)
+        g_spr[id].px[i] = big[i] * 0x01010101u;
+    free(big);
+    g_spr[id].w = (UINT)(w * k);
+    g_spr[id].h = (UINT)(h * k);
+    g_spr[id].canvas_h = canvas_h;
+    return g_spr[id].px != NULL;
+}
+
+static void edit_pictures(void)
+{
+    static const struct { unsigned char sheet, row; } CELL[SPR_EDIT_TOOLS_END - SPR_EDIT_SPRAY] = {
+        {0, 0}, {0, 1}, {0, 2}, {1, 0}, {0, 3}, {0, 4}, {0, 6}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}, {1, 7}};
+    size_t size = 0;
+    unsigned char *file = disc_file(L"Mark\\tex_eng.dat", &size), *sheet[4];
+    int width[4] = {0}, ok = 1;
+    sheet[0] = edit_sheet(file, size, 0x38BE087Eu, 0, &width[0]);
+    sheet[1] = edit_sheet(file, size, 0x38BE087Bu, 0, &width[1]);
+    sheet[2] = edit_sheet(file, size, 0x398C844Bu, 0, &width[2]);
+    sheet[3] = edit_sheet(file, size, 0x4FB8F88Fu, 1, &width[3]);
+    for (int i = 0; i < SPR_EDIT_TOOLS_END - SPR_EDIT_SPRAY; i++) { /* each in a frame, which is left out */
+        const int s = CELL[i].sheet, edge = s && CELL[i].row ? 2 : 5;
+        ok &= edit_sprite(SPR_EDIT_SPRAY + i, sheet[s], width[s], edge, CELL[i].row * 64 + edge, 64 - 2 * edge, 64 - 2 * edge, 6, 100);
+    }
+    ok &= edit_sprite(SPR_EDIT_STAMPS, sheet[2], width[2], 0, 0, 256, 256, 5, 560);
+    ok &= edit_sprite(SPR_EDIT_LETTERS, sheet[3], width[3], 0, 26, EDIT_LETTERS_ACROSS * 26, EDIT_LETTER_ROWS * 26, 3, 400);
+    for (int i = 0; i < 4; i++)
+        free(sheet[i]);
+    free(file);
+    if (!ok) {
+        for (int i = SPR_EDIT_SPRAY; i < SPR_EDIT_END; i++) {
+            free(g_spr[i].px);
+            g_spr[i].px = NULL;
+        }
+        log_printf("menu: the graffiti editor's pictures couldn't be read; the game's own editor is shown\n");
+    }
 }
 
 /* One of the game's pictures, or ReJet's own if it couldn't be read. */
@@ -4565,7 +4646,8 @@ static float title_act_hint(int act, const char *label, float right, float cy)
 }
 
 /* The black footer, `in` (0..1) of the way up: a line of help (faded by `cap`) and the buttons for `keys`. */
-enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON, KEYS_SKATER, KEYS_SKATER_BACK, KEYS_MAP, KEYS_BOOK, KEYS_BRIEF, KEYS_OPTIONS, KEYS_SOUND, KEYS_SHEET };
+enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON, KEYS_SKATER, KEYS_SKATER_BACK, KEYS_MAP, KEYS_BOOK, KEYS_BRIEF, KEYS_OPTIONS, KEYS_SOUND, KEYS_SHEET,
+       KEYS_SPRAY, KEYS_ERASE, KEYS_STAMP, KEYS_ZOOM, KEYS_WRITE, KEYS_LETTER, KEYS_VIEW, KEYS_DELETE };
 static int g_map_hints; /* 1: L R shows the city, 2: goes back to the area, 4: the map turns, 8: there are more pages */
 static void title_footer(const char *help, int keys, float in, float cap)
 {
@@ -4601,6 +4683,23 @@ static void title_footer(const char *help, int keys, float in, float cap)
         if (keys == KEYS_SOUND)
             right = title_act_hint(ACT_JUMP, "Play", right, cy);
         title_hint(pad_connected() ? BTN_DPAD : -1, keys == KEYS_SOUND ? "^ v" : "< >", keys == KEYS_SOUND ? "Choose" : "Change", right, cy);
+    }
+    else if (keys >= KEYS_SPRAY) { /* the graffiti editor's */
+        const int pad = pad_connected();
+        if (keys != KEYS_WRITE)
+            right = title_act_hint(ACT_BOOST, "Back", right, cy);
+        if (keys == KEYS_SPRAY || keys == KEYS_ERASE || keys == KEYS_STAMP)
+            right = title_act_hint(ACT_SPRAY, keys == KEYS_SPRAY ? "Spray" : keys == KEYS_STAMP ? "Stamp" : "Erase", right, cy);
+        if (keys == KEYS_SPRAY || keys == KEYS_ERASE)
+            right = title_act_hint(ACT_CAMERA, "Size", right, cy);
+        if (keys == KEYS_ZOOM || keys == KEYS_WRITE || keys == KEYS_DELETE)
+            right = title_act_hint(ACT_JUMP, keys == KEYS_ZOOM ? "Done" : keys == KEYS_WRITE ? "Select" : "Delete", right, cy);
+        if (keys == KEYS_LETTER || keys == KEYS_VIEW)
+            right = title_hint(pad ? BTN_LS : -1, "^ v", "Change", right, cy);
+        if (keys == KEYS_SPRAY || keys == KEYS_WRITE)
+            title_hint(pad ? BTN_DPAD : -1, "< ^ v >", keys == KEYS_SPRAY ? "Colour" : "Choose", right, cy);
+        else if (keys != KEYS_ERASE && keys != KEYS_VIEW)
+            title_hint(pad ? BTN_DPAD : -1, "< >", keys == KEYS_STAMP ? "Shape" : keys == KEYS_ZOOM ? "Zoom" : "Letter", right, cy);
     }
     else if (keys == KEYS_BOOK) {
         right = title_act_hint(ACT_BOOST, "Back", right, cy);
@@ -6297,6 +6396,30 @@ float menu_garage_pick_place(int size, float *x, float *y, float *height)
     return cw / ch / (4.0f / 3);
 }
 
+/* A question (`no` 0 or 1, the answer under the cursor) or a message (-1), on a band over everything. */
+static void editor_band(const char *title, const char *say, int no)
+{
+    const int v0 = g_nv, s0 = g_nsv;
+    const double t = now_ms();
+    const float L = board_left(), R = board_right(), wide = R - L, k = wide < 2200 ? 0.78f : 1.0f, x = L + 260 * k, answers = R - 860 * k;
+    box(canvas_left() - 4, canvas_top() - 4, canvas_right() + 4, canvas_bottom() + 4, 0, 0x78000000u);
+    garage_strip(560, 880);
+    letters(title, TX(x), TB(672), TB((no < 0 ? R - 200 : answers) - x - 60), TB(92 * k), C_FIELD);
+    info_line(FONT_SMALL, 1.5f * k, TX(x), TB(780), C_WHITE, say);
+    for (int i = 0; i < 2 && no >= 0; i++) {
+        const int on = i == (no != 0);
+        const float w = 280 * k, h = 160 * k, bx = answers + 344 * k * (float)i, by = 720 - h / 2, g = on ? 8 + 4 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853)) : 0;
+        const char *word = i ? "NO" : "YES";
+        if (on) {
+            soft_box(TX(bx - g - 6), TB(by - g - 6), TX(bx + w + g + 6), TB(by + h + g + 6), 0xFF00E5FFu);
+            soft_box(TX(bx - 6), TB(by - 6), TX(bx + w + 6), TB(by + h + 6), C_INK);
+        }
+        soft_box(TX(bx), TB(by), TX(bx + w), TB(by + h), on ? C_WHITE : C_CYAN);
+        letters(word, TX(bx + w / 2) - letters_wide(word) * TB(76 * k) / 2, TB(720), TB(w), TB(76 * k), C_INK);
+    }
+    garage_lean(v0, s0, 720, 0);
+}
+
 int menu_garage_pick(const PickPage *p)
 {
     static const char *const SIZE[PICK_SIZES] = {"SS", "S", "M", "L", "XL"};
@@ -6315,7 +6438,7 @@ int menu_garage_pick(const PickPage *p)
     else
         head = 1; /* from one part of the page to the other the heading stays */
     pop = 0.6f + 0.4f * ease_back((float)((t - anim[grid].t_move) / 260));
-    page_heading("PICK GRAFFITI", game_picture(SPR_GAME_PICK), head);
+    page_heading(p->saving ? "SAVE GRAFFITI" : "PICK GRAFFITI", game_picture(p->saving ? SPR_GAME_SAVE : SPR_GAME_PICK), head);
     if (p->shown >= 0 && p->shown < PICK_SIZES) { /* the design, framed: the game has drawn it already */
         float f[4], w;
         pick_frame(p->shown, f);
@@ -6373,7 +6496,7 @@ int menu_garage_pick(const PickPage *p)
         }
         if (p->choosing == 2) { /* yes or no */
             const float h = 130 * k, w = (gw - 40 * k) / 2;
-            info_line(FONT_SMALL, 2 * k, TX(gx), TB(gy + 70 * k), C_FIELD, "Use this one?");
+            info_line(FONT_SMALL, 2 * k, TX(gx), TB(gy + 70 * k), C_FIELD, p->saving ? (can ? "Overwrite it?" : "Save it here?") : "Use this one?");
             for (int i = 0; i < 2; i++) {
                 const int on = i == (p->no != 0);
                 const float bx = gx + (w + 40 * k) * (float)i, by = gy + 170 * k, g = on ? 8 + 4 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853)) : 0;
@@ -6393,7 +6516,7 @@ int menu_garage_pick(const PickPage *p)
         if (inside) {
             const float room = TB(gx - 110 * k - x), y = own ? 985.0f : 1000.0f;
             snprintf(s, sizeof s, "NO. %03d", number + 1 + (own ? 0 : p->page * 28));
-            letters(s, TX(x), TB(y), room, TB(120 * k), can ? C_FIELD : 0xFF7A8488u);
+            letters(s, TX(x), TB(y), room, TB(120 * k), can || p->saving ? C_FIELD : 0xFF7A8488u);
             if (!can)
                 info_line(FONT_SMALL, 1.4f * k, TX(x), TB(y + 128), 0xFFFFF3D9u, own ? "Empty." : "Not unlocked yet.");
             else if (own)
@@ -6413,10 +6536,292 @@ int menu_garage_pick(const PickPage *p)
         }
         garage_lean(v0, s0, 1070, (wide + 400) * (1 - in));
     }
-    title_footer(p->choosing == 2 ? "It goes on the walls you spray." : grid ? "Choose the graffiti to spray." : p->page == PICK_SIZES ? "Use graffiti you've made." : "Choose the size to change.",
+    if (p->saving >= SAVE_BUSY) {
+        static const char *const TITLE[] = {"SAVING", "CAN'T LOAD IT", "NOT ENOUGH ROOM"};
+        static const char *const SAY[] = {"Don't close ReJet yet.", "This graffiti couldn't be read.", "There isn't enough room to save this size."};
+        editor_band(TITLE[p->saving - SAVE_BUSY], SAY[p->saving - SAVE_BUSY], -1);
+        title_footer("", p->saving == SAVE_BUSY ? KEYS_NONE : KEYS_GO_ON, 1, 1);
+    }
+    else
+        title_footer(p->saving ? (p->choosing == 2 ? "Is this what ya want?" : "Pick a place to save.") : p->choosing == 2 ? "It goes on the walls you spray." : grid ? "Choose the graffiti to spray." : p->page == PICK_SIZES ? "Use graffiti you've made." : "Choose the size to change.",
                  p->choosing == 2 ? KEYS_SKATER_BACK : grid ? KEYS_SHEET : KEYS_SKATER_BACK, 1, 1);
     screen_end();
     return 1;
+}
+
+/* ------------------------------------------------------------------ the graffiti editor */
+
+int menu_editor_ready(void)
+{
+    return g_settings.title_menu && DEV && ready() && g_spr[SPR_LETTERS].aw && g_spr[SPR_EDIT_LETTERS].aw && !photo_active();
+}
+
+/* A box with the cursor's cyan frame round it. */
+static void editor_framed(float x0, float y0, float x1, float y1, float g, DWORD c)
+{
+    soft_box(TX(x0 - g - 6), TB(y0 - g - 6), TX(x1 + g + 6), TB(y1 + g + 6), 0xFF00E5FFu);
+    soft_box(TX(x0 - 6), TB(y0 - 6), TX(x1 + 6), TB(y1 + 6), C_INK);
+    soft_box(TX(x0), TB(y0), TX(x1), TB(y1), c);
+}
+
+/* A letter by its place in the game's sheet, h high in a cell centred on (cx, cy). */
+static void editor_letter(int n, float cx, float cy, float h, DWORD c)
+{
+    static const char PLAIN[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    if (n < 0 || n >= EDIT_LETTERS_ACROSS * (EDIT_LETTER_ROWS + 1))
+        return;
+    if (n < 36) {
+        const char s[2] = {PLAIN[n], 0};
+        letters(s, TX(cx) - letters_wide(s) * TB(h) / 2, TB(cy), TB(400), TB(h), c);
+    }
+    else {
+        const float z = h * 1.6f, u = (float)(n % EDIT_LETTERS_ACROSS), v = (float)(n / EDIT_LETTERS_ACROSS - 1);
+        sprite_piece(SPR_EDIT_LETTERS, TX(cx - z / 2), TB(cy - z / 2), TX(cx + z / 2), TB(cy + z / 2), u / EDIT_LETTERS_ACROSS, v / EDIT_LETTER_ROWS,
+                     (u + 1) / EDIT_LETTERS_ACROSS, (v + 1) / EDIT_LETTER_ROWS, c);
+    }
+}
+
+static int editor_page_of(int code) { return code < 0x5E ? code == 0x5D ? 0x5B : code : code + 0x3B; }
+
+/* What the tool works with, on the dock's right-hand end at x, `k` of its full size. */
+static void editor_values(const EditorPage *p, float x, float k)
+{
+    static const float NIB[5] = {14, 16, 18, 20, 24}; /* pixels of the canvas */
+    char s[48];
+    if (p->tool == EDIT_SPRAY || p->tool == EDIT_ERASER) {
+        const float z = 190 * k, y = 1203 - z / 2, bx = p->tool == EDIT_SPRAY ? x : x + 860 * k;
+        soft_box(TX(bx), TB(y), TX(bx + z), TB(y + z), 0xFF2E2F32u);
+        soft_disc(TX(bx + z / 2), TB(1203), TB(NIB[p->nib] / 24 * 68 * k), 0, 0, 1, p->tool == EDIT_SPRAY ? p->colour : C_WHITE);
+        if (p->tool == EDIT_SPRAY) {
+            const float px = x + z + 30 * k, w = 53 * k, h = z / 8;
+            for (int i = 0; i < 128; i++) {
+                const unsigned char *c = p->palette + 3 * i;
+                box(TX(px + w * (float)(i % 16)), TB(y + h * (float)(i / 16)), TX(px + w * (float)(i % 16 + 1)) + 0.4f, TB(y + h * (float)(i / 16 + 1)) + 0.4f, 0,
+                    0xFF000000u | (DWORD)c[0] << 16 | (DWORD)c[1] << 8 | c[2]);
+            }
+            {
+                const float cx = px + w * (float)p->colour_x, cy = y + h * (float)p->colour_y;
+                editor_framed(cx - 4, cy - 4, cx + w + 4, cy + h + 4, 2, p->colour);
+            }
+        }
+    }
+    else if (p->tool == EDIT_ZOOM)
+        for (int i = 0; i < 3; i++) {
+            static const char *const BY[3] = {"X1", "X2", "X4"};
+            const int on = i == p->zoom;
+            const float z = (on ? 170 : 116) * k, cx = x + (600 + 180 * (float)i) * k;
+            if (on)
+                editor_framed(cx - z / 2, 1203 - z / 2, cx + z / 2, 1203 + z / 2, 4, C_WHITE);
+            else
+                soft_box(TX(cx - z / 2), TB(1203 - z / 2), TX(cx + z / 2), TB(1203 + z / 2), C_CYAN);
+            letters(BY[i], TX(cx) - letters_wide(BY[i]) * TB(z * 0.4f) / 2, TB(1203), TB(z), TB(z * 0.4f), C_INK);
+        }
+    else if (p->tool == EDIT_STAMP) {
+        for (int i = -2; i <= 2; i++) {
+            const int n = (p->stamp + i + 64) % 64;
+            const float z = (i ? 116 : 170) * k, cx = x + (600 + (float)i * 150 + (i ? i < 0 ? -28.0f : 28.0f : 0)) * k, pic = z * 0.4f;
+            if (i)
+                soft_box(TX(cx - z / 2), TB(1203 - z / 2), TX(cx + z / 2), TB(1203 + z / 2), C_CYAN);
+            else
+                editor_framed(cx - z / 2, 1203 - z / 2, cx + z / 2, 1203 + z / 2, 4, C_WHITE);
+            sprite_piece(SPR_EDIT_STAMPS, TX(cx - pic), TB(1203 - pic), TX(cx + pic), TB(1203 + pic), (float)(n % 8) / 8, (float)(n / 8) / 8,
+                         (float)(n % 8 + 1) / 8, (float)(n / 8 + 1) / 8, C_INK);
+        }
+    }
+    else if (p->tool == EDIT_VIEW)
+        for (int i = 1; i <= 7; i++) {
+            const float cx = x + (560 + 80 * (float)(i - 1)) * k, r = (i == p->view ? 30 : 16) * k;
+            soft_disc(TX(cx), TB(1203), TB(r), 0, 0, 1, i == p->view ? C_WHITE : C_CYAN);
+        }
+    else if (p->tool >= EDIT_FONTS) { /* the letters written, and which is being changed */
+        const int fonts = p->tool == EDIT_FONTS, all = p->chosen < 0, empty = !all && p->letter[p->chosen] < 0;
+        const char *const who = !all ? NULL : !fonts ? "All the letters" : p->chosen == -2 ? "All the English letters" : "All the Japanese letters";
+        for (int i = 0; i < EDIT_SLOTS; i++) {
+            const int n = p->letter[i], english = n < 36, on = i == p->chosen || (all && n >= 0 && (!fonts || (n < 0x99 && english == (p->chosen == -2))));
+            const float z = 62 * k, bx = x + 1060 * k - (float)(EDIT_SLOTS - i) * 70 * k, y = 1250 - z / 2;
+            if (on)
+                soft_box(TX(bx - 5), TB(y - 5), TX(bx + z + 5), TB(y + z + 5), 0xFF00E5FFu);
+            soft_box(TX(bx), TB(y), TX(bx + z), TB(y + z), on ? C_WHITE : n < 0 ? 0xFF2B3336u : C_CYAN);
+            editor_letter(n, bx + z / 2, 1250, 38 * k, C_INK);
+        }
+        if (who)
+            snprintf(s, sizeof s, "%s", who);
+        else
+            snprintf(s, sizeof s, empty ? "Letter %d is empty" : "Letter %d", p->chosen + 1);
+        if (!empty && (fonts || p->tool == EDIT_DESIGN) && (all || !fonts || p->letter[p->chosen] < 0x99))
+            snprintf(s + strlen(s), sizeof s - strlen(s), fonts ? ": font %d" : ": design %d", (fonts ? p->font : p->design) + 1);
+        info_line(FONT_SMALL, 1.2f * k, TX(x + 10 * k), TB(1134), C_WHITE, s);
+    }
+}
+
+/* The keyboard: the slots it writes to, three pages of letters, and what else can be done down the right. */
+static void editor_keyboard(const EditorPage *p, float up)
+{
+    static const char *const PAGES[3] = {"JPN", "ENG", "ICON"}; /* as the rows go */
+    static const int PAGE[3] = {1, 0, 2};
+    const float wide = board_right() - board_left(), k = wide < 2420 ? wide / 2420 : 1.0f, down = (1 - up) * 480;
+#define EX(x) (TX(1280 + ((x) - 1280) * k))
+#define EY(y) (TB(1326 + ((y) - 1326) * k + down))
+#define EBOX(x0, y0, x1, y1, c) soft_box(EX(x0), EY(y0), EX(x1), EY(y1), c)
+    const float cy = 1326 + down;
+    soft_box(canvas_left() - 4, EY(882), canvas_right() + 4, TB(1400), C_INK);
+    soft_box(canvas_left() - 4, EY(874), canvas_right() + 4, EY(882), C_FIELD);
+    for (int i = 0; i < EDIT_SLOTS; i++) {
+        const float x = 140 + 110 * (float)i;
+        const int on = i == p->slot;
+        if (on)
+            EBOX(x - 6, 902, x + 106, 990, 0xFF00E5FFu);
+        EBOX(x, 908, x + 100, 984, on ? C_WHITE : 0xFF2E3A3Du);
+        editor_letter(p->letter[i], 1280 + (x + 50 - 1280) * k, cy + (946 - 1326) * k, 44 * k, on ? C_INK : C_FIELD);
+    }
+    for (int r = 0; r < 4; r++)
+        for (int c = 0; c < 18; c++) {
+            const int code = p->key[r][c], on = r == p->row && c == p->col;
+            const float y0 = 1006 + 78 * (float)r, y1 = y0 + 70;
+            const char *word = NULL;
+            float x0, x1;
+            if (c == 0) {
+                if (r > 2)
+                    continue;
+                x0 = 140, x1 = 340;
+                word = PAGES[r];
+            }
+            else if (c < 16)
+                x0 = 364 + 114 * (float)(c - 1), x1 = x0 + 106;
+            else if (r == 0)
+                x0 = c == 16 ? 2094.0f : 2261.0f, x1 = x0 + 159;
+            else if (c == 17) {
+                x0 = 2094, x1 = 2420;
+                word = r == 1 ? "ERASE" : r == 2 ? "SPACE" : "ENTER";
+            }
+            else
+                continue;
+            if (on)
+                EBOX(x0 - 8, y0 - 8, x1 + 8, y1 + 8, 0xFF00E5FFu);
+            EBOX(x0, y0, x1, y1, on ? C_WHITE : c == 0 && PAGE[r] == p->page ? C_FIELD : c == 0 || c >= 16 ? 0xFF3A4446u : code == 0x386 ? 0xFF1E2628u : C_CYAN);
+            {
+                const float mx = 1280 + ((x0 + x1) / 2 - 1280) * k, my = cy + ((y0 + y1) / 2 - 1326) * k;
+                const DWORD ink = on || (c == 0 && PAGE[r] == p->page) ? C_INK : c == 17 && r == 3 ? C_FIELD : c == 0 || c >= 16 ? C_WHITE : C_INK;
+                if (word)
+                    letters(word, TX(mx) - letters_wide(word) * TB(36 * k) / 2, TB(my), TB(400), TB(36 * k), ink);
+                else if (c >= 16) {
+                    const float d = c == 16 ? -24 * k : 24 * k, a[] = {mx + d, my, mx - d * 0.6f, my - 22 * k, mx - d * 0.6f, my + 22 * k};
+                    board_shape(a, 3, ink);
+                }
+                else if (code == 0x334) /* the marks that change the letter before */
+                    for (int i = 0; i < 2; i++)
+                        soft_line(TX(mx + (18 * (float)i - 14) * k), TB(my - 14 * k), TX(mx + (18 * (float)i - 4) * k), TB(my + 6 * k), TB(7 * k), 0, 0, 1, ink);
+                else if (code == 0x335) {
+                    soft_disc(TX(mx), TB(my), TB(15 * k), 0, 0, 1, ink);
+                    soft_disc(TX(mx), TB(my), TB(8 * k), 0, 0, 1, on ? C_WHITE : C_CYAN);
+                }
+                else if (code < 0x84)
+                    editor_letter(editor_page_of(code), mx, my, 40 * k, ink);
+            }
+        }
+#undef EX
+#undef EY
+#undef EBOX
+}
+
+void menu_editor(const EditorPage *p)
+{
+    static const char *const SIZE[PICK_SIZES] = {"SS", "S", "M", "L", "XL"};
+    static const struct { const char *name, *help, *using; int keys; } TOOL[EDIT_TOOLS + EDIT_LETTER_TOOLS] = {
+        {"SPRAY", "Draw with the spray can.", "Move the can and spray.", KEYS_SPRAY},
+        {"ERASER", "Rub out part of it.", "Move the eraser and rub out.", KEYS_ERASE},
+        {"ZOOM", "Get a closer look.", "Get a closer look.", KEYS_ZOOM},
+        {"STAMP", "Stamp shapes onto it.", "Pick a shape and stamp it.", KEYS_STAMP},
+        {"LETTERING", "Write on it.", "", KEYS_SKATER_BACK},
+        {"ERASE ALL", "Start again on a clean wall.", "You can't undo this.", KEYS_SKATER_BACK},
+        {"SAVE", "Keep it, ready to spray.", "Next, pick a place to save.", KEYS_SKATER_BACK},
+        {"WRITE", "Write up to 15 letters.", "Write up to 15 letters.", KEYS_WRITE},
+        {"FONTS", "Change the font.", "Pick a letter and its font.", KEYS_LETTER},
+        {"MOVE LETTER", "Move the letters around.", "Pick a letter and move it.", KEYS_LETTER},
+        {"LETTER SIZE", "Make the letters bigger or smaller.", "Pick a letter and its size.", KEYS_LETTER},
+        {"TURN LETTERS", "Turn the letters round.", "Pick a letter and turn it.", KEYS_LETTER},
+        {"CHANGE VIEW", "Change how deep the letters look.", "Change how deep the letters look.", KEYS_VIEW},
+        {"CHANGE DESIGN", "Change how the letters are filled in.", "Pick a letter and its design.", KEYS_LETTER},
+        {"DELETE", "Take letters away.", "Pick a letter to take away.", KEYS_DELETE},
+    };
+    static GarageAnim sizes, tools;
+    const double t = now_ms();
+    const int lettering = p->tool >= EDIT_TOOLS && !p->sizes;
+    const float L = board_left(), R = board_right(), wide = R - L, k = wide < 2420 ? wide / 2420 : 1.0f;
+    float in, e;
+    int v0, s0;
+    if (p->size < 0 || p->size >= PICK_SIZES || p->tool < 0 || p->tool >= EDIT_TOOLS + EDIT_LETTER_TOOLS || !screen_begin())
+        return;
+    if (p->sizes) {
+        const float step = 240 * k, x0 = L + 210;
+        float pop;
+        garage_anim(&sizes, p->size, t, &in, &e);
+        pop = 0.6f + 0.4f * ease_back((float)((t - sizes.t_move) / 260));
+        page_heading("CREATE GRAFFITI", game_picture(SPR_GAME_CREATE), in);
+        if (p->in > 0) {
+            v0 = g_nv, s0 = g_nsv;
+            garage_strip(1050, 1280);
+            for (int i = 0; i < PICK_SIZES; i++) {
+                const int on = i == p->size;
+                const float z = (on ? 170 * pop : 112) * k, x = x0 + step * (float)i, h = z * (i == 0 || i == 4 ? 0.36f : 0.44f);
+                menu_tile(TX(x - z / 2), TB(1165 - z / 2), TB(z), -1, on, 1, 0);
+                letters(SIZE[i], TX(x) - letters_wide(SIZE[i]) * TB(h) / 2, TB(1165), TB(z), TB(h), C_INK);
+            }
+            garage_lean(v0, s0, 1165, (wide + 400) * (1 - ease_out(p->in)));
+        }
+        title_footer("Pick a tag size, will ya?", KEYS_SKATER_BACK, 1, p->in);
+        screen_end();
+        return;
+    }
+    garage_anim(&tools, p->tool, t, &in, &e);
+    {
+        char s[16];
+        float w;
+        page_heading(lettering ? "LETTERING" : p->old ? "EDIT GRAFFITI" : "CREATE GRAFFITI",
+                     lettering ? SPR_EDIT_LETTERING : game_picture(p->old ? SPR_GAME_EDIT : SPR_GAME_CREATE), in);
+        snprintf(s, sizeof s, "Size %s", SIZE[p->size]);
+        w = text_width(FONT_SMALL, s) * 1.5f + 60;
+        v0 = g_nv, s0 = g_nsv;
+        soft_box(TX(L + 60), TB(272), TX(L + 60 + w), TB(322), C_INK);
+        info_line(FONT_SMALL, 1, TX(L + 90), TB(297), C_WHITE, s);
+        turn_drawn(v0, s0, TITLE_TILT, TX(L + 600), TB(196));
+    }
+    {
+        const float down = 300 * (1 - in), x1 = R - 1120 * k;
+        const int first = lettering ? EDIT_TOOLS : 0, n = lettering ? EDIT_LETTER_TOOLS : EDIT_TOOLS, open = p->in_use && !p->asked, typing = p->keyboard > 0;
+        const float pop = 0.7f + 0.3f * ease_back((float)((t - tools.t_move) / 220));
+        float x = L + 64;
+        v0 = g_nv, s0 = g_nsv;
+        soft_box(canvas_left() - 4, TB(1062), canvas_right() + 4, TB(1070), C_FIELD);
+        soft_box(canvas_left() - 4, TB(1070), canvas_right() + 4, TB(1400), C_INK);
+        for (int i = 0; i < n && !typing; i++) {
+            const int on = first + i == p->tool, can = !lettering || !i || p->written;
+            const float room = (on ? 136 : 100) * k, z = on ? room * pop : room, mid = x + room / 2;
+            menu_tile(TX(mid - z / 2), TB(1244 - z / 2), TB(z), first + i == EDIT_DELETE ? SPR_EDIT_ERASE_ALL : SPR_EDIT_SPRAY + first + i, on,
+                      on ? 1.0f : !can ? 0.25f : p->in_use ? 0.45f : 1.0f, 0);
+            x += room + 28 * k;
+        }
+        if (!typing)
+            letters(TOOL[p->tool].name, TX(L + 64), TB(1112), TB(900 * k), TB(44 * k), C_FIELD);
+        g_fade = open ? 1.0f : 0.45f;
+        if ((!lettering || p->written) && !typing)
+            editor_values(p, x1, k);
+        g_fade = 1;
+        for (int i = v0; i < g_nv; i++)
+            g_v[i].y += TB(down) * g_scale;
+        for (int i = s0; i < g_nsv; i++)
+            g_sv[i].y += TB(down) * g_scale;
+    }
+    if (p->keyboard > 0)
+        editor_keyboard(p, ease_out(p->keyboard));
+    if (p->asked) {
+        static const char *const TITLE[3] = {"LEAVE THE EDITOR", "ERASE ALL", "SAVE GRAFFITI"};
+        static const char *const SAY[3] = {"It'll all get erased, yo...", "You wanna erase this?", "Is this what ya want?"};
+        editor_band(TITLE[p->asked - 1], SAY[p->asked - 1], p->no != 0);
+    }
+    title_footer(p->asked == 1 ? "Any graffiti you haven't saved will be lost." : p->in_use ? TOOL[p->tool].using : TOOL[p->tool].help,
+                 p->asked || !p->in_use ? KEYS_SKATER_BACK : TOOL[p->tool].keys, 1, 1);
+    screen_end();
 }
 
 /* ReJet's own actions on a controller, if the player has given them a button: a screenshot, photo mode. */

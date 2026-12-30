@@ -53,6 +53,30 @@ static size_t list(unsigned char *b)
     return 64 + n;
 }
 
+/* A file of two textures, 8 pixels wide: DXT1 then DXT3. */
+static void textures(void)
+{
+    unsigned char b[512] = {0}, in[4] = {0, 255, 0, 255}, big[8 * 8];
+    int width = 0, dxt3 = -1;
+    memcpy(b, "NORM", 4);
+    put(b, 4, 2);
+    put(b, 16, 64), put(b, 20, 32), put(b, 24, 64);
+    put(b, 32, 160), put(b, 36, 0), put(b, 40, 96);
+    put(b, 64, 0x1234), put(b, 64 + 0x14, 8), put(b, 64 + 0x18, 0x105);
+    put(b, 160, 0x5678), put(b, 160 + 0x14, 8), put(b, 160 + 0x18, 0x506);
+    CHECK(pickit_texture(b, sizeof b, 0x1234, &width, &dxt3) == b + 96 && width == 8 && !dxt3);
+    CHECK(pickit_texture(b, sizeof b, 0x5678, &width, &dxt3) == b + 192 && width == 8 && dxt3 == 1);
+    CHECK(!pickit_texture(b, sizeof b, 0x9999, &width, &dxt3));
+    CHECK(pickit_texture(b, 256, 0x5678, &width, &dxt3) != NULL);
+    CHECK(!pickit_texture(b, 255, 0x5678, &width, &dxt3)); /* cut short */
+    CHECK(!pickit_texture(b, 0, 0x1234, &width, &dxt3));
+    put(b, 160 + 0x18, 0x107);
+    CHECK(!pickit_texture(b, sizeof b, 0x5678, &width, &dxt3)); /* another format */
+
+    pickit_enlarge(in, 2, 2, 2, 4, big); /* left half clear, right half covered, the edge between them sharp */
+    CHECK(big[0] == 0 && big[2] == 0 && big[5] == 255 && big[7] == 255 && big[63] == 255);
+}
+
 void test_pickit(void)
 {
     unsigned char *b = calloc(1, 4096), *whole = calloc(1, 8192), out[SIZE * SIZE];
@@ -85,4 +109,5 @@ void test_pickit(void)
     CHECK(!pickit_trace(b, n, -1, 1, out, SIZE));
     free(b);
     free(whole);
+    textures();
 }

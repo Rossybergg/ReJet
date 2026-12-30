@@ -18,3 +18,4 @@ pal,here,note
 0x001DD41C,0x001D87A4,the Garage's test run: slot 3 of its vtable; the only place on the US disc holding its draw method; the methods around it match
 0x0022C4E4,0x00225C7C,where a design is shown while picking graffiti: the same 60 bytes; the only place on the US disc
 0x0022D9D8,0x00227170,the graffiti's English names: the only pointer on the US disc to the first name
+0x001DF8AC,0x001DA35C,creating graffiti: slot 3 of its vtable; the only place on the US disc holding its draw method; the methods around it match
