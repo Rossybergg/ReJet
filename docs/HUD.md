@@ -71,6 +71,18 @@ Menu: Game > **HUD: Classic / Refined / ReJet** (`rejet.ini` [Display] `Hud=0/1/
 
 ## The ReJet HUD (the "Velocity" design, 2026-12-13)
 
+**Velocity 2.0** (2026-12-30, the user's brief: about 80% Velocity, 20% the new menus). The menus can be bold because they have the player's full attention; in play the street does. The rules for anything added to the HUD:
+
+- Velocity's layout, sizes, slants and digits stay. Health, paint, arrows, speed, score, tags, objective and race position are unchanged.
+- The menus' lettering (`letters`) is for headings and labels only: the area, BOOST READY, LAP, RACE/TIME, NOW PLAYING, 132 FM, ACHIEVEMENT UNLOCKED. Songs, tricks and objectives stay in Barlow (more characters, easier to read small).
+- Strips are plain black (`vplate`), with one thin yellow line along the foot where they head something. No bar marks, double lines, tilted banners, glows or panels: those belong to the menus (photo mode keeps its marked strips).
+- The combo is a smaller strip: points yellow, multiplier cyan.
+- The area comes in large for two seconds with its picture (the achievements' area icons) on a cyan tile, then shrinks in 0.3 s to a 20 px strip with the picture small. The Garage and the parks have no picture, so just the name.
+- Motion only on a change: BOOST READY flashes once, a finished tag blinks its tile white, a new lap's marker pops, a new multiplier kicks.
+- Coverage of the screen, measured on the same frames (before, now): skating 2.8%, 2.6%; combo 3.9%, 3.4%; racing 3.1%, 2.8%; music 3.8%, 3.6%; the area's two-second introduction 3.2%, 3.7%.
+
+Where the notes below differ (bar marks on every strip, sizes), this list is the newer.
+
 - **Races** (2026-12-14, the user's design): the position top left in place of the score, large yellow digits with ST/ND/RD/TH, and under it a black LAP strip (white bar marks, as every strip) with one cyan pip per lap reached; the RACE strip and time stay top centre; the game's position line along the bottom stays as it is. The same in story races and versus. The area banner is hidden while a race timer shows.
 - **Item tile**: under the paint row at the right, a pickup's pictogram on the yellow tile; it spins through the icons with the game's slot after a pickup and kicks as it settles. Boost (item 0) is the arrows, so it has no tile. The game's slot is never drawn under the ReJet HUD: in split screen player 1's is drawn only through a deferred 3D list outside the HUD walk (0x5F0D0, 0x1080A0, 0x46EF0), so its draw method is wrapped and its draws dropped (`item_slot_draw`), and a player whose slot isn't seen gets their item from stat 0xC with ReJet's own spin. Item 1, not yet seen, shows "!". The test tube and the two cans were made in ComfyUI like the rest (x20 by editing the x1 can), picked by the user.
 

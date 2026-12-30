@@ -301,7 +301,7 @@ enum {
     SPR_PICT_BOOST, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3, SPR_PICT_SKULL,
     SPR_PICT_SPRAY, SPR_PICT_RUNNER, SPR_PICT_BALL, SPR_PICT_TAG, SPR_PICT_TUBE, SPR_PICT_CANX1, SPR_PICT_CANX20,
     /* words, in the digits' style */
-    SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
+    SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_ORD,
     /* the title menu's words, large then small (each kept at the size it's drawn), in the game's row order */
     SPR_TITLE_NEW, SPR_TITLE_LOAD, SPR_TITLE_VS, SPR_TITLE_START, SPR_TITLE_NEW_S, SPR_TITLE_LOAD_S, SPR_TITLE_VS_S,
     /* the file screen's and Now Loading's */
@@ -329,7 +329,7 @@ static struct {
     {L"HUD_PICT_BOOST", 60}, {L"HUD_PICT_ALERT", 60}, {L"HUD_PICT_BOLT", 60}, {L"HUD_PICT_BOMB1", 60},
     {L"HUD_PICT_BOMB2", 60}, {L"HUD_PICT_BOMB3", 60}, {L"HUD_PICT_SKULL", 60}, {L"HUD_PICT_SPRAY", 60},
     {L"HUD_PICT_RUNNER", 60}, {L"HUD_PICT_BALL", 60}, {L"HUD_PICT_TAG", 60}, {L"HUD_PICT_TUBE", 60}, {L"HUD_PICT_CANX1", 60}, {L"HUD_PICT_CANX20", 60},
-    {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
+    {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_ORD", 36},
     {L"TITLE_NEW_GAME", 66}, {L"TITLE_LOAD_GAME", 66}, {L"TITLE_VS_MODE", 66}, {L"TITLE_PRESS_START", 66},
     {L"TITLE_NEW_GAME", 34}, {L"TITLE_LOAD_GAME", 34}, {L"TITLE_VS_MODE", 34},
     {L"TITLE_SAVE_GAME", 45}, {L"TITLE_NOW_LOADING", 50}, {L"TITLE_FILE_1", 66}, {L"TITLE_FILE_2", 66}, {L"TITLE_FILE_3", 66},
@@ -3885,6 +3885,20 @@ static float vstrip(float x0, float y0, float x1, float h)
     return x0 + h * 0.3f + 3 * bw * 2.2f + h * 0.2f;
 }
 
+/* Velocity 2.0's strip (the user, 2026-12-30): plain black, with one thin yellow line along its foot where it's a heading. */
+static void vplate(float x0, float y0, float x1, float h, int line)
+{
+    pgram(x0, y0, x1, y0 + h, 0.25f, C_INK);
+    if (line)
+        pgram(x0, y0 + h - VS(2), x1, y0 + h, 0.25f, V_YELLOW);
+}
+
+/* The menus' lettering, further down: the HUD's headings and labels. */
+static float letters_wide(const char *s);
+static float letters_height(const char *s, float w, float h);
+static float letters(const char *s, float x, float cy, float w, float h, DWORD c);
+static int area_icon(int stage);
+
 /* A slash between two numbers in the digits' style, for a number h tall at y; returns its width. */
 static float vslash(float x, float y, float h, DWORD c)
 {
@@ -3945,8 +3959,10 @@ typedef struct {
     float away; /* 0..1: the area and objective strips slid out of the way of a talk box (the DJ's call) */
     double item_ms; /* the item slot's spin ended (its tile kicks) */
     int item_spin;  /* it was spinning last frame */
+    double tag_ms, lap_ms; /* a tag was finished (its tile blinks), a lap begun (its marker pops) */
+    int tags, tags_of, lap;
 } VelState;
-#define VEL_INIT {{0, -1, 0, 0}, {0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0, -1e9, 0}
+#define VEL_INIT {{0, -1, 0, 0}, {0}, 0, -1e9, -1e9, -1e9, 0, 0, 0, 0, -1e9, 0, -1e9, -1e9, 0, 0, 0}
 /* Each player's HUD animations (split screen draws one HUD per player). */
 static VelState g_vels[HUD_PLAYERS] = {VEL_INIT, VEL_INIT, VEL_INIT, VEL_INIT};
 static VelState *g_velp = &g_vels[0];
@@ -4011,26 +4027,34 @@ static float draw_race_place(HudValues v, float L, float T)
     }
     if (v.race_lap >= 0 && v.race_laps > 0) {
         char a[8], b[8];
-        float h = VS(30), dh = VS(24), sh = VS(16), x, w;
+        float h = VS(26), dh = VS(22), sh = VS(16), cap = VS(11), x = L + VS(13), w;
+        float pop = 1 - ease_out(progress(g_vel.lap_ms, 260));
+        if (v.race_lap != g_vel.lap) {
+            if (v.race_lap == g_vel.lap + 1 && g_vel.lap > 0)
+                g_vel.lap_ms = now_ms(), pop = 1;
+            g_vel.lap = v.race_lap;
+        }
         snprintf(a, sizeof a, "%d", v.race_lap);
         snprintf(b, sizeof b, "%d", v.race_laps);
-        w = sprite_width(SPR_WORD_LAP, dh * 0.55f) + VS(8) + hud_number_width(a, dh) + VS(4) + sh * 0.5f +
-            hud_number_width(b, sh);
-        x = vstrip(L, y, L + VS(46) + w + VS(18), h);
-        x += sprite(SPR_WORD_LAP, x, y + h / 2 - dh * 0.55f * 0.5f, dh * 0.55f, V_IVORY) + VS(8);
+        w = letters_wide("LAP") * cap + VS(8) + hud_number_width(a, dh) + VS(4) + sh * 0.5f + hud_number_width(b, sh);
+        vplate(L, y, L + w + VS(30), h, 0);
+        x += letters("LAP", x, y + h / 2, VS(200), cap, V_IVORY) + VS(8);
         x += hud_number(a, x, y + h / 2 - dh * 0.645f + VS(1), dh, V_IVORY) + VS(4);
         x += vslash(x, y + h / 2 - sh * 0.645f + VS(4), sh, V_IVORY);
         hud_number(b, x, y + h / 2 - sh * 0.645f + VS(4), sh, V_IVORY);
         y += h + VS(6);
-        for (int i = 0; i < v.race_laps && i < 9; i++) /* one pip per lap, lit up to this one (cyan: progress) */
-            pgram(L + VS(4) + i * VS(30), y, L + VS(4) + i * VS(30) + VS(26), y + VS(6), V_SLOPE,
-                  i < v.race_lap ? V_CYAN : V_TRACK);
+        for (int i = 0; i < v.race_laps && i < 9; i++) { /* one pip per lap, lit up to this one (cyan: progress); a new one pops */
+            float grow = i == v.race_lap - 1 ? VS(3) * pop : 0, px = L + VS(4) + i * VS(30);
+            pgram(px - grow, y - grow, px + VS(26) + grow, y + VS(6) + grow, V_SLOPE,
+                  i < v.race_lap ? mix(V_CYAN, 0xFFFFFFFFu, grow / VS(3)) : V_TRACK);
+        }
         y += VS(6) + VS(10);
     }
     if (g_split_hud && v.race_time >= 0) { /* split screen: the race time in each half, on a strip under the lap (the top
                                             * centre is where the halves meet; user, 2026-12-14) */
         float h = VS(26), dh = VS(22), x, w = draw_race_timer_at(v.race_time, V_IVORY, 0, 0, dh, 0);
-        x = vstrip(L, y, L + VS(46) + w + VS(18), h);
+        x = L + VS(13);
+        vplate(L, y, L + w + VS(24), h, 0);
         draw_race_timer_at(v.race_time, V_IVORY, x + w / 2, y + h / 2 - dh * 0.645f + VS(1), dh, 1); /* as LAP's */
         y += h + VS(10);
     }
@@ -4072,7 +4096,7 @@ static void draw_velocity_hud(HudValues v)
 
     { /* the combo strip: points x multiplier (the multiplier as big as the points), then the combo's total; it slides
        * in from the left on the game's own timing. Under it, "N TRICKS / name" in the menu's slanted lettering. */
-        float y = combo_y, h = VS(34), dh = VS(28);
+        float y = combo_y, h = VS(30), dh = VS(25);
         if (v.trick_mult != g_vel.mult) {
             if (v.trick_mult > g_vel.mult && v.trick_mult > 1)
                 g_vel.mult_ms = now;
@@ -4083,7 +4107,7 @@ static void draw_velocity_hud(HudValues v)
         if (g_vel.combo.fade > 0) {
             const HudCombo *c = &g_vel.combo;
             char p[16], m[16], t[16];
-            float slide = DW(420) * (1 - c->slide), x0 = L - slide, cx, wp, wm, wt, w, ty = y + h / 2 - dh * 0.645f;
+            float slide = DW(420) * (1 - c->slide), x0 = L - slide, cx = x0 + VS(14), wp, wm, wt, w, ty = y + h / 2 - dh * 0.645f - VS(1);
             float accent = 1 + 0.25f * (1 - ease_out(progress(g_vel.mult_ms, 160))); /* a new multiplier: a short kick */
             float tf = c->swap;
             hudkit_group_digits(c->points, g_settings.language, p, sizeof p);
@@ -4092,16 +4116,16 @@ static void draw_velocity_hud(HudValues v)
             wp = hud_number_width(p, dh);
             wm = hud_number_width(m, dh);
             wt = hud_number_width(t, dh) + VS(6) + sprite_width(SPR_WORD_PTS, dh * 0.55f);
-            w = wp + VS(10) + wm;
+            w = wp + VS(9) + wm;
             if (tf > 0 && wt > w)
                 w = wt;
             g_fade = c->fade;
-            cx = vstrip(x0, y, x0 + VS(62) + w + VS(18), h);
+            vplate(x0, y, x0 + w + VS(30), h, 1);
             if (tf < 1) {
                 g_fade = c->fade * (1 - tf);
-                hud_number(p, cx, ty, dh, V_IVORY);
-                hud_number(m, cx + wp + VS(10) - wm * (accent - 1) * 0.5f, ty - dh * (accent - 1) * 0.5f, dh * accent,
-                           V_YELLOW);
+                hud_number(p, cx, ty, dh, V_YELLOW);
+                hud_number(m, cx + wp + VS(9) - wm * (accent - 1) * 0.5f, ty - dh * (accent - 1) * 0.5f, dh * accent,
+                           V_CYAN);
             }
             if (tf > 0) {
                 float x = cx;
@@ -4201,16 +4225,12 @@ static void draw_velocity_hud(HudValues v)
         g_vel.item_spin = v.item >= 0 && v.item_spinning;
         if (ready) { /* a small plate under the arrows, only once a boost is ready (the user, 2026-12-13) */
             const char *word = "BOOST READY";
-            float in = ease_back(progress(g_vel.ready_ms, 150)), ph = VS(15), cap = VS(10);
-            float tw, px1 = right, py = y + tile + VS(5), px0;
-            g_tscale = g_font_cap[FONT_SMALL] > 0 ? cap * g_scale / g_font_cap[FONT_SMALL] : 1;
-            tw = text_width(FONT_SMALL, word);
-            px0 = px1 - tw - VS(14) + (1 - in) * VS(24);
+            float in = ease_back(progress(g_vel.ready_ms, 150)), ph = VS(15), cap = VS(8.5f);
+            float px1 = right, py = y + tile + VS(5), px0 = px1 - letters_wide(word) * cap - VS(14) + (1 - in) * VS(24);
+            float flash = 1 - progress(g_vel.ready_ms + 120, 320); /* once, as it settles */
             g_fade = clamp01(in);
-            pgram_framed(px0, py, px1 - ph * 0.25f, py + ph, 0.25f, VS(1.6f), V_YELLOW);
-            text(FONT_SMALL, (px0 + px1 - ph * 0.25f) / 2 + ph * 0.12f,
-                 py + ph / 2 + cap / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 1, C_INK, word);
-            g_tscale = 1;
+            pgram_framed(px0, py, px1 - ph * 0.25f, py + ph, 0.25f, VS(1.6f), mix(V_YELLOW, 0xFFFFFFFFu, flash));
+            letters(word, px0 + VS(7), py + ph / 2, VS(300), cap, C_INK);
             g_fade = 1;
         }
     }
@@ -4239,20 +4259,25 @@ static void draw_velocity_hud(HudValues v)
                                         * the area, on the black strip; large for two seconds on entering it, then
                                         * small. Only areas confirmed in play are named (hudkit.c); the others show
                                         * nothing */
-        const char *name = hudkit_area_name(v.stage);
-        float big = v.stage_age < 2.0f ? 1 : v.stage_age < 2.25f ? 1 - ease_out((v.stage_age - 2.0f) / 0.25f) : 0;
-        float in = ease_out(clamp01(v.stage_age / 0.15f)), h = VS(24) + VS(14) * big;
-        float y = above_tags - h, x0;
-        int font = big > 0.5f ? FONT_ITEM : FONT_SMALL;
-        float x, tw;
-        if (font == FONT_SMALL) /* the strip that stays: the short name (the full one was in the intro) */
-            name = hudkit_area_short_name(v.stage);
-        tw = text_width(font, name);
-        x0 = L - (1 - in) * DW(200) - hudkit_slide_away(L, canvas_left(), VS(62) + tw + VS(10), VS(24), away);
-        x = vstrip(x0, y, x0 + VS(62) + tw + VS(10), h);
-        g_italic = 0.18f;
-        text(font, x, y + (h - g_font_px[font] / g_scale) / 2, 0, V_IVORY, name);
-        g_italic = 0;
+        float big = v.stage_age < 2.0f ? 1 : v.stage_age < 2.3f ? 1 - ease_out((v.stage_age - 2.0f) / 0.3f) : 0;
+        /* the strip that stays has the short name (the full one was in the intro) */
+        const char *name = big > 0.5f ? hudkit_area_name(v.stage) : hudkit_area_short_name(v.stage);
+        float in = ease_out(clamp01(v.stage_age / 0.15f)), h = VS(20) + VS(20) * big, most = VS(560);
+        float cap = letters_height(name, most, VS(8.5f) + VS(10.5f) * big), tw = letters_wide(name) * cap;
+        const int icon = area_icon(v.stage), has = icon != SPR_PICT_TAG; /* the Garage and the parks have no picture */
+        float at = has ? VS(31) + VS(29) * big : VS(13) + VS(5) * big;
+        float wide = at + tw + VS(13) + VS(3) * big, iz = VS(17) + VS(17) * big;
+        float y = above_tags - h, x0 = L - (1 - in) * DW(200) - hudkit_slide_away(L, canvas_left(), wide, VS(24), away);
+        pgram(x0, y, x0 + wide, y + h, 0.25f, C_INK);
+        if (big > 0) /* the intro: its picture on a cyan tile, and the yellow line; both go as it shrinks */
+            pgram(x0, y + h - VS(2.2f), x0 + wide, y + h, 0.25f, with_alpha(V_YELLOW, big));
+        if (big > 0 && has) {
+            pgram(x0 - VS(1.5f), y - VS(1), x0 + h + VS(3), y + h + VS(1), 0.25f, with_alpha(C_INK, big));
+            pgram(x0 + VS(1), y + VS(1), x0 + h + VS(1), y + h - VS(1), 0.25f, with_alpha(V_CYAN, big));
+        }
+        if (has)
+            sprite(icon, x0 + VS(17) + VS(9) * big - sprite_width(icon, iz) / 2, y + h / 2 - iz / 2, iz, mix(V_CYAN, C_INK, big));
+        letters(name, x0 + at, y + h / 2 - VS(1) * big, most, cap, V_IVORY);
     }
 
     if (v.show_cans && v.tags_total > 0) { /* bottom left: the stage's tags, done (cyan) of total, on a cyan tile with
@@ -4262,9 +4287,12 @@ static void draw_velocity_hud(HudValues v)
         float pop = 1 + 0.25f * v.tag_fade, tile = VS(38) * pop, dh = VS(34) * pop, sh = VS(20), y = B - tile, x = L;
         float ty = y + tile / 2 - sh * 0.645f + sh * 0.2f; /* the total's top */
         DWORD rest = v.tags_done >= v.tags_total ? V_CYAN : V_IVORY;
+        if (v.tags_done > g_vel.tags && v.tags_total == g_vel.tags_of)
+            g_vel.tag_ms = now;
+        g_vel.tags = v.tags_done, g_vel.tags_of = v.tags_total;
         snprintf(d, sizeof d, "%d", v.tags_done);
         snprintf(t, sizeof t, "%d", v.tags_total);
-        sprite(SPR_TILE_WHITE, x, y, tile, V_CYAN); /* the paint tile's shape */
+        sprite(SPR_TILE_WHITE, x, y, tile, mix(V_CYAN, 0xFFFFFFFFu, 1 - progress(g_vel.tag_ms, 350))); /* the paint tile's shape; a blink when one is done */
         sprite(SPR_PICT_TAG, x, y, tile, C_WHITE);
         x += tile + VS(10);
         x += hud_number(d, x, y + tile / 2 - dh * 0.645f, dh, V_CYAN) + VS(3);
@@ -4309,11 +4337,14 @@ static void draw_velocity_hud(HudValues v)
 
     if (v.race_time >= 0 && !g_split_hud) { /* races only: a small RACE strip and the time, top centre */
         float cx = (DX(0) + DX(1280)) / 2, w = draw_race_timer(v.race_time, V_IVORY, cx + VS(44), T - VS(6));
-        float sx1 = cx + VS(44) - w / 2 - VS(10), h = VS(24), y = T - VS(6) + VS(14);
-        float tx = vstrip(sx1 - VS(84), y, sx1, h);
+        float sx1 = cx + VS(44) - w / 2 - VS(10), h = VS(22), y = T + VS(9), cap = VS(9.5f), sx0;
+        const char *label;
         FlowStatus flow;
         flow_status(&flow);
-        text(FONT_SMALL, tx, y + (h - g_font_px[FONT_SMALL] / g_scale) / 2, 0, V_IVORY, hudkit_timer_label(debugkit_mission_file(flow.mission)));
+        label = hudkit_timer_label(debugkit_mission_file(flow.mission));
+        sx0 = sx1 - letters_wide(label) * cap - VS(24);
+        vplate(sx0, y, sx1, h, 1);
+        letters(label, sx0 + VS(15), y + h / 2 - VS(1), VS(200), cap, V_IVORY);
     }
 }
 
@@ -4543,8 +4574,7 @@ static void draw_ach_banner(void)
     tab = h * 1.25f;
     g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(12) * g_scale / g_font_cap[FONT_SMALL] : 1;
     tw = text_width(FONT_SMALL, name);
-    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(8.5f) * g_scale / g_font_cap[FONT_SMALL] : 1;
-    hw = text_width(FONT_SMALL, header);
+    hw = letters_wide(header) * VS(7.2f);
     g_tscale = saved_t;
     x1 = DX(1280 - 32) + slide * (tab + tw + VS(60));
     x0 = x1 - tab - VS(12) - (tw > hw ? tw : hw) - VS(18);
@@ -4552,12 +4582,10 @@ static void draw_ach_banner(void)
     g_fade = 1;
     /* the header on a small cyan strip, then the name on the black strip under it, the trophy on its cyan tab */
     pgram(x1 - hw - VS(20) - tab * 0.3f, y, x1 - tab * 0.3f, y + head, 0.25f, V_CYAN);
-    g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(8.5f) * g_scale / g_font_cap[FONT_SMALL] : 1;
-    text(FONT_SMALL, x1 - tab * 0.3f - VS(10), y + head / 2 + VS(8.5f) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2,
-         C_INK, header);
+    letters(header, x1 - tab * 0.3f - VS(8) - hw, y + head / 2, VS(400), VS(7.2f), C_INK);
     y += head + VS(3);
-    pgram(x0, y, x1, y + h, 0.25f, C_INK);
-    pgram(x1 - tab, y, x1, y + h, 0.25f, V_CYAN);
+    vplate(x0, y, x1, h, 1);
+    pgram_framed(x1 - tab, y + VS(2), x1 - VS(1), y + h - VS(2), 0.25f, VS(2), V_CYAN);
     ach_icon_draw(icon, x1 - tab / 2 + h * 0.1f, y + h * 0.07f, h * 0.86f, C_INK);
     g_tscale = g_font_cap[FONT_SMALL] > 0 ? VS(12) * g_scale / g_font_cap[FONT_SMALL] : 1;
     g_italic = 0.18f;
@@ -4576,7 +4604,7 @@ static void draw_now_playing(void)
     static RadioNow now;
     static unsigned long shown;
     static double at;
-    const float cap_t = 13, cap_a = 8.5f, cap_h = 8.5f, most = 430;
+    const float cap_t = 13, cap_a = 8.5f, cap_h = VS(7.2f), most = 430; /* cap_h: the headings, in the menus' lettering */
     float age, slide, h = VS(42), head = VS(15), tab = VS(38), tw, aw, hw, fw = 0, x1, x0, y, saved_t = g_tscale, saved_f = g_fade;
     const char *header = "NOW PLAYING";
     HudValues v;
@@ -4605,10 +4633,9 @@ static void draw_now_playing(void)
         return;
     slide = 1 - ease_out(clamp01(age / 320.0f)) + ease_out(clamp01((age - (NOW_MS - 320)) / 320.0f));
 #define CAP(c) (g_tscale = VS(c) * g_scale / g_font_cap[FONT_SMALL])
-    CAP(cap_h);
-    hw = text_width(FONT_SMALL, header);
+    hw = letters_wide(header) * cap_h;
     if (now.own)
-        fw = text_width(FONT_SMALL, "132 FM") + VS(20);
+        fw = letters_wide("132 FM") * cap_h + VS(20);
     CAP(cap_t);
     tw = text_width(FONT_SMALL, now.title);
     CAP(cap_a);
@@ -4626,28 +4653,27 @@ static void draw_now_playing(void)
         g_fade = 1;
         /* its strip on top, with the station's beside it when it's the player's own song */
         pgram(x1 - hw - fw - VS(26), y, x1 - fw - VS(4), y + head, 0.25f, V_CYAN);
-        CAP(cap_h);
-        text(FONT_SMALL, x1 - fw - VS(15), y + head / 2 + VS(cap_h) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2, C_INK, header);
+        letters(header, x1 - fw - VS(13) - hw, y + head / 2, VS(400), cap_h, C_INK);
         if (now.own) {
             pgram(x1 - fw, y, x1, y + head, 0.25f, V_YELLOW);
-            text(FONT_SMALL, x1 - VS(10), y + head / 2 + VS(cap_h) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2, C_INK, "132 FM");
+            letters("132 FM", x1 - fw + VS(12), y + head / 2, VS(200), cap_h, C_INK);
         }
         y += head + VS(3);
-        pgram(x0, y, x1, y + h, 0.25f, C_INK);
-        pgram(x0, y, x0 + tab, y + h, 0.25f, now.own ? V_YELLOW : V_CYAN);
+        vplate(x0, y, x1, h, 1);
+        pgram_framed(x0 + VS(2), y + VS(2), x0 + tab, y + h - VS(2), 0.25f, VS(2), now.own ? V_YELLOW : V_CYAN);
         for (int i = 0; i < 4; i++) { /* the level bars, dancing */
             float t = age / 1000.0f, up = 0.35f + 0.65f * fabsf(sinf(t * (5.1f + 1.3f * i) + i * 1.9f) * cosf(t * (2.3f + 0.7f * i)));
-            float bx = x0 + VS(9) + VS(5.6f) * i, by = y + h - VS(9);
-            box(bx, by - VS(24) * up, bx + VS(3.8f), by, VS(24) * up * 0.25f, C_INK);
+            float bx = x0 + VS(10) + VS(5.6f) * i, by = y + h - VS(7.5f);
+            box(bx, by - VS(27) * up, bx + VS(4.4f), by, VS(27) * up * 0.25f, C_INK);
         }
         tx = x0 + tab + VS(12);
         CAP(cap_t * squeeze_t);
         g_italic = 0.18f;
-        text(FONT_SMALL, tx, y + (now.artist[0] ? VS(21) : h / 2 + VS(cap_t) / 2) - g_font_base[FONT_SMALL] * g_tscale / g_scale, 0,
+        text(FONT_SMALL, tx, y + (now.artist[0] ? VS(20.5f) : h / 2 + VS(cap_t) / 2 - VS(1)) - g_font_base[FONT_SMALL] * g_tscale / g_scale, 0,
              V_IVORY, now.title);
         g_italic = 0;
         CAP(cap_a * squeeze_a);
-        text(FONT_SMALL, tx, y + VS(34.5f) - g_font_base[FONT_SMALL] * g_tscale / g_scale, 0, now.own ? V_YELLOW : V_CYAN, now.artist);
+        text(FONT_SMALL, tx, y + VS(33) - g_font_base[FONT_SMALL] * g_tscale / g_scale, 0, now.own ? V_YELLOW : V_CYAN, now.artist);
     }
 #undef CAP
     g_tscale = saved_t;

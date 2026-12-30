@@ -30,7 +30,6 @@ HUD_PICT_CANX20 RCDATA "hud/hud_pict_canx20.png"
 HUD_WORD_TRICKS RCDATA "hud/hud_word_tricks.png"
 HUD_WORD_PTS RCDATA "hud/hud_word_pts.png"
 HUD_WORD_GET RCDATA "hud/hud_word_get.png"
-HUD_WORD_LAP RCDATA "hud/hud_word_lap.png"
 HUD_WORD_ORD RCDATA "hud/hud_word_ord.png"
 /* the ReJet title menu's words (tools/art/title_words.py) */
 TITLE_NEW_GAME RCDATA "hud/title_new_game.png"
