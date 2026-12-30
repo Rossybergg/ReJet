@@ -2048,7 +2048,7 @@ static void display_items_update(void)
     g_display[2].nchoices = g_res_n; /* Internal resolution: the native height may add one */
 }
 /* ReJet Radio (audio/radio.h) */
-static const char *const MUSIC_NAMES[] = {"The game's", "My music"};
+static const char *const MUSIC_NAMES[] = {"Original", "Custom"};
 static char g_now_text[200] = "Nothing yet", g_music_help[200];
 static void changed_music(void)
 {
@@ -2066,12 +2066,12 @@ static void music_next(void)
     if (radio_on_air())
         radio_next();
     else
-        menu_toast(g_settings.radio ? "No songs yet: put some in the music folder" : "Set Music to My music first");
+        menu_toast(g_settings.radio ? "No songs yet: put some in the music folder" : "Set Music to Custom first");
 }
 static Item g_audio[] = {
     {IT_SLIDER, "Volume", &g_settings.volume, NULL, 0, 0, -1, changed_save, "Master volume."},
     CHOICE("Music", g_settings.radio, MUSIC_NAMES, 0, changed_music, g_music_help),
-    {IT_SLIDER, "My music volume", &g_settings.radio_volume, NULL, 0, 0, -1, changed_save,
+    {IT_SLIDER, "Custom music volume", &g_settings.radio_volume, NULL, 0, 0, -1, changed_save,
      "How loud your own songs are. The game still turns them down when the DJ talks."},
     TOGGLE("Shuffle", g_settings.radio_shuffle, 0, changed_save, "Your songs in any order. Off, in order of their file names."),
     ACTION("Next song", -2, music_next, "Skips to the next of your songs."),
@@ -4803,6 +4803,6 @@ void menu_init(const MenuHost *host)
         once = 1;
     }
     g_host = *host;
-    snprintf(g_music_help, sizeof g_music_help, "My music plays your own songs instead of the game's, from %s.", radio_folder_label());
+    snprintf(g_music_help, sizeof g_music_help, "Custom plays your own songs instead of the game's, from %s.", radio_folder_label());
     sync_from_settings(); /* the welcome message comes when the splash ends */
 }

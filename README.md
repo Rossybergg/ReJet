@@ -227,7 +227,7 @@ Three- and four-player matches currently use the Classic HUD.
 - Change what each button and key does under **Controls > Change buttons and keys**, and give a spare button to screenshots or photo mode (new in 0.12, in testing).
 - Controller and keyboard support, with rumble strength (or off) under **Controls > Rumble**. The game rumbles when you're hit.
 - Recommended settings automatically selected for your system, including Steam Deck.
-- Play your own songs instead of the game's, like the Xbox's custom soundtracks: put WAV, MP3, FLAC, M4A or WMA files in the folder that **Audio > Open the music folder** opens and set **Audio > Music** to My music (new in 0.12, in testing). They play at the game's own loudness, and the game still turns them down when the DJ talks.
+- Play your own songs instead of the game's, like the Xbox's custom soundtracks: put WAV, MP3, FLAC, M4A or WMA files in the folder that **Audio > Open the music folder** opens and set **Audio > Music** to Custom (new in 0.12, in testing). They play at the game's own loudness, and the game still turns them down when the DJ talks.
 - A "now playing" pop-up with the song and artist, for the game's songs and your own. Turn it off under **Audio > Now playing pop-up** (new in 0.12, in testing).
 - Volume controls, mute when the game loses focus, VSync and an FPS counter.
 - Positional sound, as on the Xbox: sounds in the world fade with distance and come from their side.
