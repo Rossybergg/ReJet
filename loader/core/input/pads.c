@@ -36,6 +36,8 @@ static PadLook g_xinput_look[4];
 static SdlPad g_sdl[SDL_PADS];
 static PadLook g_used;     /* the controller used last */
 static unsigned g_used_by; /* its source */
+static DWORD g_thread;                /* the pads thread, once it has SDL */
+static volatile LONG g_stop, g_stopped; /* pads_stop: asked, done */
 
 static struct {
 #define X(ret, name, args) ret(SDLCALL *name) args;
@@ -347,9 +349,20 @@ static DWORD WINAPI pads_thread(LPVOID arg)
     int sdl = g_settings.other_pads && !platform_get()->wine[0] && sdl_load();
     ULONGLONG scanned = 0;
     (void)arg;
-    if (sdl)
+    if (sdl) {
         virtual_start();
+        g_thread = GetCurrentThreadId();
+    }
     for (;;) {
+        if (sdl && g_stop) {
+            for (int i = 0; i < SDL_PADS; i++)
+                if (g_sdl[i].source) {
+                    S.SDL_RumbleGamepad(g_sdl[i].pad, 0, 0, 0);
+                    S.SDL_CloseGamepad(g_sdl[i].pad); /* waits until that has been sent */
+                }
+            InterlockedExchange(&g_stopped, 1);
+            Sleep(INFINITE); /* the process is ending */
+        }
         ULONGLONG t = GetTickCount64();
         int reading = 0;
         if (sdl) {
@@ -448,6 +461,15 @@ void pads_rumble(unsigned port, WORD low, WORD high)
         XINPUT_VIBRATION v = {low, high};
         XInputSetState(source - 1, &v);
     }
+}
+
+void pads_stop(void)
+{
+    if (!g_thread || g_thread == GetCurrentThreadId())
+        return;
+    InterlockedExchange(&g_stop, 1);
+    for (int i = 0; i < 30 && !g_stopped; i++) /* no locks: whoever crashed may hold them */
+        Sleep(10);
 }
 
 PadLook pads_look(void)

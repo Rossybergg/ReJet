@@ -14,5 +14,9 @@ int pads_read(unsigned port, XINPUT_GAMEPAD *g);
 /* The motors, 0 to 65535, until the next call. */
 void pads_rumble(unsigned port, WORD low, WORD high);
 
+/* ReJet is ending: stops SDL's controllers' motors, which nothing else would (a PlayStation pad goes on with the last
+ * thing it was told). Waits a moment at most; safe from any thread, after a crash too. */
+void pads_stop(void);
+
 /* The look of the controller used last, for button icons; Controls > Button icons can fix the kind. */
 PadLook pads_look(void);

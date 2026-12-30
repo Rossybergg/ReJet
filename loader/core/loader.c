@@ -19,6 +19,7 @@
 #include "env.h"
 #include "emu_thread.h"
 #include "hle.h"
+#include "input/pads.h"
 #include "disc.h"
 #include "kernel.h"
 #include "xboxkrnl_impl.h"
@@ -213,6 +214,7 @@ static void restart_self(void)
 
 __declspec(noreturn) void loader_exit(unsigned code)
 {
+    pads_stop();
     if (code == EXIT_KERNEL || code == EXIT_GAME || code == EXIT_HOST) {
         static LONG crashed;
         if (InterlockedExchange(&crashed, 1))
