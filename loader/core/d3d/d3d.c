@@ -507,6 +507,11 @@ static HRESULT XBAPI hle_D3DDevice_Clear(DWORD Count, const D3DRECT *pRects, DWO
                 g_cur_rt ? " -> rt" : "");
     if (!g_dev)
         return S_OK;
+    /* The last draw may have been 2D clipped to the middle 4:3 (squeeze_2d), which D3D9 clips a clear to as well:
+     * the sides kept their old depth, and what's drawn next was hidden there. The next draw sets its own. */
+    if (g_vp_partial)
+        IDirect3DDevice9Ex_SetScissorRect(g_dev, &g_vp_rect);
+    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
     if (Count && pRects) {
         D3DRECT r[16];
         if (Count > 16)
