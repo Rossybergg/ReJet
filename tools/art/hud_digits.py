@@ -14,7 +14,10 @@ HEIGHT = 192                # pixels: enough for a 4K screen
 OVER = 4                    # drawn this much larger, then scaled down
 INK_TOP, INK_BOTTOM = .34, .95  # of the height, outline included (menu.c lines things up by these)
 KEY = .062                  # the outline, of the height
-WORDS = {"tricks": "TRICKS", "pts": "PTS", "get": "GET", "lap": "LAP"}
+# Each word's size beside a number of height 1 (menu.c's WORD_* too): words are drawn smaller than the digits, so their
+# outline is thicker here by as much, and both come out the same on screen.
+WORDS = {"tricks": ("TRICKS", .837), "pts": ("PTS", .608), "get": ("GET", .728)}
+ORDINAL_SIZE = .564
 ORDINALS = ["ST", "ND", "RD", "TH"]
 
 
@@ -31,12 +34,12 @@ def comma(height):
     return mask
 
 
-def outlined(size, parts):
+def outlined(size, parts, thickness=KEY):
     """White parts [(mask, x, y)] on one black outline. Clear pixels are black too, so no white bleeds in at the edges."""
     white = Image.new("L", (size[0] * OVER, size[1] * OVER), 0)
     for mask, x, y in parts:
         white.paste(mask, (round(x), round(y)), mask)
-    r, cover = KEY * size[1] * OVER, white
+    r, cover = thickness * size[1] * OVER, white
     for ring in (r, r / 2):
         for k in range(48):
             a = k * math.pi / 24
@@ -56,16 +59,19 @@ def main():
         parts.append((mask, (i + .5) * cell * OVER - mask.width / 2, y))
     outlined((cell * 13, HEIGHT), parts).save(tw.OUT / "hud_digits.png", optimize=True)
 
-    tall = round(H * .964 - 2 * key)  # the words fill their pictures, on the digits' baseline
-    for name, text in WORDS.items():
+    for name, (text, size) in WORDS.items():  # the words fill their pictures, on the digits' baseline
+        key = KEY / size * H
+        tall = round(H * .964 - 2 * key)
         mask = ink(text, tall)
-        outlined((math.ceil((mask.width + 2 * key) / OVER) + 2, HEIGHT), [(mask, key + OVER, H * .964 - key - tall)]).save(tw.OUT / f"hud_word_{name}.png", optimize=True)
+        outlined((math.ceil((mask.width + 2 * key) / OVER) + 2, HEIGHT), [(mask, key + OVER, H * .964 - key - tall)], KEY / size).save(tw.OUT / f"hud_word_{name}.png", optimize=True)
+    key = KEY / ORDINAL_SIZE * H
+    tall = round(H * .964 - 2 * key)
     x, parts = key + OVER, []
     for text in ORDINALS:
         mask = ink(text, tall)
         parts.append((mask, x, H * .964 - key - tall))
         x += mask.width + 2 * key + .12 * H
-    outlined((math.ceil((x - .12 * H) / OVER) + 2, HEIGHT), parts).save(tw.OUT / "hud_word_ord.png", optimize=True)
+    outlined((math.ceil((x - .12 * H) / OVER) + 2, HEIGHT), parts, KEY / ORDINAL_SIZE).save(tw.OUT / "hud_word_ord.png", optimize=True)
 
 
 if __name__ == "__main__":

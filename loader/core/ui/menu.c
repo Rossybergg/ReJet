@@ -931,6 +931,18 @@ static float hud_number_width(const char *s, float h)
     return hud_number_at(s, 0, 0, h, 0, 0);
 }
 
+/* A word beside a number h tall whose top is at y, on its baseline. The sizes go with the pictures (tools/art/hud_digits.py):
+ * at them the words' outline is as thick as the number's. Returns the width. */
+#define WORD_PTS 0.608f
+#define WORD_TRICKS 0.837f
+#define WORD_GET 0.728f
+#define WORD_ORD 0.564f
+
+static float hud_word(int word, float size, float x, float y, float h, DWORD c)
+{
+    return sprite(word, x, y + h * (0.95f - 0.964f * size), h * size, c);
+}
+
 /* A quad in back-buffer pixels; `skew` shifts the top edge right (parallelograms). */
 static float g_clip_x0, g_clip_x1; /* when x1 > x0: quads are cut to these back-buffer columns (the scrolling help) */
 
@@ -3458,7 +3470,7 @@ static float draw_race_place(HudValues v, float L, float T)
     if (v.race_place > 0) {
         char s[8];
         int k = hudkit_ordinal(v.race_place);
-        float h = VS(48), x = L, sh = h * 0.5f;
+        float h = VS(48), x = L, sh = h * WORD_ORD;
         ord_bounds();
         snprintf(s, sizeof s, "%d", v.race_place);
         x += hud_number(s, x, y, h, V_YELLOW) + VS(4);
@@ -3531,7 +3543,7 @@ static void draw_velocity_hud(HudValues v)
         float x = L, h = VS(40);
         hudkit_group_digits(v.score, g_settings.language, s, sizeof s);
         x += hud_number(s, x, T, h, V_IVORY) + VS(5);
-        sprite(SPR_WORD_PTS, x, T + h * 0.42f, h * 0.55f, V_YELLOW);
+        hud_word(SPR_WORD_PTS, WORD_PTS, x, T, h, V_YELLOW);
     }
 
     { /* the combo strip: points x multiplier (the multiplier as big as the points), then the combo's total; it slides
@@ -3555,7 +3567,7 @@ static void draw_velocity_hud(HudValues v)
             hudkit_group_digits(c->total, g_settings.language, t, sizeof t);
             wp = hud_number_width(p, dh);
             wm = hud_number_width(m, dh);
-            wt = hud_number_width(t, dh) + VS(6) + sprite_width(SPR_WORD_PTS, dh * 0.55f);
+            wt = hud_number_width(t, dh) + VS(6) + sprite_width(SPR_WORD_PTS, dh * WORD_PTS);
             w = wp + VS(9) + wm;
             if (tf > 0 && wt > w)
                 w = wt;
@@ -3571,7 +3583,7 @@ static void draw_velocity_hud(HudValues v)
                 float x = cx;
                 g_fade = c->fade * tf;
                 x += hud_number(t, x, ty, dh, V_YELLOW) + VS(6);
-                sprite(SPR_WORD_PTS, x, ty + dh * 0.42f, dh * 0.55f, V_YELLOW);
+                hud_word(SPR_WORD_PTS, WORD_PTS, x, ty, dh, V_YELLOW);
             }
             g_fade = 1;
         }
@@ -4346,7 +4358,7 @@ static void draw_rejet_hud(void)
         float x = DX(40), y = DY(32);
         snprintf(s, sizeof s, "%d", v.score);
         x += hud_number(s, x, y, 36, C_WHITE) + 6;
-        sprite(SPR_WORD_PTS, x, y + 9, 26, C_WHITE); /* on the digits' baseline, as below */
+        hud_word(SPR_WORD_PTS, WORD_PTS, x, y, 36, C_WHITE);
     }
     if (v.combo_fade > 0) { /* the combo popup: points (gold) x multiplier, then the combo's total; it slides in
                              * from the left and fades, on the game's own timing */
@@ -4362,7 +4374,7 @@ static void draw_rejet_hud(void)
             x = DX(40) - DW(320) * (1 - v.combo_slide);
             snprintf(s, sizeof s, "%d", v.trick_total);
             x += hud_number(s, x, y + 46, 32, C_WHITE) + 6;
-            sprite(SPR_WORD_PTS, x, y + 55, 22, C_WHITE);
+            hud_word(SPR_WORD_PTS, WORD_PTS, x, y + 46, 32, C_WHITE);
         }
         g_fade = 1;
     }
@@ -4372,18 +4384,18 @@ static void draw_rejet_hud(void)
         g_fade = v.tricks_fade;
         snprintf(s, sizeof s, "%d", v.tricks);
         x += hud_number(s, x, y, 32, C_WHITE) + 8;
-        sprite(SPR_WORD_TRICKS, x, y + 5, 26, C_WHITE);
+        hud_word(SPR_WORD_TRICKS, WORD_TRICKS, x, y, 32, C_WHITE);
         g_fade = 1;
     }
     if (v.soul_fade > 0 && v.soul > 0) { /* a graffiti soul picked up: "GET No. N", large in the centre, where
                                           * the game shows it during the pickup's camera spin */
         char s[16];
-        float wh = 44, dh = 64, w, x, y = DY(250);
+        float dh = 64, wh = dh * WORD_GET, w, x, y = DY(250);
         g_fade = v.soul_fade;
         snprintf(s, sizeof s, "%d", v.soul);
         w = sprite_width(SPR_WORD_GET, wh) + 12 + hud_number_width(s, dh);
         x = (DX(0) + DX(1280)) / 2 - w / 2;
-        x += sprite(SPR_WORD_GET, x, y + dh * 0.95f - wh * 0.964f, wh, C_WHITE) + 12; /* on the digits' baseline */
+        x += hud_word(SPR_WORD_GET, WORD_GET, x, y, dh, C_WHITE) + 12;
         hud_number(s, x, y, dh, 0xFFE6C800u);
         g_fade = 1;
     }
