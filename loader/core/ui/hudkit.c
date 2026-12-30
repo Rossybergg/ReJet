@@ -54,6 +54,18 @@ int hudkit_stage_from_path(const char *path)
     return (name[3] - '0') * 10 + (name[4] - '0');
 }
 
+/* The Japanese signs the English text uses too, after their first byte (0x81): the curly quotes around a button's name in
+ * the lessons, the wide space and the dots. 0 for any other. */
+static int wide_sign(unsigned char second)
+{
+    switch (second) {
+    case 0x40: return ' ';
+    case 0x63: return '.'; /* three of them */
+    case 0x67: case 0x68: return '"';
+    default: return 0;
+    }
+}
+
 int hudkit_message_text(const unsigned char *s, char *out, int cap)
 {
     int n = 0, space = 0;
@@ -72,6 +84,18 @@ int hudkit_message_text(const unsigned char *s, char *out, int cap)
             if (code == 'n')
                 space = 1;
             continue;
+        }
+        if (c == 0x81 && !*s) /* its second half isn't typed yet */
+            break;
+        if (c == 0x81 && wide_sign(*s)) {
+            const int dots = *s == 0x63;
+            c = (unsigned char)wide_sign(*s++);
+            if (dots && n + space + 3 < cap) {
+                if (space && n > 0)
+                    out[n++] = ' ';
+                space = 0;
+                out[n++] = '.', out[n++] = '.';
+            }
         }
         if (c >= 0x7F && c < 0xA0)
             return out[0] = 0, 0;

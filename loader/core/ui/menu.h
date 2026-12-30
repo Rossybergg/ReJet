@@ -206,6 +206,7 @@ int menu_versus_pause(int over, int choice);
 /* What the game says at the end of a race, match or mission (and FINAL LAP), on ReJet's HUD: its own number for the words, how far
  * the bar and the words are in (0..1), and the object it's drawn for. 0 if ReJet's HUD is off or it has no such words. */
 int menu_result(int kind, float bar, float words, const void *whose);
+#define MENU_RESULT_LESSON 0x100 /* menu_result's kind for a lesson's GO, and OK after it */
 /* The choice after a lost mission: have another go, or leave. */
 int menu_retry(int again, int to_garage);
 int menu_countdown(int at, const float bright[4], const float grow[4], int leaving);

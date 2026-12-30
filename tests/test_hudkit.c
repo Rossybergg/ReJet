@@ -234,6 +234,12 @@ static void messages(void)
     CHECK(!strcmp(out, "Two lines, one line"));
     CHECK(hudkit_message_text(accents, out, sizeof out));
     CHECK(!strcmp(out, (const char *)accents));
+    CHECK(hudkit_message_text((const unsigned char *)"\x81\x40$n$x097Press the $c5\x81\x67" "A button\x81\x68$c1 now!", out, sizeof out)); /* a lesson's */
+    CHECK(!strcmp(out, "Press the \"A button\" now!"));
+    CHECK(hudkit_message_text((const unsigned char *)"Press the $c5\x81", out, sizeof out)); /* half a sign typed */
+    CHECK(!strcmp(out, "Press the"));
+    CHECK(hudkit_message_text((const unsigned char *)"Hehe\x81\x63Now", out, sizeof out));
+    CHECK(!strcmp(out, "Hehe...Now"));
     CHECK(!hudkit_message_text(sjis, out, sizeof out));
     CHECK(!hudkit_message_text((const unsigned char *)"$x120", out, sizeof out)); /* nothing typed yet */
     CHECK(!hudkit_message_text((const unsigned char *)"A long line", out, 6)); /* refused, never cut */

@@ -6939,13 +6939,14 @@ static const char *const RESULT_SAY[] = {"FINISH", "GAME OVER", "GAME SET", "YOU
                                          "TIME UP", "COMPLETE", "GRAFFITI CLEARED", "GRAFFITI COMPLETE"};
 static const char *const RESULT_PLACE[4] = {"1ST", "2ND", "3RD", "4TH"};
 enum { RESULT_FIRST = 0x28, RESULT_FINAL_LAP = 0x2C };
+static const char *const RESULT_LESSON[2] = {"GO", "OK"}; /* from MENU_RESULT_LESSON */
 
 int menu_result(int kind, float bar, float words, const void *whose)
 {
     static const void *last_whose;
     static unsigned long last_frame;
-    const char *say = kind == RESULT_FINAL_LAP ? "FINAL LAP" : kind >= RESULT_FIRST && kind < RESULT_FIRST + 4 ? RESULT_PLACE[kind - RESULT_FIRST] : kind >= 0 && kind < (int)(sizeof RESULT_SAY / sizeof RESULT_SAY[0]) ? RESULT_SAY[kind] : 0;
-    const int lap = kind == RESULT_FINAL_LAP, lost = kind == 1 || kind == 3 || kind == 6 || kind == 11 || (kind > RESULT_FIRST && kind < RESULT_FINAL_LAP);
+    const char *say = kind == RESULT_FINAL_LAP ? "FINAL LAP" : kind == MENU_RESULT_LESSON || kind == MENU_RESULT_LESSON + 1 ? RESULT_LESSON[kind - MENU_RESULT_LESSON] : kind >= RESULT_FIRST && kind < RESULT_FIRST + 4 ? RESULT_PLACE[kind - RESULT_FIRST] : kind >= 0 && kind < (int)(sizeof RESULT_SAY / sizeof RESULT_SAY[0]) ? RESULT_SAY[kind] : 0;
+    const int lap = kind == RESULT_FINAL_LAP || kind >= MENU_RESULT_LESSON /* in the middle of play: slimmer, under the HUD */, lost = kind == 1 || kind == 3 || kind == 6 || kind == 11 || (kind > RESULT_FIRST && kind < RESULT_FINAL_LAP);
     const float scale = g_scale, ox = g_ox, oy = g_oy;
     unsigned long x, y, w, h, sw, sh;
     float in, e, cy, half, pad = 300, room;

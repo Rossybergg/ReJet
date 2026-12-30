@@ -231,11 +231,15 @@ static void __fastcall pause_draw(void *self, void *edx, int pass)
     g_pause(self, edx, pass);
 }
 
-/* 3, 2, 1, GO before a race or a match, on ReJet's HUD; the same object also shows other words (0x58), left to the game. */
+/* 3, 2, 1, GO before a race or a match, on ReJet's HUD; the same object also says GO! and OK! in the lessons (0x58: 1, 2),
+ * which come up where the words at the end of a match do. */
 static void __fastcall count_draw(void *self, void *edx, int pass)
 {
     if (AT(self, 0x58) == 0 && AT(self, 0xB0) != 5 && (pass == 0 || pass == 8) &&
         menu_countdown(AT(self, 0xAC), &FAT(self, 0x8C), &FAT(self, 0x9C), AT(self, 0xB0) == 4))
+        return;
+    if (AT(self, 0x58) >= 1 && AT(self, 0x58) <= 2 && AT(self, 0xB0) != 5 && (pass == 0 || pass == 8) &&
+        menu_result(MENU_RESULT_LESSON + AT(self, 0x58) - 1, FAT(self, 0x8C), FAT(self, 0x8C), self))
         return;
     g_count(self, edx, pass);
 }
