@@ -75,8 +75,9 @@ Menu: Game > **HUD: Classic / Refined / ReJet** (`rejet.ini` [Display] `Hud=0/1/
 
 - Velocity's layout, sizes, slants and digits stay. Health, paint, arrows, speed, score, tags, objective and race position are unchanged.
 - The menus' lettering (`letters`) is for headings and labels only: the area, BOOST READY, LAP, RACE/TIME, NOW PLAYING, 132 FM, ACHIEVEMENT UNLOCKED. Songs, tricks and objectives stay in Barlow (more characters, easier to read small).
-- Strips are plain black (`vplate`), with one thin yellow line along the foot where they head something. No bar marks, double lines, tilted banners, glows or panels: those belong to the menus (photo mode keeps its marked strips).
+- Strips are plain black (`vplate`), with one thin yellow line along the foot where they head something. No bar marks, double lines, tilted banners, glows or panels: those belong to the menus, photo mode's options with them.
 - The combo is a smaller strip: points yellow, multiplier cyan.
+- Score boxes (Graffiti Wars and other matches): a black leaning plate for each player, their colour and number at the left, then their portrait and count, which jumps a little as it changes. A side's colour runs along the foot. They sit across the middle with three or four players, near the bottom otherwise, as the game's do.
 - The area comes in large for two seconds with its picture (the achievements' area icons) on a cyan tile, then shrinks in 0.3 s to a 20 px strip with the picture small. The Garage and the parks have no picture, so just the name.
 - Motion only on a change: BOOST READY flashes once, a finished tag blinks its tile white, a new lap's marker pops, a new multiplier kicks.
 - Coverage of the screen, measured on the same frames (before, now): skating 2.8%, 2.6%; combo 3.9%, 3.4%; racing 3.1%, 2.8%; music 3.8%, 3.6%; the area's two-second introduction 3.2%, 3.7%.

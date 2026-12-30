@@ -4294,6 +4294,7 @@ static void draw_call(const HudValues *test)
     }
 }
 
+static void draw_scores(void);
 static void draw_rejet_hud(void)
 {
     HudValues v;
@@ -4323,6 +4324,7 @@ static void draw_rejet_hud(void)
         playing = hud_values(&v);
     if (hud_style_now() == 2) { /* a call shows whether the rest of the HUD is up or not, as the game's does */
         draw_call(g_dbg_hudtest ? &v : NULL);
+        draw_scores();
         g_fade = saved;
     }
     if (!playing) { /* the gameplay HUD is off (as in a soul pickup's camera spin): only the popups the
@@ -7109,6 +7111,51 @@ int menu_retry(int again, int to_garage)
 }
 
 static const DWORD PLAYER_COLOUR[4] = {0xFFFF8C28u, 0xFFBEDC28u, 0xFF3C82E6u, 0xFF3CBE5Au};
+
+int menu_scores_ready(void)
+{
+    return DEV && g_spr[SPR_VS_FACES].aw && g_spr[SPR_LETTERS].aw;
+}
+
+/* The players' scores in a match (Graffiti Wars and the like), and in the story's battles: a black plate each with their
+ * colour and number, their face and how many. In the middle between four players' screens, near the bottom otherwise. */
+static void draw_scores(void)
+{
+    static int last[4];
+    static double t_last[4];
+    HudScores s;
+    const double t = now_ms();
+    const float k = fminf((float)g_settings.hud_size / 100.0f, 1.2f), h = 58 * k, w = 270 * k, step = 296 * k;
+    if (!hud_scores(&s) || !menu_scores_ready())
+        return;
+    g_fade = 1;
+    g_italic = 0;
+    for (int i = 0; i < s.n; i++) {
+        const int p = s.p[i].player, named = p >= 0 && p < 4;
+        const float x0 = 1280 + step * ((float)i - (float)(s.n - 1) / 2) - w / 2, cy = s.middle ? 720 : canvas_bottom() * 1.5f - 138, y0 = cy - h / 2, y1 = cy + h / 2;
+        const float tab = (named ? 66 : 20) * k, face = h - 8 * k, fx = x0 + tab + 18 * k;
+        const DWORD colour = named ? PLAYER_COLOUR[p] : V_RED;
+        char n[8];
+        float pop, dh;
+        if (s.p[i].score != last[i])
+            last[i] = s.p[i].score, t_last[i] = t;
+        pop = 1 + 0.35f * (1 - ease_out(progress(t_last[i], 260)));
+        pgram(TX(x0), TB(y0), TX(x0 + w), TB(y1), 0.25f, C_INK);
+        pgram(TX(x0), TB(y0), TX(x0 + tab), TB(y1), 0.25f, colour);
+        if (s.p[i].team) /* whose side they're on */
+            pgram(TX(x0 + tab), TB(y1 - 7 * k), TX(x0 + w), TB(y1), 0.25f, s.p[i].team == 1 ? C_FIELD : C_CYAN);
+        if (named) {
+            const char tag[3] = {(char)('1' + p), 'P', 0};
+            letters(tag, TX(x0 + 40 * k) - letters_wide(tag) * TB(24 * k) / 2, TB(cy), TB(60 * k), TB(24 * k), C_INK);
+        }
+        if (s.p[i].face >= 0 && s.p[i].face < 33)
+            versus_picture(SPR_VS_FACES, s.p[i].face, 11, fx, cy - face / 2, fx + face, cy + face / 2, C_WHITE);
+        snprintf(n, sizeof n, "%d", s.p[i].score < 0 ? 0 : s.p[i].score > 999 ? 999 : s.p[i].score);
+        dh = 40 * k * pop;
+        letters(n, TX((fx + face + x0 + w) / 2) - letters_wide(n) * TB(dh) / 2, TB(cy - (s.p[i].team ? 3 * k : 0)), TB(130 * k), TB(dh), C_WHITE);
+    }
+}
+
 
 /* One player's card: their skater, name and stats. */
 static void versus_card(const VersusSelect *v, int i, float x, float y, float w, float h, float bar[7], float e, int face)

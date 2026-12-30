@@ -685,6 +685,40 @@ static void __fastcall hud_draw_tree(unsigned char *node)
         g_pl = &g_players[0];
 }
 
+/* The score boxes (0x10D480): four entries of 0x104 bytes from +0x130: the box's model, the face's (+4), the face (+8), the
+ * score (+0x10), whose it is (+0x14: 1 to 4 a player, 5 and 7 a rival) and its side (+0x18). +0x460 is where they go (1 and
+ * 2 the middle, 0 and 3 the bottom) and +0x46C 2 once they're up. */
+static HudScores g_scores;
+static ULONG g_scores_frame = (ULONG)-1000;
+
+static int read_scores(const unsigned char *node)
+{
+    const int place = *(const int *)(node + 0x460);
+    HudScores s = {0};
+    if (*(const int *)(node + 0x46C) != 2)
+        return 0;
+    s.middle = place == 1 || place == 2;
+    for (int i = 0; i < 4; i++) {
+        const unsigned char *e = node + 0x130 + 0x104 * i;
+        const int whose = *(const int *)(e + 0x14);
+        if (!*(const DWORD *)e || !*(const DWORD *)(e + 4) || !whose)
+            continue;
+        s.p[s.n].player = whose >= 1 && whose <= 4 ? whose - 1 : -1;
+        s.p[s.n].face = *(const int *)(e + 8);
+        s.p[s.n].score = *(const int *)(e + 0x10);
+        s.p[s.n++].team = *(const int *)(e + 0x18);
+    }
+    g_scores = s;
+    g_scores_frame = d3d_frame();
+    return s.n > 0;
+}
+
+int hud_scores(HudScores *out)
+{
+    *out = g_scores;
+    return d3d_frame() - g_scores_frame <= 1 && g_scores.n > 0;
+}
+
 static void __fastcall hud_draw_tree_walk(unsigned char *node)
 {
     static const unsigned char *taken; /* the bubble whose call is on ReJet's strip */
@@ -720,6 +754,8 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                     skip = 1;
             }
             else if (taken && (draw == GA(0x1004A0) || draw == GA(0xF8A40) || *(DWORD *)node == GA(0x1D2338) /* its button */) && *(const unsigned char *const *)(node + 0x24) == taken)
+                skip = 1;
+            if (draw == GA(0x10D480) && hud_style_now() == 2 && menu_scores_ready() && read_scores(node))
                 skip = 1;
             if (draw == GA(0x10DEA0)) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
                 float top = *(const float *)(node + 0x1D4);

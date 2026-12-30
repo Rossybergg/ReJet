@@ -212,6 +212,14 @@ struct HudTalk;
 int menu_talk_box(const struct HudTalk *talk);
 /* The icon over someone you can talk to, where d3d_dropped_place says. NULL only asks whether it can be drawn now. */
 int menu_talk_icon(const float *place);
+/* One of the game's yes / no questions (its words, in English), and whether NO is under the cursor. One it asks in a
+ * speech bubble goes under the bubble. */
+int menu_question(const char *asks, int no);
+/* One of the game's messages, on a band over everything; port 0 to 3 is the controller that's lost, -1 any. */
+enum { MESSAGE_LOST, MESSAGE_LOST_START, MESSAGE_CANT_LOAD, MESSAGE_SAVING, MESSAGE_CANT_SAVE, MESSAGE_LOADED, MESSAGE_SAVED,
+       MESSAGE_NO_GRAFFITI, MESSAGE_FULL, MESSAGE_KINDS };
+int menu_message(int kind, int port);
+int menu_scores_ready(void); /* the match's score boxes can be ReJet's */
 /* The choice after a lost mission: have another go, or leave. */
 int menu_retry(int again, int to_garage);
 int menu_countdown(int at, const float bright[4], const float grow[4], int leaving);

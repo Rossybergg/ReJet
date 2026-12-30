@@ -65,6 +65,16 @@ typedef struct HudCall {
 /* The newest call; 1 while it's on. */
 int hud_call(HudCall *out);
 
+/* The players' scores in a match or a story battle, which the game shows in boxes: up to four, 1 while they're up. */
+typedef struct HudScores {
+    int n, middle;             /* how many; between four players' screens, or near the bottom */
+    struct {
+        int player;            /* 0 to 3, or -1 for a rival */
+        int face, score, team; /* the VS portrait; its side, 1 or 2 (0: none) */
+    } p[4];
+} HudScores;
+int hud_scores(HudScores *out);
+
 /* What someone says in a speech bubble while the game stops for it (a cutscene, Roboy): ReJet draws the bubble (menu.c). */
 typedef struct HudTalk {
     const void *bubble;        /* the game's: another one is another bubble */
