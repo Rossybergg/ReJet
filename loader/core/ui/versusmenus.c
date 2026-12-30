@@ -44,7 +44,8 @@ enum { PAUSE_CLOSING = 5, PAUSE_NO_PAD = 7 };
 enum { CELL = 0x28, CELL_FACE = 0xE8, CELL_OPEN = 0xF0, STATS = 7 };
 
 typedef void(__fastcall *DrawFn)(void *self, void *edx_unused, int pass);
-static DrawFn g_setup, g_select, g_panel, g_name, g_part, g_pause, g_count, g_graffiti;
+static DrawFn g_setup, g_select, g_panel, g_name, g_part, g_pause, g_count, g_graffiti, g_retry;
+static void(__fastcall *g_result)(void *self, void *edx_unused);
 static const char *g_skater[4]; /* who each player last picked */
 
 static unsigned char *object(int number)
@@ -239,6 +240,24 @@ static void __fastcall count_draw(void *self, void *edx, int pass)
     g_count(self, edx, pass);
 }
 
+/* FINISH, YOU WIN, YOU LOSE, FINAL LAP...: the words at 0x54, the bar behind them at 0x90, how far they're in at 0x74. */
+static void __fastcall result_draw(void *self, void *edx)
+{
+    if (AT(LANGUAGE, 0) != 1 || !menu_result(AT(self, 0x54), FAT(self, 0x90), FAT(self, 0x74), self))
+        g_result(self, edx);
+}
+
+/* After a lost mission: try again (1) or leave (0), kept by the object that asks (at 0x24). The tutorials, missions 9
+ * to 12, leave for the Garage. */
+static void __fastcall retry_draw(void *self, void *edx, int pass)
+{
+    const void *asks = *(void *const *)((const unsigned char *)self + 0x24);
+    const int mission = AT(self, 0x5C);
+    if (asks && (pass == 0 || pass == 8) && ours() && menu_retry(AT(asks, 0xE0) == 1, mission >= 9 && mission <= 12))
+        return;
+    g_retry(self, edx, pass);
+}
+
 void versusmenus_install(void)
 {
     const struct { DWORD slot, method; void *ours, **game; } w[] = {
@@ -250,6 +269,8 @@ void versusmenus_install(void)
         {GA(0x1CE614u), GA(0x7A450u), (void *)pause_draw, (void **)&g_pause},
         {GA(0x1D6184u), GA(0x10F180u), (void *)count_draw, (void **)&g_count},
         {GA(0x1E411Cu), GA(0x135580u), (void *)graffiti_draw, (void **)&g_graffiti},
+        {GA(0x1D62ACu), GA(0x1100A0u), (void *)retry_draw, (void **)&g_retry},
+        {GA(0x226390u), GA(0xFDDB0u), (void *)result_draw, (void **)&g_result},
     };
     DWORD old;
     if (g_setup)

@@ -4704,7 +4704,7 @@ static float title_act_hint(int act, const char *label, float right, float cy)
 
 /* The black footer, `in` (0..1) of the way up: a line of help (faded by `cap`) and the buttons for `keys`. */
 enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON, KEYS_SKATER, KEYS_SKATER_BACK, KEYS_MAP, KEYS_BOOK, KEYS_BRIEF, KEYS_OPTIONS, KEYS_SOUND, KEYS_SHEET, KEYS_JOIN, KEYS_JOINED,
-       KEYS_SPRAY, KEYS_ERASE, KEYS_STAMP, KEYS_ZOOM, KEYS_WRITE, KEYS_LETTER, KEYS_VIEW, KEYS_DELETE };
+       KEYS_SPRAY, KEYS_ERASE, KEYS_STAMP, KEYS_ZOOM, KEYS_WRITE, KEYS_LETTER, KEYS_VIEW, KEYS_DELETE, KEYS_LIST = -1 };
 static int g_map_hints; /* 1: L R shows the city, 2: goes back to the area, 4: the map turns, 8: there are more pages */
 static void title_footer(const char *help, int keys, float in, float cap)
 {
@@ -4730,6 +4730,8 @@ static void title_footer(const char *help, int keys, float in, float cap)
         right = title_act_hint(ACT_JUMP, "Select", right, cy);
         title_hint(pad_connected() ? BTN_DPAD : -1, "< >", "Choose", right, cy);
     }
+    else if (keys == KEYS_LIST)
+        title_hint(pad_connected() ? BTN_DPAD : -1, "^ v", "Choose", title_act_hint(ACT_JUMP, "Select", right, cy), cy);
     else if (keys == KEYS_SHEET) {
         right = title_act_hint(ACT_BOOST, "Back", right, cy);
         right = title_act_hint(ACT_JUMP, "Select", right, cy);
@@ -6928,6 +6930,116 @@ int menu_countdown(int at, const float bright[4], const float grow[4], int leavi
         }
     g_fade = 1;
     garage_lean(v0, s0, 460, 0);
+    screen_end();
+    return 1;
+}
+
+/* What the game says when a race, a match or a story mission is over (and FINAL LAP), by its own numbers. */
+static const char *const RESULT_SAY[] = {"FINISH", "GAME OVER", "GAME SET", "YOU LOSE", "CLEARED", "PERFECT", "TIME OVER", "YOU WIN", 0, 0, 0,
+                                         "TIME UP", "COMPLETE", "GRAFFITI CLEARED", "GRAFFITI COMPLETE"};
+static const char *const RESULT_PLACE[4] = {"1ST", "2ND", "3RD", "4TH"};
+enum { RESULT_FIRST = 0x28, RESULT_FINAL_LAP = 0x2C };
+
+int menu_result(int kind, float bar, float words, const void *whose)
+{
+    static const void *last_whose;
+    static unsigned long last_frame;
+    const char *say = kind == RESULT_FINAL_LAP ? "FINAL LAP" : kind >= RESULT_FIRST && kind < RESULT_FIRST + 4 ? RESULT_PLACE[kind - RESULT_FIRST] : kind >= 0 && kind < (int)(sizeof RESULT_SAY / sizeof RESULT_SAY[0]) ? RESULT_SAY[kind] : 0;
+    const int lap = kind == RESULT_FINAL_LAP, lost = kind == 1 || kind == 3 || kind == 6 || kind == 11 || (kind > RESULT_FIRST && kind < RESULT_FINAL_LAP);
+    const float scale = g_scale, ox = g_ox, oy = g_oy;
+    unsigned long x, y, w, h, sw, sh;
+    float in, e, cy, half, pad = 300, room;
+    int v0, s0, split;
+    if (!say || hud_style_now() != 2 || !ready() || !DEV || !g_spr[SPR_LETTERS].aw || photo_active())
+        return 0;
+    if (whose == last_whose && last_frame == d3d_frame()) /* the game draws it in several passes */
+        return 1;
+    d3d_viewport(&x, &y, &w, &h, &sw, &sh);
+    if (!d3d_begin_overlay())
+        return 0;
+    last_whose = whose;
+    last_frame = d3d_frame();
+    split = sw && sh && hudkit_split_viewport(w, h, sw, sh);
+    if (split) { /* one player's: in their own part of the screen */
+        const float bx = (float)g_bw / (float)sw, by = (float)g_bh / (float)sh;
+        g_view_on = 1;
+        g_view_x0 = (float)x * bx, g_view_x1 = (float)(x + w) * bx;
+        g_view_y0 = (float)y * by, g_view_y1 = (float)(y + h) * by;
+        g_scale = scale * 0.6f;
+        g_ox = (g_view_x0 + g_view_x1) / 2 - 640 * g_scale;
+        g_oy = g_view_y0;
+        pad = 0;
+    }
+    g_fade = 1, g_italic = 0, g_tscale = 1;
+    in = ease_out(clamp01(bar > words ? bar : words));
+    e = ease_out(clamp01(words));
+    cy = lap ? 300.0f : 190.0f;
+    half = (lap ? 70.0f : 95.0f) * in;
+    room = (canvas_right() - canvas_left()) * 1.5f - 160;
+    v0 = g_nv, s0 = g_nsv;
+    soft_box(canvas_left() - pad, TB(cy - half), canvas_right() + pad, TB(cy + half), 0xE0111111u);
+    soft_box(canvas_left() - pad, TB(cy - half + 12 * in), canvas_right() + pad, TB(cy - half + 22 * in), C_FIELD);
+    soft_box(canvas_left() - pad, TB(cy + half - 22 * in), canvas_right() + pad, TB(cy + half - 12 * in), C_FIELD);
+    {
+        const float hh = lap ? 84.0f : 124.0f, full = letters_wide(say) * hh, wide = full < room ? full : room, k = lap ? 0.45f : 0.65f;
+        g_fade = e;
+        for (int s = -1; s <= 1; s += 2) /* arrows on each side, toward the words: lit, unless you lost */
+            for (int i = 0; i < 3 && !split; i++) {
+                const float ax = 1280 + (float)s * (wide / 2 + (220 + 160 * (float)i) * k + 160 * (1 - e)), d = (float)-s * k;
+                const float a[8] = {ax, cy - 65 * k, ax + 45 * d, cy - 65 * k, ax + 100 * d, cy, ax + 55 * d, cy};
+                const float b[8] = {ax + 55 * d, cy, ax + 100 * d, cy, ax + 45 * d, cy + 65 * k, ax, cy + 65 * k};
+                const DWORD c = lost ? 0xFF3A3A3Au : lap ? C_FIELD : C_CYAN;
+                board_shape(a, 4, c);
+                board_shape(b, 4, c);
+            }
+        letters(say, TX(1280 - wide / 2), TB(cy), TB(room), TB(hh), lost ? C_WHITE : C_FIELD);
+    }
+    g_fade = 1;
+    if (split) {
+        flush();
+        g_view_on = 0;
+        g_scale = scale, g_ox = ox, g_oy = oy;
+    }
+    else
+        garage_lean(v0, s0, cy, 0);
+    screen_end();
+    return 1;
+}
+
+/* After a mission's been lost: have another go, or leave. It goes up and down, as the game's does. */
+int menu_retry(int again, int to_garage)
+{
+    static GarageAnim anim;
+    const double t = now_ms();
+    const float R = board_right(), k = R - board_left() < 2200 ? 0.8f : 1.0f, x = R - 200 * k;
+    const char *const NAME[2] = {"RETRY", to_garage ? "BACK TO GARAGE" : "BACK TO TITLE"};
+    const int choice = !again;
+    float in, e;
+    if (!menu_versus_ready() || !screen_begin())
+        return 0;
+    garage_anim(&anim, choice, t, &in, &e);
+    for (int i = 0; i < 2; i++) {
+        const int on = i == choice;
+        const float z = (on ? 190 * (0.7f + 0.3f * ease_back((float)((t - anim.t_move) / 240))) : 130) * k, cy = 960 + 214 * (float)i * k, off = 500 * (1 - in);
+        menu_tile(TX(x + off - z / 2), TB(cy - z / 2), TB(z), -1, on, 1, 0);
+        if (i == 0)
+            letters("RE", TX(x + off) - letters_wide("RE") * TB(z * 0.4f) / 2, TB(cy), TB(z), TB(z * 0.4f), C_INK);
+        else {
+            const float c = x + off;
+            const float p[8] = {c - z * 0.05f, cy - z * 0.09f, c + z * 0.33f, cy - z * 0.09f, c + z * 0.33f, cy + z * 0.09f, c - z * 0.05f, cy + z * 0.09f};
+            const float q[6] = {c - z * 0.34f, cy, c, cy - z * 0.3f, c, cy + z * 0.3f};
+            board_shape(p, 4, C_INK);
+            board_shape(q, 3, C_INK);
+        }
+        if (on) { /* what it is, on a plate beside it */
+            const float w = letters_wide(NAME[i]) * 60 * k + 100, l = x - 130 * k - w;
+            g_fade = in * e;
+            soft_box(TX(l), TB(cy - 55), TX(l + w), TB(cy + 55), C_FIELD);
+            letters(NAME[i], TX(l + 50), TB(cy), TB(w), TB(60 * k), C_INK);
+            g_fade = 1;
+        }
+    }
+    title_footer(choice ? to_garage ? "Head back to the Garage." : "Give up and go to the title screen." : "Try it again from the start.", KEYS_LIST, 1, e);
     screen_end();
     return 1;
 }

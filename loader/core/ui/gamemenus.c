@@ -467,6 +467,9 @@ static void __fastcall kind_draw(void *self, void *edx, int pass)
 
 static void __fastcall title_draw(void *self, void *edx)
 {
+    const int kind = AT(self, 0x54); /* the same method shows the place you finished in, 1st to 4th */
+    if (kind >= 0x28 && kind <= 0x2B && AT(LANGUAGE, 0) == 1 && menu_result(kind, *(float *)&AT(self, 0x90), *(float *)&AT(self, 0x74), self))
+        return;
     if (!map_up() || !map_paged())
         g_title(self, edx);
 }

@@ -203,6 +203,11 @@ int menu_versus_graffiti(const VersusGraffiti *v);
 /* A match's pause, or what to do after it: choice 0 again, 1 back (to the game, or to the title after it), 2 the setup. */
 int menu_versus_pause(int over, int choice);
 /* The countdown to a race or match: `at` 0..3 is 3, 2, 1 or GO; its brightness and how much bigger it is, 0 to 1. */
+/* What the game says at the end of a race, match or mission (and FINAL LAP), on ReJet's HUD: its own number for the words, how far
+ * the bar and the words are in (0..1), and the object it's drawn for. 0 if ReJet's HUD is off or it has no such words. */
+int menu_result(int kind, float bar, float words, const void *whose);
+/* The choice after a lost mission: have another go, or leave. */
+int menu_retry(int again, int to_garage);
 int menu_countdown(int at, const float bright[4], const float grow[4], int leaving);
 int menu_editor_ready(void); /* the disc's pictures could be read */
 void menu_editor(const EditorPage *p);

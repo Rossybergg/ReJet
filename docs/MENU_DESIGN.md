@@ -110,6 +110,8 @@ The user's pick, "B": one step at a time.
 - **Character select:** the game's diamond of 24 stays in the middle, with a card for each player in the corners: portrait, name and seven stats, in the player's colour (orange, green, blue, dark green, as the game's). Skaters not unlocked yet are a "?".
 - **Question, pause and after the match:** the black strip with yellow lines that the Garage's questions use, over a dimmed screen.
 - **Countdown:** the same strip across the match, with an arrow lighting on each side at each count. It is gone three quarters of a second after GO (the user: it stayed too long), and Now playing waits for it.
+- **The words at the end** (YOU WIN, YOU LOSE, FINISH, your place, FINAL LAP): the countdown's strip, near the top so the skater stays in view; yellow words between cyan arrows, or white between dark ones when you lost. FINAL LAP is a thinner strip, as it shows while you skate.
+- **Retry after a lost mission:** two tiles at the right, one above the other as up and down move between them, the chosen one named on a yellow plate.
 - **Briefing:** the kind of mission on a black plate under START MISSION, in place of the game's lettering.
 
 ## The ReJet menu's own look (2026-12-30)
