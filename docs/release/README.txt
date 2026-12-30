@@ -6,7 +6,8 @@ disc image of the European (PAL) or North American (NTSC-U) Xbox release of Jet 
 
 ReJet's code is free software under the GNU General Public License v3.0 (see LICENSE.txt), with the additional
 terms in ADDITIONAL-TERMS.txt. ReJet's original artwork and designs (HUD art, icons, logo, the HUD and menu
-designs) are not open source: see ASSETS-LICENSE.txt. Its menu and HUD use the Barlow font, under the SIL Open
+designs) are not open source: see ASSETS-LICENSE.txt. It reads controllers other than Xbox ones with SDL 3
+(SDL3.dll, zlib licence: see SDL-LICENSE.txt). Its menu and HUD use the Barlow font, under the SIL Open
 Font License 1.1 (see FONT-LICENSE.txt).
 
 

@@ -582,3 +582,9 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 - **The last late frames: looked into, left as they are** ([KNOWN_BUGS.md](KNOWN_BUGS.md)). 0.3% to 0.5% of frames are ready more than 3 ms after they're due. The worst come when the processor slows itself down. The one remedy tried didn't reduce the late frames, though its run had none of the worst kind.
 - **The PAL story played through on the Steam Deck** by the user, who reports it all good. The logs of the run were not read.
 - **Portable mode (issue 12):** `portable.txt` beside ReJet.exe keeps the saves, graffiti, shader cache and game files there (`datadir.c`, 17 checks). The first start copies the saves and graffiti in, under another name until the copy is whole. A folder that can't be written to means the usual place and a message. Tried with a fresh set-up from a disc image, then the folder renamed and started with an empty AppData: the chapter 3 save loaded and nothing was written outside the folder. Not yet tried on the Steam Deck.
+
+## 2026-12-30 — Alpha 12 started: every controller, with its own buttons
+- **One place for controllers** (`input/pads.c`): five parts of ReJet each asked XInput. Looking for new pads moved to a thread, since asking about an empty slot is slow.
+- **PlayStation, Nintendo and D-Input pads (issue 11)** through SDL 3.4.22, the first third-party library (the user's decision). The repository holds no program files, so the build fetches SDL and checks it against a fixed SHA-256.
+- **Button icons follow the controller used last** (the user's request): PlayStation's symbols, Nintendo's letters, or the Xbox's. Controls > Button icons fixes one.
+- Checked with SDL's pretend PS5 and Switch pads: menu, title and icons. **Not yet tried with a real pad that isn't an Xbox one**, nor rumble on one.

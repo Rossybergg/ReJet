@@ -223,6 +223,7 @@ Three- and four-player matches currently use the Classic HUD.
 ### Gameplay and quality of life
 
 - **60 FPS gameplay**, with even frame pacing on 60, 120 and 240 Hz displays. The PAL release's 50 Hz mode is replaced by 60 Hz gameplay.
+- PlayStation, Nintendo and D-Input controllers without Steam Input, as well as Xbox ones (new in 0.12, in testing), with button icons that match the controller in your hands.
 - Controller and keyboard support, with rumble strength (or off) under **Controls > Rumble**. The game rumbles when you're hit.
 - Recommended settings automatically selected for your system, including Steam Deck.
 - Volume controls, mute when the game loses focus, VSync and an FPS counter.
@@ -480,6 +481,8 @@ ReJet's **original artwork and designs are not open source.** The HUD artwork an
 Neither licence covers Jet Set Radio Future, which belongs to SEGA.
 
 The menu and HUD use the [Barlow](https://github.com/jpt/barlow) font, licensed under the [SIL Open Font License 1.1](loader/res/fonts/OFL.txt).
+
+Controllers that aren't Xbox ones are read through [SDL](https://libsdl.org) 3, under the [zlib licence](third_party/SDL3-LICENSE.txt).
 
 ## Credits & acknowledgements
 
