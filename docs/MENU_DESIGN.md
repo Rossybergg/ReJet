@@ -124,6 +124,12 @@ The user's pick from mock-ups: the ReJet menu joins the menus above, so everythi
 - **Custom graffiti:** the sizes are tabs with the number of designs; the picture sits in a frame of that size's shape, on a checkerboard so see-through parts show. The page opens on the first row that can be used.
 - **Long names** are broken over lines only where that makes them clearly larger, as evenly as the words allow.
 
+## Questions, messages and photo mode (2026-12-30)
+
+- **Questions and messages everywhere:** the Garage's black strip over a dimmed screen: a yellow title, a white line under it, YES and NO at the right for a question. "Are you ready?", "Retry?" and "Continue?" keep the game's words as the title. One asked in a speech bubble goes lower and leaves the screen bright, so the question can be read.
+- **Controller lost:** the same strip over whatever was up, which stays as it was, saying which controller to reconnect.
+- **Photo mode:** the menu's settings rows, smaller, under a leaning PHOTO MODE strip at the top left, and the buttons in the menus' footer. Only the heading leans (the user), and none of it is in a photo.
+
 ## The splash and the setup window (2026-12-30)
 
 The first things a player sees, so they carry the menus' look too (the user's picks).

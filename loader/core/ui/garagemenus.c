@@ -97,13 +97,24 @@ static void __fastcall sound_draw(void *self, void *edx, int pass)
     g_sound(self, edx, pass);
 }
 
-/* Graffiti's menu is one of the states of the object that picks and edits them (pass 9). Its messages stay the game's. */
+#define PAD_IN_USE GA(0x2587C0u) /* whose controller has the menus, 0 to 3 */
+
+/* The graffiti pages stop when their controller is lost (the graffiti object's 0x1E0) and say so themselves. */
+static void lost_pad(const void *graffiti)
+{
+    if (AT(graffiti, 0x1E0))
+        menu_message(MESSAGE_LOST, AT(PAD_IN_USE, 0));
+}
+
+/* Graffiti's menu is one of the states of the object that picks and edits them (pass 9). */
 static void __fastcall graffiti_draw(void *self, void *edx, int pass)
 {
     const int state = AT(self, 0x1C0);
-    if (pass == 9 && (state == 4 || state == 8) && ours(0) && !AT(self, 0x1E0) &&
-        menu_garage_rail(GARAGE_GRAFFITI, *(const unsigned short *)((unsigned char *)self + 0x1C4), 7))
+    if (pass == 9 && (state == 4 || state == 8) && ours(0) &&
+        menu_garage_rail(GARAGE_GRAFFITI, *(const unsigned short *)((unsigned char *)self + 0x1C4), 7)) {
+        lost_pad(self);
         return;
+    }
     g_graffiti(self, edx, pass);
 }
 
@@ -193,7 +204,7 @@ static void __fastcall pick_draw(void *self, void *edx, int pass)
     void **text = (void **)(objects + 0x98 + OBJ_TEXT * 4), **back, **frame, *text_was, *back_was, *frame_was, **question, *question_was[QUESTIONS];
     PickPage p;
     int there;
-    if (pass != 4 || !ours(0) || !o || AT(o, 0x1E0) || AT(self, 0x44) == PICK_FAILED) { /* its messages stay the game's */
+    if (pass != 4 || !ours(0) || !o) {
         g_pick(self, edx, pass);
         return;
     }
@@ -230,6 +241,9 @@ static void __fastcall pick_draw(void *self, void *edx, int pass)
     memcpy(o + SHOWN, shown, MODELS);
     if (there)
         menu_garage_pick(&p);
+    if (AT(self, 0x44) == PICK_FAILED)
+        menu_message(MESSAGE_NO_GRAFFITI, -1);
+    lost_pad(o);
 }
 
 /* ---------------------------------------------------------------- creating graffiti */
@@ -355,8 +369,7 @@ static void __fastcall editor_draw(void *self, void *edx, int pass)
     void *kept[TOOL_COUNT + KEY_COUNT + MODELS];
     float *places = (float *)(UINT_PTR)GRAFFITI_PLACES, places_were[PICK_SIZES * 3], stretch = 0;
     int saving;
-    if (pass != 9 || !ours(0) || !o || AT(o, 0x1E0) || !menu_editor_ready() || /* its messages stay the game's */
-        ((AT(self, 0x44) == ED_SIZE || AT(self, 0x44) == ED_LEAVING) && AT(o, 0x1D4) == 6)) {
+    if (pass != 9 || !ours(0) || !o || !menu_editor_ready()) {
         g_editor(self, edx, pass);
         return;
     }
@@ -413,7 +426,10 @@ static void __fastcall editor_draw(void *self, void *edx, int pass)
         EditorPage p;
         editor_page(self, o, &p);
         menu_editor(&p);
+        if (p.sizes && AT(o, 0x1D4) == 6) /* no room for one of this size */
+            menu_message(MESSAGE_FULL, -1);
     }
+    lost_pad(o);
 }
 
 void garagemenus_install(void)

@@ -6425,7 +6425,8 @@ float menu_garage_pick_place(int size, float *x, float *y, float *height)
 }
 
 /* A question (`no` 0 or 1, the answer under the cursor) or a message (-1), on a band over everything. */
-static void answers_band(const char *title, const char *say, const char *const *words, int n, int sel)
+/* The same, `down` board units lower; over a talk it leaves the picture bright. */
+static void answers_band_at(const char *title, const char *say, const char *const *words, int n, int sel, float down, int dim)
 {
     int v0, s0;
     const double t = now_ms();
@@ -6435,14 +6436,15 @@ static void answers_band(const char *title, const char *say, const char *const *
         wide_of[i] = fmaxf(280 * k, letters_wide(words[i]) * 76 * k + 90 * k);
         answers -= wide_of[i] + 64 * k;
     }
-    box(canvas_left() - 4, canvas_top() - 4, canvas_right() + 4, canvas_bottom() + 4, 0, 0x78000000u);
+    if (dim)
+        box(canvas_left() - 4, canvas_top() - 4, canvas_right() + 4, canvas_bottom() + 4, 0, 0x78000000u);
     v0 = g_nv, s0 = g_nsv;
-    garage_strip(560, 880);
-    letters(title, TX(x), TB(672), TB((n ? answers : R - 200) - x - 60), TB(92 * k), C_FIELD);
-    info_line(FONT_SMALL, 1.5f * k, TX(x), TB(780), C_WHITE, say);
+    garage_strip(560 + down, 880 + down);
+    letters(title, TX(x), TB(672 + down), TB((n ? answers : R - 200) - x - 60), TB(92 * k), C_FIELD);
+    info_line(FONT_SMALL, 1.5f * k, TX(x), TB(780 + down), C_WHITE, say);
     for (int i = 0; i < n; i++) {
         const int on = i == sel;
-        const float w = wide_of[i], h = 160 * k, bx = answers + at, by = 720 - h / 2, g = on ? 8 + 4 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853)) : 0;
+        const float w = wide_of[i], h = 160 * k, bx = answers + at, by = 720 + down - h / 2, g = on ? 8 + 4 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853)) : 0;
         const char *word = words[i];
         at += w + 64 * k;
         if (on) {
@@ -6450,15 +6452,79 @@ static void answers_band(const char *title, const char *say, const char *const *
             soft_box(TX(bx - 6), TB(by - 6), TX(bx + w + 6), TB(by + h + 6), C_INK);
         }
         soft_box(TX(bx), TB(by), TX(bx + w), TB(by + h), on ? C_WHITE : C_CYAN);
-        letters(word, TX(bx + w / 2) - letters_wide(word) * TB(76 * k) / 2, TB(720), TB(w), TB(76 * k), C_INK);
+        letters(word, TX(bx + w / 2) - letters_wide(word) * TB(76 * k) / 2, TB(720 + down), TB(w), TB(76 * k), C_INK);
     }
-    garage_lean(v0, s0, 720, 0);
+    garage_lean(v0, s0, 720 + down, 0);
+}
+
+static void answers_band(const char *title, const char *say, const char *const *words, int n, int sel)
+{
+    answers_band_at(title, say, words, n, sel, 0, 1);
 }
 
 static void editor_band(const char *title, const char *say, int no)
 {
     static const char *const WORDS[2] = {"YES", "NO"};
     answers_band(title, say, WORDS, no < 0 ? 0 : 2, no != 0);
+}
+
+/* Whether the game's own questions and messages can be drawn as ReJet's. */
+static int band_begin(void)
+{
+    return g_settings.title_menu && DEV && ready() && g_spr[SPR_LETTERS].aw && screen_begin();
+}
+
+int menu_question(const char *asks, int no)
+{
+    static const char *const WORDS[2] = {"YES", "NO"};
+    static const struct { const char *asks, *title, *say; } KNOWN[] = {
+        {"Are you ready?", "ARE YOU READY?", "Say yes and the mission starts."},
+        {"Retry?", "RETRY?", "Start this mission again from the beginning."},
+        {"Continue?", "CONTINUE?", "Keep going?"},
+    };
+    static ULONG last = (ULONG)-1;
+    if (last == d3d_frame()) /* the game draws it in two passes */
+        return 1;
+    if (!band_begin())
+        return 0;
+    last = d3d_frame();
+    for (int i = 0; asks && i < (int)(sizeof KNOWN / sizeof KNOWN[0]); i++)
+        if (!strcmp(asks, KNOWN[i].asks)) {
+            answers_band(KNOWN[i].title, KNOWN[i].say, WORDS, 2, no);
+            title_footer("", KEYS_SKATER_BACK, 1, 1);
+            screen_end();
+            return 1;
+        }
+    answers_band_at("YES OR NO?", "What do you say?", WORDS, 2, no, 260, 0); /* asked in a speech bubble: under it */
+    title_footer("", KEYS_SKATER_BACK, 1, 1);
+    screen_end();
+    return 1;
+}
+
+int menu_message(int kind, int port)
+{
+    static const struct { const char *title, *say, *help; int keys; } SAYS[MESSAGE_KINDS] = {
+        {"CONTROLLER LOST", 0, "The game's on hold until it's back.", KEYS_NONE},
+        {"CONTROLLER LOST", 0, "Then press Start to carry on.", KEYS_START},
+        {"CAN'T LOAD SAVE", "This save couldn't be read.", "", KEYS_GO_ON},
+        {"SAVING", "Don't close ReJet yet.", "", KEYS_NONE},
+        {"SAVE FAILED", "Your game couldn't be saved.", "", KEYS_GO_ON},
+        {"LOADED", "Your save is ready.", "", KEYS_GO_ON},
+        {"SAVED", "Your game is saved.", "", KEYS_GO_ON},
+        {"CAN'T LOAD GRAFFITI", "Your graffiti couldn't be read.", "", KEYS_GO_ON},
+        {"NOT ENOUGH ROOM", "There isn't enough room to save this size.", "", KEYS_GO_ON},
+    };
+    char line[64];
+    if (kind < 0 || kind >= MESSAGE_KINDS || !band_begin())
+        return 0;
+    if (port >= 0 && port < 4)
+        snprintf(line, sizeof line, "Reconnect controller %d.", port + 1);
+    else
+        snprintf(line, sizeof line, "Reconnect your controller.");
+    answers_band(SAYS[kind].title, SAYS[kind].say ? SAYS[kind].say : line, NULL, 0, 0);
+    title_footer(SAYS[kind].help, SAYS[kind].keys, 1, 1);
+    screen_end();
+    return 1;
 }
 
 int menu_garage_pick(const PickPage *p)

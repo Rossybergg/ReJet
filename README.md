@@ -352,7 +352,7 @@ ReJet's priority is making the original game as stable and compatible as possibl
 
 - **Alpha 11 (out now), The Butter Update:** smoother frame pacing, stable long sessions, clearer crash reports, an optional [portable setup](#portable-setup), and the whole story played through on a Steam Deck.
 - **Alpha 12, the year-end update:** more controllers, button remapping, custom soundtracks using music from your PC, and the game's old menus redrawn sharp in ReJet's style, with the originals one setting away. All of it is in and being tested.
-- **Alpha 13, smooth everywhere:** a small finishing release: fewer hitches, better performance, above all on the Steam Deck, and the last screens in ReJet's look. It also has one more try at smoother motion above 60 fps and at shimmering walls.
+- **Alpha 13, smooth everywhere:** a small finishing release: fewer hitches and better performance, above all on the Steam Deck. It also has one more try at smoother motion above 60 fps and at shimmering walls.
 
 **Longer-term ideas:**
 

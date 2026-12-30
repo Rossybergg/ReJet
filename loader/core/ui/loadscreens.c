@@ -15,7 +15,10 @@
  * loading, +0xA8 the page; +0x33C the pages' choices, 0x10 bytes each; +0x340 the pages' rows, 0x20 bytes each; and
  * +0x678 the save file's header, whose three records (0x10 bytes from +0x1C) say what each file holds. The game's
  * message box (number 0x12B0, its text at +0xA0) says how the loading or saving goes: ReJet says that on the band. Its
- * other messages (no room, a failure) stay the game's box, over ReJet's screen. */
+ * other messages, a lost controller's too, go on a band over whatever is up; no room and a problem with the disc, which
+ * ends the game, stay the game's.
+ *
+ * Its yes / no question (vtable 0x1D2420) has the words at +0x84 and at +0x64 where the answer is: 0 yes, 1 no. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <string.h>
@@ -36,7 +39,7 @@
 enum { PAGE_FILES = 1, PAGE_ASK = 2, STATE_CHOOSING = 2 };
 
 typedef void(__fastcall *DrawFn)(void *self, void *edx_unused, int pass);
-static DrawFn g_loading, g_loading_after, g_files, g_ask, g_message;
+static DrawFn g_loading, g_loading_after, g_files, g_ask, g_message, g_question;
 static int g_drawn; /* the files page on screen is ReJet's: the question and the messages are on it */
 
 static int ours(void) /* our lettering is English */
@@ -124,13 +127,45 @@ static void __fastcall ask_draw(void *self, void *edx, int pass)
     g_ask(self, edx, pass);
 }
 
+/* What the game's message box says, MESSAGE_..., or -1 for one that stays the game's. */
+static int message_kind(const void *box)
+{
+    static const struct { int text, is; } known[] = {{1, MESSAGE_CANT_LOAD}, {5, MESSAGE_SAVING}, {6, MESSAGE_CANT_SAVE}, {7, MESSAGE_CANT_SAVE},
+        {8, MESSAGE_LOADED}, {9, MESSAGE_SAVED}, {12, MESSAGE_LOST}, {14, MESSAGE_NO_GRAFFITI}};
+    const char *says = *(const char *const *)((const unsigned char *)box + 0xA0);
+    const char *const *texts = ((const char *const *const *)(UINT_PTR)MESSAGES)[AT(LANGUAGE, 0)];
+    if (GA(0x6F4D0u) == 0x6F4D0u && AT(box, 0xC8) == 2) /* a controller lost while another message is up; only the PAL disc's has this */
+        return MESSAGE_LOST;
+    if (!says || (AT(box, 0x98) & 0x400000)) /* the game ends itself as it draws this one */
+        return -1;
+    for (int i = 0; i < (int)(sizeof known / sizeof known[0]); i++)
+        if (!strcmp(says, texts[known[i].text]))
+            return known[i].is;
+    if (!strncmp(says, texts[10], strcspn(texts[10], "%"))) /* "... to the controller port 1.", and what to press */
+        return strstr(says, "START") ? MESSAGE_LOST_START : MESSAGE_LOST;
+    return -1;
+}
+
 static void __fastcall message_draw(void *self, void *edx, int pass)
 {
     FileScreen f;
     const void *screen = g_drawn && ours() ? object(FILE_SCREEN) : NULL;
     if (screen && AT(screen, 0x670) && read_files(&f) && f.message) /* on the band instead: the files page is up */
         return;
+    if (pass == 0x13 && ours()) {
+        const int kind = message_kind(self);
+        if (kind >= 0 && menu_message(kind, AT(self, 0x9C)))
+            return;
+    }
     g_message(self, edx, pass);
+}
+
+static void __fastcall question_draw(void *self, void *edx, int pass)
+{
+    const int *answer = *(const int *const *)((const unsigned char *)self + 0x64);
+    if ((pass == 0 || pass == 8) && answer && ours() && menu_question(*(const char *const *)((const unsigned char *)self + 0x84), *answer != 0))
+        return;
+    g_question(self, edx, pass);
 }
 
 static void wrap(DWORD at, DrawFn ours_, DrawFn *game)
@@ -151,14 +186,15 @@ void loadscreens_install(void)
         {GA(0x1DE1BCu), GA(0x11E6E0u), files_draw, &g_files},                /* vtable 0x1DE1B0, slot 3 */
         {GA(0x1DE404u), GA(0x11F4C0u), ask_draw, &g_ask},                    /* vtable 0x1DE3F8, slot 3 */
         {GA(0x1CDC44u), GA(0x6F4D0u), message_draw, &g_message},             /* vtable 0x1CDC38, slot 3 */
+        {GA(0x1D242Cu), GA(0xFA480u), question_draw, &g_question},           /* vtable 0x1D2420, slot 3 */
     };
     if (g_loading)
         return;
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < (int)(sizeof w / sizeof w[0]); i++)
         if (*(DWORD *)(UINT_PTR)w[i].slot != w[i].method) {
             log_printf("loadscreens: the game's screens aren't where expected; they stay as they are\n");
             return;
         }
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < (int)(sizeof w / sizeof w[0]); i++)
         wrap(w[i].slot, w[i].ours, w[i].game);
 }

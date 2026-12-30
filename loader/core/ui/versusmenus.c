@@ -38,7 +38,7 @@
 #define FAT(p, off) (*(float *)((unsigned char *)(p) + (off)))
 
 enum { PAGE_SETUP = 1, PAGE_SELECT = 2, PAGE_GRAFFITI = 3 };
-enum { GRAFFITI_CHOOSING = 5, GRAFFITI_DONE = 7, GRAFFITI_LAST = 8, GRAFFITI_PLAYER = 0x38, GRAFFITI_PICKED = 0x30 };
+enum { GRAFFITI_CHOOSING = 5, GRAFFITI_DONE = 7, GRAFFITI_LAST = 8, GRAFFITI_NO_PAD = 9, GRAFFITI_PLAYER = 0x38, GRAFFITI_PICKED = 0x30 };
 enum { SETUP_RUNNING = 7, SETUP_NO_PADS = 10, SELECT_CHOOSING = 2, SELECT_ASKING = 3, SELECT_LEAVING = 4, SELECT_NO_PAD = 10 };
 enum { PAUSE_CLOSING = 5, PAUSE_NO_PAD = 7 };
 enum { CELL = 0x28, CELL_FACE = 0xE8, CELL_OPEN = 0xF0, STATS = 7 };
@@ -67,7 +67,7 @@ static int ours(void) /* our lettering is English */
 
 static void __fastcall setup_draw(void *self, void *edx, int pass)
 {
-    if (page_up() == PAGE_SETUP && AT(self, 0x3B4) && AT(self, 0x2B0) != SETUP_NO_PADS && ours()) {
+    if (page_up() == PAGE_SETUP && AT(self, 0x3B4) && ours()) {
         VersusSetup v = {0};
         SETUP_REFRESH(self); /* the game does this as it draws: without the open stages its search for one never ends */
         v.step = AT(self, 0x44);
@@ -83,8 +83,11 @@ static void __fastcall setup_draw(void *self, void *edx, int pass)
         }
         if (v.stage >= 0 && v.stage < 9)
             v.place = ((const char *const *)(UINT_PTR)STAGE_NAMES)[9 + v.stage];
-        if (menu_versus_setup(&v))
+        if (menu_versus_setup(&v)) {
+            if (AT(self, 0x2B0) == SETUP_NO_PADS)
+                menu_message(MESSAGE_LOST, -1);
             return;
+        }
     }
     g_setup(self, edx, pass);
 }
@@ -94,7 +97,7 @@ static int selecting(void)
 {
     const unsigned char *o = object(OBJ_SELECT);
     const int state = o ? AT(o, 0x98) : 0;
-    return o && page_up() == PAGE_SELECT && AT(o, 0x4C8) && (state == SELECT_CHOOSING || state == SELECT_ASKING || state == SELECT_LEAVING) && ours();
+    return o && page_up() == PAGE_SELECT && AT(o, 0x4C8) && (state == SELECT_CHOOSING || state == SELECT_ASKING || state == SELECT_LEAVING || state == SELECT_NO_PAD) && ours();
 }
 
 /* The cells' places, in cells from the middle: the game's are points on its screen. */
@@ -196,7 +199,7 @@ static VersusPicture graffiti_picture(const unsigned char *o, int i, int s)
 static void __fastcall graffiti_draw(void *self, void *edx, int pass)
 {
     const int state = AT(self, 0x64);
-    if (pass == 9 && page_up() == PAGE_GRAFFITI && (state == GRAFFITI_CHOOSING || (state >= GRAFFITI_DONE && state <= GRAFFITI_LAST)) && ours()) {
+    if (pass == 9 && page_up() == PAGE_GRAFFITI && (state == GRAFFITI_CHOOSING || (state >= GRAFFITI_DONE && state <= GRAFFITI_NO_PAD)) && ours()) {
         VersusGraffiti v = {0};
         v.sizes = FIVE_SIZES() == -1 ? 5 : 1;
         for (int i = 0; i < 4; i++) {
@@ -214,8 +217,11 @@ static void __fastcall graffiti_draw(void *self, void *edx, int pass)
             for (int s = 0; s < v.sizes; s++)
                 v.player[i].picture[s] = graffiti_picture(self, i, s);
         }
-        if (menu_versus_graffiti(&v))
+        if (menu_versus_graffiti(&v)) {
+            if (state == GRAFFITI_NO_PAD)
+                menu_message(MESSAGE_LOST, AT(self, 0x5C));
             return;
+        }
     }
     g_flat_page = 1;
     g_graffiti(self, edx, pass);
@@ -226,7 +232,7 @@ static void __fastcall graffiti_draw(void *self, void *edx, int pass)
 static void __fastcall pause_draw(void *self, void *edx, int pass)
 {
     const int state = AT(self, 0xF0), moving = state == 4; /* on its way to the next choice, at 0xD8 */
-    if (state != PAUSE_NO_PAD && ours() && (state > PAUSE_CLOSING || menu_versus_pause(AT(self, 0x98) == 1, AT(self, moving ? 0xD8 : 0xD4))))
+    if (ours() && (state > PAUSE_CLOSING /* without a controller: the message is up instead */ || menu_versus_pause(AT(self, 0x98) == 1, AT(self, moving ? 0xD8 : 0xD4))))
         return;
     g_pause(self, edx, pass);
 }
