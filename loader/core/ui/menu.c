@@ -4052,99 +4052,9 @@ static void draw_skip_prompt(void)
     text(FONT_SMALL, x, y0 + 21, 0, C_WHITE, "to skip");
 }
 
-/* Photo mode's overlay, in the ReJet HUD's kit (MENU_DESIGN.md): black leaning strips with their bar marks, the
- * selected row lifted white and leaning with an ink shadow and a cyan pulse, values in pale tags (cyan with chevrons
- * when selected). It slides in as photo mode opens (120 ms) and is never in photos: they're saved before ReJet draws. */
 static double g_photo_t0; /* when photo mode opened (menu_frame) */
-
-/* The controls along the bottom: button icons with a controller, keys without one. */
-static void draw_photo_help(void)
-{
-    static const struct { int b1, b2; const char *label; } pad[] = {
-        {BTN_A, -1, "Photo"}, {BTN_LS, -1, "Move"}, {BTN_RS, -1, "Look"}, {BTN_LT, BTN_RT, "Down, up"},
-        {BTN_LS, -1, "Press: fast"}, {BTN_DPAD, -1, "Options"}, {BTN_Y, -1, "Hide menu"}, {BTN_B, -1, "Leave"}};
-    static const struct { const char *key, *label; } keys[] = {
-        {"Space", "Photo"}, {"WASD", "Move"}, {"Arrows", "Look"}, {"Q  E", "Down, up"},
-        {"Shift", "Fast"}, {"I J K L", "Options"}, {"H", "Hide menu"}, {"Esc", "Leave"}};
-    const float h = 34, gap = 10, sep = 30, bh = 58;
-    int icons = pad_connected(), n = 8;
-    float in = ease_out(progress(g_photo_t0, 120)), total = 0, x, x0, y0, cx = (canvas_left() + canvas_right()) / 2;
-    for (int i = 0; i < n; i++)
-        total += (icons ? button_width(pad[i].b1, h) + (pad[i].b2 >= 0 ? 6 + button_width(pad[i].b2, h) : 0)
-                        : text_width(FONT_SMALL, keys[i].key)) +
-                 gap + text_width(FONT_SMALL, icons ? pad[i].label : keys[i].label) + sep;
-    total -= sep;
-    y0 = canvas_bottom() - DY(30) - bh + 40 * (1 - in);
-    g_fade = in;
-    g_italic = 0;
-    x0 = vstrip(cx - total / 2 - 90, y0, cx + total / 2 + 40, bh);
-    x = x0 + (cx + total / 2 + 40 - x0 - total) / 2 - 12;
-    for (int i = 0; i < n; i++) {
-        if (icons) {
-            x += button_icon(pad[i].b1, x, y0 + (bh - h) / 2, h);
-            if (pad[i].b2 >= 0)
-                x += 6 + button_icon(pad[i].b2, x, y0 + (bh - h) / 2, h);
-        }
-        else {
-            text(FONT_SMALL, x, y0 + 16, 0, V_YELLOW, keys[i].key);
-            x += text_width(FONT_SMALL, keys[i].key);
-        }
-        x += gap;
-        text(FONT_SMALL, x, y0 + 16, 0, V_IVORY, icons ? pad[i].label : keys[i].label);
-        x += text_width(FONT_SMALL, icons ? pad[i].label : keys[i].label) + sep;
-    }
-}
-
-/* The options, top left: a strip titled PHOTO MODE, then a row each. */
-static void draw_photo_panel(void)
-{
-    static int last_sel = -1;
-    static double t_sel;
-    const float w = 500, rh = 50, gap = 8, lean = -0.16f * rh;
-    float in = ease_out(progress(g_photo_t0, 120)), x0 = canvas_left() + DW(48) - 80 * (1 - in), y = DY(44);
-    double t = now_ms();
-    int sel = photo_panel_row();
-    if (sel != last_sel)
-        last_sel = sel, t_sel = t;
-    g_fade = in;
-    g_italic = 0;
-    {
-        float tx = vstrip(x0, y, x0 + w * 0.62f, 56);
-        text(FONT_ITEM, tx, y + 28 - g_font_px[FONT_ITEM] / g_scale / 2, 0, V_YELLOW, "PHOTO MODE");
-    }
-    y += 56 + 18;
-    for (int i = 0; i < PHOTO_ROWS; i++, y += rh + gap) {
-        const char *name;
-        char value[48], label[48];
-        float cy = y + rh / 2, right = x0 + w - 20, vw, vx1, vx0;
-        int on = i == sel;
-        photo_panel_text(i, &name, value, sizeof value);
-        upper(label, sizeof label, name);
-        if (on) { /* lifted and leaning, as the menu's selected row */
-            float lift = 5 * ease_out(progress(t_sel, 120));
-            float pulse = 0.5f + 0.5f * sinf((float)(t / 1000.0) * 6.2831853f / 0.55f);
-            box(x0 + 8, y + 8 - lift, x0 + w + 8, y + rh + 8 - lift, lean, C_INK);
-            box(x0 - lift - 6, y - lift - 6, x0 + w - lift + 6, y + rh - lift + 6, lean * (rh + 12) / rh,
-                (DWORD)(80 * pulse) << 24 | 0x0037B8C8u);
-            outlined_lean(x0 - lift, y - lift, x0 + w - lift, y + rh - lift, 3.5f, lean, C_WHITE);
-            cy -= lift, right -= lift + 30;
-            text(FONT_SMALL, x0 + 22 - lift, cy - g_font_px[FONT_SMALL] / g_scale / 2, 0, C_INK, label);
-        }
-        else {
-            box(x0, y, x0 + w, y + rh, 0, 0xD0111111u); /* square: only the selected row leans (the user, 2026-12-22) */
-            box(x0, y, x0 + 7, y + rh, 0, V_CYAN);
-            text(FONT_SMALL, x0 + 22, cy - g_font_px[FONT_SMALL] / g_scale / 2, 0, V_IVORY, label);
-        }
-        vw = text_width(FONT_SMALL, value);
-        vx1 = right, vx0 = vx1 - vw - 28;
-        outlined(vx0, cy - 16, vx1, cy + 16, 3, on ? C_CYAN : 0xFFFFF3D6u);
-        text(FONT_SMALL, vx1 - 14, cy - g_font_px[FONT_SMALL] / g_scale / 2, 2, C_INK, value);
-        if (on) {
-            chevron(vx0 - 22, cy, 18, -1, 4.5f, C_INK);
-            chevron(vx1 + 22, cy, 18, 1, 4.5f, C_INK);
-        }
-    }
-}
+static void draw_photo_help(void);
+static void draw_photo_panel(void);
 
 static void draw_ach_banner(void)
 {
@@ -7959,6 +7869,88 @@ static void menu_rows(const Item *items, int n, int sel, float x0, float x1, flo
         }
     }
     g_fade = o;
+}
+
+/* Photo mode's overlay, in the ReJet menu's look (MENU_DESIGN.md): a small heading strip and rows, black with yellow
+ * values, the chosen one white with a cyan glow; the buttons are in a footer. Smaller than the menu's, so the picture
+ * shows. It slides in as photo mode opens (120 ms) and is never in photos: they're saved before ReJet draws. */
+/* The controls along the bottom: button icons with a controller, keys without one. */
+static void draw_photo_help(void)
+{
+    static const struct { int b1, b2; const char *label; } pad[] = {
+        {BTN_A, -1, "Photo"}, {BTN_LS, -1, "Move"}, {BTN_RS, -1, "Look"}, {BTN_LT, BTN_RT, "Down, up"},
+        {BTN_LS, -1, "Press: fast"}, {BTN_DPAD, -1, "Options"}, {BTN_Y, -1, "Hide menu"}, {BTN_B, -1, "Leave"}};
+    static const struct { const char *key, *label; } keys[] = {
+        {"Space", "Photo"}, {"WASD", "Move"}, {"Arrows", "Look"}, {"Q  E", "Down, up"},
+        {"Shift", "Fast"}, {"I J K L", "Options"}, {"H", "Hide menu"}, {"Esc", "Leave"}};
+    const float h = 34, gap = 10, bh = TB(88), line = TB(8), in = ease_out(progress(g_photo_t0, 120));
+    const int icons = pad_connected(), n = 8;
+    const float y = canvas_bottom() + line - (bh + line) * in, cy = y + bh / 2, bars = canvas_left() + TB(64), x0 = bars + TB(80), x1 = canvas_right() - TB(64);
+    float total = 0, x, sep;
+    g_fade = 1;
+    g_italic = 0;
+    for (int i = 0; i < n; i++)
+        total += (icons ? button_width(pad[i].b1, h) + (pad[i].b2 >= 0 ? 6 + button_width(pad[i].b2, h) : 0)
+                        : text_width(FONT_SMALL, keys[i].key)) +
+                 gap + text_width(FONT_SMALL, icons ? pad[i].label : keys[i].label);
+    sep = fminf(44, (x1 - x0 - total) / (float)(n - 1));
+    box(canvas_left() - 4, y, canvas_right() + 4, y + bh + 4, 0, C_INK);
+    box(canvas_left() - 4, y - line, canvas_right() + 4, y, 0, C_FIELD);
+    for (int i = 0; i < 3; i++)
+        box(bars + TB(17) * (float)i, cy - TB(20), bars + TB(17) * (float)i + TB(8), cy + TB(20), 0, C_WHITE);
+    x = x1 - total - sep * (float)(n - 1);
+    for (int i = 0; i < n; i++) {
+        const float ty = cy - g_font_px[FONT_SMALL] / g_scale / 2;
+        if (icons) {
+            x += button_icon(pad[i].b1, x, cy - h / 2, h);
+            if (pad[i].b2 >= 0)
+                x += 6 + button_icon(pad[i].b2, x + 6, cy - h / 2, h);
+        }
+        else {
+            text(FONT_SMALL, x, ty, 0, C_FIELD, keys[i].key);
+            x += text_width(FONT_SMALL, keys[i].key);
+        }
+        x += gap;
+        text(FONT_SMALL, x, ty, 0, C_WHITE, icons ? pad[i].label : keys[i].label);
+        x += text_width(FONT_SMALL, icons ? pad[i].label : keys[i].label) + sep;
+    }
+}
+
+/* The options, top left: a strip titled PHOTO MODE, then a row each. Board units, as the menu's rows. */
+static void draw_photo_panel(void)
+{
+    static int last_sel = -1;
+    enum { PITCH = 82, HIGH = 66, WIDE = 700 };
+    const float in = ease_out(progress(g_photo_t0, 120)), x0 = board_left() + 64 - 300 * (1 - in), top = canvas_top() * 1.5f;
+    const int sel = photo_panel_row(), v0 = g_nv, s0 = g_nsv;
+    float y = top + 112; /* under the notes at the top */
+    if (sel != last_sel)
+        last_sel = sel, g_t_sel = now_ms();
+    g_fade = in;
+    g_italic = 0;
+    soft_box(TX(x0 - 200), TB(y), TX(x0 + 480), TB(y + 84), C_INK);
+    soft_box(TX(x0 - 200), TB(y + 72), TX(x0 + 480), TB(y + 78), C_FIELD);
+    letters("PHOTO MODE", TX(x0 + 8), TB(y + 37), TB(440), TB(48), C_FIELD);
+    turn_drawn(v0, s0, TITLE_TILT, TX(x0 + 240), TB(y + 42));
+    y += 84 + 46;
+    for (int i = 0; i < PHOTO_ROWS; i++, y += PITCH) {
+        const char *name;
+        const int on = i == sel;
+        const float cy = TB(y + HIGH / 2.0f), right = x0 + WIDE - (on ? 62 : 22);
+        char value[48];
+        float w;
+        photo_panel_text(i, &name, value, sizeof value);
+        glow_box(x0, y, x0 + WIDE, y + HIGH, on, on ? C_WHITE : C_INK);
+        row_text(name, 0.74f, TX(x0 + 28), cy, 0, on ? C_INK : C_WHITE);
+        w = row_text_width(value, 0.66f) * 1.5f;
+        soft_box(TX(right - w - 36), TB(y + 10), TX(right), TB(y + HIGH - 10), on ? C_CYAN : 0xFF2D2D2Du);
+        row_text(value, 0.66f, TX(right - 18), cy, 2, on ? C_INK : C_FIELD);
+        if (on) {
+            chevron(TX(right - w - 62), cy, 13, -1, 3.5f, C_INK);
+            chevron(TX(right + 26), cy, 13, 1, 3.5f, C_INK);
+        }
+    }
+    g_fade = 1;
 }
 
 /* The four corners (top left, top right, bottom left, bottom right) of a leaning picture given in board units, in pixels. */
