@@ -35,7 +35,7 @@ Not promised, in no order:
 - **Precise depth:** a reversed floating-point depth buffer, so layers a model puts almost on top of each other keep their order on every graphics chip (the Garage's Graffiti icon on the Deck). It changes every 3D draw, so it needs a release's worth of testing.
 - **Shimmering windows** (Chuo Street, 99th Street): the cause and what has been tried are in [SHIMMER.md](SHIMMER.md).
 - **The ReJet HUD in OBS's Game Capture** with anti-aliasing on. OBS reads render target 0, so bind the back buffer just before PresentEx and the game's surface again after it, then restore the viewport, which SetRenderTarget resets.
-- **The ReJet HUD's last pieces:** the race finish time, race item 1 (shown as "!"), the yellow tile's other states, the unknown nodes 0x101BC0, 0x1017A0 and 0x105A90, and 3 or 4 players.
+- **The ReJet HUD's last pieces:** the race finish time, race item 1 (shown as "!"), the yellow tile's other states, the unknown nodes 0x101BC0, 0x1017A0 and 0x105A90.
 - **To check against the original:** the camera going through scenery, and incoming calls that sometimes cut off near the end.
 - **Saves from a real Xbox or xemu:** those are signed with the console's key, which ReJet leaves empty and can't ship; see whether the game accepts one.
 - **Mission times and personal bests**, an accessibility page, HD texture packs, supersampling (it needs the game's picture kept apart from the swap chain, and a better downscale).

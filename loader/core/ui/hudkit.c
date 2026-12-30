@@ -724,9 +724,7 @@ int hudkit_list_first(int sel, int n, int vis, int first)
     return first < 0 ? 0 : first;
 }
 
-int hudkit_style(int style, int split, int players)
+int hudkit_style(int style, int split)
 {
-    if (split && (style == 1 || players >= 3))
-        return 0;
-    return style;
+    return split && style == 1 ? 0 : style;
 }

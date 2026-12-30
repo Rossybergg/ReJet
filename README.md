@@ -141,7 +141,7 @@ Choose your preferred HUD under **Game > HUD** in the ReJet menu.
 
 | HUD | Description |
 |---|---|
-| **ReJet** (default) | An original HUD inspired by JSRF's visual style, with a speed meter, health and boost indicators, trick names, graffiti progress, area names and current objectives. Supports single-player, practice and two-player versus, including race positions, lap counters and items. |
+| **ReJet** (default) | An original HUD inspired by JSRF's visual style, with a speed meter, health and boost indicators, trick names, graffiti progress, area names and current objectives. Supports single-player, practice and versus for two to four players, including race positions, lap counters and items. |
 | **Refined** | A cel-shaded redraw of the original HUD, with new artwork designed to stay sharp at modern resolutions. Available in single-player; split-screen uses Classic. |
 | **Classic** | The original Xbox HUD, unchanged. |
 
@@ -214,7 +214,7 @@ You don't need to draw anything in the game's graffiti editor first, and ReJet n
 
 ### Local multiplayer
 
-Enjoy local versus in widescreen, with improved setup screens, correctly positioned split-screen HUDs and full ReJet HUD support for two-player matches. Flag matches also have improved aspect ratio handling.
+Enjoy local versus in widescreen, with improved setup screens, correctly positioned split-screen HUDs and full ReJet HUD support for two to four players. Flag matches also have improved aspect ratio handling.
 
 Setting up a match, choosing skaters and pausing have ReJet's look too (**Game > Menus**), with the game's own portraits and stage pictures.
 
@@ -368,7 +368,7 @@ ReJet is still in development. The following limitations are currently worth bei
 - Distant windows and signs on walls shimmer during movement, particularly in Chuo Street and 99th Street. The game's own models place them right on the wall, so this most likely happened on the Xbox too; a fix is being looked into. Some grind rails also show flickering dark patches during the intro.
 - Custom graffiti saved with ReJet 0.9.0 or earlier shows as a box on walls. Open it in the graffiti editor and save it again, then choose it again in the graffiti select menu. Choosing again is also needed after saving over any design, as on the original Xbox.
 - On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected.
-- Three- and four-player versus use the Classic HUD. Later story areas and three- and four-player matches need further testing.
+- Three- and four-player versus has only been tried with pretend controllers so far, not yet with three or four people playing.
 - Your own music (from 0.12) hasn't been tried on the Steam Deck yet, where MP3, FLAC, M4A and WMA depend on Proton. If a song is skipped there, try it as a WAV.
 - OBS Game Capture may omit the ReJet HUD when anti-aliasing is enabled. Use Window Capture or disable anti-aliasing as a workaround.
 - Practice Flag matches may briefly switch to 4:3.

@@ -3654,8 +3654,8 @@ static void draw_velocity_hud(HudValues v)
     double now = now_ms();
     float dt = g_vel.last_ms > 0 ? (float)((now - g_vel.last_ms) / 1000.0) : 0;
     float L = DX(32), R = DX(1280 - 32), T = DY(26), B = DY(720 - 30);
-    if (g_split_hud) /* this player's viewport: its own top and bottom */
-        T = canvas_top() + DY(20), B = canvas_bottom() - DY(24);
+    if (g_split_hud) /* this player's viewport: its own top and bottom, clear of the game's counts across the middle */
+        T = canvas_top() + DY(g_view_y0 > 0 ? 34 : 20), B = canvas_bottom() - DY(24);
     else if (g_hud_sized) /* HUD size: the screen's own top and bottom, with the margins scaled */
         T = canvas_top() + DY(26), B = canvas_bottom() - DY(30);
     int boosting = v.show_speed && d3d_boosting(); /* the game is drawing its boost effect: really boosting, not just fast */
@@ -3942,7 +3942,7 @@ static void draw_velocity_hud(HudValues v)
  * light top and shaded bottom, thin dark outlines and soft shadows, close to the game's own
  * shapes. Only while the game draws its gameplay HUD. */
 /* Split screen (the ReJet HUD, 2026-12-14, the user's sign-off): each player's HUD in their own viewport at 80% of the
- * single-player size, with their own values and animations; the race time once, top centre of the whole screen. */
+ * single-player size (70% in a quarter of the screen, with three or four players), with their own values and animations; the race time once, top centre of the whole screen. */
 static void draw_split_hud(HudValues first)
 {
     unsigned long sw, sh, x, y, w, h, cx, cy, cw, ch;
@@ -3976,7 +3976,7 @@ static void draw_split_hud(HudValues first)
         g_view_on = 1;
         g_view_x0 = (float)x * bx, g_view_x1 = (float)(x + w) * bx;
         g_view_y0 = (float)y * by, g_view_y1 = (float)(y + h) * by;
-        g_scale = scale * 0.8f * (float)g_settings.hud_size / 100.0f;
+        g_scale = scale * (h * 2 <= sh + 2 ? 0.7f : 0.8f) * (float)g_settings.hud_size / 100.0f;
         g_ox = g_view_x0;
         g_oy = g_view_y0;
         g_velp = &g_vels[p];
@@ -6973,7 +6973,7 @@ int menu_result(int kind, float bar, float words, const void *whose)
     g_fade = 1, g_italic = 0, g_tscale = 1;
     in = ease_out(clamp01(bar > words ? bar : words));
     e = ease_out(clamp01(words));
-    cy = lap ? 300.0f : 190.0f;
+    cy = split ? 0.385f * (g_view_y1 - g_view_y0) / g_scale * 1.5f : lap ? 300.0f : 190.0f; /* split: under that player's HUD */
     half = (lap ? 70.0f : 95.0f) * in;
     room = (canvas_right() - canvas_left()) * 1.5f - 160;
     v0 = g_nv, s0 = g_nsv;

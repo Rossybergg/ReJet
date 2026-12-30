@@ -382,6 +382,7 @@ static void viewport_players(void)
     CHECK_EQ(hudkit_viewport_player(0, 0, 640, 240, 640, 480), 0);     /* two players stacked, top */
     CHECK_EQ(hudkit_viewport_player(0, 240, 640, 240, 640, 480), 1);   /* stacked, bottom */
     CHECK_EQ(hudkit_viewport_player(320, 240, 320, 240, 640, 480), 3); /* four players, bottom right */
+    CHECK_EQ(hudkit_viewport_player(160, 240, 320, 240, 640, 480), 2); /* three players, bottom middle */
     CHECK_EQ(hudkit_viewport_player(0, 240, 320, 240, 640, 480), 2);   /* four players, bottom left */
     CHECK_EQ(hudkit_hud_slot(1, 0, 0, 640, 480, 640, 480, 4), 4);      /* split: the whole-screen tree is shared */
     CHECK_EQ(hudkit_hud_slot(1, 320, 0, 320, 480, 640, 480, 4), 1);    /* split: the right half is player 2 */
@@ -506,14 +507,12 @@ void test_hudkit(void)
         CHECK(strcmp(hudkit_test_name(HUDTEST_RACE), "Race") == 0);
         CHECK(strcmp(hudkit_test_name(99), "Off") == 0);
     }
-    /* the HUD in use: the ReJet HUD for one or two players, Classic for three or four (not made for them yet) */
-    CHECK_EQ(hudkit_style(2, 0, 1), 2);
-    CHECK_EQ(hudkit_style(2, 1, 2), 2);
-    CHECK_EQ(hudkit_style(2, 1, 3), 0);
-    CHECK_EQ(hudkit_style(2, 1, 4), 0);
-    CHECK_EQ(hudkit_style(1, 0, 1), 1); /* Refined: player 1 only */
-    CHECK_EQ(hudkit_style(1, 1, 2), 0);
-    CHECK_EQ(hudkit_style(0, 1, 4), 0);
+    /* the HUD in use: the ReJet HUD for any number of players; Refined knows player 1 only */
+    CHECK_EQ(hudkit_style(2, 0), 2);
+    CHECK_EQ(hudkit_style(2, 1), 2);
+    CHECK_EQ(hudkit_style(1, 0), 1);
+    CHECK_EQ(hudkit_style(1, 1), 0);
+    CHECK_EQ(hudkit_style(0, 1), 0);
 
     { /* a long menu page scrolls just enough to keep the selected row in view (hudkit_list_first) */
         CHECK_EQ(hudkit_list_first(5, 6, 8, 0), 0);   /* it all fits */

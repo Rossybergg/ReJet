@@ -911,8 +911,7 @@ static int hud_values_of(HudValues *out, ULONG f);
 
 int hud_style_now(void)
 {
-    /* Refined only knows player 1, the ReJet HUD players 1 and 2: Classic beyond (hudkit_style) */
-    return hudkit_style(g_settings.hud_style, d3d_split_screen(), hud_players());
+    return hudkit_style(g_settings.hud_style, d3d_split_screen()); /* Refined only knows player 1 */
 }
 
 int hud_players(void)
