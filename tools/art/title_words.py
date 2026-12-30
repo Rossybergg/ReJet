@@ -1,4 +1,4 @@
-"""Draws the ReJet title menu's words (loader/res/hud/title_*.png): white letters on transparent, no font.
+"""Draws the words of ReJet's title menu, file screen and loading screen (loader/res/hud/title_*.png): white letters on transparent, no font.
 
 The letters are ReJet's own, built from strokes in the logo's style: one thick line with rounded corners, upright.
 Usage: python tools/art/title_words.py   (needs Pillow)
@@ -9,7 +9,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parents[2] / "loader/res/hud"
-WORDS = {"new_game": "NEW GAME", "load_game": "LOAD GAME", "vs_mode": "VS MODE", "press_start": "PRESS START"}
+WORDS = {"new_game": "NEW GAME", "load_game": "LOAD GAME", "vs_mode": "VS MODE", "press_start": "PRESS START",
+         "save_game": "SAVE GAME", "now_loading": "NOW LOADING", "file_1": "FILE 1", "file_2": "FILE 2", "file_3": "FILE 3",
+         "yes": "YES", "no": "NO"}
 HEIGHT = 240  # pixels: enough for a 4K screen
 OVER = 4      # drawn this much larger, then scaled down
 T = 0.255     # stroke, of the letters' height
@@ -34,6 +36,12 @@ GLYPHS = {
     "P": (1.18, [[(L, 1), (L, TOP, .02), (R, TOP, RAD), (R, .62, RAD), (L, .62)]]),
     "R": (1.2, [[(L, 1), (L, TOP, .02), (R, TOP, RAD), (R, .6, RAD), (L, .6)]]),
     "T": (1.12, [[(0, TOP), (1.12, TOP)], [(.56, TOP), (.56, 1)]]),
+    "I": (.255, [[(L, 0), (L, 1)]]),
+    "F": (1.12, [[(1.12, TOP), (L, TOP, RAD), (L, 1)], [(L, .52), (1.0, .52)]]),
+    "Y": (1.2, [[(L, 0), (L, .55, .2), (R, .55, .2), (R, 0)], [(.6, .5), (.6, 1)]]),
+    "1": (.6, [[(0, TOP), (.6 - L, TOP, .02), (.6 - L, 1)]]),
+    "2": (1.15, [[(.02, TOP), (1.15 - L, TOP, .18), (1.15 - L, .5, .18), (L, .5, .18), (L, BOT, .02), (1.15, BOT)]]),
+    "3": (1.15, [[(.02, TOP), (1.15 - L, TOP, .18), (1.15 - L, BOT, .18), (.02, BOT)], [(.2, .5), (1.15 - L, .5)]]),
 }
 # Diagonals, as filled shapes.
 FILLS = {

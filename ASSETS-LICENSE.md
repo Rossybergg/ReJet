@@ -8,7 +8,7 @@ ReJet's **code** is free software under the GNU General Public License v3.0 ([LI
 
 The original artwork, designs and visual elements created for ReJet, in any form, including:
 
-- the HUD artwork in `loader/res/hud/`: pictograms, digits, words (the title menu's included), tiles, can icons and menu icons;
+- the HUD artwork in `loader/res/hud/`: pictograms, digits, words (the title menu's, file screen's and Now Loading's included), tiles, can icons and menu icons;
 - the achievement icons in `loader/res/hud/ach/`;
 - the ReJet name's logo, emblem and program icon: `loader/res/rejet_logo.png`, `loader/res/rejet_emblem.png`, and `loader/res/rejet.ico`;
 - the promotional artwork in `docs/images/` (`cover.png`, `banner.png`);

@@ -14,7 +14,7 @@ What's being worked on, what comes after, and what each release delivered. Plans
 - **The white effects on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10)); sooner if its cause is found.
 - **The Japanese disc.**
 - **Smooth motion above 60 fps, a trial:** the camera alone first, dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
-- **The ReJet title menu** (built on its own branch: the title screen's choices in ReJet's style, the original one setting away).
+- **The ReJet title menu, file screen and Now Loading** (built on their own branch: the front of the game in ReJet's style, the originals one setting away).
 
 ## Beta, when
 

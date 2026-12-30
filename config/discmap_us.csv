@@ -6,3 +6,5 @@ pal,here,note
 0x00223364,0x0021D554,grind names by language: the US table whose five entries point to the same names
 0x00100000,0x000FF5E0,start of the HUD's draw-method block (approximate on both discs): the functions around it moved by -0xA20 (0x100000 is also a flag value in code; that isn't it)
 0x00110000,0x0010F5D0,start of the menu block (approximate on both discs): the functions around it moved by -0xA30 (also a flag value in code)
+0x0006F4D0,0x0006EC80,the message box's draw method: slot 3 of its vtable on both discs (the US function itself differs)
+0x001CDC44,0x001CC66C,the message box's vtable (0x1CDC38 / 0x1CC660) slot 3: the US table with the same methods around it (moved by -0x8E0)

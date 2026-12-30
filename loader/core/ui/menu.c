@@ -302,6 +302,8 @@ enum {
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
     /* the title menu's words, large then small (each kept at the size it's drawn), in the game's row order */
     SPR_TITLE_NEW, SPR_TITLE_LOAD, SPR_TITLE_VS, SPR_TITLE_START, SPR_TITLE_NEW_S, SPR_TITLE_LOAD_S, SPR_TITLE_VS_S,
+    /* the file screen's and Now Loading's */
+    SPR_TITLE_SAVE, SPR_TITLE_LOADING, SPR_TITLE_FILE, SPR_TITLE_FILE_S = SPR_TITLE_FILE + 3, SPR_TITLE_YES = SPR_TITLE_FILE_S + 3, SPR_TITLE_NO,
     SPR_TITLE_ICON_NEW, SPR_TITLE_ICON_LOAD, SPR_TITLE_ICON_VS, /* its tiles, drawn far bigger than the menu's */
     /* the menu's tile icons (white, tinted when drawn) */
     SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT, SPR_MENU_ACH,
@@ -322,6 +324,8 @@ static struct {
     {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
     {L"TITLE_NEW_GAME", 66}, {L"TITLE_LOAD_GAME", 66}, {L"TITLE_VS_MODE", 66}, {L"TITLE_PRESS_START", 66},
     {L"TITLE_NEW_GAME", 34}, {L"TITLE_LOAD_GAME", 34}, {L"TITLE_VS_MODE", 34},
+    {L"TITLE_SAVE_GAME", 45}, {L"TITLE_NOW_LOADING", 50}, {L"TITLE_FILE_1", 66}, {L"TITLE_FILE_2", 66}, {L"TITLE_FILE_3", 66},
+    {L"TITLE_FILE_1", 36}, {L"TITLE_FILE_2", 36}, {L"TITLE_FILE_3", 36}, {L"TITLE_YES", 26}, {L"TITLE_NO", 26},
     {L"TITLE_ICON_NEW", 112}, {L"MENU_GAME", 112}, {L"TITLE_ICON_VS", 112},
     {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_GRAPHICS", 64}, {L"MENU_AUDIO", 64},
     {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64}, {L"MENU_ACHIEVEMENTS", 64},
@@ -329,7 +333,7 @@ static struct {
 /* The achievement icons' canvas height: the most any of them is drawn at (the panel's). */
 #define ACH_ICON_H 80
 static WCHAR g_ach_res[ACH_MAX][48];
-/* The sprite texture's size: 2048, or 4096 when the sprites don't fit at a large window's scale. */
+/* The sprite texture's size: 2048, or 4096 or 8192 when the sprites don't fit at a large window's scale. */
 static UINT g_spr_size = 2048;
 static IDirect3DTexture9 *g_spr_tex;
 
@@ -405,8 +409,10 @@ static void scale_box(const DWORD *src, UINT sw, UINT sh, DWORD *dst, UINT w, UI
 /* Pack the sprites at the size they are drawn (box-filtered, so they stay crisp) into g_spr_tex. */
 static void build_sprites(void)
 {
-    UINT x = 0, y = 0, row = 0;
+    UINT x = 0, y = 0, row = 0, most;
     D3DLOCKED_RECT lr;
+    D3DCAPS9 caps;
+    most = SUCCEEDED(IDirect3DDevice9Ex_GetDeviceCaps(DEV, &caps)) && caps.MaxTextureWidth >= 8192 && caps.MaxTextureHeight >= 8192 ? 8192 : 4096;
     if (g_spr_tex) {
         IDirect3DTexture9_Release(g_spr_tex);
         g_spr_tex = NULL;
@@ -442,7 +448,7 @@ static void build_sprites(void)
         }
         if (y + row <= g_spr_size)
             break;
-        if (g_spr_size >= 4096)
+        if (g_spr_size >= most)
             return;
     }
     if (FAILED(IDirect3DDevice9Ex_CreateTexture(DEV, g_spr_size, g_spr_size, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
@@ -2090,8 +2096,8 @@ static Item g_game[] = {
            "Classic: the game's own HUD. Refined: the game's HUD, redrawn sharp and clean. ReJet: our own HUD."),
     CHOICE("HUD size", g_hud_size_i, HUD_SIZE_NAMES, 0, changed_hud_size,
            "How big the ReJet HUD is. Smaller keeps more of the city in view; bigger reads better on a small screen."),
-    CHOICE("Title menu", g_settings.title_menu, TITLE_NAMES, 0, changed_save,
-           "The menu on the title screen. ReJet's is in English only: other languages keep the Classic one."),
+    CHOICE("Title and loading", g_settings.title_menu, TITLE_NAMES, 0, changed_save,
+           "The title menu, the file screen and Now Loading. ReJet's are in English only: other languages keep the Classic ones."),
     CHOICE("Language", g_settings.language, LANG_NAMES, 1, changed_save, "Text and voice language."),
     TOGGLE("Achievement pop-ups", g_settings.ach_popups, 0, changed_save,
            "A banner when you earn an achievement. Off, they still count: see Achievements."),
@@ -4802,21 +4808,26 @@ static void title_tile(float x, float y, float z, int row, int on, float dim, fl
     g_fade = saved;
 }
 
-/* The arrows running along the band toward the menu, and the crossed circle turning beside them. */
-static void title_arrows(float cy, double t, float left)
+/* `n` arrows z high running to the right from x0, fading in at one end and out at the other. */
+static void run_arrows(float x0, float cy, float z, int n, double t, DWORD col)
 {
-    const float x0 = TX(560), z = TB(150), step = z * 0.62f, r = TB(63), cx = TX(400);
-    const int n = 5;
-    const float run = (float)fmod(t / 1000.0 * 1.1, 1.0);
+    const float step = z * 0.62f, run = (float)fmod(t / 1000.0 * 1.1, 1.0);
     for (int i = 0; i < n; i++) {
         float at = (float)i + run, a = at / (float)n, x = x0 - step * 0.5f + at * step;
-        DWORD c = with_alpha(C_ORANGE, a < 0.75f ? a / 0.75f : (1 - a) / 0.25f); /* in from nothing, out at the skull */
+        DWORD c = with_alpha(col, a < 0.75f ? a / 0.75f : (1 - a) / 0.25f);
         for (int s = -1; s <= 1; s += 2) {
             float y = (float)s * z / 2;
             tri(x, cy + y, x + z * 0.32f, cy + y, x + z * 0.8f, cy, c);
             tri(x, cy + y, x + z * 0.8f, cy, x + z * 0.45f, cy, c);
         }
     }
+}
+
+/* The arrows running along the band toward the menu from x0, and the crossed circle turning beside them. */
+static void title_arrows(float x0, float cy, double t, float left)
+{
+    const float r = TB(63), cx = x0 - TB(160);
+    run_arrows(x0, cy, TB(150), 5, t, C_ORANGE);
     if (cx - r > left + 8) { /* 4:3 has no room for it */
         const float spin = (float)(t / 1000.0 * 0.6), w = TB(14);
         for (int i = 0; i < 48; i++) {
@@ -4864,10 +4875,10 @@ static float title_act_hint(int act, const char *label, float right, float cy)
     return title_hint(-1, act == ACT_MAP && !g_settings.binds.key[act] ? "Enter" : key_text(g_settings.binds.key[act]), label, right, cy);
 }
 
-static void title_footer(int shows, int sel, float in, float cap)
+/* The black footer, `in` (0..1) of the way up: a line of help (faded by `cap`) and the buttons for `keys`. */
+enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON };
+static void title_footer(const char *help, int keys, float in, float cap)
 {
-    static const char *const help[TITLE_ROWS] = {"Start a new story from the beginning.", "Pick up where you left off.",
-                                                 "Take on your friends in local multiplayer."};
     const float h = TB(96), line = TB(8), y = canvas_bottom() + line - (h + line) * in, cy = y + h / 2;
     const float x = canvas_left() + TB(64);
     float right = canvas_right() - TB(64);
@@ -4876,18 +4887,30 @@ static void title_footer(int shows, int sel, float in, float cap)
     for (int i = 0; i < 3; i++)
         box(x + TB(17) * i, cy - TB(20), x + TB(17) * i + TB(8), cy + TB(20), 0, C_WHITE);
     right = title_hint(pad_connected() ? BTN_BACK : -1, "F1", "ReJet menu", right, cy);
-    if (shows == TITLE_STATE_START)
+    if (keys == KEYS_START)
         title_act_hint(ACT_MAP, "Start", right, cy);
-    else
+    else if (keys == KEYS_GO_ON)
+        title_act_hint(ACT_JUMP, "Continue", right, cy);
+    else if (keys == KEYS_PICK)
         title_act_hint(ACT_JUMP, "Select", title_act_hint(ACT_BOOST, "Back", right, cy), cy);
     g_fade = cap;
-    text(FONT_SMALL, x + TB(76), cy - g_font_px[FONT_SMALL] / g_scale / 2, 0, C_WHITE,
-         shows == TITLE_STATE_START ? "Welcome back to Tokyo-to." : help[sel]);
+    text(FONT_SMALL, x + TB(76), cy - g_font_px[FONT_SMALL] / g_scale / 2, 0, C_WHITE, help);
     g_fade = 1;
 }
 
-/* What the band holds: a row's tile and word, or (row TITLE_ROWS) "PRESS START". `roll` turns it as if on a drum: 0
- * facing us, -1 gone over the top, 1 still underneath. `dx` slides it, in board units. */
+/* Turns what was drawn since `v0` / `s0` as if on a drum h high, centred on cy: `roll` 0 facing us, -1 gone over the
+ * top, 1 still underneath. */
+static void roll_drawn(int v0, int s0, float roll, float h, float cy)
+{
+    const float squash = cosf(roll * 1.5708f), py = Y(cy), off = sinf(roll * 1.5708f) * h * 0.46f * g_scale;
+    for (int i = v0; i < g_nv; i++)
+        g_v[i].y = py + off + (g_v[i].y - py) * squash;
+    for (int i = s0; i < g_nsv; i++)
+        g_sv[i].y = py + off + (g_sv[i].y - py) * squash;
+}
+
+/* What the band holds: a row's tile and word, or (row TITLE_ROWS) "PRESS START". `roll`: see
+ * roll_drawn. `dx` slides it, in board units. */
 static void title_content(int row, float fit, float dx, float roll, float fade, float pop, float flash)
 {
     const float h = TB(T_BAND_H), cy = TB(T_BAND_Y) + h / 2, x = TX(1462) + TB(dx), full = (h - TB(68)) * fit;
@@ -4903,12 +4926,26 @@ static void title_content(int row, float fit, float dx, float roll, float fade, 
         title_word(SPR_TITLE_NEW + row, x + TB(228) * fit, cy, TB(800) * fit, TB(124), C_INK);
     }
     g_fade = 1;
-    if (roll != 0) {
-        const float squash = cosf(roll * 1.5708f), py = Y(cy), off = sinf(roll * 1.5708f) * h * 0.46f * g_scale;
-        for (int i = v0; i < g_nv; i++)
-            g_v[i].y = py + off + (g_v[i].y - py) * squash;
-        for (int i = s0; i < g_nsv; i++)
-            g_sv[i].y = py + off + (g_sv[i].y - py) * squash;
+    if (roll != 0)
+        roll_drawn(v0, s0, roll, h, cy);
+}
+
+/* The yellow band itself, from L to R with its top at y: its black edge, the bars standing on it, a light sweeping along. */
+static void title_band(float y, float L, float R, double t)
+{
+    static const float bars_a[] = {26, 60, 20, 88, 20}, bars_b[] = {20, 70}, bars_c[] = {20, 88, 20, 60}, bars_d[] = {60, 20, 20};
+    const float h = TB(T_BAND_H);
+    title_bars(TX(1985), y - TB(6), TB(62), 1, bars_a, 5, t);
+    title_bars(TX(2262), y - TB(6), TB(62), 1, bars_b, 2, t + 900);
+    title_bars(TX(170), y - TB(6), TB(62), 1, bars_c, 4, t + 400);
+    title_bars(TX(2050), y + h + TB(34), TB(30), 0, bars_d, 3, t + 1700);
+    soft_box(L, y - TB(14), R, y + h + TB(34), C_INK);
+    soft_box(L, y, R, y + h, C_FIELD);
+    box(L, y + h * 0.55f, R, y + h, 0, 0xFFF9B216u);
+    { /* a light band sweeping along it */
+        float sweep = L - 100 + (float)fmod(t / 3200.0, 1.0) * (R - L + 200);
+        box(sweep, y, sweep + TB(150), y + h, TB(110), 0x38FFF3D0u);
+        box(sweep + TB(190), y, sweep + TB(215), y + h, TB(110), 0x38FFF3D0u);
     }
 }
 
@@ -4918,7 +4955,8 @@ static int g_title_saves;
 /* Everything but the game's logo, which goes over it. */
 static void title_draw(void)
 {
-    static const float bars_a[] = {26, 60, 20, 88, 20}, bars_b[] = {20, 70}, bars_c[] = {20, 88, 20, 60}, bars_d[] = {60, 20, 20};
+    static const char *const help[TITLE_ROWS] = {"Start a new story from the beginning.", "Pick up where you left off.",
+                                                 "Take on your friends in local multiplayer."};
     const float y = TB(T_BAND_Y), h = TB(T_BAND_H), L = canvas_left() - 200, R = canvas_right() + 200;
     const TitleAnim *a = &g_title;
     const double t = now_ms();
@@ -4935,19 +4973,8 @@ static void title_draw(void)
 
     v0 = g_nv, s0 = g_nsv;
     g_ox += slide * g_scale; /* everything on the band moves with it (and canvas_left() / right(): use L and R) */
-    title_bars(TX(1985), y - TB(6), TB(62), 1, bars_a, 5, t);
-    title_bars(TX(2262), y - TB(6), TB(62), 1, bars_b, 2, t + 900);
-    title_bars(TX(170), y - TB(6), TB(62), 1, bars_c, 4, t + 400);
-    title_bars(TX(2050), y + h + TB(34), TB(30), 0, bars_d, 3, t + 1700);
-    soft_box(L, y - TB(14), R, y + h + TB(34), C_INK);
-    soft_box(L, y, R, y + h, C_FIELD);
-    box(L, y + h * 0.55f, R, y + h, 0, 0xFFF9B216u);
-    { /* a light band sweeping along it */
-        float sweep = L - 100 + (float)fmod(t / 3200.0, 1.0) * (R - L + 200);
-        box(sweep, y, sweep + TB(150), y + h, TB(110), 0x38FFF3D0u);
-        box(sweep + TB(190), y, sweep + TB(215), y + h, TB(110), 0x38FFF3D0u);
-    }
-    title_arrows(y + h / 2, t, L + 200);
+    title_band(y, L, R, t);
+    title_arrows(TX(560), y + h / 2, t, L + 200);
     {
         const float swap = clamp01(since / (float)TITLE_SWAP_MS), gone = clamp01(swap / 0.5f), come = clamp01((swap - 0.3f) / 0.7f);
         /* Press Start blinks slowly, as the original's, once it has arrived */
@@ -4998,7 +5025,7 @@ static void title_draw(void)
     g_fade = 1;
     turn_drawn(v0, s0, TITLE_TILT, canvas_right() - TB(600), TB(1000));
 
-    title_footer(shows, sel, in, start ? 1 : e);
+    title_footer(start ? "Welcome back to Tokyo-to." : help[sel], start ? KEYS_START : KEYS_PICK, in, start ? 1 : e);
     g_fade = 1;
     g_flush_scene = 1;
     flush();
@@ -5015,6 +5042,305 @@ int menu_title_draw(int state, int sel, int saves)
         /* the logo's black bars are parked just outside a 4:3 picture, where a wide screen shows them over the band */
         d3d_clip_sides(titlekit_in(&g_title, now_ms()));
     }
+    return 1;
+}
+
+/* ------------------------------------------------------------------ the file screen and Now Loading */
+
+/* A convex shape (or one every edge of which its middle can see) of `n` points given as x, y pairs, placed at (ox, oy)
+ * and scaled by k, with edges as smooth as soft_box's. */
+static void soft_shape(const float *p, int n, float ox, float oy, float k, DWORD c)
+{
+    const float out = 1 / g_scale;
+    const DWORD clear = c & 0x00FFFFFFu;
+    float mx = 0, my = 0, area = 0, nx[64], ny[64];
+    if (n > 64)
+        return;
+    for (int i = 0; i < n; i++) {
+        const float *a = p + 2 * i, *b = p + 2 * ((i + 1) % n);
+        mx += a[0] / (float)n;
+        my += a[1] / (float)n;
+        area += a[0] * b[1] - b[0] * a[1];
+    }
+    for (int i = 0; i < n; i++) { /* each corner's way out: between those of its two edges */
+        const float *a = p + 2 * ((i + n - 1) % n), *b = p + 2 * i, *d = p + 2 * ((i + 1) % n);
+        float ex = b[0] - a[0], ey = b[1] - a[1], fx = d[0] - b[0], fy = d[1] - b[1];
+        float e = sqrtf(ex * ex + ey * ey), f = sqrtf(fx * fx + fy * fy), s = area > 0 ? out : -out;
+        nx[i] = s * (ey / e + fy / f) / 2;
+        ny[i] = -s * (ex / e + fx / f) / 2;
+    }
+    mx = ox + mx * k, my = oy + my * k;
+    for (int i = 0; i < n; i++) {
+        const int j = (i + 1) % n;
+        float ax = ox + p[2 * i] * k, ay = oy + p[2 * i + 1] * k, bx = ox + p[2 * j] * k, by = oy + p[2 * j + 1] * k;
+        tri(mx, my, ax, ay, bx, by, c);
+        tri3(ax, ay, c, bx, by, c, bx + nx[j], by + ny[j], clear);
+        tri3(ax, ay, c, bx + nx[j], by + ny[j], clear, ax + nx[i], ay + ny[i], clear);
+    }
+}
+
+static void soft_disc(float x, float y, float r, float ox, float oy, float k, DWORD c)
+{
+    float p[2 * 48];
+    for (int i = 0; i < 48; i++) {
+        p[2 * i] = x + r * cosf(6.2831853f * (float)i / 48);
+        p[2 * i + 1] = y + r * sinf(6.2831853f * (float)i / 48);
+    }
+    soft_shape(p, 48, ox, oy, k, c);
+}
+
+/* A straight line w wide. */
+static void soft_line(float x0, float y0, float x1, float y1, float w, float ox, float oy, float k, DWORD c)
+{
+    const float d = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)), nx = (y1 - y0) / d * w / 2, ny = (x0 - x1) / d * w / 2;
+    const float p[8] = {x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny};
+    soft_shape(p, 4, ox, oy, k, c);
+}
+
+/* The title menu's cassette, big: the same tape as shapes, so it is sharp at any size and its reels turn. Its points are
+ * its picture's (title_icon_new.png) at twice the size; (x, y) is where the picture's corner goes. */
+static void big_tape(float x, float y, float k, float turn)
+{
+    static const float body[] = {72, 335, 100, 294, 835, 180, 869, 210, 952, 670, 925, 716, 190, 841, 152, 812};
+    static const float window[] = {151, 389, 202, 327, 756, 242, 824, 284, 872, 548, 845, 583, 234, 687, 198, 662};
+    static const float through[] = {173, 412, 224, 350, 757, 266, 829, 312, 872, 548, 845, 583, 236, 670, 211, 653};
+    static const float label[] = {183, 492, 229, 440, 764, 355, 826, 384, 856, 541, 838, 568, 237, 670, 211, 653};
+    static const float play[] = {469, 450, 582, 496, 491, 577};
+    static const float reel[2][2] = {{331, 526}, {698, 466}};
+    static const float hole[][3] = {{818, 228, 16}, {137, 334, 16}, {366, 759, 15}, {448, 739, 14}, {547, 677, 17}, {663, 703, 14}, {745, 697, 15}};
+    const DWORD shade = 0xFFD67A0Au; /* the tape's shadow on the yellow, seen through its holes too */
+    soft_shape(body, 8, x + 21 * k, y + 21 * k, k, shade);
+    soft_shape(body, 8, x, y, k, C_INK);
+    soft_shape(window, 8, x, y, k, shade);
+    soft_shape(through, 8, x, y, k, C_FIELD);
+    soft_shape(label, 8, x, y, k, C_INK);
+    soft_shape(play, 3, x, y, k, shade);
+    for (int i = 0; i < 7; i++)
+        soft_disc(hole[i][0], hole[i][1], hole[i][2], x, y, k, shade);
+    soft_line(114, 299, 91, 333, 6, x, y, k, shade); /* the edge of its side, and the join of its thicker foot */
+    soft_line(91, 333, 169, 806, 6, x, y, k, shade);
+    soft_line(169, 806, 193, 825, 5, x, y, k, shade);
+    soft_line(193, 825, 291, 808, 4, x, y, k, shade);
+    soft_line(305, 673, 291, 810, 12, x, y, k, shade);
+    soft_line(774, 595, 830, 716, 14, x, y, k, shade);
+    soft_line(830, 716, 925, 701, 4, x, y, k, shade);
+    for (int r = 0; r < 2; r++) {
+        const float cx = reel[r][0], cy = reel[r][1];
+        float gear[2 * 4 * 6];
+        for (int i = 0; i < 6; i++) { /* six teeth */
+            static const float at[4] = {-0.30f, -0.17f, 0.17f, 0.30f}, reach[4] = {33, 48, 48, 33};
+            for (int j = 0; j < 4; j++) {
+                float a = turn + 1.0471976f * (float)i + at[j];
+                gear[8 * i + 2 * j] = cx + reach[j] * cosf(a);
+                gear[8 * i + 2 * j + 1] = cy + reach[j] * sinf(a);
+            }
+        }
+        soft_disc(cx, cy, 73, x, y, k, shade);
+        soft_disc(cx, cy, 58, x, y, k, C_INK);
+        soft_shape(gear, 24, x, y, k, C_FIELD);
+    }
+}
+
+/* A two-tone background, split at board height `split`, with bars hanging from the top that drift and bounce. */
+static void screen_back(DWORD top, DWORD low, float split, DWORD bars, double t)
+{
+    static const float w[] = {150, 40, 16, 230, 90, 22, 26, 190, 60, 120};
+    const float gap = 100, all = 944 + 10 * gap, L = canvas_left() - 4, R = canvas_right() + 4;
+    float x = L - TB(all) + (float)fmod(t / 1000.0 * 40, all) / 1.5f;
+    box(L, canvas_top() - 4, R, TB(split), 0, top);
+    box(L, TB(split), R, canvas_bottom() + 4, 0, low);
+    for (int i = 0; x < R; i++) {
+        const int k = i % 10;
+        float h = TB(150) * (0.72f + 0.28f * sinf((float)fmod(t / 1000.0, 6283.1853) * (1.6f + 0.25f * (float)k) + (float)k * 2.1f));
+        soft_box(x, canvas_top() - 4, x + TB(w[k]), canvas_top() + h, bars);
+        x += TB(w[k] + gap);
+    }
+}
+
+/* Whether ReJet's screens can be drawn into this frame; begins them. */
+static int screen_begin(void)
+{
+    if (!g_settings.title_menu || !DEV || !ready() || !g_spr[SPR_TITLE_LOADING].aw || photo_active() || !d3d_begin_overlay())
+        return 0;
+    g_fade = 1;
+    g_italic = 0;
+    g_tscale = 1;
+    return 1;
+}
+
+static void screen_end(void)
+{
+    g_fade = 1;
+    g_flush_scene = 1;
+    flush();
+    g_flush_scene = 0;
+}
+
+int menu_loading_draw(void)
+{
+    const double t = now_ms();
+    const float s = (float)fmod(t / 1000.0, 6283.1853), left = canvas_left() - TX(0), right = canvas_right() - TX(2560);
+    const float y0 = TB(1150), y1 = TB(1318), cy = TB(1234);
+    int v0, s0;
+    if (!screen_begin())
+        return 0;
+    screen_back(C_FIELD, 0xFFF9B216u, 740, C_ORANGE, t);
+    v0 = g_nv, s0 = g_nsv;
+    big_tape(TX(660) - 72 * TB(1.409f), TB(160) - 180 * TB(1.409f), TB(1.409f), s * 2.2f);
+    turn_drawn(v0, s0, 0.9f * sinf(s * 1.7f), 640, TB(625)); /* it rocks a little */
+    v0 = g_nv, s0 = g_nsv;
+    soft_box(canvas_left() - 200, y0, canvas_right() + 200, y1, C_INK);
+    for (int i = 0; i < 3; i++)
+        soft_box(TX(110 + 30 * i) + left, cy - TB(35), TX(124 + 30 * i) + left, cy + TB(35), C_WHITE);
+    title_word(SPR_TITLE_LOADING, TX(235) + left, cy, TB(900), TB(92), C_FIELD);
+    run_arrows(TX(1800) + right, cy, TB(110), 8, t, C_ORANGE);
+    turn_drawn(v0, s0, TITLE_TILT, 640, cy);
+    screen_end();
+    return 1;
+}
+
+/* A line of text centred on cy, `k` times its font's size. */
+static void info_line(int font, float k, float x, float cy, DWORD c, const char *s)
+{
+    g_tscale = k;
+    text(font, x, cy - g_font_px[font] * k / g_scale / 2, 0, c, s);
+    g_tscale = 1;
+}
+
+/* What a file holds, as the game says it: the chapter and the time played, in hours and minutes. */
+static void file_info(const FileScreen *f, int i, int font, float k, float x, float cy, float pitch, DWORD c)
+{
+    char s[32];
+    const unsigned hours = f->file[i].seconds / 3600;
+    if (!f->file[i].used) {
+        info_line(font, k, x, cy, c, "Empty");
+        return;
+    }
+    snprintf(s, sizeof s, "Chapter %d", f->file[i].chapter);
+    info_line(font, k, x, cy - pitch / 2, c, s);
+    snprintf(s, sizeof s, "Play time %02u:%02u", hours > 99 ? 99 : hours, f->file[i].seconds / 60 % 60);
+    info_line(font, k, x, cy + pitch / 2, c, s);
+}
+
+static struct {
+    TitleAnim rows;           /* the chosen file, as the title menu's rows */
+    double last, t_in, t_ask; /* last drawn; came up; the black panel came up or went (ms) */
+    int panel;                /* it is up: the question, or what the game is doing */
+    FileScreen shown;         /* what it last held, while it slides away */
+} g_files;
+
+#define F_BAND_Y 470
+
+/* A file on the band; `info` fades its details, which give way to the question. */
+static void files_content(const FileScreen *f, int i, float roll, float pop, float info)
+{
+    const float h = TB(T_BAND_H), cy = TB(F_BAND_Y) + h / 2, full = h - TB(68), z = full * pop;
+    const int v0 = g_nv, s0 = g_nsv;
+    if (roll <= -1 || roll >= 1)
+        return;
+    title_tile(TX(792) + (full - z) / 2, cy - z / 2, z, TITLE_ROW_LOAD, 1, 1, 0);
+    title_word(SPR_TITLE_FILE + i, TX(1020), cy, TB(560), TB(124), C_INK);
+    g_fade = info;
+    if (info > 0)
+        file_info(f, i, FONT_ITEM, 1, TX(1740), cy, TB(70), C_INK);
+    g_fade = 1;
+    if (roll != 0)
+        roll_drawn(v0, s0, roll, h, cy);
+}
+
+/* The question, or what the game is doing, on a black panel on the band: `in` 0..1 slides it in from the right. */
+static void files_question(const FileScreen *f, float in)
+{
+    const float y = TB(F_BAND_Y), dx = TB(260) * (1 - in);
+    const float pulse = 0.5f + 0.5f * sinf((float)(now_ms() / 1000.0) * 6.2831853f / 1.1f), g = TB(5 + 4 * pulse);
+    if (in <= 0)
+        return;
+    g_fade = in;
+    soft_box(TX(1690) + dx, y + TB(24), canvas_right() + 200, y + TB(212), C_INK);
+    if (f->message) {
+        static const char *const say[] = {"", "Loading...", "Loaded!", "Saving...", "Saved!"};
+        info_line(FONT_ITEM, 1.3f, TX(1740) + dx, y + TB(T_BAND_H) / 2, C_FIELD, say[f->message]);
+        g_fade = 1;
+        return;
+    }
+    info_line(FONT_SMALL, 1.25f, TX(1730) + dx, y + TB(66), C_WHITE,
+              !f->saving ? "Load this one?" : f->file[f->sel].used ? "Save over this one?" : "Start a new file?");
+    for (int i = 0; i < 2; i++) {
+        const int on = i == !f->yes, id = i ? SPR_TITLE_NO : SPR_TITLE_YES;
+        const float x = TX(1730 + 245 * (float)i) + dx, w = TB(220), y0 = y + TB(112), y1 = y + TB(190);
+        const float wh = TB(46), ww = sprite_width(id, wh);
+        if (on)
+            soft_box(x - g, y0 - g, x + w + g, y1 + g, (DWORD)(170 + 80 * pulse) << 24 | 0x0000E5FFu);
+        soft_box(x, y0, x + w, y1, on ? C_WHITE : 0xFF34383Au);
+        title_word(id, x + (w - ww) / 2, (y0 + y1) / 2, w, wh, on ? C_INK : 0xFFFFF3D9u);
+    }
+    g_fade = 1;
+}
+
+int menu_files_draw(const FileScreen *f)
+{
+    const double t = now_ms();
+    const float y = TB(F_BAND_Y), L = canvas_left() - 200, R = canvas_right() + 200, left = canvas_left() - TX(0);
+    const int panel = f->asking || f->message;
+    TitleAnim *a = &g_files.rows;
+    float e, ask, since;
+    int v0, s0;
+    if (!screen_begin())
+        return 0;
+    if (t - g_files.last > 500) { /* it has just come up */
+        memset(&g_files, 0, sizeof g_files);
+        g_files.t_in = t;
+        g_files.t_ask = -1000;
+    }
+    g_files.last = t;
+    titlekit_step(a, TITLE_STATE_MENU, f->sel, 1, t);
+    if (panel != g_files.panel) {
+        g_files.panel = panel;
+        g_files.t_ask = t;
+    }
+    if (panel)
+        g_files.shown = *f;
+    e = a->dir ? ease_out((float)((t - a->t_sel) / TITLE_SEL_MS)) : 1;
+    ask = ease_out((float)((t - g_files.t_ask) / 160));
+    if (!panel)
+        ask = 1 - ask;
+    since = (float)(t - g_files.t_in);
+
+    screen_back(0xFF007A82u, 0xFF00606Au, 800, 0xFF00606Au, t);
+
+    v0 = g_nv, s0 = g_nsv; /* the heading, top left */
+    soft_box(L, TB(150), TX(1080) + left, TB(282), C_INK);
+    title_tile(TX(92) + left, TB(166), TB(100), TITLE_ROW_LOAD, 0, 1, 0);
+    title_word(f->saving ? SPR_TITLE_SAVE : SPR_TITLE_LOAD, TX(230) + left, TB(216), TB(790), TB(84), C_FIELD);
+    turn_drawn(v0, s0, TITLE_TILT, TX(600) + left, TB(216));
+
+    v0 = g_nv, s0 = g_nsv;
+    title_band(y, L, R, t);
+    title_arrows(TX(330), y + TB(T_BAND_H) / 2, t, L + 200);
+    if (e < 1)
+        files_content(f, a->prev, -(float)a->dir * e, 1, 1 - ask);
+    files_content(f, a->sel, (float)a->dir * (1 - e), 0.6f + 0.4f * ease_back(since / 260), 1 - ask);
+    files_question(&g_files.shown, ask);
+    for (int i = 0; i < 2; i++) { /* the other two, on black strips */
+        const float pitch = TB(172), sh = TB(142), z = TB(98), in = ease_out((since - 80 - 60 * (float)i) / 220);
+        const int row = titlekit_below(a->sel, i), entering = a->dir && i == (a->dir > 0 ? 1 : 0);
+        const float yy = TB(838) + pitch * (float)i + (entering ? 0.4f : 1) * (float)a->dir * pitch * (1 - e), dx = TB(1900) * (1 - in);
+        const float dim = f->file[row].can_pick ? 1 : 0.35f;
+        g_fade = entering ? e : 1;
+        soft_box(TX(760) + dx, yy, R + 200, yy + sh, C_INK);
+        title_tile(TX(784) + dx, yy + (sh - z) / 2, z, TITLE_ROW_LOAD, 0, dim, 0);
+        g_fade *= dim;
+        title_word(SPR_TITLE_FILE_S + row, TX(930) + dx, yy + sh / 2, TB(430), TB(66), 0xFFFFF3D9u);
+        file_info(f, row, FONT_SMALL, 1.1f, TX(1480) + dx, yy + sh / 2, TB(50), 0xFFFFF3D9u);
+    }
+    g_fade = 1;
+    turn_drawn(v0, s0, TITLE_TILT, 640, TB(790));
+
+    title_footer(f->asking && !f->saving ? "Load your save." :
+                 f->asking && f->file[f->sel].used ? "The story saved in it will be replaced." :
+                 f->saving ? "Choose where to keep your story." : "Pick up where you left off.",
+                 f->message == FILES_SAVED ? KEYS_GO_ON : f->busy ? KEYS_NONE : KEYS_PICK, 1, 1);
+    screen_end();
     return 1;
 }
 

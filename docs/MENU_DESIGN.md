@@ -66,3 +66,10 @@ The user chose the band from mock-ups, and set the motion and the wording. The b
 | Back | the other rows go back out, "Press Start" returns |
 
 Nothing waits for an animation: the game still runs the menu, and ReJet only draws it. The words are ReJet's own lettering (`tools/art/title_words.py`). The tiles are a cassette (New Game), the menu's disc (Load Game) and a fist bump (VS Mode): the cassette and the fists were made in ComfyUI like the achievement icons, the user's picks from nine options.
+
+## The file screen and Now Loading (2026-12-30)
+
+The user's picks from mock-ups ("Band" and "Big tape"). Both keep the title menu's band, tilt (3 degrees), lettering and tiles, on a two-tone background with bars hanging from the top.
+
+- **The file screen** is teal. The heading (Load Game or Save Game) is on a black strip, top left. The chosen file is on the yellow band with its chapter and play time; the other two are on black strips under it, dimmed if they can't be loaded. Files roll as the title menu's rows do. The yes / no question slides in on a black panel over the details, and the same panel then says "Loading...", "Loaded!", "Saving..." or "Saved!".
+- **Now Loading** is yellow, with the New Game tile's cassette across the middle. It is drawn as shapes, not a picture, so it is sharp at any size; the reels turn, the tape rocks a little, the bars bounce and the arrows on the black strip travel.

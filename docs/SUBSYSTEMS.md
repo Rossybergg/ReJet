@@ -190,6 +190,15 @@ The title is one display object (methods at 0x1CE6E8: update 0x7DF80, draw 0x7E2
 - The menu takes A or Start; it has no way back.
 - **ReJet's menu** (`ui/titlekit.c`, `menu_title_draw`) is drawn just before the object's own draw, so the logo goes over it. For states 3 and 4 the object is drawn as state 1, which is the same logo without the words; the state is put back straight after. B sets state 3 with its clock at 0. The logo's black bars wait just outside a 4:3 picture, where a wide screen would show them over the band, so they are cut off while it's up.
 
+## The file screen and Now Loading (2026-12-30)
+
+The game's objects by number are pointers from `*(0x236580) + 0x98`. ReJet (`ui/loadscreens.c`) wraps the draw methods below (their vtable slots) and draws its own instead (`menu_files_draw`, `menu_loading_draw`); the game runs everything else.
+
+- **Now Loading**, vtable 0x1CBCD0: drawn by slot 3 (0x66D10) while `+0x98` is 1, and by slot 15 (0x66E20) behind a message while `+0xA4` has bit 8. Bit 2 there means a black screen.
+- **The file screen**, object 0x12AF, vtable 0x1CBD20: `+0x98` its state (2 choosing; 3 to 7 working, with messages; 8 leaving), `+0xA4` 1 loading or 0 saving, `+0xA8` its page. The chosen row of a page is at `*(+0x33C) + page * 0x10 + 8`; whether a row can be picked at `*(+0x340 + page * 4) + row * 0x20 + 8`. `*(+0x678) + 0x1C` holds three records of 0x10 bytes: used, chapter, play time in seconds.
+- Its pages, each drawn by slot 3 of its own object: 0 where to save (0x11EDF0; not seen with only a hard disk), 1 the files (0x11E6E0), 2 yes / no (0x11F4C0; 0 is yes, it starts on no).
+- **The message box**, object 0x12B0, vtable 0x1CDC38, draw 0x6F4D0, its text at `+0xA0`. The save messages are at 0x2019F4, a table for each language: 0 loading, 5 saving, 8 loaded, 9 saved. Those four are said on ReJet's band; any other stays the game's box.
+
 ## Areas, stages and missions (2026-12-13, `REJET_STAGELOG`)
 
 - Each area of the city is a **stage**, numbered as two digits packed in a DWORD (high word, low word): Stg12 is 0x00010002. Stage files are `Media\Stage\Stg%1d%1d_%s` (0x368E0 builds the name; a high digit of 4 or a low digit of 6 and up is a custom stage, from `A:\Media\Stage\Custom\`).

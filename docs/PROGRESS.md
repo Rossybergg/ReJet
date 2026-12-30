@@ -598,3 +598,4 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 - Seen in scripted runs: 16:9, 21:9 and 4:3, with and without saves, the PAL and US discs, every move in the motion table, and Classic. French keeps the game's translated menu.
 - **Not yet tried** by hand or on the Steam Deck.
 - ReJet's achievements said "Tokyo"; the game's city is Tokyo-to, and they now say so.
+- **The file screen and Now Loading too** (the user's picks, "Band" and "Big tape"; docs/MENU_DESIGN.md, docs/SUBSYSTEMS.md), under the same setting, now called Title and loading. ReJet reads what the game's screens hold and draws that instead; loading and saving are untouched. A save loaded, was saved over through Roboy and showed the right chapter and play time. Seen in scripted runs: 16:9, 21:9 and 4:3, both discs, an empty file, VS Mode (which asks for a file too), Classic, and French with the game's own. Not yet tried by hand or on the Steam Deck.

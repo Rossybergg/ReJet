@@ -77,6 +77,7 @@ add_library(rejet SHARED
   core/stagetrace.c
   core/flow.c
   core/cutscene.c
+  core/ui/loadscreens.c
   core/camera.c
   core/camkit.c
   core/photo.c
