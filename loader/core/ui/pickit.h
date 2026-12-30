@@ -12,5 +12,11 @@ int pickit_trace(const unsigned char *file, size_t bytes, int list, int index, u
  * whether it's DXT3 (else DXT1) in *dxt3. NULL if it isn't there. */
 const unsigned char *pickit_texture(const unsigned char *file, size_t bytes, unsigned id, int *width, int *dxt3);
 
+/* List `list` of a packed file of lists, as a packed file of its own of *size bytes; NULL if it isn't there. */
+const unsigned char *pickit_list(const unsigned char *file, size_t bytes, int list, size_t *size);
+
+/* A w x h piece of a picture (32-bit, `pitch` pixels a row) made `k` times larger into `out`, smoothly. */
+void pickit_enlarge_picture(const unsigned *in, int pitch, int w, int h, int k, unsigned *out);
+
 /* A w x h piece of coverage (`pitch` bytes a row) made `k` times larger into `out`, with its edges kept sharp. */
 void pickit_enlarge(const unsigned char *in, int pitch, int w, int h, int k, unsigned char *out);

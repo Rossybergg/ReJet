@@ -147,7 +147,7 @@ Choose your preferred HUD under **Game > HUD** in the ReJet menu.
 
 **Game > HUD size** makes the ReJet HUD smaller or bigger, from 50% to 150%.
 
-**Game > Menus** chooses the title menu, the screen where you pick a save file, Now Loading, the player select, a mission's briefing, the map with its GG Notebook, and the Garage's menus: ReJet's, or Classic, the game's own. ReJet's are in English only, so the other languages keep the Classic ones.
+**Game > Menus** chooses the title menu, the screen where you pick a save file, Now Loading, the player select, a mission's briefing, the map with its GG Notebook, the Garage's menus and VS Mode's: ReJet's, or Classic, the game's own. ReJet's are in English only, so the other languages keep the Classic ones.
 
 The ReJet HUD adapts to gameplay, moving area and objective information out of the way during radio calls. Objectives are displayed in the game's selected language.
 
@@ -215,6 +215,8 @@ You don't need to draw anything in the game's graffiti editor first, and ReJet n
 ### Local multiplayer
 
 Enjoy local versus in widescreen, with improved setup screens, correctly positioned split-screen HUDs and full ReJet HUD support for two-player matches. Flag matches also have improved aspect ratio handling.
+
+Setting up a match, choosing skaters and pausing have ReJet's look too (**Game > Menus**), with the game's own portraits and stage pictures.
 
 Three- and four-player matches currently use the Classic HUD.
 

@@ -179,6 +179,59 @@ int pickit_trace(const unsigned char *file, size_t bytes, int list, int index, u
     return ok;
 }
 
+const unsigned char *pickit_list(const unsigned char *file, size_t bytes, int list, size_t *size)
+{
+    const File f = {file, bytes};
+    int ok = 1;
+    const unsigned count = u32(f, 4, &ok);
+    size_t entry = 16;
+    for (int i = 0; ok && i < (int)count; i++) {
+        const size_t data = u32(f, entry, &ok), next = u32(f, entry + 4, &ok);
+        const unsigned n = u32(f, entry + 8, &ok);
+        if (!ok)
+            return NULL;
+        if (i == list) {
+            if (n < 16 || data > bytes || bytes - data < n)
+                return NULL;
+            *size = n;
+            return file + data;
+        }
+        if (next <= entry)
+            return NULL;
+        entry = next;
+    }
+    return NULL;
+}
+
+void pickit_enlarge_picture(const unsigned *in, int pitch, int w, int h, int k, unsigned *out)
+{
+    float weight[16][4];
+    for (int i = 0; i < k && i < 16; i++) { /* Catmull-Rom */
+        const float d = ((float)i + 0.5f) / (float)k - 0.5f, t = d < 0 ? d + 1 : d;
+        weight[i][0] = ((-0.5f * t + 1) * t - 0.5f) * t;
+        weight[i][1] = (1.5f * t - 2.5f) * t * t + 1;
+        weight[i][2] = ((-1.5f * t + 2) * t + 0.5f) * t;
+        weight[i][3] = (0.5f * t - 0.5f) * t * t;
+    }
+    for (int y = 0; k <= 16 && y < h * k; y++)
+        for (int x = 0; x < w * k; x++) {
+            const int ix = x / k - (2 * (x % k) + 1 < k), iy = y / k - (2 * (y % k) + 1 < k);
+            float sum[4] = {0};
+            unsigned p = 0;
+            for (int j = 0; j < 4; j++)
+                for (int i = 0; i < 4; i++) {
+                    const int a = ix + i - 1, b = iy + j - 1;
+                    const unsigned c = in[(b < 0 ? 0 : b >= h ? h - 1 : b) * pitch + (a < 0 ? 0 : a >= w ? w - 1 : a)];
+                    const float s = weight[x % k][i] * weight[y % k][j];
+                    for (int n = 0; n < 4; n++)
+                        sum[n] += (float)(c >> 8 * n & 255) * s;
+                }
+            for (int n = 0; n < 4; n++)
+                p |= (unsigned)(sum[n] <= 0 ? 0 : sum[n] >= 255 ? 255 : sum[n] + 0.5f) << 8 * n;
+            out[y * w * k + x] = p;
+        }
+}
+
 const unsigned char *pickit_texture(const unsigned char *file, size_t bytes, unsigned id, int *width, int *dxt3)
 {
     const File f = {file, bytes};

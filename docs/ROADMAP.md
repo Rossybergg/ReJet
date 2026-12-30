@@ -9,12 +9,12 @@ Two releases in one (the user, 2026-12-30): your controls and your music, and th
 - **Controllers** ([issue 11](https://github.com/Rossybergg/ReJet/issues/11)): pads that aren't XInput, such as an 8BitDo in D-Input mode or a PlayStation pad, without Steam Input. SDL reads them (the user's decision, 2026-12-30). In, with button icons that match the pad, the game's own pictures of buttons included; still to be tried with real pads.
 - **Remapping** for controllers and the keyboard, extra buttons included. In (Controls > Change buttons and keys); still to be played by hand.
 - **Custom soundtrack:** your own music from a folder, played in place of the game's songs, with a "now playing" pop-up for both. In (Audio page); played by hand on the PC, still to be tried on the Steam Deck. The game's program shows no sign of the Xbox's own soundtrack feature (no soundtrack library function or file name found, 2026-12-30), so ReJet does all of it.
-- **The ReJet menus:** each of the game's old menus redrawn sharp, in ReJet's style, keeping what makes it feel like JSRF. One setting, **Menus: Classic / ReJet**, brings the originals back. In: the title menu, the file screen, Now Loading, the player select, the briefing before a mission, the map with its GG Notebook, and the Garage's menus.
+- **The ReJet menus:** each of the game's old menus redrawn sharp, in ReJet's style, keeping what makes it feel like JSRF. One setting, **Menus: Classic / ReJet**, brings the originals back. In: the title menu, the file screen, Now Loading, the player select, the briefing before a mission, the map with its GG Notebook, the Garage's menus with the graffiti editor, and VS Mode's.
 - **The rest of ReJet's look to match.** In: the ReJet menu, the HUD (Velocity 2.0), calls on their own strip, the splash and the setup window. Still to be tried on the Steam Deck, in split screen and in a real versus match.
 
 ## Alpha 13: Smooth everywhere
 
-- **VS Mode's menus** in ReJet's style, and photo mode's panel.
+- **Photo mode's panel** in ReJet's style.
 - **Less work per frame**, above all for longer draw distances on the Steam Deck.
 - **The white effects on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10)); sooner if its cause is found.
 - **The Japanese disc.**

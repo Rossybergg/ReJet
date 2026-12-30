@@ -439,8 +439,14 @@ static int map_paged(void) { return d3d_frame() - g_map_frame <= 1; }
  * doesn't reach. */
 #define KIND_HEIGHT 47.7f /* the screen's height where it is, in the game's units (measured) */
 #define KIND_LEFT (-0.546f) /* where its left edge is, from the middle, in heights of the screen */
+static DWORD g_kind_frame;
+static int g_kind_is; /* 1 + the kind, as VS Mode numbers them; 0 for one that's only known to the game */
+
+static int mission_kind(void) { return g_kind_is && d3d_frame() - g_kind_frame <= 1 ? g_kind_is : 0; }
+
 static void __fastcall kind_draw(void *self, void *edx, int pass)
 {
+    static const signed char KIND[5] = {1, 3, 4, 5, 2}; /* by the picture's number, from 0x12 */
     float *x = (float *)((unsigned char *)self + 0x60), was = *x;
     SkaterViews v;
     MapPlace p;
@@ -448,6 +454,10 @@ static void __fastcall kind_draw(void *self, void *edx, int pass)
         g_kind(self, edx, pass);
         return;
     }
+    g_kind_is = AT(self, 0x90) >= 0x12 && AT(self, 0x90) <= 0x16 ? KIND[AT(self, 0x90) - 0x12] : 0;
+    g_kind_frame = d3d_frame();
+    if (g_kind_is) /* ReJet's page names it */
+        return;
     *x = was + (p.list_x - KIND_LEFT) * KIND_HEIGHT;
     d3d_own_view(v.stretch);
     g_kind(self, edx, pass);
@@ -545,6 +555,7 @@ static int panels(int test_run)
     g_counted = d3d_frame();
     m->can_change = !test_run && AT(map, 0x144) != 0;
     m->news = g_news[0] && d3d_frame() - g_news_frame <= 1 ? g_news : NULL;
+    m->kind = mission_kind();
     m->n = test_run ? 2 : 4;
     for (int i = 0; i < m->n; i++) {
         m->list[i] = test_run ? i + 3 : i;
@@ -601,6 +612,7 @@ static void __fastcall brief_map_draw(void *self, void *edx, int pass)
             m->here = map_area((unsigned)AT(self, 0x164));
             m->city = m->counts = m->can_change = 0;
             m->news = g_news[0] && d3d_frame() - g_news_frame <= 1 ? g_news : NULL;
+            m->kind = mission_kind();
             m->n = 1;
             m->choice = 0;
             m->list[0] = 5;

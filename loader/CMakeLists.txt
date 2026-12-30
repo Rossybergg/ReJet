@@ -80,6 +80,7 @@ add_library(rejet SHARED
   core/ui/loadscreens.c
   core/ui/gamemenus.c
   core/ui/garagemenus.c
+  core/ui/versusmenus.c
   core/ui/pickit.c
   core/camera.c
   core/camkit.c

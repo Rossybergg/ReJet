@@ -94,6 +94,7 @@ typedef struct MapScreen {
     int can_change;             /* L R shows the other map */
     int n, list[4], enabled[4]; /* what there is to do: 0 skater, 1 save, 2 notebook, 3 back to the game, 4 restart, 5 start (a briefing) */
     int choice;
+    int kind; /* what kind of mission it is: 1 + VS Mode's (City Rush, Ball Hog, Flag, Graffiti Wars, Tagger's Tag), 0 if unknown */
     const char *news; /* what there is to do now, or NULL: it scrolls under the area's name */
     int labels;
     struct { int area; float x, y; } label[MAP_LABELS]; /* pixels */
@@ -164,6 +165,27 @@ typedef struct {
     int chosen;               /* the letter being changed; below 0 all of them (-2 the English, -1 the Japanese ones for EDIT_FONTS) */
     int font, design;         /* the chosen letter's */
 } EditorPage;
+int menu_versus_ready(void); /* the disc's pictures for VS Mode's pages could be read */
+/* VS Mode's setup page: step 0 the mode, 1 the mission, 2 the stage, 3 who plays (4: enough have joined). */
+typedef struct {
+    int step, mode, mission, stage;
+    unsigned open;       /* bit i: the mission can be played on stage i */
+    int joined[4], pad[4]; /* each player's; a controller is connected */
+    int team, teams;     /* the teams, and whether there's a choice of them */
+    const char *place;   /* the stage's name, as the game writes it ("$n" for a new line) */
+} VersusSetup;
+int menu_versus_setup(const VersusSetup *v);
+#define VERSUS_CELLS 24
+typedef struct {
+    struct { float x, y; int face, open; } cell[VERSUS_CELLS]; /* its place in the diamond, in tiles from the middle; its skater */
+    struct { int on, com, cell, done; float stat[7]; const char *name; } player[4];
+    int asking, answer; /* the question before the match: 0 OK, 1 NO, 2 GRAFFITI */
+} VersusSelect;
+int menu_versus_select(const VersusSelect *v);
+/* A match's pause, or what to do after it: choice 0 again, 1 back (to the game, or to the title after it), 2 the setup. */
+int menu_versus_pause(int over, int choice);
+/* The countdown to a race or match: `at` 0..3 is 3, 2, 1 or GO; its brightness and how much bigger it is, 0 to 1. */
+int menu_countdown(int at, const float bright[4], const float grow[4], int leaving);
 int menu_editor_ready(void); /* the disc's pictures could be read */
 void menu_editor(const EditorPage *p);
 /* Where a design of a size goes on the game's 640 x 480 screen; returns how much wider than square its pixels are shown. */

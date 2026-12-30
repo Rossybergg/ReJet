@@ -96,6 +96,16 @@ The user's pick from mock-ups, "A2, game's pictures": the yellow page of the tit
 
 - **Creating graffiti** (the user's pick, B: a straight dock, so the screen you draw on stays calm): the canvas, the cursor and everything you draw are the game's. The tools are tiles on a black dock joined to the footer, the one chosen large and white with its name above; what it works with is at the right (the game's 128 colours and the nib, the stamps, the zoom, the letters written). While a tool is in use the others dim. Lettering brings up its keyboard over the dock. The size page and the questions lean like the other menus, and saving uses the Pick graffiti page.
 
+## VS Mode (2026-12-30)
+
+The user's pick, "B": one step at a time.
+
+- **Setup:** the step being decided is the yellow band across the page: its picture on a white tile, its name large, a line of help, and the other options as cyan tiles at the right. Earlier choices are black strips stacked above the band, later steps dim strips below it. The stage step adds the stage's picture; the last one has a box for each player that turns white as they join, and the teams under it.
+- **Character select:** the game's diamond of 24 stays in the middle, with a card for each player in the corners: portrait, name and seven stats, in the player's colour (orange, green, blue, dark green, as the game's). Skaters not unlocked yet are a "?".
+- **Question, pause and after the match:** the black strip with yellow lines that the Garage's questions use, over a dimmed screen.
+- **Countdown:** the same strip across the match, with an arrow lighting on each side at each count.
+- **Briefing:** the kind of mission on a black plate under START MISSION, in place of the game's lettering.
+
 ## The ReJet menu's own look (2026-12-30)
 
 The user's pick from mock-ups: the ReJet menu joins the menus above, so everything ReJet draws is one family. How it works did not change, only how it looks.

@@ -236,6 +236,19 @@ The tiles' pictures are flat models, not textures, so ReJet can draw them sharp 
 
 The editor's are textures, all in `Media\Mark\tex_eng.dat`: a header of 32 bytes (the texture's id first, its width at `+0x14`, its format's low byte at `+0x18`: 5 DXT1, 6 DXT3), then plain DXT data. 0x38BE087E and 0x38BE087B are the tools (64-pixel cells), 0x398C844B the 64 stamps (32), 0x4FB8F88F the letters (26, 19 across). `pickit_enlarge` makes them larger with sharp edges. If they can't be read, the game's own editor is shown.
 
+## VS Mode's menus (2026-12-30)
+
+ReJet (`ui/versusmenus.c`) wraps the pages' draw methods and draws its own with `ui/menu.c`. PAL addresses.
+
+- **Which page is up:** object 0x1DEB (vtable 0x1E43C0), +0x44: 1 the setup, 2 the character select, 3 each player's graffiti, 4 on to the match, 5 back to the title.
+- **Setup**, object 0x1DE9 (vtable 0x1E4400, step 0x13ADE0, draw 0x13ACE0, which ignores its pass): +0x44 the step (0 mode, 1 mission, 2 stage, 3 joining, 4 enough have joined); +0x4C mode (0 battle, 1 practice); +0x50 mission (City Rush, Ball Hog, Flag, Graffiti Wars, Tagger's Tag); +0x54 stage 0 to 8; +0x58 how many joined; +0x5C teams; +0x60 a bit for each open stage; +0x298 connected controllers; +0x2B0 its state (10: no controller); +0x3B4 loaded; +0x3B8 who has joined. Stage names: 0x234050, 9 for each language.
+  - **The draw method also does work:** through 0x138D30 it fills +0x60, and moving to the stage step searches those bits for an open stage without end. A replacement that doesn't call 0x138D30 freezes the game there.
+- **Character select**, object 0x128A (vtable 0x1CE120, draw 0x718E0): +0x98 its state (2 choosing, 3 the question, 4 leaving, 10 a controller lost); 24 cells of 0x28 from +0xE8 (+0 the portrait's number, +8 unlocked); +0x4A8 to the cells' places; +0x4E0 the question's answer; +0x4E4 the four players' panels (vtable 0x1DC770: +0x4C cell, +0x50 confirmed, +0x54 shown, +0x88 to the stats, 7 for each skater). Panels, names (0x1DC7B0) and pictures (0x1CE0D8) are objects of their own.
+- **Pause**, and the same menu after a match (vtable 0x1CE5D8, step 0x7B3B0, draw 0x7A450 in slot 15): +0x98 1 after a match; +0xD4 the choice (0 again, 1 back to the game, or to the title after a match, 2 the setup), +0xD8 the one it's moving to; +0xF0 its state (3 choosing, 4 moving, 5 closing, 7 a controller lost).
+- **Countdown** (vtable 0x1D6178, step 0x10ECF0, draw 0x10F180), in story races too: +0x58 what it shows (0 the countdown; 1 and 2 other words), +0xAC which of 3, 2, 1, GO, +0x8C their brightness, +0x9C how far each still has to shrink, +0xB0 its state (4 fading, 5 done).
+- **Kind of mission** (vtable 0x1D2338): +0x90 its picture: 0x12 City Rush, 0x13 Flag, 0x14 Graffiti Wars, 0x15 Tagger's Tag, 0x16 Ball Hog; others are left to the game.
+- **Pictures:** `Garage\Garage11.dat`, second list: 0x497F556A has the portraits (90 x 90, 11 across), 0x565D4EAB the tiles and the stages' pictures (267 x 153, 3 across, from y 482). Read from the player's disc, never shipped.
+
 ## The DJ's calls (2026-12-30)
 
 - A call is a bubble object, class 0xFE240 (vtable 0x1D5970, draw 0xFE6E0), with a portrait (vtable 0x1D5A38, draw 0x1004A0, the speaker at `+0x4C`). A mission's spoken calls use another, vtable 0x1D58E8, draw 0xFBD40: state `+0x98` (3 to 5 while up), its bubble model `+0x94`, its words `+0xB8` (drawn by 0xFA1D0).
