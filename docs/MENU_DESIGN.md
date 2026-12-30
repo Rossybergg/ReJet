@@ -73,3 +73,13 @@ The user's picks from mock-ups ("Band" and "Big tape"). Both keep the title menu
 
 - **The file screen** is teal. The heading (Load Game or Save Game) is on a black strip, top left. The chosen file is on the yellow band with its chapter and play time; the other two are on black strips under it, dimmed if they can't be loaded. Files roll as the title menu's rows do. The yes / no question slides in on a black panel over the details, and the same panel then says "Loading...", "Loaded!", "Saving..." or "Saved!".
 - **Now Loading** is yellow, with the New Game tile's cassette across the middle. It is drawn as shapes, not a picture, so it is sharp at any size; the reels turn, the tape rocks a little, the bars bounce and the arrows on the black strip travel.
+
+## The player select and the map (2026-12-30)
+
+The user's picks from mock-ups: "Comic panels" for the player select, "Blueprint" for the map. Same tilt, lettering, tiles and footer as the rest.
+
+- **The player select:** the chosen skater stands in tilted black-edged panels, with their name in the title's letters, emblem and stats. A skater's picture never spills out of its box, whatever the pose or emblem size.
+- **The map:** the game's 3D map in flat teal with a black outline and a soft shadow, on squared paper. The area's name is on a black strip with the area's own icon; an objective scrolls on a second strip under it. The game's "Urban Battle" and "City Rush" stay.
+- **Marks:** a soul is big and red, a tag small and orange, a target purple and drawn larger than the game's, anyone else white, the player the yellow arrow, a race's way round white dots with an orange arrow running along it. Nothing that matters is teal. The yellow lines through the player stay, as they show how high things are.
+- **Names** sit on black labels that keep clear of the heading, each other, and every soul, person, target and the player.
+- Land not visited yet on the city map is lighter than the ground, so it reads as land and not as a shadow.

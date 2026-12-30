@@ -12,9 +12,9 @@ What's being worked on, what comes after, and what each release delivered. Plans
 
 Each of the game's old menus redrawn sharp, in ReJet's style, keeping what makes it feel like JSRF. One setting, **Menus: Classic / ReJet**, beside the HUD's, brings the originals back.
 
-- **Done, on their own branch:** the title menu, the file screen and Now Loading.
-- **Next:** the character select and the map menu, with its GG notebook.
-- **Then, one at a time:** the Garage's menus and VS Mode's.
+- **Done, on their own branch:** the title menu, the file screen, Now Loading, the player select, and the map with its GG Notebook.
+- **Next:** the Garage's menus, a sharper score on the HUD, and the ReJet menu itself brought up to match.
+- **Then:** VS Mode's menus.
 
 ## Alpha 14: Smooth everywhere
 

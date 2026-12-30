@@ -199,6 +199,14 @@ The game's objects by number are pointers from `*(0x236580) + 0x98`. ReJet (`ui/
 - Its pages, each drawn by slot 3 of its own object: 0 where to save (0x11EDF0; not seen with only a hard disk), 1 the files (0x11E6E0), 2 yes / no (0x11F4C0; 0 is yes, it starts on no).
 - **The message box**, object 0x12B0, vtable 0x1CDC38, draw 0x6F4D0, its text at `+0xA0`. The save messages are at 0x2019F4, a table for each language: 0 loading, 5 saving, 8 loaded, 9 saved. Those four are said on ReJet's band; any other stays the game's box.
 
+## The player select and the map (2026-12-30)
+
+ReJet (`ui/gamemenus.c`) wraps these draw methods (vtable slots) and draws its own page with `ui/menu.c`; the game runs the rest. If any slot doesn't hold the method expected, none is wrapped.
+
+- **The player select:** 0x12AD (vtable 0x1CB800, draw 0x50AF0) draws the skaters from the side into a texture; 0x12AE (vtable 0x1CB840, draw 0x50E50) the main view, then that texture as a leaning picture (corners at 0x1FFD60); vtable 0x1DC970 (draw 0x11B620) the page, names, emblems and stats.
+- **The map:** the area 0x1154B0, the whole city 0x1141E0, its choices 0x113410 and in a mission 0x113DD0, the notebook 0x115A60, the change-skater grid 0x116470, the area's name 0xFDB60 (called through 0x226388), the objective that scrolls 0xFA1D0 (vtable 0x1D8390, its text at `+0x44`).
+- **Recolouring it:** while `d3d_own_paint` is set, each plain lit draw is passed to `area_paint` or `city_paint` with its material colour, which is how the parts are told apart: ground 0.2, 0.7, 0.6; roofs 0, 0.5, 0.7; walls grey; tags 0.7, 0.4, 0; souls 0.6, 0.16, 0; other characters 0, 1, 1; targets 0.47, 0.38, 0.75; the player 0.86, 1, 0; the height lines 0.82, 1, 0; a race's route 0.84, 0, 0. Each mark has a darker rim, painted black. The map is drawn several times: shadow, outline, shell, ground, marks.
+
 ## The DJ's calls (2026-12-30)
 
 - A call is a bubble object, class 0xFE240 (vtable 0x1D5970, draw 0xFE6E0), with a portrait (vtable 0x1D5A38, draw 0x1004A0, the speaker at `+0x4C`). A mission's spoken calls use another, vtable 0x1D58E8, draw 0xFBD40: state `+0x98` (3 to 5 while up), its bubble model `+0x94`, its words `+0xB8` (drawn by 0xFA1D0).
