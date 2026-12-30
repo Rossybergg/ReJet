@@ -109,7 +109,7 @@ The user's pick, "B": one step at a time.
 - **Setup:** the step being decided is the yellow band across the page: its name large with a line of help at the left, and its options side by side at the right (below). Earlier choices are black strips stacked above the band, later steps dim strips below it. The stage step adds the stage's picture; the last one has a box for each player that turns white as they join, and the teams under it.
 - **Character select:** the game's diamond of 24 stays in the middle, with a card for each player in the corners: portrait, name and seven stats, in the player's colour (orange, green, blue, dark green, as the game's). Skaters not unlocked yet are a "?".
 - **Question, pause and after the match:** the black strip with yellow lines that the Garage's questions use, over a dimmed screen.
-- **Countdown:** the same strip across the match, with an arrow lighting on each side at each count.
+- **Countdown:** the same strip across the match, with an arrow lighting on each side at each count. It is gone three quarters of a second after GO (the user: it stayed too long), and Now playing waits for it.
 - **Briefing:** the kind of mission on a black plate under START MISSION, in place of the game's lettering.
 
 ## The ReJet menu's own look (2026-12-30)

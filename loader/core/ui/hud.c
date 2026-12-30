@@ -861,7 +861,15 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                     if (ours && menu_title_draw(was, *(const int *)(node + 0x54), *(const int *)(node + 0x74)) &&
                         (was == TITLE_STATE_START || was == TITLE_STATE_MENU))
                         *state = 1;
-                    ((NodeDraw)(UINT_PTR)draw)(node, NULL, 0);
+                    if (ours && was == TITLE_STATE_VIEWS && menu_demo_draw()) {
+                        /* the game's badge without its "Please press Start to begin": that part's brightness is at +0x58 */
+                        float *bright = (float *)(*(unsigned char ***)(node + 0x7C))[1] + 0x58 / 4, kept = *bright;
+                        *bright = 0;
+                        ((NodeDraw)(UINT_PTR)draw)(node, NULL, 0);
+                        *bright = kept;
+                    }
+                    else
+                        ((NodeDraw)(UINT_PTR)draw)(node, NULL, 0);
                     d3d_clip_sides(0);
                     *state = was;
                 }

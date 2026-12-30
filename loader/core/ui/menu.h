@@ -39,6 +39,8 @@ void menu_ach_banner(const char *name, int icon);
 /* The game is about to draw its title (hud.c): has the ReJet title menu drawn under its logo, for its `state`, chosen
  * row and whether there are saves (ui/titlekit.h). Returns 1 if the game's own menu isn't needed. */
 int menu_title_draw(int state, int sel, int saves);
+/* "Press Start" over the title's views of the city, in place of the game's words. 0: draw the game's. */
+int menu_demo_draw(void);
 
 enum { FILES_QUIET, FILES_LOADING, FILES_LOADED, FILES_SAVING, FILES_SAVED };
 /* What the game's file screen is showing (ui/loadscreens.c reads it, menu.c draws it). */

@@ -4187,6 +4187,7 @@ static void draw_ach_banner(void)
 /* "Now playing", when a new song starts: the game's own, or one of the player's on ReJet Radio, 132 FM. Slides in under
  * the health and cans. It waits for the gameplay HUD and goes with it, so it never covers a cutscene or a loading screen. */
 #define NOW_MS 6500
+static double g_count_shown; /* when the countdown was last drawn */
 static void draw_now_playing(void)
 {
     static RadioNow now;
@@ -4203,7 +4204,8 @@ static void draw_now_playing(void)
         snprintf(g_now_text, sizeof g_now_text, "%s", now.title);
     {
         static double hud_since; /* the HUD flickers on for a moment before some cutscenes and loading screens */
-        if (!hud_values(&v) || !(v.show_health || v.show_cans || v.show_speed)) { /* cutscenes hide its parts */
+        if (!hud_values(&v) || !(v.show_health || v.show_cans || v.show_speed) || /* cutscenes hide its parts */
+            (g_count_shown > 0 && now_ms() - g_count_shown < 250)) {              /* the countdown's strip runs under it */
             hud_since = 0;
             if (at > 0 && now_ms() - at < NOW_MS / 2) /* cut off before it could be read: again when the HUD is back */
                 shown = 0;
@@ -6073,6 +6075,38 @@ static void garage_lean(int v0, int s0, float cy, float away)
         g_sv[i].x += TB(away) * g_scale;
 }
 
+/* Over the title's views of the city: a small strip where the game says "Please press Start to begin". */
+int menu_demo_draw(void)
+{
+    static double t_in, last;
+    const double t = now_ms();
+    const float L = board_left(), cap = 40, pulse = 0.5f + 0.5f * cosf((float)(t / 1000.0) * 6.2831853f / 2.4f);
+    float in, x, w;
+    int v0, s0, icon;
+    if (!g_settings.title_menu || !DEV || !ready() || !g_spr[SPR_LETTERS].aw || photo_active() || !d3d_begin_overlay())
+        return 0;
+    g_fade = 1, g_italic = 0, g_tscale = 1;
+    if (t - last > 500)
+        t_in = t;
+    last = t;
+    in = ease_out((float)((t - t_in) / 260));
+    v0 = g_nv, s0 = g_nsv;
+    icon = pad_connected() ? bind_icon(g_settings.binds.pad[ACT_MAP]) : -1;
+    w = 64 + (icon >= 0 ? button_width(icon, TB(56)) * 1.5f + 24 : 0) + letters_wide("PRESS START") * cap + 56;
+    x = L - (w + 60) * (1 - in);
+    soft_box(TX(x) - 60, TB(110), TX(x + w), TB(206), C_INK);
+    soft_box(TX(x) - 60, TB(206), TX(x + w), TB(214), C_FIELD);
+    x += 64;
+    if (icon >= 0)
+        x += button_icon(icon, TX(x), TB(130), TB(56)) * 1.5f + 24;
+    g_fade = 0.55f + 0.45f * pulse;
+    letters("PRESS START", TX(x), TB(158), TB(2000), TB(cap), C_WHITE);
+    g_fade = 1;
+    garage_lean(v0, s0, 160, 0);
+    screen_end();
+    return 1;
+}
+
 /* The black strip the tiles are on. */
 static void garage_strip(float y0, float y1)
 {
@@ -6861,7 +6895,13 @@ int menu_countdown(int at, const float bright[4], const float grow[4], int leavi
         t_in = t;
     last = t;
     in = ease_out((float)((t - t_in) / 220));
-    show = leaving ? clamp01(bright[at]) : 1;
+    /* the game keeps GO up for a second (grow[3] runs from 1 to 0), then fades it; ReJet's is gone in three quarters */
+    show = leaving ? 0 : at == 3 ? ease_out(clamp01((grow[3] - 0.25f) / 0.25f)) : 1;
+    if (show <= 0) {
+        screen_end();
+        return 1;
+    }
+    g_count_shown = t;
     v0 = g_nv, s0 = g_nsv;
     { /* it opens from its middle, and closes as GO! fades */
         const float half = 160 * in * show;
@@ -6882,7 +6922,7 @@ int menu_countdown(int at, const float bright[4], const float grow[4], int leavi
     for (int i = 0; i < 4; i++)
         if (bright[i] > 0) {
             const float h = 230 * (1 + 0.9f * clamp01(grow[i]) * clamp01(grow[i]));
-            g_fade = clamp01(bright[i]);
+            g_fade = clamp01(bright[i]) * show;
             letters(SAY[i], TX(1280) - letters_wide(SAY[i]) * TB(h) / 2, TB(460), TB(2000), TB(h), i == 3 ? C_WHITE : C_FIELD);
         }
     g_fade = 1;

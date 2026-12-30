@@ -12,7 +12,7 @@ enum { TITLE_ROW_NEW, TITLE_ROW_LOAD, TITLE_ROW_VS, TITLE_ROWS }; /* the game's 
 
 /* The object's states with something of ours on screen. The others: the logo flying in or out, the wait after it, and
  * the views of the city when nobody presses anything. */
-enum { TITLE_STATE_START = 3, TITLE_STATE_MENU = 4, TITLE_STATE_CHOSEN = 7 };
+enum { TITLE_STATE_START = 3, TITLE_STATE_MENU = 4, TITLE_STATE_VIEWS = 6, TITLE_STATE_CHOSEN = 7 };
 
 typedef struct TitleAnim {
     int state;       /* the game's, or 0 when the band is away */
