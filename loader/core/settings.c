@@ -14,7 +14,7 @@ Settings g_settings = {
     .width = 1280, .height = 960, .window_height = 960, .aspect = ASPECT_4_3,
     .vsync = 0, /* host vsync off: the emulated vblank paces the game */
     .fullscreen = 0, .anisotropy = 1, .show_fps = 0, .antialiasing = 1, .hud_style = 0,
-    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .volume = 100, .mute_in_background = 0,
+    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .volume = 100, .mute_in_background = 0,
     .language = GAME_LANG_ENGLISH,
 };
 
@@ -137,6 +137,8 @@ void settings_load(void)
     GET("Game", "CameraRecentre", camera_recentre, 0, 1);
     GET("Game", "CameraInvertX", camera_invert_x, 0, 1);
     GET("Game", "CameraInvertY", camera_invert_y, 0, 1);
+    GET("Input", "OtherControllers", other_pads, 0, 1);
+    GET("Input", "ButtonIcons", pad_icons, 0, 3);
     GET("Audio", "Volume", volume, 0, 100);
     GET("Audio", "MuteInBackground", mute_in_background, 0, 1);
     GET("Console", "Language", language, GAME_LANG_JAPANESE, GAME_LANG_ITALIAN);
@@ -176,6 +178,8 @@ void settings_save(void)
     PUT("Game", "CameraRecentre", camera_recentre);
     PUT("Game", "CameraInvertX", camera_invert_x);
     PUT("Game", "CameraInvertY", camera_invert_y);
+    PUT("Input", "OtherControllers", other_pads);
+    PUT("Input", "ButtonIcons", pad_icons);
     PUT("Audio", "Volume", volume);
     PUT("Audio", "MuteInBackground", mute_in_background);
     PUT("Console", "Language", language);

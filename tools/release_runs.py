@@ -33,7 +33,7 @@ def play(name, game, seconds, presses, save=None, **env):
     udata = os.path.join(folder, "app", "rejet", "hdd", "Partition1", "UDATA")
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(udata)
-    for f in ("ReJet.exe", "rejet.dll"):
+    for f in ("ReJet.exe", "rejet.dll", "SDL3.dll"):
         shutil.copy2(os.path.join(gate.BUILD, f), folder)
     if save:
         shutil.copytree(os.path.join(save, "49470018"), os.path.join(udata, "49470018"))

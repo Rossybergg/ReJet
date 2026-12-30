@@ -35,6 +35,8 @@ static void load_clamp_and_round_trip(void)
     CHECK_EQ(g_settings.vsync, defaults.vsync); /* missing: the default */
     CHECK_EQ(g_settings.language, defaults.language);
     CHECK_EQ(defaults.hud_size, 100); /* a fresh install: the HUD at its designed size */
+    CHECK_EQ(defaults.other_pads, 1); /* PlayStation and D-Input pads work out of the box */
+    CHECK_EQ(defaults.pad_icons, 0);  /* with their own buttons shown */
     CHECK_EQ(defaults.rumble, 100);   /* and rumble as the game asks */
     CHECK_EQ(defaults.camera, 0);     /* the right-stick camera off until chosen; normal speed, not inverted */
     CHECK_EQ(defaults.camera_speed, 1);

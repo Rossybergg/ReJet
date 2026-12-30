@@ -22,3 +22,5 @@ if exist orig\Default.xbe python -I -c "import capstone" 2>nul && set "FS_PATCHE
 if defined FS_PATCHES python -I tools\loader\gen_fs_patches.py || exit /b 1
 cmake -S loader -B "%OUT%" -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
 cmake --build "%OUT%" || exit /b 1
+rem SDL3.dll, for controllers that aren't XInput (input\pads.c): checked against its known SHA-256.
+python -I tools\loader\fetch_sdl.py "%OUT%" || exit /b 1

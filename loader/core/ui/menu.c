@@ -16,7 +16,6 @@
 #define COBJMACROS
 #include <windows.h>
 #include <d3d9.h>
-#include <Xinput.h>
 #include <shellapi.h>
 #include <wincodec.h>
 #include <math.h>
@@ -42,6 +41,7 @@
 #include "ui/debugkit.h"
 #include "ui/fonts.h"
 #include "input/padkit.h"
+#include "input/pads.h"
 #include "input/xpp.h"
 #include "flow.h"
 #include "stagetrace.h"
@@ -135,7 +135,8 @@ static float g_white_u, g_white_v;  /* a white texel, for solid shapes */
 /* Controller button shapes, drawn into the atlas at the menu's scale (sharp at any resolution,
  * no image files) and tinted per button: face buttons are circles, bumpers and triggers pills,
  * plus the d-pad. */
-enum { SHAPE_CIRCLE, SHAPE_PILL, SHAPE_CROSS, SHAPE_COUNT };
+/* the last four are PlayStation's symbols, in PadFace's order from FACE_CROSS */
+enum { SHAPE_CIRCLE, SHAPE_PILL, SHAPE_CROSS, SHAPE_PS_CROSS, SHAPE_PS_CIRCLE, SHAPE_PS_SQUARE, SHAPE_PS_TRIANGLE, SHAPE_COUNT };
 typedef struct Shape {
     float u0, v0, u1, v1, w, h;
 } Shape;
@@ -511,7 +512,7 @@ static int build_atlas(UINT bw, UINT bh)
     }
     { /* room for the button shapes, bottom right (above the white block), one icon tall */
         int s = (int)(44.0f * g_scale + 0.5f), sx = ATLAS - 12, top = ATLAS - 12 - s;
-        static const int widths[SHAPE_COUNT] = {1, 2, 1}; /* circle, pill, cross (in icon heights) */
+        static const int widths[SHAPE_COUNT] = {1, 2, 1, 1, 1, 1, 1}; /* circle, pill, cross, the symbols (in icon heights) */
         for (int k = SHAPE_COUNT - 1; k >= 0; k--) {
             int w = s * widths[k];
             sx -= w + 6;
@@ -594,6 +595,22 @@ static int build_atlas(UINT bw, UINT bh)
                     float arm = (float)h * 0.5f - 1, bar = (float)h * 0.17f;
                     d = sdf_box(px, py, arm, bar, bar * 0.4f);
                     d = fminf(d, sdf_box(px, py, bar, arm, bar * 0.4f));
+                }
+                else if (k == SHAPE_PS_CROSS) { /* two thin bars, turned 45 degrees */
+                    float a = (px + py) * 0.70711f, b = (px - py) * 0.70711f, arm = (float)h * 0.27f, bar = (float)h * 0.045f;
+                    d = fminf(sdf_box(a, b, arm, bar, bar * 0.5f), sdf_box(a, b, bar, arm, bar * 0.5f));
+                }
+                else if (k >= SHAPE_PS_CIRCLE) { /* outlines: the distance to the edge, less half the line */
+                    float r = (float)h * 0.21f;
+                    if (k == SHAPE_PS_CIRCLE)
+                        d = sqrtf(px * px + py * py) - r * 1.08f;
+                    else if (k == SHAPE_PS_SQUARE)
+                        d = sdf_box(px, py, r * 0.95f, r * 0.95f, 0);
+                    else { /* a triangle, its middle a little above the button's so it looks centred */
+                        float ty = py + r * 0.05f, side = fabsf(px) * 0.86603f - ty * 0.5f - r * 0.62f, foot = ty - r * 0.62f;
+                        d = fmaxf(side, foot);
+                    }
+                    d = fabsf(d) - (float)h * 0.045f;
                 }
                 else { /* circle or pill: a box with fully rounded ends */
                     float hh = (float)h * 0.5f - 1;
@@ -942,7 +959,8 @@ static float logo(float x, float y, float h, DWORD c)
 }
 
 /* Controller buttons as icons, `h` canvas units tall at (x, y); return the width. Face buttons
- * in their Xbox colours with the letter; bumpers, triggers and the d-pad in dark grey; Menu
+ * as the controller in use has them (pads_look): the Xbox's colours with the letter, PlayStation's symbols, or
+ * Nintendo's plain letters; bumpers, triggers and the d-pad in dark grey; Menu
  * (Start) and View (Back) with their symbols; the sticks as dark rings with L or R. */
 enum { BTN_A, BTN_B, BTN_X, BTN_Y, BTN_LB, BTN_RB, BTN_LT, BTN_RT, BTN_START, BTN_BACK, BTN_DPAD, BTN_LS, BTN_RS };
 
@@ -961,18 +979,39 @@ static float button_icon(int b, float x, float y, float h)
 {
     static const DWORD face[4] = {0xFF5DBB3Fu, 0xFFE0453Cu, 0xFF3D8FE0u, 0xFFF2C12Eu};
     static const char *const letter[4] = {"A", "B", "X", "Y"};
-    static const char *const pill[4] = {"LB", "RB", "LT", "RT"};
+    static const DWORD symbol[4] = {0xFF8FB4F0u, 0xFFF0716Cu, 0xFFE79CCBu, 0xFF52CDAEu}; /* cross, circle, square, triangle */
+    const PadLook look = pads_look();
     const DWORD dark = 0xFF3A4446u;
     float w = button_width(b, h), fh = g_font_px[FONT_SMALL] / g_scale;
     if (b <= BTN_Y) {
-        shape(SHAPE_CIRCLE, x, y, h, h, face[b]);
-        text(FONT_SMALL, x + h / 2, y + (h - fh) / 2, 1, b == BTN_Y ? 0xFF1A1A1Au : C_WHITE, letter[b]);
+        int f = look.face[b];
+        if (f >= FACE_CROSS) {
+            shape(SHAPE_CIRCLE, x, y, h, h, 0xFF242B2Cu);
+            shape(SHAPE_PS_CROSS + f - FACE_CROSS, x, y, h, h, symbol[f - FACE_CROSS]);
+        }
+        else {
+            int plain = look.kind == PADKIND_NINTENDO;
+            shape(SHAPE_CIRCLE, x, y, h, h, plain ? dark : face[f]);
+            text(FONT_SMALL, x + h / 2, y + (h - fh) / 2, 1, f == FACE_Y && !plain ? 0xFF1A1A1Au : C_WHITE, letter[f]);
+        }
     }
     else if (b <= BTN_RT) {
         shape(SHAPE_PILL, x, y, w, h, dark);
-        text(FONT_SMALL, x + w / 2, y + (h - fh) / 2, 1, C_WHITE, pill[b - BTN_LB]);
+        text(FONT_SMALL, x + w / 2, y + (h - fh) / 2, 1, C_WHITE, padmap_shoulder(look.kind, b - BTN_LB));
     }
-    else if (b == BTN_START) { /* Menu: three lines */
+    else if ((b == BTN_START || b == BTN_BACK) && look.kind == PADKIND_NINTENDO) { /* + and - */
+        shape(SHAPE_CIRCLE, x, y, h, h, dark);
+        box(x + h * 0.27f, y + h * 0.45f, x + h * 0.73f, y + h * 0.55f, 0, C_WHITE);
+        if (b == BTN_START)
+            box(x + h * 0.45f, y + h * 0.27f, x + h * 0.55f, y + h * 0.73f, 0, C_WHITE);
+    }
+    else if (b == BTN_BACK && look.kind == PADKIND_PLAYSTATION) { /* Create (Share): three rays */
+        shape(SHAPE_CIRCLE, x, y, h, h, dark);
+        box(x + h * 0.46f, y + h * 0.26f, x + h * 0.54f, y + h * 0.62f, 0, C_WHITE);
+        box(x + h * 0.25f, y + h * 0.40f, x + h * 0.33f, y + h * 0.70f, -h * 0.10f, C_WHITE);
+        box(x + h * 0.67f, y + h * 0.40f, x + h * 0.75f, y + h * 0.70f, h * 0.10f, C_WHITE);
+    }
+    else if (b == BTN_START) { /* Menu (Options on PlayStation): three lines */
         shape(SHAPE_CIRCLE, x, y, h, h, dark);
         for (int i = 0; i < 3; i++)
             box(x + h * 0.3f, y + h * (0.32f + 0.16f * i), x + h * 0.7f, y + h * (0.32f + 0.16f * i) + h * 0.07f, 0,
@@ -993,24 +1032,19 @@ static float button_icon(int b, float x, float y, float h)
     return w;
 }
 
-/* Is a controller connected? (checked every 1.5 s: asking about empty ports is slow) */
+/* Is a controller connected? */
 static int pad_connected(void)
 {
-    static ULONGLONG checked;
-    static int connected, forced = -1;
-    ULONGLONG now = GetTickCount64();
+    static int forced = -1;
+    XINPUT_GAMEPAD g;
     if (forced < 0) /* REJET_PAD_ICONS=1: as if a controller were connected (tests) */
         forced = env_present("REJET_PAD_ICONS");
     if (forced)
         return 1;
-    if (now - checked > 1500) {
-        XINPUT_STATE s;
-        checked = now;
-        connected = 0;
-        for (DWORD p = 0; p < 4 && !connected; p++)
-            connected = XInputGetState(p, &s) == ERROR_SUCCESS;
-    }
-    return connected;
+    for (unsigned p = 0; p < PAD_PORTS; p++)
+        if (pads_read(p, &g))
+            return 1;
+    return 0;
 }
 
 static void flush(void)
@@ -1304,19 +1338,19 @@ static ULONGLONG g_repeat_at[4];
 
 static WORD pad_buttons(DWORD port, int *dir)
 {
-    XINPUT_STATE s;
+    XINPUT_GAMEPAD s;
     WORD b;
     *dir = IN_NONE;
-    if (XInputGetState(port, &s) != ERROR_SUCCESS)
+    if (!pads_read(port, &s))
         return 0;
-    b = s.Gamepad.wButtons;
-    if ((b & XINPUT_GAMEPAD_DPAD_UP) || s.Gamepad.sThumbLY > 16000)
+    b = s.wButtons;
+    if ((b & XINPUT_GAMEPAD_DPAD_UP) || s.sThumbLY > 16000)
         *dir = IN_UP;
-    else if ((b & XINPUT_GAMEPAD_DPAD_DOWN) || s.Gamepad.sThumbLY < -16000)
+    else if ((b & XINPUT_GAMEPAD_DPAD_DOWN) || s.sThumbLY < -16000)
         *dir = IN_DOWN;
-    else if ((b & XINPUT_GAMEPAD_DPAD_LEFT) || s.Gamepad.sThumbLX < -16000)
+    else if ((b & XINPUT_GAMEPAD_DPAD_LEFT) || s.sThumbLX < -16000)
         *dir = IN_LEFT;
-    else if ((b & XINPUT_GAMEPAD_DPAD_RIGHT) || s.Gamepad.sThumbLX > 16000)
+    else if ((b & XINPUT_GAMEPAD_DPAD_RIGHT) || s.sThumbLX > 16000)
         *dir = IN_RIGHT;
     return b;
 }
@@ -1447,6 +1481,7 @@ static const char *const HUD_NAMES[] = {"Classic", "Refined", "ReJet"}; /* rejet
 static const int HUD_SIZE[] = {50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}; /* [Game] HudSize, percent */
 static const int RUMBLE[] = {0, 25, 50, 75, 100}; /* [Game] Rumble, percent */
 static const char *const RUMBLE_NAMES[] = {"Off", "25%", "50%", "75%", "100% (original)"};
+static const char *const PAD_ICON_NAMES[] = {"Automatic", "Xbox", "PlayStation", "Nintendo"}; /* PadKind + 1 */
 static const char *const CAMERA_SPEED_NAMES[] = {"Slow", "Normal", "Fast"};
 static const char *const HUD_SIZE_NAMES[] = {"50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%"};
 static const char *const LANG_NAMES[] = {"Japanese", "English", "French", "German", "Spanish", "Italian"};
@@ -2185,9 +2220,13 @@ static Item g_controls[] = { /* the game's own layout (its manual); controller i
            "Turn the camera round you with the right stick while skating. It stays where you put it. Off: the original."),
     CHOICE("Camera speed", g_settings.camera_speed, CAMERA_SPEED_NAMES, 0, changed_save, "How fast the right stick turns the camera."),
     TOGGLE("Auto recentre", g_settings.camera_recentre, 0, changed_save,
-           "After 3 s without the right stick the camera swings behind you. Holding a direction keeps you on course. LT recentres any time."),
+           "After 3 s without the right stick the camera swings behind you. Holding a direction keeps you on course. The Camera behind you button does it any time."),
     TOGGLE("Invert camera left / right", g_settings.camera_invert_x, 0, changed_save, "Push right to turn the view left."),
     TOGGLE("Invert camera up / down", g_settings.camera_invert_y, 0, changed_save, "Push up to look down."),
+    CHOICE("Button icons", g_settings.pad_icons, PAD_ICON_NAMES, 0, changed_save,
+           "Automatic follows the controller you used last. Pick one if ReJet can't tell which you have."),
+    TOGGLE("Other controllers", g_settings.other_pads, 1, changed_save,
+           "PlayStation, Nintendo and D-Input controllers without Steam. Turn it off if another program makes yours count twice."),
     PAD("ReJet menu", BTN_BACK, -1, "F1"),
     INFO("Move", "Left stick  /  W A S D"),
     PAD("Jump", BTN_A, -1, "Space or Z"),

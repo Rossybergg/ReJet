@@ -1,4 +1,4 @@
-/* XPP (Xbox USB peripherals) -> host XInput. Four gamepad ports; port 1 falls back to the
+/* XPP (Xbox USB peripherals) -> the host's controllers (input/pads.h). Four gamepad ports; port 1 falls back to the
  * keyboard when no controller is connected there. Memory units and headsets report "none".
  *
  * Xbox layouts (XINPUT_STATE/GAMEPAD) differ from Windows XInput: digital buttons are only
@@ -10,7 +10,6 @@
  * controls (a camera hook in ReWhacked) are not ported yet. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <Xinput.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +20,7 @@
 #include "hle.h"
 #include "input/inputscript.h"
 #include "input/padkit.h"
+#include "input/pads.h"
 #include "input/xpp.h"
 #include "kernel.h"
 #include "settings.h"
@@ -236,21 +236,13 @@ static void record_input(const XB_GAMEPAD *g)
 /* Host controller -> Xbox gamepad. Returns 0 if nothing is connected on that port. */
 static int read_port(DWORD port, XB_GAMEPAD *g)
 {
-    XINPUT_STATE s;
-    static int no_xinput = -1; /* REJET_NOXINPUT=1: ignore controllers (keyboard only) */
-    if (no_xinput < 0)
-        no_xinput = env_present("REJET_NOXINPUT");
+    XINPUT_GAMEPAD s;
     if (g_script_n < 0)
         script_load();
-    if (port == 0 && (no_xinput || XInputGetState(0, &s) != ERROR_SUCCESS)) {
-        read_keyboard(g);
-        autopress(g);
-        script_apply(port, g);
-        return 1;
-    }
-    if (no_xinput || XInputGetState(port, &s) != ERROR_SUCCESS) {
+    if (!pads_read(port, &s)) {
         if (port == 0) {
             read_keyboard(g);
+            autopress(g);
             script_apply(port, g);
             return 1;
         }
@@ -262,19 +254,19 @@ static int read_port(DWORD port, XB_GAMEPAD *g)
         return 0;
     }
     memset(g, 0, sizeof *g);
-    g->wButtons = s.Gamepad.wButtons & 0x00FF; /* d-pad, start, back, stick clicks share bits */
-    g->bAnalogButtons[0] = (s.Gamepad.wButtons & XINPUT_GAMEPAD_A) ? 255 : 0;
-    g->bAnalogButtons[1] = (s.Gamepad.wButtons & XINPUT_GAMEPAD_B) ? 255 : 0;
-    g->bAnalogButtons[2] = (s.Gamepad.wButtons & XINPUT_GAMEPAD_X) ? 255 : 0;
-    g->bAnalogButtons[3] = (s.Gamepad.wButtons & XINPUT_GAMEPAD_Y) ? 255 : 0;
-    g->bAnalogButtons[4] = (s.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) ? 255 : 0; /* Black */
-    g->bAnalogButtons[5] = (s.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) ? 255 : 0;  /* White */
-    g->bAnalogButtons[6] = s.Gamepad.bLeftTrigger;
-    g->bAnalogButtons[7] = s.Gamepad.bRightTrigger;
-    g->sThumbLX = s.Gamepad.sThumbLX;
-    g->sThumbLY = s.Gamepad.sThumbLY;
-    g->sThumbRX = s.Gamepad.sThumbRX;
-    g->sThumbRY = s.Gamepad.sThumbRY;
+    g->wButtons = s.wButtons & 0x00FF; /* d-pad, start, back, stick clicks share bits */
+    g->bAnalogButtons[0] = (s.wButtons & XINPUT_GAMEPAD_A) ? 255 : 0;
+    g->bAnalogButtons[1] = (s.wButtons & XINPUT_GAMEPAD_B) ? 255 : 0;
+    g->bAnalogButtons[2] = (s.wButtons & XINPUT_GAMEPAD_X) ? 255 : 0;
+    g->bAnalogButtons[3] = (s.wButtons & XINPUT_GAMEPAD_Y) ? 255 : 0;
+    g->bAnalogButtons[4] = (s.wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) ? 255 : 0; /* Black */
+    g->bAnalogButtons[5] = (s.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) ? 255 : 0;  /* White */
+    g->bAnalogButtons[6] = s.bLeftTrigger;
+    g->bAnalogButtons[7] = s.bRightTrigger;
+    g->sThumbLX = s.sThumbLX;
+    g->sThumbLY = s.sThumbLY;
+    g->sThumbRX = s.sThumbRX;
+    g->sThumbRY = s.sThumbRY;
     if (port == 0)
         autopress(g); /* test hook also works with a controller connected */
     script_apply(port, g);
@@ -358,10 +350,7 @@ static void rumble_update(Port *p)
     WORD l = on ? padkit_rumble(p->want_l, g_settings.rumble) : 0, r = on ? padkit_rumble(p->want_r, g_settings.rumble) : 0;
     DWORD now = (DWORD)l << 16 | r;
     if (now != p->sent) {
-        XINPUT_VIBRATION v;
-        v.wLeftMotorSpeed = l;
-        v.wRightMotorSpeed = r;
-        XInputSetState((DWORD)(p - g_ports), &v);
+        pads_rumble((unsigned)(p - g_ports), l, r);
         p->sent = now;
     }
 }

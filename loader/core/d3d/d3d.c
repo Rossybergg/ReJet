@@ -24,7 +24,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <Xinput.h>
 
 #include "env.h"
 #include "boost.h"
@@ -35,6 +34,7 @@
 #include "audio/adx_lock.h"
 #include "hle.h"
 #include "input/padkit.h"
+#include "input/pads.h"
 #include "kernel.h"
 #include "memstats.h"
 #include "memdump.h"
@@ -745,9 +745,8 @@ static void warning_check_draw(void)
 static int skip_pressed(void)
 {
     for (DWORD i = 0; i < 4; i++) {
-        XINPUT_STATE st;
-        if (XInputGetState(i, &st) == ERROR_SUCCESS &&
-            (st.Gamepad.wButtons & (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_A)))
+        XINPUT_GAMEPAD g;
+        if (pads_read(i, &g) && (g.wButtons & (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_A)))
             return 1;
     }
     return GetForegroundWindow() == g_wnd &&

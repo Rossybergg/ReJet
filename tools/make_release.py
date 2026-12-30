@@ -17,10 +17,13 @@ import sys
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "loader"))
+import fetch_sdl
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build" / "loader"
 ALLOWED = {"ReJet.exe", "rejet.dll", "README.txt", "LICENSE.txt", "ADDITIONAL-TERMS.txt", "ASSETS-LICENSE.txt",
-           "FONT-LICENSE.txt"}
+           "FONT-LICENSE.txt", "SDL3.dll", "SDL-LICENSE.txt"}
 
 
 def git(*args):
@@ -55,7 +58,9 @@ def main():
     if stage.exists():
         shutil.rmtree(stage)
     stage.mkdir(parents=True)
-    for f in ("ReJet.exe", "rejet.dll"):
+    if not fetch_sdl.right(BUILD / "SDL3.dll"):
+        sys.exit("build/loader has no SDL3.dll, or not the expected one: run tools/loader/build.bat with a network connection")
+    for f in ("ReJet.exe", "rejet.dll", "SDL3.dll"):
         shutil.copy2(BUILD / f, stage / f)
     readme = (ROOT / "docs" / "release" / "README.txt").read_text(encoding="utf-8")
     (stage / "README.txt").write_text(readme.replace("{version}", build), encoding="utf-8", newline="\r\n")
@@ -67,6 +72,9 @@ def main():
     # Barlow, embedded in rejet.dll for the menu and HUD: its SIL Open Font License travels with it
     fonts = (ROOT / "loader" / "res" / "fonts" / "OFL.txt").read_text(encoding="utf-8")
     (stage / "FONT-LICENSE.txt").write_text(fonts, encoding="utf-8", newline="\r\n")
+
+    sdl = (ROOT / "third_party" / "SDL3-LICENSE.txt").read_text(encoding="utf-8")  # zlib licence
+    (stage / "SDL-LICENSE.txt").write_text(sdl, encoding="utf-8", newline="\r\n")
 
     files = sorted(p.name for p in stage.iterdir())
     if set(files) != ALLOWED:

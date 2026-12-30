@@ -57,6 +57,8 @@ add_library(rejet SHARED
   core/d3d/texconv.c
   core/d3d/vsh.c
   core/input/xpp.c
+  core/input/pads.c
+  core/input/padmap.c
   core/input/inputscript.c
   core/audio/dsound.c
   core/audio/adx_lock.c
@@ -141,6 +143,8 @@ add_executable(rejet_tests
   ../tests/test_s3dkit.c
   core/audio/s3dkit.c
   ../tests/test_padkit.c
+  ../tests/test_padmap.c
+  core/input/padmap.c
   core/input/padkit.c
   ../tests/test_camkit.c
   ../tests/test_photokit.c

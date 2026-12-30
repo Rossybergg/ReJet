@@ -3,7 +3,6 @@
 #define COBJMACROS
 #include <windows.h>
 #include <d3d9.h>
-#include <Xinput.h>
 #include <shlobj.h>
 #include <knownfolders.h>
 #include <wincodec.h>
@@ -18,6 +17,7 @@
 #include "d3d/d3d.h"
 #include "d3d/shadercache.h"
 #include "disc.h"
+#include "input/pads.h"
 #include "env.h"
 #include "kernel.h"
 #include "ui/menu.h"
@@ -151,13 +151,9 @@ static int key(int vk)
 /* The first connected controller's state (photo mode is single player). */
 static int pad(XINPUT_GAMEPAD *g)
 {
-    XINPUT_STATE s;
-    for (DWORD p = 0; p < 4; p++)
-        if (XInputGetState(p, &s) == ERROR_SUCCESS) {
-            *g = s.Gamepad;
+    for (unsigned p = 0; p < PAD_PORTS; p++)
+        if (pads_read(p, g))
             return 1;
-        }
-    memset(g, 0, sizeof *g);
     return 0;
 }
 

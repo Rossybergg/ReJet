@@ -35,6 +35,9 @@ typedef struct Settings {
     int camera_speed;  /* [Game] how fast it turns: 0 slow, 1 normal (default), 2 fast */
     int camera_recentre; /* [Game] 1 = the camera swings behind you after 3 s without the right stick; 0 (default) = never */
     int camera_invert_x, camera_invert_y; /* [Game] 1 = turn the other way across / up and down */
+    /* [Input] */
+    int other_pads;    /* 1 (default) = controllers that aren't XInput too, through SDL (pads.c); read at start-up */
+    int pad_icons;     /* button icons: 0 (default) = the controller's own, else PadKind + 1 (padmap.h) */
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */
     int mute_in_background; /* silent while another program has the focus */

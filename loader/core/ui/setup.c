@@ -20,7 +20,6 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <shlobj.h>
-#include <Xinput.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +28,7 @@
 #include "datadir.h"
 #include "hle.h"
 #include "kernel.h"
+#include "input/pads.h"
 #include "iso.h"
 #include "kernel.h"
 #include "settings.h"
@@ -488,7 +488,10 @@ static void paint(HWND w)
     r.right = c.right - S(20);
     r.top = c.bottom - S(46);
     r.bottom = c.bottom;
-    text_at(dc, L"Mouse, arrow keys + Enter, or a controller (d-pad + A)", r, 14, 0, RGB(255, 255, 255),
+    WCHAR hint[80]; /* the button's own name on this controller */
+    PadLook look = pads_look();
+    swprintf(hint, 80, L"Mouse, arrow keys + Enter, or a controller (d-pad + %hs)", padmap_face_name(look.face[0]));
+    text_at(dc, hint, r, 14, 0, RGB(255, 255, 255),
             DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     text_at(dc, L"ReJet " TEXT(REJET_BUILD), r, 14, 0, RGB(201, 201, 201), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 
@@ -508,11 +511,11 @@ static LRESULT CALLBACK setup_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
         return 1;
     case WM_TIMER: { /* progress, and controllers */
         static WORD prev;
-        XINPUT_STATE s;
+        XINPUT_GAMEPAD g;
         WORD b = 0, pressed;
-        for (DWORD p = 0; p < 4; p++)
-            if (XInputGetState(p, &s) == ERROR_SUCCESS)
-                b |= s.Gamepad.wButtons;
+        for (unsigned p = 0; p < PAD_PORTS; p++)
+            if (pads_read(p, &g))
+                b |= g.wButtons;
         pressed = (WORD)(b & ~prev);
         prev = b;
         if (pressed & XINPUT_GAMEPAD_DPAD_UP)
