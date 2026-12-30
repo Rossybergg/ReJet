@@ -873,9 +873,10 @@ static int winframe_ready(LONG cw, LONG ch)
 static void present(void)
 {
     RECT c, d;
-    if (menu_is_open())
+    if (menu_is_open()) {
         capture_menu_shot();
         capture_f12_screenshot(); /* the menu presents here too, so F12 captures it */
+    }
     LONG cw, ch;
     static LONG last_cw, last_ch;
     GetClientRect(g_wnd, &c);
