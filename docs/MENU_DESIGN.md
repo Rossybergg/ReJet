@@ -85,6 +85,15 @@ The user's picks from mock-ups: "Comic panels" for the player select, "Blueprint
 - **Names** sit on black labels that keep clear of the heading, each other, and every soul, person, target and the player.
 - Land not visited yet on the city map is lighter than the ground, so it reads as land and not as a shadow.
 
+## The Garage's menus (2026-12-30)
+
+The user's pick from mock-ups, "A2, game's pictures": the yellow page of the title menu, with the choices as tiles on a leaning black strip.
+
+- **The tiles hold the game's own pictures** (the laptop, the head, the smiley, the arrow, the ear, the thumb), read from the player's disc as shapes and drawn sharp at any size. ReJet ships none of them. If one can't be read, a ReJet picture stands in.
+- **One picture for one thing:** the head means changing skater here, on the map and over the player select; the folder means saving here and on the map.
+- **Practice** shows the lesson's name on a television, and new lessons have a NEW tag. **Sound** is a record deck: the record turns and the arm is on it while that track plays.
+- **Pick graffiti** keeps the game's wall, where the graffiti in use really are. The design hangs in a black frame, with its name under it. The designs found uncover a graffiti soul on the grid, as a picture was uncovered in the original.
+
 ## Words (the user's guide, 2026-12-30)
 
 An early-2000s SEGA game with modern clarity: short, confident, now and then playful. It should feel as if one person wrote every menu.

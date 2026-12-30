@@ -12,3 +12,9 @@ pal,here,note
 0x001D839C,0x001D3794,that method in its vtable (0x1D8390 / 0x1D3788) slot 3
 0x001D23CC,0x001D0804,the briefing's scrolling line: slot 3 of its vtable; with 0x1D3794 the only places on the US disc holding 0x115F40
 0x001D662C,0x001D27D4,the briefing's map: slot 3 of its vtable (0x1D6620 / 0x1D27C8); the US method (0x112470) moved by -0xA30 like those around it
+0x001DD2F4,0x001D8644,the Garage: slot 3 of its vtable; the only place on the US disc holding its draw method; the methods around it match
+0x001DD554,0x001D88A4,the Garage's options: slot 3 of its vtable; the only place on the US disc holding its draw method; the methods around it match
+0x001DE4C4,0x001D8F94,the Garage's sound: slot 3 of its vtable; the only place on the US disc holding its draw method; the methods around it match
+0x001DD41C,0x001D87A4,the Garage's test run: slot 3 of its vtable; the only place on the US disc holding its draw method; the methods around it match
+0x0022C4E4,0x00225C7C,where a design is shown while picking graffiti: the same 60 bytes; the only place on the US disc
+0x0022D9D8,0x00227170,the graffiti's English names: the only pointer on the US disc to the first name

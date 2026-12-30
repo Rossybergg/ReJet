@@ -209,6 +209,23 @@ ReJet (`ui/gamemenus.c`) wraps these draw methods (vtable slots) and draws its o
 - **The briefing before a mission:** a page (vtable 0x1D65E0, draw 0x111D50; state `+0x7C`, 1 while it waits for A), its own 3D map (0x1D6620, draw 0x112EA0; area `+0x164`, what's on it `+0x184`), the scrolling line (0x1D23C0) and the kind of mission (0x1D2338, draw 0xF8810). The models are the pause map's.
 - **The counts:** on the map object, all souls found `+0x1B0`, this area's `+0x1B4`, its tags sprayed `+0x1BC` and their percentage `+0x1C0`. How many there are isn't there: ReJet counts souls in the table at 0x1FE900 (the area's number is its place on the map + 2; 105 in all) and tags with 0x4DC00.
 
+## The Garage's menus (2026-12-30)
+
+ReJet (`ui/garagemenus.c`) wraps each page's draw method (slot 3 of its vtable; pass 0 or 8 unless said) and draws its own with `ui/menu.c`. If any slot doesn't hold the method expected, none is wrapped.
+
+- **The pages:** the menu 0x11CA40 (slot 0x1DD2F4), System 0x120880 (0x1DE5EC), Options 0x11D8E0 (0x1DD554), Practice 0x11E110 (0x1DE17C), Sound 0x1201A0 (0x1DE4C4), Test Run 0x11D120 (0x1DD41C). The choice is at `+0x48`.
+- **What can be chosen:** object 0x128A holds a list per page at `+0xB4 + 4 * list` (0 the menu, 3 Practice, 5 Sound, 6 Test Run, 0xD Options), 16 bytes an entry: `+0` its number, `+8` 1 if open, `+0xC` its value (Practice: 0 new, 1 done).
+- **Options:** vibration `+0x50` (0 or 1), the music's volume `+0x54` and the effects' `+0x58` (floats, 0 to 1 in steps of 0.05).
+- **Sound:** the track playing `+0x54`, state `+0x98` (2 and 3 while the record changes). 30 titles at 0x22BC50, artists at 0x22BCC8.
+- **Graffiti's menu:** object 0x1DE2, draw 0x127A50 (slot 0x1DF85C, pass 9), state `+0x1C0` 4 or 8, choice `+0x1C4`. While `+0x1E0` isn't 0 the game shows a message (0x134F70), which ReJet leaves alone.
+- **Pick graffiti:** draw 0x1255A0 (slot 0x1DF81C, pass 4), step 0x125AD0, state `+0x44` (2 the size, 3 the design, 4 "Is this what ya want?", 0x10 and 0x11 the design fading, 0x12 failed to load, 0x14 the camera moving in, 0x15 the page appearing). On object 0x1DE2: size `+0xB44` (0 to 4, 5 the player's own), place on the 7 x 4 grid `+0xB48` / `+0xB4C`, page of own ones `+0xB40`, Cancel under the cursor `+0x1138`, the design each size uses `+0x409C` and whether it's an own one `+0x4088`, own designs there `+0x90E` and their sizes `+0xA26`.
+  - A byte for each model to draw is at `+0x31EE` and the models at `+0x2C78`. 0 to 6 and 0xA are the wall; 0x19 to 0x34 the designs the player has, so they say which those are. ReJet clears the rest while the game draws. The frame (9), the Back button (0x7B) and OK / Cancel (`+0x2510`, seven) are switched on by the draw itself, so an empty model stands in for them; text is left out by hiding object 0x1166.
+  - The design on show is flat, its place and scale for each size at 0x22C4E4 (0x121450 draws it). ReJet moves it into its frame, and `d3d_own_flat` keeps its proportions on a wide screen. Names are at 0x22D9D8, 28 a size.
+
+### Menu pictures
+
+The tiles' pictures are flat models, not textures, so ReJet can draw them sharp at any size (`ui/pickit.c`). A packed file starts `MULT` or `NORM`, a count at `+4`, and from `+16` a chain of {data offset, next node, size (0 if empty), flag}, all relative to the file or list. Item 2 of `Media\Garage\Garage10.dat` is a list: 19 Jet Flag, 21 Jet Graffiti, 23 Jet Dash, 25 Jet Tech, 56 sound effects, 57 music, 58 vibration, 68 laptop, 69 head, 70 smiley, 71 arrow, 72 ear, 73 thumb, 76 tools, 77 folder. `Media\Mark\Wall.dat` is one list: 9 pick, 10 create, 11 edit. A model (`MDLB`) has one mesh with a part in black and a part in the tile's colour; ReJet keeps the black, without the tile's own plate.
+
 ## The DJ's calls (2026-12-30)
 
 - A call is a bubble object, class 0xFE240 (vtable 0x1D5970, draw 0xFE6E0), with a portrait (vtable 0x1D5A38, draw 0x1004A0, the speaker at `+0x4C`). A mission's spoken calls use another, vtable 0x1D58E8, draw 0xFBD40: state `+0x98` (3 to 5 while up), its bubble model `+0x94`, its words `+0xB8` (drawn by 0xFA1D0).

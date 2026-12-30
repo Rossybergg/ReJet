@@ -147,7 +147,7 @@ Choose your preferred HUD under **Game > HUD** in the ReJet menu.
 
 **Game > HUD size** makes the ReJet HUD smaller or bigger, from 50% to 150%.
 
-**Game > Menus** chooses the title menu, the screen where you pick a save file, Now Loading, the player select, a mission's briefing and the map with its GG Notebook: ReJet's, or Classic, the game's own. ReJet's are in English only, so the other languages keep the Classic ones.
+**Game > Menus** chooses the title menu, the screen where you pick a save file, Now Loading, the player select, a mission's briefing, the map with its GG Notebook, and the Garage's menus: ReJet's, or Classic, the game's own. ReJet's are in English only, so the other languages keep the Classic ones.
 
 The ReJet HUD adapts to gameplay, moving area and objective information out of the way during radio calls. Objectives are displayed in the game's selected language.
 

@@ -38,6 +38,7 @@
 #include "ui/graffiti.h"
 #include "ui/graffkit.h"
 #include "ui/letters.gen.h"
+#include "ui/pickit.h"
 #include "ui/menu.h"
 #include "cutscene.h"
 #include "ui/fontmetrics.h"
@@ -310,8 +311,12 @@ enum {
     SPR_TITLE_ICON_NEW, SPR_TITLE_ICON_LOAD, SPR_TITLE_ICON_VS, /* its tiles, drawn far bigger than the menu's */
     /* the menu's tile icons (white, tinted when drawn) */
     SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT, SPR_MENU_ACH,
+    /* the game's own menu pictures, traced from the player's disc (white, tinted when drawn): game_pictures */
+    SPR_GAME_SYSTEM, SPR_GAME_SKATER, SPR_GAME_PRACTICE, SPR_GAME_GRAFFITI, SPR_GAME_SOUND, SPR_GAME_RUN, SPR_GAME_SAVE, SPR_GAME_OPTIONS,
+    SPR_GAME_JETGRAFFITI, SPR_GAME_JETTECH, SPR_GAME_JETDASH, SPR_GAME_JETFLAG, SPR_GAME_VIBRATION, SPR_GAME_MUSIC, SPR_GAME_EFFECTS,
+    SPR_GAME_PICK, SPR_GAME_CREATE, SPR_GAME_EDIT, SPR_GAME_END,
     /* each achievement's own icon (white, tinted when drawn), by its place in the list: resource ACH_<its key> */
-    SPR_ACH0,
+    SPR_ACH0 = SPR_GAME_END,
     SPR_COUNT = SPR_ACH0 + ACH_MAX
 };
 static struct {
@@ -411,6 +416,77 @@ static void scale_box(const DWORD *src, UINT sw, UINT sh, DWORD *dst, UINT w, UI
     }
 }
 
+/* The game's menu pictures: which model each is in the disc's files (docs/SUBSYSTEMS.md, "Menu pictures"), and ReJet's
+ * own to use if it can't be read. They're traced once, from the player's disc; none come with ReJet. */
+static const struct { signed char list; unsigned char index, without; } GAME_PICTURES[SPR_GAME_END - SPR_GAME_SYSTEM] = {
+    {2, 68, SPR_MENU_DISPLAY}, {2, 69, SPR_PICT_RUNNER}, {2, 70, SPR_PICT_BALL}, {2, 71, SPR_PICT_SPRAY}, {2, 72, SPR_MENU_AUDIO},
+    {2, 73, SPR_PICT_BOLT}, {2, 77, SPR_MENU_GAME}, {2, 76, SPR_MENU_CONTROLS}, {2, 21, SPR_PICT_SPRAY}, {2, 25, SPR_PICT_BOOST},
+    {2, 23, SPR_PICT_RUNNER}, {2, 19, SPR_PICT_TAG}, {2, 58, SPR_MENU_CONTROLS}, {2, 57, SPR_MENU_AUDIO}, {2, 56, SPR_PICT_ALERT},
+    {-1, 9, SPR_PICT_TAG}, {-1, 10, SPR_PICT_SPRAY}, {-1, 11, SPR_PICT_CANX1},
+};
+#define GAME_PICTURE_PX 384 /* traced at this size: more than any is drawn at in 4K */
+
+static unsigned char *disc_file(const WCHAR *name, size_t *size)
+{
+    WCHAR path[MAX_PATH];
+    LARGE_INTEGER n;
+    DWORD got = 0;
+    unsigned char *all = NULL;
+    HANDLE f;
+    swprintf(path, MAX_PATH, L"%ls\\Media\\%ls", io_disc_dir(), name);
+    f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE)
+        return NULL;
+    if (GetFileSizeEx(f, &n) && n.QuadPart > 0 && n.QuadPart < 64 << 20 && (all = malloc((size_t)n.QuadPart)) != NULL &&
+        (!ReadFile(f, all, (DWORD)n.QuadPart, &got, NULL) || got != (DWORD)n.QuadPart)) {
+        free(all);
+        all = NULL;
+    }
+    CloseHandle(f);
+    *size = got;
+    return all;
+}
+
+static void game_pictures(void)
+{
+    static int tried;
+    static const WCHAR *const FILES[2] = {L"Garage\\Garage10.dat", L"Mark\\Wall.dat"};
+    unsigned char *cover;
+    int missing = 0;
+    if (tried)
+        return;
+    tried = 1;
+    cover = malloc(GAME_PICTURE_PX * GAME_PICTURE_PX);
+    for (int wall = 0; wall < 2 && cover; wall++) {
+        size_t size = 0;
+        unsigned char *file = disc_file(FILES[wall], &size);
+        for (int i = 0; i < SPR_GAME_END - SPR_GAME_SYSTEM; i++) {
+            const int id = SPR_GAME_SYSTEM + i;
+            if ((GAME_PICTURES[i].list < 0) != wall)
+                continue;
+            if (!file || !pickit_trace(file, size, GAME_PICTURES[i].list, GAME_PICTURES[i].index, cover, GAME_PICTURE_PX) ||
+                (g_spr[id].px = malloc(GAME_PICTURE_PX * GAME_PICTURE_PX * sizeof(DWORD))) == NULL) {
+                missing++;
+                continue;
+            }
+            for (int p = 0; p < GAME_PICTURE_PX * GAME_PICTURE_PX; p++)
+                g_spr[id].px[p] = cover[p] * 0x01010101u;
+            g_spr[id].w = g_spr[id].h = GAME_PICTURE_PX;
+            g_spr[id].canvas_h = 150;
+        }
+        free(file);
+    }
+    free(cover);
+    if (missing)
+        log_printf("menu: %d of the game's menu pictures couldn't be read; ReJet's own stand in\n", missing);
+}
+
+/* One of the game's pictures, or ReJet's own if it couldn't be read. */
+static int game_picture(int id)
+{
+    return g_spr[id].aw ? id : GAME_PICTURES[id - SPR_GAME_SYSTEM].without;
+}
+
 /* Pack the sprites at the size they are drawn (box-filtered, so they stay crisp) into g_spr_tex. */
 static void build_sprites(void)
 {
@@ -422,6 +498,7 @@ static void build_sprites(void)
         IDirect3DTexture9_Release(g_spr_tex);
         g_spr_tex = NULL;
     }
+    game_pictures();
     for (int i = 0; i < achkit_count() && i < ACH_MAX; i++)
         if (!g_spr[SPR_ACH0 + i].res) {
             const char *key = achkit_def(i)->key;
@@ -4817,7 +4894,7 @@ static void picture_tile(float x, float y, float z, int id, float iz, int on, fl
 
 static void menu_tile(float x, float y, float z, int id, int on, float dim, float flash)
 {
-    const float iz = z * 0.86f, w = sprite_width(id, iz); /* a wide picture stays inside too */
+    const float iz = z * (id >= SPR_GAME_SYSTEM && id < SPR_GAME_END ? 1.0f : 0.86f), w = sprite_width(id, iz); /* a wide picture stays inside too */
     picture_tile(x, y, z, id, w > iz && w > 0 ? iz * iz / w : iz, on, dim, flash);
 }
 
@@ -4895,7 +4972,7 @@ static float title_act_hint(int act, const char *label, float right, float cy)
 }
 
 /* The black footer, `in` (0..1) of the way up: a line of help (faded by `cap`) and the buttons for `keys`. */
-enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON, KEYS_SKATER, KEYS_SKATER_BACK, KEYS_MAP, KEYS_BOOK, KEYS_BRIEF };
+enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON, KEYS_SKATER, KEYS_SKATER_BACK, KEYS_MAP, KEYS_BOOK, KEYS_BRIEF, KEYS_OPTIONS, KEYS_SOUND, KEYS_SHEET };
 static int g_map_hints; /* 1: L R shows the city, 2: goes back to the area, 4: the map turns, 8: there are more pages */
 static void title_footer(const char *help, int keys, float in, float cap)
 {
@@ -4920,6 +4997,17 @@ static void title_footer(const char *help, int keys, float in, float cap)
             right = title_act_hint(ACT_BOOST, "Back", right, cy);
         right = title_act_hint(ACT_JUMP, "Select", right, cy);
         title_hint(pad_connected() ? BTN_DPAD : -1, "< >", "Choose", right, cy);
+    }
+    else if (keys == KEYS_SHEET) {
+        right = title_act_hint(ACT_BOOST, "Back", right, cy);
+        right = title_act_hint(ACT_JUMP, "Select", right, cy);
+        title_hint(pad_connected() ? BTN_DPAD : -1, "< ^ v >", "Choose", right, cy);
+    }
+    else if (keys == KEYS_OPTIONS || keys == KEYS_SOUND) {
+        right = title_act_hint(ACT_BOOST, "Back", right, cy);
+        if (keys == KEYS_SOUND)
+            right = title_act_hint(ACT_JUMP, "Play", right, cy);
+        title_hint(pad_connected() ? BTN_DPAD : -1, keys == KEYS_SOUND ? "^ v" : "< >", keys == KEYS_SOUND ? "Choose" : "Change", right, cy);
     }
     else if (keys == KEYS_BOOK) {
         right = title_act_hint(ACT_BOOST, "Back", right, cy);
@@ -5395,6 +5483,8 @@ int menu_files_draw(const FileScreen *f)
 
 /* ------------------------------------------------------------------ the player select */
 
+#define LETTER_TICK 0.15f /* an apostrophe: the lettering has none */
+
 /* How wide the title menu's letters make a name, for each unit of height. */
 static float letters_wide(const char *s)
 {
@@ -5404,7 +5494,7 @@ static float letters_wide(const char *s)
         int i = 0;
         while (i < N && LETTERS[i].c != *s)
             i++;
-        wide += i < N ? LETTERS[i].w + LETTER_GAP : LETTER_SPACE;
+        wide += i < N ? LETTERS[i].w + LETTER_GAP : *s == '\'' ? LETTER_TICK + LETTER_GAP : LETTER_SPACE;
     }
     return wide;
 }
@@ -5428,6 +5518,11 @@ static float letters(const char *s, float x, float cy, float w, float h, DWORD c
         int i = 0;
         while (i < N && LETTERS[i].c != *s)
             i++;
+        if (i == N && *s == '\'') {
+            soft_box(x, cy - h / 2, x + LETTER_TICK * h, cy - h * 0.2f, c);
+            x += (LETTER_TICK + LETTER_GAP) * h;
+            continue;
+        }
         if (i == N) {
             x += LETTER_SPACE * h;
             continue;
@@ -5649,7 +5744,7 @@ int menu_skater_draw(const SkaterScreen *k, SkaterEmblem out[3])
     }
 
     x = b.big[0] - 70;
-    heading("SELECT YOUR SKATER", SPR_PICT_RUNNER, x, 0);
+    heading("SELECT YOUR SKATER", game_picture(SPR_GAME_SKATER), x, 0);
 
     v0 = g_nv, s0 = g_nsv; /* the band: the skater, and those either side */
     g_ox += slide * g_scale;
@@ -5879,9 +5974,9 @@ static void map_news(const char *s, double t, float in)
 
 int menu_map_front(const MapScreen *m)
 {
-    static const struct { const char *name, *help; int id; } DO[] = {
-        {"CHANGE SKATER", "Switch to another skater.", SPR_PICT_RUNNER},
-        {"SAVE GAME", "Save your current progress.", SPR_MENU_GAME},
+    const struct { const char *name, *help; int id; } DO[] = {
+        {"CHANGE SKATER", "Switch to another skater.", game_picture(SPR_GAME_SKATER)},
+        {"SAVE GAME", "Save your current progress.", game_picture(SPR_GAME_SAVE)},
         {"GG NOTEBOOK", "Check your challenges and records.", -1},
         {"BACK TO GAME", "Get back on the streets.", SPR_MENU_RESUME},
         {"RESTART MISSION", "Try this mission again from the beginning.", SPR_PICT_BOLT},
@@ -5953,7 +6048,7 @@ int menu_map_front(const MapScreen *m)
             const float back = (float)g_map.dir * (1 - e), dim = on ? 1.0f : 0.35f;
             if (i == 0) {
                 const float z = TB(150), x = TX(x0 + 50), yy = TB(y + 30);
-                picture_tile(x, yy, z, DO[w].id, z * (w == 1 ? 1.0f : 0.8f), 1, 1, 0);
+                picture_tile(x, yy, z, DO[w].id, z * (w < 2 ? 1.0f : 0.8f), 1, 1, 0);
                 if (DO[w].id < 0)
                     picture_book(x, yy, z);
                 g_fade = e * (on ? 1.0f : 0.5f);
@@ -6080,7 +6175,7 @@ int menu_grid_draw(const GridScreen *k, SkaterEmblem out[GRID_SLOTS + 1])
     e = ease_out((float)((t - t_move) / 180));
     memset(out, 0, (GRID_SLOTS + 1) * sizeof out[0]);
     paper_back(t);
-    page_heading("CHANGE SKATER", SPR_PICT_RUNNER, in);
+    page_heading("CHANGE SKATER", game_picture(SPR_GAME_SKATER), in);
     for (int i = 0; i < GRID_SLOTS; i++) {
         const float x0 = l + cw * (float)(i % 4), x1 = x0 + cw - 16, y = 312 + 116 * (float)(i / 4), h = 102;
         const int on = i == k->sel, there = k->name[i] != NULL;
@@ -6116,6 +6211,574 @@ int menu_grid_draw(const GridScreen *k, SkaterEmblem out[GRID_SLOTS + 1])
     turn_drawn(v0, s0, TITLE_TILT, 640, TB(S_BAND_Y + 110));
     g_map_hints = 0;
     title_footer("Who's hitting the streets?", KEYS_SKATER_BACK, 1, 1);
+    screen_end();
+    return 1;
+}
+
+/* ------------------------------------------------------------------ the Garage's menus */
+
+typedef struct GarageAnim { double last, t_in, t_move; int sel, dir; } GarageAnim;
+
+/* A page's movements: `in` as it comes up, `e` since its choice last changed (both 0 to 1). */
+static void garage_anim(GarageAnim *a, int sel, double t, float *in, float *e)
+{
+    if (t - a->last > 200) {
+        a->t_in = t;
+        a->t_move = -1000;
+        a->sel = sel;
+    }
+    if (sel != a->sel) {
+        a->dir = sel > a->sel ? 1 : -1;
+        a->sel = sel;
+        a->t_move = t;
+    }
+    a->last = t;
+    *in = ease_out((float)((t - a->t_in) / 240));
+    *e = ease_out((float)((t - a->t_move) / 160));
+}
+
+/* The yellow page they're all on, with the crossed circle and the arrows at the bottom. */
+static void garage_back(double t, int arrows)
+{
+    const float cx = board_left() + 210, cy = 1190, r = 68, spin = (float)fmod(t / 1000.0 * 0.6, 6.2831853);
+    const float dx = cosf(spin) * r, dy = sinf(spin) * r;
+    screen_back(C_FIELD, C_ORANGE, TB(760), C_ORANGE, t);
+    for (int i = 0; i < 48; i++) {
+        const float a = 6.2831853f * (float)i / 48, b = 6.2831853f * (float)(i + 1) / 48;
+        soft_line(TX(cx + r * cosf(a)), TB(cy + r * sinf(a)), TX(cx + r * cosf(b)), TB(cy + r * sinf(b)), TB(8), 0, 0, 1, C_FIELD);
+    }
+    soft_line(TX(cx - dx), TB(cy - dy), TX(cx + dx), TB(cy + dy), TB(8), 0, 0, 1, C_FIELD);
+    if (arrows)
+        run_arrows(TX(cx + 180), TB(cy), TB(130), 6, t, C_FIELD);
+}
+
+/* What was drawn since v0 / s0, turned with the page and still `away` board units off to the right. */
+static void garage_lean(int v0, int s0, float cy, float away)
+{
+    turn_drawn(v0, s0, TITLE_TILT, 640, TB(cy));
+    for (int i = v0; i < g_nv; i++)
+        g_v[i].x += TB(away) * g_scale;
+    for (int i = s0; i < g_nsv; i++)
+        g_sv[i].x += TB(away) * g_scale;
+}
+
+/* The black strip the tiles are on. */
+static void garage_strip(float y0, float y1)
+{
+    const float L = canvas_left() - 300, R = canvas_right() + 300;
+    soft_box(L, TB(y0), R, TB(y1), C_INK);
+    soft_box(L, TB(y0 + 18), R, TB(y0 + 28), C_FIELD);
+    soft_box(L, TB(y1 - 28), R, TB(y1 - 18), C_FIELD);
+}
+
+int menu_garage_rail(int page, int sel, unsigned open)
+{
+    typedef struct { const char *name, *help; int id; } Tile;
+    static const struct { const char *title; int id, n; Tile tile[6]; } PAGES[GARAGE_RAILS] = {
+        {"GARAGE", SPR_PICT_TAG, 6, {
+            {"SYSTEM", "Save your game and change its settings.", SPR_GAME_SYSTEM},
+            {"CHANGE SKATER", "Switch to another skater.", SPR_GAME_SKATER},
+            {"PRACTICE", "Roboy will teach you the basics.", SPR_GAME_PRACTICE},
+            {"GRAFFITI", "Pick, create and edit your graffiti.", SPR_GAME_GRAFFITI},
+            {"SOUND", "Change the music in the Garage.", SPR_GAME_SOUND},
+            {"TEST RUN", "Try out the challenges of Tokyo-to.", SPR_GAME_RUN}}},
+        {"SYSTEM", SPR_GAME_SYSTEM, 2, {
+            {"SAVE GAME", "Save your current progress.", SPR_GAME_SAVE},
+            {"OPTIONS", "Change the vibration and the volume.", SPR_GAME_OPTIONS}}},
+        {"GRAFFITI", SPR_GAME_GRAFFITI, 3, {
+            {"PICK", "Choose the graffiti you spray.", SPR_GAME_PICK},
+            {"CREATE", "Create your own graffiti.", SPR_GAME_CREATE},
+            {"EDIT", "Change the graffiti you've made.", SPR_GAME_EDIT}}},
+        {"TEST RUN", SPR_GAME_RUN, 4, {
+            {"JET GRAFFITI", "Spray every tag before the time runs out.", SPR_GAME_JETGRAFFITI},
+            {"JET TECH", "Score as many points as you can.", SPR_GAME_JETTECH},
+            {"JET DASH", "Race round the course.", SPR_GAME_JETDASH},
+            {"JET FLAG", "Be the first to the flags.", SPR_GAME_JETFLAG}}},
+    };
+    static GarageAnim anim[GARAGE_RAILS];
+    const double t = now_ms();
+    const float wide = board_right() - board_left(), step = (wide - 420) / 5 < 384 ? (wide - 420) / 5 : 384.0f, x0 = 1280 - step * 2.5f, cy = 615;
+    const Tile *c;
+    float in, e, pop;
+    int v0, s0, id, n;
+    if (page < 0 || page >= GARAGE_RAILS || sel < 0 || sel >= PAGES[page].n || !g_spr[SPR_LETTERS].aw || !screen_begin())
+        return 0;
+    n = PAGES[page].n;
+    c = &PAGES[page].tile[sel];
+    garage_anim(&anim[page], sel, t, &in, &e);
+    garage_back(t, 1);
+    id = PAGES[page].id;
+    page_heading(PAGES[page].title, id >= SPR_GAME_SYSTEM ? game_picture(id) : id, in);
+
+    v0 = g_nv, s0 = g_nsv;
+    garage_strip(470, 760);
+    pop = 0.6f + 0.4f * ease_back((float)((t - anim[page].t_move) / 260));
+    for (int i = 0; i < n; i++) {
+        const int on = i == sel, can = open >> i & 1;
+        const float z = on ? 300 * pop : 190, x = x0 + step * (float)i;
+        menu_tile(TX(x - z / 2), TB(cy - z / 2), TB(z), game_picture(PAGES[page].tile[i].id), on, can ? 1.0f : 0.4f, 0);
+    }
+    {
+        const int can = open >> sel & 1;
+        const float most = TB(wide - 260), h = letters_height(c->name, most, TB(130)), w = letters_wide(c->name) * h * 1.5f;
+        float x = x0 + step * (float)sel - 150;
+        if (x + w + 90 > board_right() - 40)
+            x = board_right() - 130 - w;
+        x += 90 * (float)anim[page].dir * (1 - e);
+        g_fade = e;
+        soft_box(TX(x), TB(830), TX(x + w + 90), TB(1010), C_INK);
+        letters(c->name, TX(x + 45), TB(920), most, h, can ? C_FIELD : 0xFF7A8488u);
+        g_fade = 1;
+    }
+    garage_lean(v0, s0, 700, (wide + 400) * (1 - in));
+    title_footer(open >> sel & 1 ? c->help : "Not unlocked yet.", KEYS_SKATER_BACK, 1, e);
+    screen_end();
+    return 1;
+}
+
+int menu_garage_options(int row, int vibration, float music, float effects)
+{
+    static const struct { const char *name, *help; int id; } ROWS[3] = {
+        {"VIBRATION", "Whether the controller shakes.", SPR_GAME_VIBRATION},
+        {"MUSIC", "How loud the music is.", SPR_GAME_MUSIC},
+        {"SOUND EFFECTS", "How loud everything else is.", SPR_GAME_EFFECTS},
+    };
+    static GarageAnim anim;
+    const double t = now_ms();
+    const float R = board_right() + 400, wide = board_right() - board_left(), k = wide < 2200 ? 0.78f : 1.0f; /* 4:3 is narrower */
+    const float x1 = board_right() - 160, bars = x1 - 980 * k;
+    float in, e;
+    int v0, s0;
+    if (row < 0 || row > 2 || !g_spr[SPR_LETTERS].aw || !screen_begin())
+        return 0;
+    garage_anim(&anim, row, t, &in, &e);
+    garage_back(t, 0);
+    page_heading("OPTIONS", game_picture(SPR_GAME_OPTIONS), in);
+    v0 = g_nv, s0 = g_nsv;
+    for (int i = 0; i < 3; i++) {
+        const int on = i == row;
+        const float y = 390 + 262 * (float)i, x = board_left() + 300 * k - (on ? 80 * k * e : 0), cy = y + 100, z = on ? 140.0f : 116.0f;
+        const float value = i == 1 ? clamp01(music) : clamp01(effects), h = on ? 92.0f : 66.0f;
+        soft_box(TX(x - 16), TB(y - 16), TX(R), TB(y + 216), C_INK);
+        if (on) {
+            soft_box(TX(x), TB(y), TX(R), TB(y + 200), C_FIELD);
+            box(TX(x), TB(y + 110), TX(R), TB(y + 200), 0, 0xFFF9B216u);
+        }
+        menu_tile(TX(x + 130 * k - z / 2), TB(cy - z / 2), TB(z), game_picture(ROWS[i].id), on, 1, 0);
+        letters(ROWS[i].name, TX(x + 250 * k), TB(cy), TX(bars - 40) - TX(x + 250 * k), TB(h), on ? C_INK : 0xFFFFF3D9u);
+        if (i == 0) {
+            for (int j = 0; j < 2; j++) {
+                const float a = bars + 260 * k * (float)j, w = 220 * k;
+                const char *word = j ? "ON" : "OFF";
+                const int lit = j == (vibration != 0);
+                soft_box(TX(a), TB(cy - 56), TX(a + w), TB(cy + 56), lit ? on ? C_INK : C_CYAN : on ? 0xFFD67A0Au : 0xFF34383Au);
+                letters(word, TX(a + w / 2) - letters_wide(word) * TB(52) / 2, TB(cy), TB(400), TB(52), lit ? on ? C_FIELD : C_INK : on ? 0xFF8A4F08u : 0xFF82827Du);
+            }
+        }
+        else {
+            char percent[8];
+            for (int j = 0; j < 10; j++) {
+                const float full = clamp01(value * 10 - (float)j), a = bars + 80 * k * (float)j, w = 66 * k;
+                soft_box(TX(a), TB(cy - 56), TX(a + w), TB(cy + 56), on ? 0xFFD67A0Au : 0xFF34383Au);
+                if (full > 0)
+                    soft_box(TX(a), TB(cy - 56), TX(a + w * full), TB(cy + 56), on ? C_INK : C_CYAN);
+            }
+            snprintf(percent, sizeof percent, "%d%%", (int)(value * 100 + 0.5f));
+            info_line(FONT_SMALL, 1.5f, TX(bars + 822 * k), TB(cy), on ? C_INK : 0xFFFFF3D9u, percent);
+        }
+    }
+    garage_lean(v0, s0, 700, (wide + 400) * (1 - in));
+    title_footer(ROWS[row].help, KEYS_OPTIONS, 1, e);
+    screen_end();
+    return 1;
+}
+
+int menu_garage_practice(int sel, const int state[PRACTICE_LESSONS])
+{
+    static const struct { const char *name, *more; } LESSON[PRACTICE_LESSONS] = {
+        {"BASIC CONTROLS", ""}, {"COP BATTLE", "Beginner"}, {"TURNING", ""}, {"WALLRIDE", ""}, {"PHONE POLE GRIND", ""},
+        {"COP BATTLE", "A Step Up"}, {"DRAWING GRAFFITI", "A Step Up"}, {"GRIND COMBOS", ""}, {"MYSTERY TAPES", ""}, {"HALFPIPE", ""},
+        {"PHONE POLE GRIND", "A Step Up"}, {"LOCK DASH", ""}, {"COMBO AIR", ""},
+    };
+    static GarageAnim anim;
+    const double t = now_ms();
+    const float wide = board_right() - board_left(), step = (wide - 320) / 12 < 184 ? (wide - 320) / 12 : 184.0f, x0 = 1280 - step * 6 + 6, k = step / 184;
+    const float l = 560, r = 2170, cy = 535;
+    char number[24];
+    float in, e, pop;
+    int v0, s0, can;
+    if (sel < 0 || sel >= PRACTICE_LESSONS || !g_spr[SPR_LETTERS].aw || !screen_begin())
+        return 0;
+    garage_anim(&anim, sel, t, &in, &e);
+    garage_back(t, 0);
+    page_heading("PRACTICE", game_picture(SPR_GAME_PRACTICE), in);
+    v0 = g_nv, s0 = g_nsv;
+    garage_strip(430, 640);
+    pop = 0.6f + 0.4f * ease_back((float)((t - anim.t_move) / 260));
+    for (int i = 0; i < PRACTICE_LESSONS; i++) {
+        const int on = i == sel, there = state[i] == 0 || state[i] == 1;
+        const float z = (on ? 170 * pop : 116) * k, x = x0 + step * (float)i, h = z * 0.42f;
+        menu_tile(TX(x - z / 2), TB(cy - z / 2), TB(z), -1, on, there ? 1.0f : 0.35f, 0);
+        snprintf(number, sizeof number, "%d", i + 1);
+        letters(number, TX(x) - letters_wide(number) * TB(h) / 2, TB(cy), TB(z), TB(h), C_INK);
+        if (state[i] == 0 && !on) {
+            const float a = x - 10 * k, w = 86 * k;
+            soft_box(TX(a), TB(cy - 72), TX(a + w), TB(cy - 40), C_FIELD);
+            info_line(FONT_SMALL, 0.72f * k, TX(a + w / 2) - text_width(FONT_SMALL, "NEW") * 0.36f * k, TB(cy - 56), C_INK, "NEW");
+        }
+    }
+    can = state[sel] == 0 || state[sel] == 1;
+    soft_box(TX(l), TB(730), TX(r), TB(1190), C_INK); /* the television */
+    soft_box(TX(l + 140), TB(764), TX(r - 34), TB(1156), can ? 0xFF007A6Au : 0xFF23292Cu);
+    for (float y = 772; y < 1150 && can; y += 14)
+        box(TX(l + 140), TB(y), TX(r - 34), TB(y + 4), 0, 0xFF007062u);
+    if (can) { /* the picture rolls through */
+        const float roll = 764 + (float)fmod(t / 2600.0, 1.0) * 340;
+        box(TX(l + 140), TB(roll), TX(r - 34), TB(roll + 50), 0, 0x18FFFFFFu);
+    }
+    soft_disc(TX(l + 70), TB(820), TB(30), 0, 0, 1, 0xFF3C3E40u);
+    soft_disc(TX(l + 70), TB(900), TB(30), 0, 0, 1, 0xFF3C3E40u);
+    for (int i = 0; i < 7; i++)
+        soft_box(TX(l + 34), TB(980 + 26 * (float)i), TX(l + 106), TB(990 + 26 * (float)i), 0xFF3C3E40u);
+    g_fade = e;
+    snprintf(number, sizeof number, "LESSON %d", sel + 1);
+    info_line(FONT_SMALL, 1.3f, TX(l + 200), TB(840), can ? C_FIELD : 0xFF7A8488u, number);
+    letters(can ? LESSON[sel].name : "LOCKED", TX(l + 200), TB(950), TB(r - l - 290), TB(110), can ? C_WHITE : 0xFF7A8488u);
+    if (can)
+        info_line(FONT_SMALL, 1.5f, TX(l + 200), TB(1074), 0xFFFFF3D9u, LESSON[sel].more);
+    g_fade = 1;
+    garage_lean(v0, s0, 700, (wide + 400) * (1 - in));
+    title_footer("Roboy will teach you the basics.", KEYS_SKATER_BACK, 1, 1);
+    screen_end();
+    return 1;
+}
+
+/* The game's words ("LINE $n(more)") as lines without the marks; returns how many. */
+static int garage_lines(const char *s, char out[3][40])
+{
+    int n = 0;
+    while (*s && n < 3) {
+        const char *end = strstr(s, "$n");
+        size_t len = end ? (size_t)(end - s) : strlen(s);
+        const char *next = s + len + (end ? 2 : 0);
+        while (len && *s == ' ')
+            s++, len--;
+        while (len && s[len - 1] == ' ')
+            len--;
+        if (len > 39)
+            len = 39;
+        if (len) {
+            memcpy(out[n], s, len);
+            out[n++][len] = 0;
+        }
+        s = next;
+    }
+    return n;
+}
+
+static void turntable(float cx, float cy, float k, double t, int playing)
+{
+    const float X0 = cx - 130 * k, Y0 = cy - 20 * k, turn = playing ? (float)fmod(t / 1000.0 * 200, 360) : 0; /* 33 a minute */
+    const float px = cx + 360 * k, py = cy - 210 * k, ex = cx + (playing ? 330 : 372) * k, ey = cy + 90 * k, hx = cx + (playing ? 140 : 300) * k, hy = cy + (playing ? 150 : 236) * k;
+    int v0, s0;
+    soft_box(TX(cx - 520 * k), TB(cy - 330 * k), TX(cx + 520 * k), TB(cy + 330 * k), 0xFFEF960Cu);
+    soft_box(TX(cx - 540 * k), TB(cy - 350 * k), TX(cx + 500 * k), TB(cy + 310 * k), C_INK);
+    soft_box(TX(cx - 520 * k), TB(cy - 330 * k), TX(cx + 480 * k), TB(cy + 290 * k), C_FIELD);
+    soft_disc(TX(X0), TB(Y0), TB(300 * k), 0, 0, 1, 0xFFF9B216u);
+    soft_disc(TX(X0), TB(Y0), TB(280 * k), 0, 0, 1, C_INK);
+    for (int i = 0; i < 4; i++) {
+        soft_disc(TX(X0), TB(Y0), TB((250 - 30 * (float)i) * k), 0, 0, 1, 0xFF2C2E30u);
+        soft_disc(TX(X0), TB(Y0), TB((246 - 30 * (float)i) * k), 0, 0, 1, C_INK);
+    }
+    v0 = g_nv, s0 = g_nsv;
+    for (int s = -1; s <= 1; s += 2) { /* the light on it */
+        const float a = 0.5f + (s > 0 ? 3.14159265f : 0), b = a + 0.22f, r0 = 120 * k, r1 = 270 * k;
+        const float p[] = {X0 + r0 * cosf(a), Y0 + r0 * sinf(a), X0 + r1 * cosf(a), Y0 + r1 * sinf(a), X0 + r1 * cosf(b), Y0 + r1 * sinf(b), X0 + r0 * cosf(b), Y0 + r0 * sinf(b)};
+        board_shape(p, 4, 0x20FFFFFFu);
+    }
+    soft_disc(TX(X0), TB(Y0), TB(105 * k), 0, 0, 1, 0xFFE23426u);
+    letters("REJET", TX(X0) - letters_wide("REJET") * TB(38 * k) / 2, TB(Y0 - 46 * k), TB(400), TB(38 * k), C_FIELD);
+    letters("132 FM", TX(X0) - letters_wide("132 FM") * TB(24 * k) / 2, TB(Y0 + 48 * k), TB(400), TB(24 * k), C_FIELD);
+    soft_disc(TX(X0), TB(Y0), TB(12 * k), 0, 0, 1, C_INK);
+    turn_drawn(v0, s0, -turn, TX(X0), TB(Y0));
+    soft_disc(TX(px), TB(py), TB(82 * k), 0, 0, 1, C_INK); /* the arm */
+    soft_disc(TX(px), TB(py), TB(72 * k), 0, 0, 1, 0xFFF9B216u);
+    soft_line(TX(px), TB(py), TX(ex), TB(ey), TB(34 * k), 0, 0, 1, C_INK);
+    soft_line(TX(ex), TB(ey), TX(hx), TB(hy), TB(34 * k), 0, 0, 1, C_INK);
+    soft_disc(TX(ex), TB(ey), TB(17 * k), 0, 0, 1, C_INK);
+    soft_line(TX(px), TB(py), TX(ex), TB(ey), TB(14 * k), 0, 0, 1, C_WHITE);
+    soft_line(TX(ex), TB(ey), TX(hx), TB(hy), TB(14 * k), 0, 0, 1, C_WHITE);
+    soft_box(TX(hx - 60 * k), TB(hy - 30 * k), TX(hx + 30 * k), TB(hy + 30 * k), C_INK);
+    soft_disc(TX(px), TB(py), TB(26 * k), 0, 0, 1, C_INK);
+    soft_box(TX(cx - 480 * k), TB(cy + 226 * k), TX(cx - 420 * k), TB(cy + 262 * k), C_INK);
+}
+
+int menu_garage_sound(int track, int number, int tracks, int playing, const char *title, const char *artist)
+{
+    static GarageAnim anim;
+    const double t = now_ms();
+    const float wide = board_right() - board_left(), k = wide < 2200 ? 0.78f : 1.0f, L = board_left(), r = L + 1140 * k, x = L + 180 * k;
+    char line[3][40], who[128] = "", text_[16], words[128];
+    const char *amp;
+    float in, e, y = 670, nudge;
+    int v0, s0, n;
+    if (!g_spr[SPR_LETTERS].aw || !title || !artist || !screen_begin())
+        return 0;
+    garage_anim(&anim, track, t, &in, &e);
+    garage_back(t, 0);
+    page_heading("SOUND", game_picture(SPR_GAME_SOUND), in);
+    v0 = g_nv, s0 = g_nsv;
+    turntable(board_right() - 710 * k, 740, 1.02f * k, t, playing);
+    garage_lean(v0, s0, 740, wide * (1 - in));
+    v0 = g_nv, s0 = g_nsv;
+    soft_box(canvas_left() - 300, TB(440), TX(r), TB(1010), C_INK);
+    soft_box(canvas_left() - 300, TB(452), TX(r), TB(462), C_FIELD);
+    soft_box(canvas_left() - 300, TB(988), TX(r), TB(998), C_FIELD);
+    nudge = 8 * (float)fabs(sin(t / 1000.0 * 4));
+    {
+        const float a = x + 330 * k; /* clear of the crossed circle */
+        const float up[] = {a - 40, 400 - nudge, a + 40, 400 - nudge, a, 350 - nudge}, down[] = {a - 40, 1050 + nudge, a + 40, 1050 + nudge, a, 1100 + nudge};
+        board_shape(up, 3, C_INK);
+        board_shape(down, 3, C_INK);
+    }
+    g_fade = e;
+    info_line(FONT_SMALL, 1.3f, TX(x), TB(540), C_CYAN, "TRACK");
+    snprintf(text_, sizeof text_, "%02d", number);
+    {
+        const float at = TX(x) + text_width(FONT_SMALL, "TRACK") * 1.3f + TB(28), w = letters(text_, at, TB(538), TB(300), TB(74), C_WHITE);
+        snprintf(text_, sizeof text_, "/ %d", tracks);
+        info_line(FONT_SMALL, 1.2f, at + w + TB(24), TB(544), 0xFF969691u, text_);
+        if (playing) {
+            const float px = TX(r) - TB(60) - text_width(FONT_SMALL, "PLAYING") * 1.1f;
+            info_line(FONT_SMALL, 1.1f, px, TB(540), C_FIELD, "PLAYING");
+        }
+    }
+    amp = strchr(title, '&'); /* not in the lettering */
+    snprintf(words, sizeof words, "%.*s%s%s", amp ? (int)(amp - title) : 100, title, amp ? "AND" : "", amp ? amp + 1 : "");
+    n = garage_lines(words, line);
+    if (n == 3 && line[1][0] == '(') { /* "(Love Love Super / Dimension Mix)" */
+        strcat_s(line[1], sizeof line[1], " ");
+        strcat_s(line[1], sizeof line[1], line[2]);
+        n = 2;
+    }
+    for (int i = 0; i < n; i++) {
+        const float most = TX(r - 60) - TX(x);
+        if (line[i][0] != '(') {
+            CharUpperA(line[i]);
+            if ((n == 1 || line[1][0] == '(') && i == 0 && letters_height(line[i], most, TB(84)) < TB(72) && strchr(line[i], ' ')) { /* a long one on two lines */
+                char *cut = line[i] + strlen(line[i]) / 2, *a = cut, *b = cut;
+                while (a > line[i] && *a != ' ')
+                    a--;
+                while (*b && *b != ' ')
+                    b++;
+                cut = a > line[i] && (!*b || cut - a <= b - cut) ? a : b;
+                *cut = 0;
+                letters(line[i], TX(x), TB(y), most, TB(84), C_FIELD);
+                y += 106;
+                letters(cut + 1, TX(x), TB(y), most, TB(84), C_FIELD);
+            }
+            else
+                letters(line[i], TX(x), TB(y), most, TB(84), C_FIELD);
+            y += 100;
+        }
+        else { /* "(D.S.Remix)" */
+            char *s = line[i];
+            while (*s == '(')
+                s++;
+            if (*s && s[strlen(s) - 1] == ')')
+                s[strlen(s) - 1] = 0;
+            info_line(FONT_SMALL, 1.35f, TX(x), TB(y - 6), C_WHITE, s);
+            y += 56;
+        }
+    }
+    n = garage_lines(artist, line);
+    for (int i = 0; i < n; i++) {
+        if (i)
+            strcat_s(who, sizeof who, " ");
+        strcat_s(who, sizeof who, line[i]);
+    }
+    {
+        float size = 1.2f, w = text_width(FONT_SMALL, who), most = TX(r - 60) - TX(x);
+        if (w * size > most)
+            size = most / w;
+        info_line(FONT_SMALL, size, TX(x), TB(y > 930 ? 950 : 930), 0xFFFFF3D9u, who);
+    }
+    g_fade = 1;
+    garage_lean(v0, s0, 740, -(wide + 400) * (1 - in));
+    title_footer("Choose what plays in the Garage.", KEYS_SOUND, 1, 1);
+    screen_end();
+    return 1;
+}
+
+/* ------------------------------------------------------------------ the Garage: pick graffiti */
+
+/* Part of a sprite (u0..u1, v0..v1 of it) over a box on the canvas. */
+static void sprite_piece(int id, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, DWORD c)
+{
+    Vertex *v = g_sv + g_nsv;
+    const int n = g_nsv;
+    if (!sprite_part(id, x0, y0, 1, 0, 1, c) || g_nsv != n + 6)
+        return;
+    for (int i = 0; i < 6; i++) {
+        const int right = i == 1 || i == 3 || i == 4, low = i == 2 || i == 4 || i == 5;
+        v[i].x = X(right ? x1 : x0) - 0.5f;
+        v[i].y = Y(low ? y1 : y0) - 0.5f;
+        v[i].u = ((float)g_spr[id].ax + (right ? u1 : u0) * (float)g_spr[id].aw) / g_spr_size;
+        v[i].v = ((float)g_spr[id].ay + (low ? v1 : v0) * (float)g_spr[id].ah) / g_spr_size;
+    }
+}
+
+static const float PICK_WIDE[PICK_SIZES] = {1, 1, 1.5f, 2, 4}; /* a design's width, in heights */
+
+/* Where the design in use goes, in board units: top right, under the heading where the screen is narrow. */
+static void pick_frame(int size, float f[4])
+{
+    const float wide = board_right() - board_left(), right = board_right() - 110, room = wide - 110 - 1290;
+    float h = 384, w = h * PICK_WIDE[size];
+    f[1] = 110;
+    if (room < 500) {
+        f[1] = 320;
+        h = 330;
+        w = h * PICK_WIDE[size];
+    }
+    else if (w > room) {
+        w = room;
+        h = w / PICK_WIDE[size];
+    }
+    f[0] = right - w;
+    f[2] = right;
+    f[3] = f[1] + h;
+}
+
+float menu_garage_pick_place(int size, float *x, float *y, float *height)
+{
+    const float cw = canvas_right() - canvas_left(), ch = canvas_bottom() - canvas_top(), k = 480 / ch;
+    float f[4];
+    pick_frame(size, f);
+    *x = 320 + (TX(f[0]) - 640) * k;
+    *y = (TB(f[1]) - canvas_top()) * k;
+    *height = TB(f[3] - f[1]) * k;
+    return cw / ch / (4.0f / 3);
+}
+
+int menu_garage_pick(const PickPage *p)
+{
+    static const char *const SIZE[PICK_SIZES] = {"SS", "S", "M", "L", "XL"};
+    static GarageAnim anim[2];
+    const double t = now_ms();
+    const int grid = p->choosing != 0, own = p->page == PICK_SIZES;
+    const float L = board_left(), R = board_right(), wide = R - L, k = wide < 2200 ? 0.8f : 1.0f;
+    float in, e, pop, head;
+    char s[64];
+    int v0, s0;
+    if (p->page < 0 || p->page > PICK_SIZES || !g_spr[SPR_LETTERS].aw || !screen_begin())
+        return 0;
+    garage_anim(&anim[grid], p->choosing == 2 ? -1 - p->no : grid ? p->page * 1000 + p->x + p->y * 7 + p->sheet * 28 : p->page, t, &in, &e);
+    if (t - anim[!grid].last > 200 && t - anim[grid].t_in < 1000)
+        head = in;
+    else
+        head = 1; /* from one part of the page to the other the heading stays */
+    pop = 0.6f + 0.4f * ease_back((float)((t - anim[grid].t_move) / 260));
+    page_heading("PICK GRAFFITI", game_picture(SPR_GAME_PICK), head);
+    if (p->shown >= 0 && p->shown < PICK_SIZES) { /* the design, framed: the game has drawn it already */
+        float f[4], w;
+        pick_frame(p->shown, f);
+        soft_box(TX(f[0] - 20), TB(f[1] - 20), TX(f[2] + 20), TB(f[1]), C_INK);
+        soft_box(TX(f[0] - 20), TB(f[3]), TX(f[2] + 20), TB(f[3] + 20), C_INK);
+        soft_box(TX(f[0] - 20), TB(f[1]), TX(f[0]), TB(f[3]), C_INK);
+        soft_box(TX(f[2]), TB(f[1]), TX(f[2] + 20), TB(f[3]), C_INK);
+        if (!p->drawn)
+            soft_box(TX(f[0]), TB(f[1]), TX(f[2]), TB(f[3]), C_INK);
+        if (p->shown_name) {
+            w = text_width(FONT_SMALL, p->shown_name) * 1.2f * 1.5f + 60;
+            soft_box(TX(f[2] + 20 - w), TB(f[3] + 20), TX(f[2] + 20), TB(f[3] + 92), C_INK);
+            info_line(FONT_SMALL, 1.2f, TX(f[2] + 50 - w), TB(f[3] + 52), C_FIELD, p->shown_name);
+        }
+    }
+    v0 = g_nv, s0 = g_nsv;
+    if (!grid) {
+        const float step = 240 * k, x0 = L + 210, cy = 1070;
+        garage_strip(935, 1205);
+        for (int i = 0; i <= PICK_SIZES; i++) {
+            const int on = i == p->page;
+            const float z = (on ? 214 * pop : 128) * k, x = x0 + step * (float)i, h = z * (i == 0 || i == 4 ? 0.36f : 0.44f);
+            menu_tile(TX(x - z / 2), TB(cy - z / 2), TB(z), i == PICK_SIZES ? game_picture(SPR_GAME_EDIT) : -1, on, 1, 0);
+            if (i < PICK_SIZES)
+                letters(SIZE[i], TX(x) - letters_wide(SIZE[i]) * TB(h) / 2, TB(cy), TB(z), TB(h), C_INK);
+        }
+        garage_lean(v0, s0, 1070, (wide + 400) * (1 - in));
+    }
+    else {
+        const float z = 84 * k, gap = 10 * k, step = z + gap, gw = step * 7 - gap, gh = step * 4 - gap, gx = R - 190 * k - gw, gy = 1070 - gh / 2;
+        const int number = p->sheet * 28 + p->y * 7 + p->x, at = p->y * 7 + p->x;
+        const int inside = p->x >= 0 && p->x < 7 && p->y >= 0 && p->y < 4, can = inside && p->have[at];
+        const float x = L + 390 * k, soul = step * 4 - gap;
+        garage_strip(820, 1310);
+        menu_tile(TX(L + 90 * k), TB(1070 - 115 * k), TB(230 * k), own ? game_picture(SPR_GAME_EDIT) : -1, 1, 1, 0);
+        if (!own)
+            letters(SIZE[p->page], TX(L + 205 * k) - letters_wide(SIZE[p->page]) * TB(92 * k) / 2, TB(1070), TB(230 * k), TB(92 * k), C_INK);
+        for (int i = 0; i < 28 && p->choosing != 2; i++) {
+            const int on = inside && i == at, there = p->have[i];
+            const float cx = gx + step * (float)(i % 7), cy = gy + step * (float)(i / 7), g = on ? 8 + 4 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853)) : 0;
+            if (on) {
+                soft_box(TX(cx - g - 6), TB(cy - g - 6), TX(cx + z + g + 6), TB(cy + z + g + 6), 0xFF00E5FFu);
+                soft_box(TX(cx - 6), TB(cy - 6), TX(cx + z + 6), TB(cy + z + 6), C_INK);
+            }
+            soft_box(TX(cx), TB(cy), TX(cx + z), TB(cy + z), on ? (there ? C_WHITE : 0xFF7A8488u) : i == p->in_use ? C_FIELD : there ? C_CYAN : 0xFF2B3336u);
+            if (there && own) {
+                const char *size = SIZE[p->tag[i] < PICK_SIZES ? p->tag[i] : 0];
+                letters(size, TX(cx + z / 2) - letters_wide(size) * TB(34 * k) / 2, TB(cy + z / 2), TB(z), TB(34 * k), C_INK);
+            }
+            else if (there) { /* as in the game, the designs you have uncover a picture: a graffiti soul */
+                const float left = gx + (gw - soul) / 2, u0 = (cx - left) / soul, u1 = (cx + z - left) / soul, a = u0 < 0 ? 0 : u0, b = u1 > 1 ? 1 : u1;
+                if (a < b)
+                    sprite_piece(soul_icon(), TX(left + a * soul), TB(cy), TX(left + b * soul), TB(cy + z), a, (cy - gy) / soul, b, (cy + z - gy) / soul, C_INK);
+            }
+        }
+        if (p->choosing == 2) { /* yes or no */
+            const float h = 130 * k, w = (gw - 40 * k) / 2;
+            info_line(FONT_SMALL, 2 * k, TX(gx), TB(gy + 70 * k), C_FIELD, "Use this one?");
+            for (int i = 0; i < 2; i++) {
+                const int on = i == (p->no != 0);
+                const float bx = gx + (w + 40 * k) * (float)i, by = gy + 170 * k, g = on ? 8 + 4 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853)) : 0;
+                const char *word = i ? "NO" : "YES";
+                if (on)
+                    soft_box(TX(bx - g - 6), TB(by - g - 6), TX(bx + w + g + 6), TB(by + h + g + 6), 0xFF00E5FFu);
+                soft_box(TX(bx), TB(by), TX(bx + w), TB(by + h), on ? C_WHITE : C_CYAN);
+                letters(word, TX(bx + w / 2) - letters_wide(word) * TB(64 * k) / 2, TB(by + h / 2), TB(w), TB(64 * k), C_INK);
+            }
+        }
+        else if (own) { /* its other sheets */
+            const float ay = gy + gh / 2, m = 34 * k;
+            const float l[] = {gx - 40 * k, ay - m, gx - 40 * k, ay + m, gx - 40 * k - m, ay}, r[] = {gx + gw + 40 * k, ay - m, gx + gw + 40 * k, ay + m, gx + gw + 40 * k + m, ay};
+            board_shape(l, 3, p->x < 0 ? C_WHITE : p->sheet > 0 ? C_CYAN : 0xFF2B3336u);
+            board_shape(r, 3, p->x > 6 ? C_WHITE : p->sheet < p->sheets - 1 ? C_CYAN : 0xFF2B3336u);
+        }
+        if (inside) {
+            const float room = TB(gx - 110 * k - x), y = own ? 985.0f : 1000.0f;
+            snprintf(s, sizeof s, "NO. %03d", number + 1 + (own ? 0 : p->page * 28));
+            letters(s, TX(x), TB(y), room, TB(120 * k), can ? C_FIELD : 0xFF7A8488u);
+            if (!can)
+                info_line(FONT_SMALL, 1.4f * k, TX(x), TB(y + 128), 0xFFFFF3D9u, own ? "Empty." : "Not unlocked yet.");
+            else if (own)
+                info_line(FONT_SMALL, 1.4f * k, TX(x), TB(y + 128), 0xFFFFF3D9u, "Your own graffiti.");
+            else if (p->name) {
+                const float full = text_width(FONT_SMALL, p->name);
+                info_line(FONT_SMALL, full * 1.4f * k > room ? room / full : 1.4f * k, TX(x), TB(y + 128), 0xFFFFF3D9u, p->name);
+            }
+        }
+        else {
+            snprintf(s, sizeof s, p->x < 0 ? "Previous page" : "Next page");
+            info_line(FONT_SMALL, 1.6f * k, TX(x), TB(1040), C_WHITE, s);
+        }
+        if (own) {
+            snprintf(s, sizeof s, "Page %d of %d", p->sheet + 1, p->sheets);
+            info_line(FONT_SMALL, 1.1f * k, TX(x), TB(1180), C_CYAN, s);
+        }
+        garage_lean(v0, s0, 1070, (wide + 400) * (1 - in));
+    }
+    title_footer(p->choosing == 2 ? "It goes on the walls you spray." : grid ? "Choose the graffiti to spray." : p->page == PICK_SIZES ? "Use graffiti you've made." : "Choose the size to change.",
+                 p->choosing == 2 ? KEYS_SKATER_BACK : grid ? KEYS_SHEET : KEYS_SKATER_BACK, 1, 1);
     screen_end();
     return 1;
 }

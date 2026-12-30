@@ -19,6 +19,9 @@ int d3d_begin_overlay(void);
 void d3d_clip_sides(float how);
 /* While the game draws a 3D view ReJet has placed: how much wider than square its pixels are shown (0: no longer). */
 void d3d_own_view(float stretch);
+/* Until it's called with 0, the game's flat pictures (transformed vertices) are narrowed by this much about the screen's
+ * middle, menu screen or not. */
+void d3d_own_flat(float stretch);
 /* While `f` is set, the game's plain lit draws (the map) are ReJet's to paint: `f` gets the material's colour and where the
  * object's own origin lands on the screen (pixels), and gives the new colour, or 0 to leave the draw out. How much of the
  * colour the light doesn't touch is `flat`. A 2 draws it larger, about that origin (the map's targets, which are tiny). They're drawn `scale` as large and moved by dx, dy (of half the screen,

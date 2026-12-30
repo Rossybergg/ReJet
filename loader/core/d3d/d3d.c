@@ -1992,6 +1992,10 @@ void d3d_own_view(float stretch)
         g_menu_frame = g_frame; /* what else is in the frame is a menu's: not squeezed */
 }
 
+static float g_own_flat; /* d3d_own_flat */
+
+void d3d_own_flat(float stretch) { g_own_flat = stretch; }
+
 static float widescreen_k(void)
 {
     if (g_frame - g_menu_frame <= 1) /* a menu screen: stretched 4:3 */
@@ -3343,6 +3347,10 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
         return c[0] != 1.0f;
     }
     if (rhw) {
+        if (g_own_flat > 0 && !g_cur_rt) {
+            g_squeeze = 1.0f / g_own_flat;
+            return g_squeeze != 1.0f;
+        }
         if (k <= 1.01f || g_cur_rt || !verts)
             return 0;
         for (UINT v = first; v <= last; v++) {

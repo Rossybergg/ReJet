@@ -16,6 +16,7 @@
 #include "cutscene.h"
 #include "ui/loadscreens.h"
 #include "ui/gamemenus.h"
+#include "ui/garagemenus.h"
 #include "popin.h"
 #include "ui/hud.h"
 #include "kernel.h"
@@ -124,6 +125,7 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
     n += (unsigned)popin_install(); /* Graphics > Draw distance; Original leaves the game's choice alone */
     loadscreens_install(); /* ReJet's file and loading screens */
     gamemenus_install();   /* its player select and map */
+    garagemenus_install(); /* its Garage */
     hud_install();
     n += (unsigned)cutscene_install(); /* hold Start to skip a cutscene */
     n += (unsigned)camera_install();   /* Controls > Right-stick camera */

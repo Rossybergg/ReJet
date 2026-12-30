@@ -119,6 +119,29 @@ typedef struct GridScreen {
 } GridScreen;
 int menu_grid_draw(const GridScreen *k, SkaterEmblem out[GRID_SLOTS + 1]); /* the last is the chosen one's, large */
 
+/* The Garage's menus (ui/garagemenus.c). Each returns 0 if the game's own page should be drawn. */
+enum { GARAGE_HOME, GARAGE_SYSTEM, GARAGE_GRAFFITI, GARAGE_RUN, GARAGE_RAILS };
+int menu_garage_rail(int page, int sel, unsigned open); /* a row of tiles; bit i of `open`: tile i can be chosen */
+int menu_garage_options(int row, int vibration, float music, float effects); /* the volumes 0 to 1 */
+#define PRACTICE_LESSONS 13
+int menu_garage_practice(int sel, const int state[PRACTICE_LESSONS]); /* 0 new, 1 done, else locked */
+#define PICK_SIZES 5 /* SS, S, M, L and XL */
+typedef struct {
+    int page;                 /* the size being changed; PICK_SIZES: the player's own graffiti */
+    int choosing;             /* 0 the size, 1 a design, 2 asked if it's the one */
+    int no;                   /* the answer under the cursor */
+    int x, y, sheet, sheets;  /* the design under the cursor; x -1 and 7 turn an own sheet */
+    unsigned char have[28];   /* the designs on the sheet that can be chosen */
+    unsigned char tag[28];    /* own ones: the size they're for */
+    int in_use;               /* the one being sprayed, or -1 */
+    int shown, drawn;         /* the size of the design on show, or -1; the game has drawn it where menu_garage_pick_place says */
+    const char *name, *shown_name; /* the game's names for the one under the cursor and the one on show */
+} PickPage;
+int menu_garage_pick(const PickPage *p);
+/* Where a design of a size goes on the game's 640 x 480 screen; returns how much wider than square its pixels are shown. */
+float menu_garage_pick_place(int size, float *x, float *y, float *height);
+int menu_garage_sound(int track, int number, int tracks, int playing, const char *title, const char *artist); /* the game's words, "$n" between lines */
+
 /* A message shown once the start-up splash ends, under the welcome one ("Steam Deck detected"). */
 void menu_start_notice(const char *text);
 
