@@ -289,6 +289,19 @@ static int shots_include_overlay(void)
     return on;
 }
 
+void capture_menu_shot(void)
+{
+    static ULONG drawn;
+    static long every = -1;
+    char path[MAX_PATH];
+    if (every < 0)
+        every = shots_include_overlay() ? env_long("REJET_SHOTS", 0) : 0;
+    if (every > 0 && drawn++ % (ULONG)every == 0) {
+        snprintf(path, sizeof path, "menu_%05lu.bmp", drawn - 1);
+        save_backbuffer(path);
+    }
+}
+
 void capture_before_overlay(void)
 {
     ULONG frame = d3d_frame();

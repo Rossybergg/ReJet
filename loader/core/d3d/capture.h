@@ -14,6 +14,7 @@ void capture_request(const char *note);
 void capture_before_overlay(void);
 void capture_after_overlay(void);
 void capture_f12_screenshot(void);
+void capture_menu_shot(void); /* the ReJet menu, open: REJET_SHOTS' pictures go on while the game is stopped */
 /* The frame being captured: callers check capture_active(), then write its draws.txt with capture_printf. */
 int capture_active(void);
 void capture_printf(const char *fmt, ...);
