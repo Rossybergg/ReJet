@@ -9,8 +9,8 @@
  * Default.xbe is a release ReJet supports (PAL or NTSC-U, by SHA-1: hle_xbe_supported), and extracts an
  * image into %LOCALAPPDATA%\rejet\Game (beside the saves, shared by every ReJet version; portable: Game beside
  * ReJet.exe, datadir.h), with progress. The folder is remembered in
- * rejet.ini ([Game] Folder). The window is drawn with GDI in the ReJet menu's Garage style (the game's
- * Direct3D device doesn't exist yet); mouse, keyboard and controller all work.
+ * rejet.ini ([Game] Folder). The window is drawn in memory in the style of ReJet's menus (softdraw.h, and GDI for the
+ * text: the game's Direct3D device doesn't exist yet); mouse, keyboard and controller all work.
  *
  * Disc images: XDVDFS ("MICROSOFT*XBOX*MEDIA" at sector 32 of the game partition), either a
  * trimmed XISO (partition at 0) or a full image (partition at 0x18300000 on XGD1 discs like
@@ -19,6 +19,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commdlg.h>
+#include <math.h>
 #include <shlobj.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,8 +34,11 @@
 #include "kernel.h"
 #include "settings.h"
 #include "ui/fonts.h"
+#include "ui/letters.gen.h"
 #include "ui/menu.h"
 #include "ui/setup.h"
+#include "ui/softdraw.h"
+#include "ui/tape.h"
 #include "version.gen.h"
 
 #define SECTOR ISO_SECTOR
@@ -300,203 +304,276 @@ static int button_count(void)
 static RECT button_rect(RECT c, int i)
 {
     RECT r;
-    r.left = S(80);
-    r.right = c.right - S(80);
-    r.top = S(310) + i * S(62);
-    r.bottom = r.top + S(48);
+    r.left = S(50);
+    r.right = c.right - S(50);
+    r.top = S(g_state == ST_WELCOME ? 285 + i * 63 : g_state == ST_WORKING ? 438 : 375);
+    r.bottom = r.top + S(46);
     return r;
 }
 
-/* ---- drawing (GDI, the ReJet menu's Garage look: yellow field, orange bars, black ink) */
+/* ---- drawing: the shapes and pictures first (softdraw), then the text over them (GDI) */
 
-#define G_FIELD RGB(255, 194, 26)
-#define G_ORANGE RGB(243, 154, 30)
-#define G_CYAN RGB(55, 184, 200)
-#define G_INK RGB(17, 17, 17)
-#define G_TINT RGB(236, 180, 24) /* an unselected row: the field a shade darker */
+#define G_FIELD 0xFFC21Au
+#define G_LOW 0xF5A60Eu
+#define G_ORANGE 0xF0960Au
+#define G_SHADE 0xD67A0Au
+#define G_INK 0x111111u
+#define G_WHITE 0xFFFFFFu
+#define G_GLOW 0x00E5FFu
+#define G_HEAD_H 28 /* the heading's letters */
 
-static void fill_skew(HDC dc, int x0, int y0, int x1, int y1, int skew, COLORREF c)
-{
-    POINT p[4] = {{x0 + skew, y0}, {x1 + skew, y0}, {x1, y1}, {x0, y1}};
-    HBRUSH b = CreateSolidBrush(c);
-    HPEN pen = CreatePen(PS_NULL, 0, 0);
-    HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pen);
-    Polygon(dc, p, 4);
-    SelectObject(dc, ob);
-    SelectObject(dc, op);
-    DeleteObject(b);
-    DeleteObject(pen);
-}
+static COLORREF gdi(DWORD rgb) { return RGB(rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF); }
 
-static void fill(HDC dc, int x0, int y0, int x1, int y1, COLORREF c)
-{
-    fill_skew(dc, x0, y0, x1, y1, 0, c);
-}
-
-/* A box with a black outline o pixels thick. */
-static void outlined(HDC dc, int x0, int y0, int x1, int y1, int o, COLORREF c)
-{
-    fill(dc, x0, y0, x1, y1, G_INK);
-    fill(dc, x0 + o, y0 + o, x1 - o, y1 - o, c);
-}
-
-/* Barlow, embedded, as the in-game menu (ui/fonts.c); heavy = the condensed label face. */
-static void text_at(HDC dc, const WCHAR *s, RECT r, int size, int heavy, COLORREF c, UINT fmt)
+/* Barlow, embedded, as the in-game menu (ui/fonts.c). Returns how tall the text is. */
+static int text_at(HDC dc, const WCHAR *s, RECT r, int size, int bold, DWORD c, UINT fmt)
 {
     HFONT f;
+    HGDIOBJ old;
+    int h;
     fonts_load();
-    f = CreateFontW(-S(size), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                    CLEARTYPE_QUALITY, DEFAULT_PITCH, heavy ? FONT_FACE_LABEL : FONT_FACE_TEXT);
-    HGDIOBJ old = SelectObject(dc, f);
-    SetTextColor(dc, c);
+    f = CreateFontW(-S(size), 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                    CLEARTYPE_QUALITY, DEFAULT_PITCH, bold ? FONT_FACE_TITLE : FONT_FACE_TEXT);
+    old = SelectObject(dc, f);
+    SetTextColor(dc, gdi(c));
     SetBkMode(dc, TRANSPARENT);
-    DrawTextW(dc, s, -1, &r, fmt);
+    h = DrawTextW(dc, s, -1, &r, fmt | DT_NOPREFIX);
     SelectObject(dc, old);
     DeleteObject(f);
+    return h;
 }
 
-static void draw_logo(HDC dc, int x, int y, int h)
+/* What the screen is about, in the menus' lettering on a black strip leaning in from the right. */
+static void draw_heading(const SoftCanvas *to, const char *words)
 {
-    const DWORD *px;
-    UINT w, lh;
-    BITMAPINFO bi;
-    void *bits;
-    HBITMAP bm;
-    HDC mem;
-    BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    if (!menu_logo(&px, &w, &lh)) {
-        RECT r = {x, y, x + S(600), y + h};
-        text_at(dc, L"ReJet", r, 64, 1, RGB(0, 0, 0), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        return;
+    enum { N = sizeof LETTERS / sizeof LETTERS[0] };
+    static const WCHAR *const names[3] = {L"TITLE_LETTERS_1", L"TITLE_LETTERS_2", L"TITLE_LETTERS_3"};
+    static DWORD *strip[3];
+    static UINT sw[3], sh[3];
+    const float k = (float)g_dpi / 96, h = G_HEAD_H * k, cy = 107 * k;
+    float wide = -LETTER_GAP, x, box[8];
+    int at[32], n = 0;
+    for (const char *s = words; *s && n < 32; s++, n++) {
+        for (at[n] = 0; at[n] < N && LETTERS[at[n]].c != *s;)
+            at[n]++;
+        wide += at[n] < N ? LETTERS[at[n]].w + LETTER_GAP : LETTER_SPACE;
     }
-    memset(&bi, 0, sizeof bi);
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = (LONG)w;
-    bi.bmiHeader.biHeight = -(LONG)lh;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    mem = CreateCompatibleDC(dc);
-    bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
-    if (bm && bits) {
-        memcpy(bits, px, (size_t)w * lh * 4);
-        SelectObject(mem, bm);
-        SetStretchBltMode(dc, HALFTONE);
-        GdiAlphaBlend(dc, x, y, MulDiv(h, (int)w, (int)lh), h, mem, 0, 0, (int)w, (int)lh, bf);
+    x = (float)to->w - 37 * k - wide * h;
+    box[0] = box[6] = x - 23 * k, box[2] = box[4] = (float)to->w + 100 * k;
+    box[1] = box[3] = 84 * k, box[5] = box[7] = 130 * k;
+    softdraw_turn(box, 4, 3, x, cy);
+    softdraw_shape(to, box, 4, G_INK);
+    for (int i = 0; i < n; i++) {
+        float w;
+        int p;
+        if (at[i] == N) {
+            x += LETTER_SPACE * h;
+            continue;
+        }
+        p = LETTERS[at[i]].strip;
+        w = LETTERS[at[i]].w * h;
+        if (!strip[p])
+            strip[p] = menu_picture(names[p], &sw[p], &sh[p]);
+        softdraw_picture(to, strip[p], (int)sw[p], (int)sh[p], (float)LETTERS[at[i]].cell / LETTER_CELLS,
+                         ((float)LETTERS[at[i]].cell + LETTERS[at[i]].w / LETTER_CELL) / LETTER_CELLS, x, cy - h / 2, w, h, 3,
+                         (float)to->w - 37 * k - wide * h, cy, G_FIELD);
+        x += w + LETTER_GAP * h;
     }
-    DeleteDC(mem);
-    if (bm)
-        DeleteObject(bm);
 }
 
-static void paint(HWND w)
+/* tape.h's points, placed at (x, y) and scaled by k. */
+static void tape_shape(const SoftCanvas *to, const float *p, int n, float x, float y, float k, DWORD c)
 {
-    static const int bars[][2] = {{0, 22}, {36, 40}, {90, 16}, {120, 54}, {188, 20}};
-    PAINTSTRUCT ps;
-    RECT c, r;
-    HDC wdc = BeginPaint(w, &ps), dc;
-    HBITMAP back;
-    WCHAR msg[512], cur[260];
-    GetClientRect(w, &c);
-    dc = CreateCompatibleDC(wdc);
-    back = CreateCompatibleBitmap(wdc, c.right, c.bottom);
-    SelectObject(dc, back);
-    fill(dc, 0, 0, c.right, c.bottom, G_FIELD);
-    for (int i = 0; i < 5; i++) /* the Garage's orange bars */
-        fill(dc, S(48 + bars[i][0]), 0, S(48 + bars[i][0] + bars[i][1]), S(56), G_ORANGE);
-    fill(dc, c.right - S(150), 0, c.right - S(132), S(56), G_ORANGE);
-    fill(dc, c.right - S(118), 0, c.right - S(86), S(56), G_ORANGE);
+    float q[2 * 24];
+    for (int i = 0; i < 2 * n; i += 2)
+        q[i] = x + p[i] * k, q[i + 1] = y + p[i + 1] * k;
+    softdraw_shape(to, q, n, c);
+}
 
-    /* the logo as drawn (black) and a cyan tag */
-    draw_logo(dc, S(50), S(78), S(62));
-    {
-        int lw = 0, tx, tw = S(110);
-        const DWORD *px;
-        UINT lwp, lhp;
-        if (menu_logo(&px, &lwp, &lhp))
-            lw = MulDiv(S(62), (int)lwp, (int)lhp);
-        tx = S(50) + lw + S(18);
-        fill_skew(dc, tx, S(102), tx + tw, S(136), -S(5), G_INK);
-        fill_skew(dc, tx + S(3), S(105), tx + tw - S(3), S(133), -S(5), G_CYAN);
-        r.left = tx;
-        r.right = tx + tw - S(4);
-        r.top = S(102);
-        r.bottom = S(136);
-        text_at(dc, L"SETUP", r, 20, 1, G_INK, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+/* Now Loading's cassette, its reels turning. */
+static void draw_tape(const SoftCanvas *to, float x, float y, float k, float turn)
+{
+    tape_shape(to, TAPE_BODY, 8, x + 21 * k, y + 21 * k, k, G_SHADE);
+    tape_shape(to, TAPE_BODY, 8, x, y, k, G_INK);
+    tape_shape(to, TAPE_WINDOW, 8, x, y, k, G_SHADE);
+    tape_shape(to, TAPE_THROUGH, 8, x, y, k, G_FIELD);
+    tape_shape(to, TAPE_LABEL, 8, x, y, k, G_INK);
+    tape_shape(to, TAPE_PLAY, 3, x, y, k, G_SHADE);
+    for (int i = 0; i < 7; i++) {
+        const float *h = TAPE_HOLE[i], *e = TAPE_EDGE[i];
+        softdraw_disc(to, x + h[0] * k, y + h[1] * k, h[2] * k, G_SHADE);
+        softdraw_line(to, x + e[0] * k, y + e[1] * k, x + e[2] * k, y + e[3] * k, e[4] * k, G_SHADE);
     }
-    r.left = S(80);
-    r.right = c.right - S(60);
-    r.top = S(180);
-    r.bottom = S(290);
+    for (int r = 0; r < 2; r++) {
+        const float cx = TAPE_REEL[r][0], cy = TAPE_REEL[r][1];
+        float gear[2 * 24];
+        for (int i = 0; i < 24; i++) {
+            const float a = turn + 1.0471976f * (float)(i / 4) + TAPE_TOOTH_AT[i % 4];
+            gear[2 * i] = cx + TAPE_TOOTH_REACH[i % 4] * cosf(a);
+            gear[2 * i + 1] = cy + TAPE_TOOTH_REACH[i % 4] * sinf(a);
+        }
+        softdraw_disc(to, x + cx * k, y + cy * k, 73 * k, G_SHADE);
+        softdraw_disc(to, x + cx * k, y + cy * k, 58 * k, G_INK);
+        tape_shape(to, gear, 24, x, y, k, G_FIELD);
+    }
+}
 
+/* What stays the same until the state or the choice changes. */
+static void draw_still(const SoftCanvas *to, RECT c)
+{
+    const float k = (float)g_dpi / 96, w = (float)to->w, h = (float)to->h;
+    const DWORD *logo;
+    UINT lw, lh;
+    softdraw_box(to, 0, 0, w, h, G_FIELD);
+    softdraw_box(to, 0, (g_state == ST_WORKING ? 347 : 300) * k, w, h, G_LOW);
+    if (menu_logo(&logo, &lw, &lh)) {
+        const float wide = 213 * k, high = wide * (float)lh / (float)lw;
+        softdraw_picture(to, logo, (int)lw, (int)lh, 0, 1, 47 * k, 107 * k - high / 2, wide, high, 0, 0, 0, G_INK);
+    }
+    draw_heading(to, g_state == ST_WELCOME ? "SETUP" : g_state == ST_WORKING ? "SETTING UP" : g_state == ST_ERROR ? "NOT QUITE" : "ALL SET");
+    if (g_state == ST_WORKING)
+        softdraw_box(to, 50 * k, 387 * k, w - 50 * k, 417 * k, G_INK);
+    else if (g_state == ST_ERROR) {
+        static DWORD *sign;
+        static UINT sw, sh;
+        if (!sign)
+            sign = menu_picture(L"MENU_REPORT", &sw, &sh);
+        softdraw_box(to, 50 * k, 187 * k, w - 50 * k, 337 * k, G_INK);
+        softdraw_picture(to, sign, (int)sw, (int)sh, 0, 1, 74 * k, 226 * k, 72 * k, 72 * k, 0, 0, 0, G_FIELD);
+    }
+    for (int i = 0; i < button_count() && g_state != ST_DONE; i++) {
+        const RECT b = button_rect(c, i);
+        const float l = (float)b.left, u = (float)b.top, r = (float)b.right, d = (float)b.bottom;
+        if (i == g_sel) {
+            softdraw_box(to, l - 6 * k, u - 6 * k, r + 6 * k, d + 6 * k, G_GLOW);
+            softdraw_box(to, l - 3.5f * k, u - 3.5f * k, r + 3.5f * k, d + 3.5f * k, G_INK);
+        }
+        softdraw_box(to, l, u, r, d, i == g_sel ? G_WHITE : G_INK);
+    }
+    softdraw_box(to, 0, h - 49 * k, w, h - 46 * k, G_FIELD);
+    softdraw_box(to, 0, h - 46 * k, w, h, G_INK);
+    for (int i = 0; i < 3; i++)
+        softdraw_box(to, (21.3f + 5.7f * (float)i) * k, h - 30 * k, (24 + 5.7f * (float)i) * k, h - 16 * k, G_WHITE);
+}
+
+static void draw_shapes(const SoftCanvas *to, RECT c, double done)
+{
+    static const float bars[][2] = {{30, 43}, {93, 17}, {130, 12}, {162, 57}, {239, 10}, {460, 20}, {500, 50}, {570, 10}, {600, 67}, {687, 20}};
+    static DWORD *still; /* kept, since it takes far longer than what moves */
+    static int still_w, still_h, still_state, still_sel;
+    const float k = (float)g_dpi / 96, t = (float)(GetTickCount64() % 6283185) / 1000;
+    const size_t bytes = (size_t)to->w * to->h * sizeof(DWORD);
+    const int state = g_state;
+    if (still && still_w == to->w && still_h == to->h && still_state == state && still_sel == g_sel)
+        memcpy(to->px, still, bytes);
+    else {
+        still_w = to->w, still_h = to->h, still_state = state, still_sel = g_sel;
+        draw_still(to, c);
+        free(still);
+        if ((still = malloc(bytes)) != NULL)
+            memcpy(still, to->px, bytes);
+        if (g_state != state) /* the copy ended meanwhile: this one is mixed */
+            still_state = -1;
+    }
+    for (int i = 0; i < 10; i++) /* the menus' bars, bouncing as there */
+        softdraw_box(to, bars[i][0] * k, -1, (bars[i][0] + bars[i][1]) * k,
+                     (i < 5 ? 47 : 33) * k * (0.72f + 0.28f * sinf(t * (1.6f + 0.25f * (float)i) + (float)i * 2.1f)), G_ORANGE);
+    if (state == ST_WORKING) {
+        const float x0 = 55 * k, x1 = (float)to->w - 55 * k, at = x0 + (x1 - x0) * (float)done;
+        draw_tape(to, 247 * k, 122 * k, 0.253f * k, t * 2.2f);
+        softdraw_box(to, x0, 392 * k, at, 412 * k, G_FIELD);
+        softdraw_box(to, at > x0 + 3 * k ? at - 3 * k : x0, 392 * k, at, 412 * k, G_WHITE);
+    }
+}
+
+/* The first sentence of a message is what happened; the rest is what to do about it. */
+static int first_sentence(const WCHAR *msg)
+{
+    const WCHAR *end = wcsstr(msg, L". ");
+    return end ? (int)(end - msg) + 1 : (int)wcslen(msg);
+}
+
+static void draw_words(HDC dc, RECT c, double done)
+{
+    WCHAR msg[512], cur[260], line[400];
+    const PadLook look = pads_look();
+    RECT r = {S(50), S(172), c.right - S(50), S(282)};
     EnterCriticalSection(&g_lock);
     wcscpy_s(msg, 512, g_message);
     wcscpy_s(cur, 260, g_current);
     LeaveCriticalSection(&g_lock);
 
-    if (g_state == ST_WELCOME)
+    if (g_state == ST_WELCOME) {
+        text_at(dc, L"Welcome to ReJet!", r, 24, 1, G_INK, DT_LEFT | DT_SINGLELINE);
+        r.top = S(208);
         text_at(dc,
-                L"Welcome to ReJet! Pick your Jet Set Radio Future disc image and ReJet will set everything up "
-                L"for you. Already extracted the game? Choose its folder instead.",
+                L"Pick your Jet Set Radio Future disc image and ReJet will set everything up. "
+                L"Already extracted the game? Choose its folder instead.",
                 r, 18, 0, G_INK, DT_LEFT | DT_WORDBREAK);
-    else if (g_state == ST_WORKING) {
-        WCHAR line[400];
-        double f = g_total_bytes ? (double)g_done_bytes / (double)g_total_bytes : 0;
-        int x0 = S(80), x1 = c.right - S(80);
-        swprintf(line, 400, L"Setting things up... %.0f%%", f * 100);
-        text_at(dc, line, r, 18, 0, G_INK, DT_LEFT | DT_SINGLELINE);
-        outlined(dc, x0, S(226), x1, S(252), S(3), RGB(255, 226, 140));
-        fill(dc, x0 + S(3), S(229), x0 + S(3) + (int)((x1 - x0 - S(6)) * f), S(249), G_CYAN);
-        r.top = S(260);
-        text_at(dc, cur, r, 14, 0, RGB(90, 74, 16), DT_LEFT | DT_SINGLELINE | DT_PATH_ELLIPSIS);
     }
-    else if (g_state == ST_ERROR) { /* on a black strip, so it reads as a problem */
-        RECT t = {S(80) + S(18), S(172), c.right - S(80) - S(14), S(286)};
-        fill(dc, S(80), S(168), S(90), S(290), G_INK);
-        fill(dc, S(94), S(168), c.right - S(80), S(290), G_INK);
-        text_at(dc, msg, t, 18, 0, RGB(255, 255, 255), DT_LEFT | DT_WORDBREAK);
+    else if (g_state == ST_WORKING) {
+        r.top = S(352), r.bottom = S(384);
+        swprintf(line, 400, L"Copying your game: %.0f%%", done * 100);
+        text_at(dc, line, r, 20, 1, G_INK, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        r.left = S(320);
+        text_at(dc, cur, r, 14, 0, 0x5A4A10u, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_PATH_ELLIPSIS);
+    }
+    else if (g_state == ST_ERROR) {
+        const int n = first_sentence(msg);
+        const WCHAR *rest = msg + n + (msg[n] == L' ');
+        int a, b;
+        swprintf(line, 400, L"%.*ls", n, msg);
+        r.left = S(166), r.right = c.right - S(66);
+        a = text_at(dc, line, r, 20, 1, G_WHITE, DT_LEFT | DT_WORDBREAK | DT_CALCRECT);
+        b = *rest ? S(6) + text_at(dc, rest, r, 18, 0, G_WHITE, DT_LEFT | DT_WORDBREAK | DT_CALCRECT) : 0;
+        r.top = S(262) - (a + b) / 2, r.bottom = S(336);
+        text_at(dc, line, r, 20, 1, G_WHITE, DT_LEFT | DT_WORDBREAK);
+        r.top += a + S(6);
+        text_at(dc, rest, r, 18, 0, G_WHITE, DT_LEFT | DT_WORDBREAK);
     }
     else
-        text_at(dc, L"All set! Starting the game...", r, 18, 0, G_INK, DT_LEFT | DT_SINGLELINE);
+        text_at(dc, L"Starting the game...", r, 24, 1, G_INK, DT_LEFT | DT_SINGLELINE);
 
     for (int i = 0; i < button_count() && g_state != ST_DONE; i++) {
-        RECT b = button_rect(c, i);
         const WCHAR *label = g_state == ST_WELCOME ? WELCOME_BUTTONS[i] : g_state == ST_WORKING ? L"Cancel" : L"Back";
-        WCHAR up[64];
-        int on = i == g_sel, k;
-        for (k = 0; label[k] && k < 63; k++)
-            up[k] = towupper(label[k]);
-        up[k] = 0;
-        if (on) { /* lifted onto white with a black drop shadow, as the in-game menu */
-            fill(dc, b.left + S(6), b.top + S(6), b.right + S(6), b.bottom + S(6), G_INK);
-            outlined(dc, b.left - S(4), b.top - S(4), b.right - S(4), b.bottom - S(4), S(3), RGB(255, 255, 255));
-            OffsetRect(&b, -S(4), -S(4));
-        }
-        else {
-            fill(dc, b.left, b.top, b.right, b.bottom, G_TINT);
-            fill(dc, b.left, b.top, b.left + S(5), b.bottom, G_INK);
-        }
-        b.left += S(22);
-        text_at(dc, up, b, 24, 1, G_INK, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        if (on) {
-            b.right -= S(18);
-            text_at(dc, L">", b, 24, 1, G_INK, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-        }
+        RECT b = button_rect(c, i);
+        b.left += S(17), b.right -= S(17);
+        text_at(dc, label, b, 22, 1, i == g_sel ? G_INK : G_WHITE, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        text_at(dc, L">", b, 22, 1, i == g_sel ? G_INK : G_FIELD, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     }
-    /* the black button bar */
-    fill(dc, 0, c.bottom - S(46), c.right, c.bottom, G_INK);
-    r.left = S(24);
-    r.right = c.right - S(20);
-    r.top = c.bottom - S(46);
-    r.bottom = c.bottom;
-    WCHAR hint[80]; /* the button's own name on this controller */
-    PadLook look = pads_look();
-    swprintf(hint, 80, L"Mouse, arrow keys + Enter, or a controller (d-pad + %hs)", padmap_face_name(look.face[0]));
-    text_at(dc, hint, r, 14, 0, RGB(255, 255, 255),
-            DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    text_at(dc, L"ReJet " TEXT(REJET_BUILD), r, 14, 0, RGB(201, 201, 201), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    r.left = S(47), r.right = c.right - S(21), r.top = c.bottom - S(46), r.bottom = c.bottom;
+    swprintf(line, 400, L"Mouse, arrow keys + Enter, or a controller (d-pad + %hs)", padmap_face_name(look.face[0])); /* its own name for the button */
+    text_at(dc, line, r, 15, 0, G_WHITE, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    text_at(dc, L"ReJet " TEXT(REJET_BUILD), r, 15, 0, 0xC9C9C9u, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+}
 
-    BitBlt(wdc, 0, 0, c.right, c.bottom, dc, 0, 0, SRCCOPY);
-    DeleteObject(back);
+static void paint(HWND w)
+{
+    PAINTSTRUCT ps;
+    RECT c;
+    HDC wdc = BeginPaint(w, &ps), dc = CreateCompatibleDC(wdc);
+    HBITMAP back;
+    HGDIOBJ old;
+    BITMAPINFO bi;
+    void *bits = NULL;
+    const double total = (double)g_total_bytes, done = total > 0 ? (double)g_done_bytes / total : 0;
+    GetClientRect(w, &c);
+    memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = c.right;
+    bi.bmiHeader.biHeight = -c.bottom;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    back = CreateDIBSection(wdc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (back && bits) {
+        const SoftCanvas to = {(DWORD *)bits, c.right, c.bottom};
+        old = SelectObject(dc, back);
+        draw_shapes(&to, c, done);
+        draw_words(dc, c, done);
+        BitBlt(wdc, 0, 0, c.right, c.bottom, dc, 0, 0, SRCCOPY);
+        SelectObject(dc, old);
+    }
+    if (back)
+        DeleteObject(back);
     DeleteDC(dc);
     EndPaint(w, &ps);
 }
@@ -623,7 +700,7 @@ int setup_run(const WCHAR *exe_dir, WCHAR *folder, unsigned cap)
     AdjustWindowRect(&r, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE);
     SetWindowPos(g_wnd, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
     ShowWindow(g_wnd, SW_SHOW);
-    SetTimer(g_wnd, 1, 50, NULL);
+    SetTimer(g_wnd, 1, 33, NULL);
     log_printf("setup: no game files found; asking\n");
     if (GetEnvironmentVariableW(L"REJET_SETUP_IMAGE", NULL, 0)) /* tests: start with that image */
         choose_image();

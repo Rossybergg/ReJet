@@ -155,3 +155,5 @@ int menu_filter_pad(unsigned port, unsigned short *buttons);
 
 /* The ReJet logo (premultiplied BGRA), for the setup screen. Returns 0 if there is none. */
 int menu_logo(const DWORD **px, UINT *w, UINT *h);
+/* A picture built into rejet.dll, premultiplied BGRA (malloc'd), or NULL. */
+DWORD *menu_picture(const WCHAR *name, UINT *w, UINT *h);

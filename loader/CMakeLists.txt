@@ -94,6 +94,7 @@ add_library(rejet SHARED
   core/audio/radio.c
   core/ui/hudkit.c
   core/ui/setup.c
+  core/ui/softdraw.c
   res/rejet.rc)
 # The resource script embeds the art (res/hud/*.png, fonts): rebuild it when any of them change, not only when
 # rejet.rc does (a replaced menu icon was left out of a build, 2026-12-14).
@@ -159,6 +160,8 @@ add_executable(rejet_tests
   ../tests/test_btnkit.c
   ../tests/test_titlekit.c
   ../tests/test_pickit.c
+  ../tests/test_softdraw.c
+  core/ui/softdraw.c
   core/ui/pickit.c
   core/ui/btnkit.c
   core/ui/titlekit.c

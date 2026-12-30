@@ -60,6 +60,7 @@ static const struct {
     {"the game's button pictures", test_btnkit},
     {"the ReJet title menu", test_titlekit},
     {"the game's menu pictures", test_pickit},
+    {"the setup window's shapes", test_softdraw},
     {"button and key layout", test_bindkit},
     {"3D sound", test_s3dkit},
     {"right-stick camera", test_camkit},

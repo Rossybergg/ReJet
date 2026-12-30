@@ -38,6 +38,7 @@
 #include "ui/graffiti.h"
 #include "ui/graffkit.h"
 #include "ui/letters.gen.h"
+#include "ui/tape.h"
 #include "ui/pickit.h"
 #include "ui/menu.h"
 #include "cutscene.h"
@@ -317,7 +318,8 @@ enum {
     SPR_GAME_PICK, SPR_GAME_CREATE, SPR_GAME_EDIT, SPR_GAME_END,
     /* each achievement's own icon (white, tinted when drawn), by its place in the list: resource ACH_<its key> */
     SPR_ACH0 = SPR_GAME_END,
-    SPR_COUNT = SPR_ACH0 + ACH_MAX
+    SPR_LOGO = SPR_ACH0 + ACH_MAX, /* the ReJet logo as large as the splash draws it (elsewhere it's in the font atlas) */
+    SPR_COUNT
 };
 static struct {
     const WCHAR *res;
@@ -342,6 +344,7 @@ static struct {
 };
 /* The achievement icons' canvas height: the most any of them is drawn at (the panel's). */
 #define ACH_ICON_H 112
+#define SPLASH_LOGO_H 128 /* the logo's on the splash */
 static WCHAR g_ach_res[ACH_MAX][48];
 /* The sprite texture's size: 2048, or 4096 or 8192 when the sprites don't fit at a large window's scale. */
 static UINT g_spr_size = 2048;
@@ -391,6 +394,12 @@ static DWORD *decode_png(const WCHAR *name, UINT *w, UINT *h)
     if (wic)
         IWICImagingFactory_Release(wic);
     return px;
+}
+
+/* For the setup window (ui/setup.c), which opens before the menu has a device. The caller keeps it. */
+DWORD *menu_picture(const WCHAR *name, UINT *w, UINT *h)
+{
+    return decode_png(name, w, h);
 }
 
 /* Box-filter premultiplied src (sw x sh) down to w x h, straight alpha out. */
@@ -499,6 +508,10 @@ static void build_sprites(void)
         g_spr_tex = NULL;
     }
     game_pictures();
+    if (g_logo_px) {
+        g_spr[SPR_LOGO].px = g_logo_px, g_spr[SPR_LOGO].w = g_logo_w, g_spr[SPR_LOGO].h = g_logo_h;
+        g_spr[SPR_LOGO].canvas_h = SPLASH_LOGO_H / 1.25f;
+    }
     for (int i = 0; i < achkit_count() && i < ACH_MAX; i++)
         if (!g_spr[SPR_ACH0 + i].res) {
             const char *key = achkit_def(i)->key;
@@ -3114,8 +3127,8 @@ static void run_menu(void)
 }
 
 /* Start-up splash. The game's window stays black for about 6.5 s (frames 0 to ~390) while it
- * boots, before its first logo. The ReJet logo covers that, with a moving stripe so it doesn't
- * look frozen, and fades into the game's first picture: the game counts as started once it has
+ * boots, before its first logo. The ReJet logo covers that on the title menu's band, moving so it
+ * doesn't look frozen, and fades into the game's first picture: the game counts as started once it has
  * drawn something on 10 frames in a row (shown at least 1.5 s; at most 30 s). The welcome
  * message waits for the splash to end. */
 static double g_splash_start = -1.0, g_splash_end;
@@ -3127,10 +3140,12 @@ void menu_start_notice(const char *text)
     snprintf(g_start_notice, sizeof g_start_notice, "%s", text);
 }
 
+static void splash_picture(double t, float come, float go);
+
 static void draw_splash(unsigned long frame_draws)
 {
     double t = now_ms();
-    float o, w, x, saved = g_fade;
+    float o, saved = g_fade;
     if (g_splash_done)
         return;
     if (g_splash_start < 0)
@@ -3156,27 +3171,8 @@ static void draw_splash(unsigned long frame_draws)
             return;
         }
     }
-    g_fade = o;
-    /* the menu's Garage look: the yellow field, orange bars and the logo as drawn */
-    box(canvas_left() - 10, -10, canvas_right() + 10, 970, 0, C_FIELD);
-    {
-        static const float bars[][2] = {{0, 30}, {48, 52}, {118, 22}, {158, 70}, {246, 26}};
-        for (int i = 0; i < 5; i++)
-            box(480 + bars[i][0], -10, 480 + bars[i][0] + bars[i][1], 120 - 100 * (1 - o), 0, C_ORANGE);
-    }
-    w = g_logo_px ? 96 * g_logo_aspect : text_width(FONT_TITLE, "REJET");
-    {
-        float dx = -(1 - o) * 120;
-        if (g_logo_px)
-            logo(640 - w / 2 + dx, 392, 96, C_WHITE);
-        else
-            text(FONT_TITLE, 640 + dx, 400, 1, C_INK, "REJET");
-    }
-    /* a black stripe sweeping along a darker track */
-    box(490, 556, 790, 564, 4, 0x33000000u);
-    x = 490 + (float)fmod((t - g_splash_start) * 0.25, 360.0) - 60;
-    box(x < 490 ? 490 : x, 556, x + 60 > 790 ? 790 : x + 60, 564, 4, C_INK);
-    text(FONT_SMALL, 640, 590, 1, 0xFF5A4A10u, REJET_BUILD);
+    g_fade = g_splash_end ? o : 1;
+    splash_picture(t, g_splash_end ? 0 : 1 - o, g_splash_end ? 1 - o : 0);
     g_fade = saved;
 }
 
@@ -4658,43 +4654,28 @@ static void soft_line(float x0, float y0, float x1, float y1, float w, float ox,
     soft_shape(p, 4, ox, oy, k, c);
 }
 
-/* The title menu's cassette, big: the same tape as shapes, so it is sharp at any size and its reels turn. Its points are
- * its picture's (title_icon_new.png) at twice the size; (x, y) is where the picture's corner goes. */
+/* The title menu's cassette, big (tape.h); (x, y) is where its picture's corner goes. */
 static void big_tape(float x, float y, float k, float turn)
 {
-    static const float body[] = {72, 335, 100, 294, 835, 180, 869, 210, 952, 670, 925, 716, 190, 841, 152, 812};
-    static const float window[] = {151, 389, 202, 327, 756, 242, 824, 284, 872, 548, 845, 583, 234, 687, 198, 662};
-    static const float through[] = {173, 412, 224, 350, 757, 266, 829, 312, 872, 548, 845, 583, 236, 670, 211, 653};
-    static const float label[] = {183, 492, 229, 440, 764, 355, 826, 384, 856, 541, 838, 568, 237, 670, 211, 653};
-    static const float play[] = {469, 450, 582, 496, 491, 577};
-    static const float reel[2][2] = {{331, 526}, {698, 466}};
-    static const float hole[][3] = {{818, 228, 16}, {137, 334, 16}, {366, 759, 15}, {448, 739, 14}, {547, 677, 17}, {663, 703, 14}, {745, 697, 15}};
     const DWORD shade = 0xFFD67A0Au; /* the tape's shadow on the yellow, seen through its holes too */
-    soft_shape(body, 8, x + 21 * k, y + 21 * k, k, shade);
-    soft_shape(body, 8, x, y, k, C_INK);
-    soft_shape(window, 8, x, y, k, shade);
-    soft_shape(through, 8, x, y, k, C_FIELD);
-    soft_shape(label, 8, x, y, k, C_INK);
-    soft_shape(play, 3, x, y, k, shade);
-    for (int i = 0; i < 7; i++)
-        soft_disc(hole[i][0], hole[i][1], hole[i][2], x, y, k, shade);
-    soft_line(114, 299, 91, 333, 6, x, y, k, shade); /* the edge of its side, and the join of its thicker foot */
-    soft_line(91, 333, 169, 806, 6, x, y, k, shade);
-    soft_line(169, 806, 193, 825, 5, x, y, k, shade);
-    soft_line(193, 825, 291, 808, 4, x, y, k, shade);
-    soft_line(305, 673, 291, 810, 12, x, y, k, shade);
-    soft_line(774, 595, 830, 716, 14, x, y, k, shade);
-    soft_line(830, 716, 925, 701, 4, x, y, k, shade);
+    soft_shape(TAPE_BODY, 8, x + 21 * k, y + 21 * k, k, shade);
+    soft_shape(TAPE_BODY, 8, x, y, k, C_INK);
+    soft_shape(TAPE_WINDOW, 8, x, y, k, shade);
+    soft_shape(TAPE_THROUGH, 8, x, y, k, C_FIELD);
+    soft_shape(TAPE_LABEL, 8, x, y, k, C_INK);
+    soft_shape(TAPE_PLAY, 3, x, y, k, shade);
+    for (int i = 0; i < 7; i++) {
+        const float *h = TAPE_HOLE[i], *e = TAPE_EDGE[i];
+        soft_disc(h[0], h[1], h[2], x, y, k, shade);
+        soft_line(e[0], e[1], e[2], e[3], e[4], x, y, k, shade);
+    }
     for (int r = 0; r < 2; r++) {
-        const float cx = reel[r][0], cy = reel[r][1];
+        const float cx = TAPE_REEL[r][0], cy = TAPE_REEL[r][1];
         float gear[2 * 4 * 6];
-        for (int i = 0; i < 6; i++) { /* six teeth */
-            static const float at[4] = {-0.30f, -0.17f, 0.17f, 0.30f}, reach[4] = {33, 48, 48, 33};
-            for (int j = 0; j < 4; j++) {
-                float a = turn + 1.0471976f * (float)i + at[j];
-                gear[8 * i + 2 * j] = cx + reach[j] * cosf(a);
-                gear[8 * i + 2 * j + 1] = cy + reach[j] * sinf(a);
-            }
+        for (int i = 0; i < 24; i++) {
+            const float a = turn + 1.0471976f * (float)(i / 4) + TAPE_TOOTH_AT[i % 4];
+            gear[2 * i] = cx + TAPE_TOOTH_REACH[i % 4] * cosf(a);
+            gear[2 * i + 1] = cy + TAPE_TOOTH_REACH[i % 4] * sinf(a);
         }
         soft_disc(cx, cy, 73, x, y, k, shade);
         soft_disc(cx, cy, 58, x, y, k, C_INK);
@@ -4735,6 +4716,43 @@ static void screen_end(void)
     g_flush_scene = 1;
     flush();
     g_flush_scene = 0;
+}
+
+/* The start-up splash: the load screen's teal, with the title menu's band across it carrying the logo. The band comes in
+ * from the left (`come`, 1..0: how much of the way is left) and goes out to the right (`go`, 0..1) as the game takes over. */
+static void splash_picture(double t, float come, float go)
+{
+    static const float above[] = {34, 34, 34, 34, 34, 34, 34}, below[] = {34, 34, 34, 34, 34};
+    const float L = canvas_left() - 200, R = canvas_right() + 200, slide = (R - L) * (go * go - come), w = SPLASH_LOGO_H * g_logo_aspect;
+    int v0, s0;
+    screen_back(0xFF007A82u, 0xFF00606Au, 800, 0xFF00606Au, t);
+    v0 = g_nv, s0 = g_nsv;
+    title_bars(TX(2060), TB(436), TB(120), 1, above, 7, t);
+    title_bars(TX(420), TB(984), TB(90), 0, below, 5, t + 1100);
+    soft_box(L, TB(430), R, TB(990), C_INK);
+    soft_box(L, TB(452), R, TB(968), C_FIELD);
+    box(L, TB(760), R, TB(968), 0, 0xFFF9B216u);
+    soft_box(L, TB(474), R, TB(482), C_INK);
+    soft_box(L, TB(938), R, TB(946), C_INK);
+    {
+        const float sweep = L - 100 + (float)fmod(t / 3200.0, 1.0) * (R - L + 200); /* a light band, as the title's */
+        box(sweep, TB(484), sweep + TB(150), TB(936), TB(110), 0x38FFF3D0u);
+        box(sweep + TB(190), TB(484), sweep + TB(215), TB(936), TB(110), 0x38FFF3D0u);
+    }
+    { /* as many arrows as there is room for: 4:3 has less */
+        const float room = 640 + TB(50) - w / 2 - canvas_left() - TB(100);
+        run_arrows(canvas_left() + TB(60), TB(712), TB(140), (int)fminf(6, room / (TB(140) * 0.62f)), t, C_ORANGE);
+    }
+    if (g_logo_px)
+        sprite(SPR_LOGO, 640 + TB(50) - w / 2 - TB(500) * come, TB(712) - SPLASH_LOGO_H / 2.0f, SPLASH_LOGO_H, C_WHITE);
+    else
+        text(FONT_TITLE, 640, TB(712) - 32, 1, C_INK, "REJET");
+    turn_drawn(v0, s0, TITLE_TILT, 640, TB(710));
+    for (int i = v0; i < g_nv; i++)
+        g_v[i].x += slide * g_scale;
+    for (int i = s0; i < g_nsv; i++)
+        g_sv[i].x += slide * g_scale;
+    text(FONT_SMALL, canvas_right() - TB(64), canvas_bottom() - TB(76), 2, 0xFF9FD0D3u, REJET_BUILD);
 }
 
 int menu_loading_draw(void)

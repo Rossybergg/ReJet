@@ -104,6 +104,15 @@ The user's pick from mock-ups: the ReJet menu joins the menus above, so everythi
 - **Custom graffiti:** the sizes are tabs with the number of designs; the picture sits in a frame of that size's shape, on a checkerboard so see-through parts show. The page opens on the first row that can be used.
 - **Long names** are broken over lines only where that makes them clearly larger, as evenly as the words allow.
 
+## The splash and the setup window (2026-12-30)
+
+The first things a player sees, so they carry the menus' look too (the user's picks).
+
+- **Splash** (`splash_picture`, menu.c): the title menu's band, with its bars, arrows and moving light, carrying the logo instead of a menu, over the teal of the load screen and the map. It sweeps in from the left and leaves to the right while the teal fades into the game's first logo. The version is small in the corner. It is ReJet's own screen, so it shows with Classic menus as well. In 4:3 there is room for fewer arrows.
+- **Setup window** (`setup.c`): the yellow field, the logo, and a black strip leaning in from the right that says where you are (SETUP, SETTING UP, NOT QUITE). Choices are the menus' rows: black, or white with the cyan edge for the chosen one. Copying shows Now Loading's cassette with its reels turning over a progress bar; a problem is a black card with the report icon, what happened in bold and what to do about it under it.
+- There is no Direct3D yet when the window opens, so its shapes and pictures are drawn in memory (`softdraw.c`, unit-tested) and only the text is GDI's. What doesn't move is kept between frames: redrawing all of it took a whole processor core.
+- The cassette's points are in `tape.h`, shared by both.
+
 ## Words (the user's guide, 2026-12-30)
 
 An early-2000s SEGA game with modern clarity: short, confident, now and then playful. It should feel as if one person wrote every menu.
