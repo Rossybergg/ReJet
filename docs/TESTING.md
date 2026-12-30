@@ -84,7 +84,7 @@ Set as environment variables before starting `ReJet.exe`:
 |---|---|
 | `REJET_INPUT='<s>[@<port>]:<button>[/<held s>],...'` | Timed button presses (0.2 s each, the D-pad 0.1 s as the menus take a longer one as two, or as long as given: `36.8:ls_up/0.94`), e.g. `36:start,45:a,72:ls_up`. Sticks pushed fully: `ls_up`/`ls_down`/`ls_left`/`ls_right` and `rs_up`/`rs_down`/`rs_left`/`rs_right`; presses 0.2 s apart join into one hold |
 | `REJET_INPUTLOG=1` | Logs what is pressed on port 1 as `input: pressed <s>:<button> held <s>, frame <n>`, in `REJET_INPUT`'s names and clock: play a route by hand once, then script it |
-| `REJET_SHOTS=<n>` | `shot_NNNNN.bmp` every n frames (`tools/contact_sheet.py` makes a labelled sheet). With `REJET_SHOTSOVERLAY=1`, `menu_NNNNN.bmp` too, every n frames of the ReJet menu, while it holds the game |
+| `REJET_SHOTS=<n>` | `shot_NNNNN.bmp` every n frames (`tools/contact_sheet.py` makes a labelled sheet). With `REJET_SHOTSOVERLAY=2`, each frame twice, before ReJet draws (`shot_`) and after (`hud_`), to compare HUD designs on the same picture. With `REJET_SHOTSOVERLAY=1`, `menu_NNNNN.bmp` too, every n frames of the ReJet menu, while it holds the game |
 | `REJET_CAPTURE_AT=<frame>` | Bug capture of that frame (as F11) |
 | `REJET_DRAWLOG=<frame>` | That frame's draws in `loader.log` |
 | `REJET_TRACE=1` | Every kernel call in the log |
