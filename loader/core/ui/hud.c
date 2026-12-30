@@ -551,7 +551,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             /* photo mode: no talk boxes either (Roboy's line stayed up, 2026-12-22): the message window, its bubble and
              * the node that holds them, which live outside the HUD module */
             if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540) || draw == GA(0xFBD40) ||
-                                   draw == GA(0xFA1D0) || draw == gamemenus_news_method()))
+                                   draw == GA(0xFA1D0) || gamemenus_news_method(draw)))
                 skip = 1;
             if (draw == GA(0x10DEA0)) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
                 float top = *(const float *)(node + 0x1D4);

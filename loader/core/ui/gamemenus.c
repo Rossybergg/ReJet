@@ -236,7 +236,7 @@ game:
 #define MAP_OBJECT 0x1167
 #define TASKS GA(0x228980u) /* the notebook's lines, by language: six for each area */
 #define CLOSE(a, b) (fabsf((a) - (b)) < 0.02f)
-static DrawFn g_area, g_city, g_panels, g_run_panels, g_book, g_grid, g_news_line;
+static DrawFn g_area, g_city, g_panels, g_run_panels, g_book, g_grid, g_news_line, g_brief, g_brief_map, g_brief_news, g_kind;
 static Fn g_title, g_title2;
 static MapScreen g_map;
 static DWORD g_map_frame; /* when ReJet's page last went under the map */
@@ -349,13 +349,15 @@ static int city_paint(const float m[4], float x, float y, DWORD *colour, float *
     return 1;
 }
 
+static DWORD g_brief_back; /* when a briefing's page last went down, before its map */
+
 /* The game's 3D map on ReJet's page: its shadow, its outline, then itself. */
 static int map_draw(DrawFn game, void *self, void *edx, int pass, D3dPaintFn paint)
 {
     SkaterViews v;
     MapPlace p;
     float ox, oy;
-    if (!ours() || !menu_skater_views(&v) || !menu_map_back(&p))
+    if (!ours() || !menu_skater_views(&v) || !menu_map_back(&p, g_brief_back != d3d_frame()))
         return 0;
     g_map_frame = d3d_frame();
     ox = p.line_x;
@@ -428,17 +430,40 @@ static void __fastcall city_draw(void *self, void *edx, int pass)
     g_city(self, edx, pass);
 }
 
+static DWORD g_brief_frame; /* when a mission's briefing was last up */
+
+static int map_up(void) { return map_object() || d3d_frame() - g_brief_frame <= 1; }
 static int map_paged(void) { return d3d_frame() - g_map_frame <= 1; }
+
+/* What kind of mission it is ("City Rush"), a picture of the game's: in its own shape, and under the list, where the map
+ * doesn't reach. */
+#define KIND_HEIGHT 47.7f /* the screen's height where it is, in the game's units (measured) */
+#define KIND_LEFT (-0.546f) /* where its left edge is, from the middle, in heights of the screen */
+static void __fastcall kind_draw(void *self, void *edx, int pass)
+{
+    float *x = (float *)((unsigned char *)self + 0x60), was = *x;
+    SkaterViews v;
+    MapPlace p;
+    if ((pass != 0 && pass != 8) || !ours() || !map_up() || !map_paged() || !menu_skater_views(&v) || !menu_map_back(&p, 0)) {
+        g_kind(self, edx, pass);
+        return;
+    }
+    *x = was + (p.list_x - KIND_LEFT) * KIND_HEIGHT;
+    d3d_own_view(v.stretch);
+    g_kind(self, edx, pass);
+    d3d_own_view(0);
+    *x = was;
+}
 
 static void __fastcall title_draw(void *self, void *edx)
 {
-    if (!map_object() || !map_paged())
+    if (!map_up() || !map_paged())
         g_title(self, edx);
 }
 
 static void __fastcall title_draw2(void *self, void *edx)
 {
-    if (!map_object() || !map_paged())
+    if (!map_up() || !map_paged())
         g_title2(self, edx);
 }
 
@@ -446,13 +471,11 @@ static void __fastcall title_draw2(void *self, void *edx)
 static char g_news[160];
 static DWORD g_news_frame;
 
-static void __fastcall news_draw(void *self, void *edx, int pass)
+static int news_take(void *self)
 {
     const char *s = *(const char *const *)((unsigned char *)self + 0x44);
-    if (!map_object() || !map_paged() || !s) {
-        g_news_line(self, edx, pass);
-        return;
-    }
+    if (!map_up() || !map_paged() || !s)
+        return 0;
     size_t n = 0;
     for (; *s && n + 1 < sizeof g_news; s++) {
         if (*s == '$' && s[1]) { /* $n: a new line; $cN: a colour */
@@ -465,11 +488,24 @@ static void __fastcall news_draw(void *self, void *edx, int pass)
     }
     g_news[n] = 0;
     g_news_frame = d3d_frame();
+    return 1;
 }
 
-unsigned long gamemenus_news_method(void)
+static void __fastcall news_draw(void *self, void *edx, int pass)
 {
-    return (unsigned long)(UINT_PTR)news_draw;
+    if (!news_take(self))
+        g_news_line(self, edx, pass);
+}
+
+static void __fastcall brief_news_draw(void *self, void *edx, int pass)
+{
+    if (!news_take(self))
+        g_brief_news(self, edx, pass);
+}
+
+int gamemenus_news_method(unsigned long draw)
+{
+    return draw == (unsigned long)(UINT_PTR)news_draw || draw == (unsigned long)(UINT_PTR)brief_news_draw;
 }
 
 /* Whether the list's entry with this number can be chosen (0x78400). */
@@ -481,6 +517,8 @@ static int map_enabled(const unsigned char *map, int number)
             return e[8 * i + 2] != 0;
     return 0;
 }
+
+static DWORD g_counted; /* when the choices were last drawn */
 
 static int panels(int test_run)
 {
@@ -495,6 +533,16 @@ static int panels(int test_run)
     m->souls = AT(map, 0x1B4);
     m->tags = AT(map, 0x1BC);
     m->percent = AT(map, 0x1C0);
+    if (d3d_frame() - g_counted > 2) { /* the map has just come up: how many there are of each */
+        int done, total;
+        hud_stage_tags(&done, &total);
+        m->tags_here = done == m->tags ? total : 0;
+        m->souls_here = m->here >= 0 ? achievements_souls(m->here + 2) : 0; /* the same order, from 2 */
+        m->souls_total = achievements_souls(-1);
+        log_printf("map: souls %d of %d here, %d of %d in all; tags %d (%d%%), %d of %d counted\n", m->souls, m->souls_here,
+                   m->souls_all, m->souls_total, m->tags, m->percent, done, total);
+    }
+    g_counted = d3d_frame();
     m->can_change = !test_run && AT(map, 0x144) != 0;
     m->news = g_news[0] && d3d_frame() - g_news_frame <= 1 ? g_news : NULL;
     m->n = test_run ? 2 : 4;
@@ -518,8 +566,50 @@ static void __fastcall run_panels_draw(void *self, void *edx, int pass)
 {
     if ((pass != 0 && pass != 8) || !panels(1))
         g_run_panels(self, edx, pass);
-static DWORD g_counted; /* when the choices were last drawn */
+}
 
+/* A mission's briefing, before it starts: a page of its own (vtable 0x1D65E0) under its own 3D map (0x1D6620), which has
+ * the same models as the pause map's. The game's page waits for A in its state 1. */
+static int g_brief_waits;
+
+static void __fastcall brief_draw(void *self, void *edx, int pass)
+{
+    if ((pass == 0 || pass == 8) && ours()) {
+        MapPlace p;
+        g_brief_frame = d3d_frame();
+        g_brief_waits = AT(self, 0x7C) == 1;
+        if (menu_map_back(&p, 1)) { /* now, as the kind of mission ("City Rush", the game's picture) goes on next */
+            g_brief_back = d3d_frame();
+            return;
+        }
+    }
+    g_brief(self, edx, pass);
+}
+
+static void __fastcall brief_map_draw(void *self, void *edx, int pass)
+{
+    if (draws(pass) && AT(self, 0x15C) != 2) {
+        const int *area = *(const int *const *)((unsigned char *)self + 0x184);
+        MapScreen *m = &g_map;
+        g_label_n = 0;
+        for (int i = 0; area && i < area[2] && g_label_n < MAP_LABELS; i++) {
+            const int kind = *(const int *)((UINT_PTR)area[3] + (UINT_PTR)i * 16);
+            if (kind >= 12 && kind <= 34 && AT(self, 0x9C + kind * 4))
+                g_label_area[g_label_n++] = kind - 12;
+        }
+        if (map_draw(g_brief_map, self, edx, pass, area_paint)) {
+            m->here = map_area((unsigned)AT(self, 0x164));
+            m->city = m->counts = m->can_change = 0;
+            m->news = g_news[0] && d3d_frame() - g_news_frame <= 1 ? g_news : NULL;
+            m->n = 1;
+            m->choice = 0;
+            m->list[0] = 5;
+            m->enabled[0] = g_brief_waits;
+            menu_map_front(m);
+            return;
+        }
+    }
+    g_brief_map(self, edx, pass);
 }
 
 /* A line of the notebook in letters ReJet's lettering has: the signs it names in Japanese, in English. */
@@ -533,16 +623,6 @@ static void notebook_text(char *out, size_t size, const char *in)
         {"->", " > "},
     };
     size_t n = 0;
-    if (d3d_frame() - g_counted > 2) { /* the map has just come up: how many there are of each */
-        int done, total;
-        hud_stage_tags(&done, &total);
-        m->tags_here = done == m->tags ? total : 0;
-        m->souls_here = m->here >= 0 ? achievements_souls(m->here + 2) : 0; /* the same order, from 2 */
-        m->souls_total = achievements_souls(-1);
-        log_printf("map: souls %d of %d here, %d of %d in all; tags %d (%d%%), %d of %d counted\n", m->souls, m->souls_here,
-                   m->souls_all, m->souls_total, m->tags, m->percent, done, total);
-    }
-    g_counted = d3d_frame();
     const int number = in[strspn(in, "0123456789")] == 0 && strlen(in) > 3;
     while (*in && n + 1 < size) {
         unsigned w = 0;
@@ -636,6 +716,10 @@ void gamemenus_install(void)
         {GA(0x1D6A4Cu), GA(0x115A60u), (void *)book_draw, (void **)&g_book},
         {GA(0x1D6A94u), GA(0x116470u), (void *)grid_draw, (void **)&g_grid},
         {GA(0x1D839Cu), GA(0xFA1D0u), (void *)news_draw, (void **)&g_news_line},
+        {GA(0x1D23CCu), GA(0xFA1D0u), (void *)brief_news_draw, (void **)&g_brief_news},
+        {GA(0x1D2344u), GA(0xF8810u), (void *)kind_draw, (void **)&g_kind},
+        {GA(0x1D65ECu), GA(0x111D50u), (void *)brief_draw, (void **)&g_brief},
+        {GA(0x1D662Cu), GA(0x112EA0u), (void *)brief_map_draw, (void **)&g_brief_map},
         {GA(0x226388u), GA(0xFDB60u), (void *)title_draw, (void **)&g_title}, /* the area's name, by its two passes */
         {GA(0x22638Cu), GA(0xFDB60u), (void *)title_draw2, (void **)&g_title2},
     };

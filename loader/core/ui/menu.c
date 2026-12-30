@@ -4895,7 +4895,7 @@ static float title_act_hint(int act, const char *label, float right, float cy)
 }
 
 /* The black footer, `in` (0..1) of the way up: a line of help (faded by `cap`) and the buttons for `keys`. */
-enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON, KEYS_SKATER, KEYS_SKATER_BACK, KEYS_MAP, KEYS_BOOK };
+enum { KEYS_NONE, KEYS_START, KEYS_PICK, KEYS_GO_ON, KEYS_SKATER, KEYS_SKATER_BACK, KEYS_MAP, KEYS_BOOK, KEYS_BRIEF };
 static int g_map_hints; /* 1: L R shows the city, 2: goes back to the area, 4: the map turns, 8: there are more pages */
 static void title_footer(const char *help, int keys, float in, float cap)
 {
@@ -4911,6 +4911,8 @@ static void title_footer(const char *help, int keys, float in, float cap)
         title_act_hint(ACT_MAP, "Start", right, cy);
     else if (keys == KEYS_GO_ON)
         title_act_hint(ACT_JUMP, "Continue", right, cy);
+    else if (keys == KEYS_BRIEF)
+        title_act_hint(ACT_JUMP, "Select", right, cy);
     else if (keys == KEYS_PICK)
         title_act_hint(ACT_JUMP, "Select", title_act_hint(ACT_BOOST, "Back", right, cy), cy);
     else if (keys == KEYS_SKATER || keys == KEYS_SKATER_BACK) {
@@ -5752,13 +5754,14 @@ static struct {
     int choice, dir;
 } g_map;
 
-int menu_map_back(MapPlace *p)
+int menu_map_back(MapPlace *p, int page)
 {
     const float l = board_left() + 60, r = map_split() - 40;
     float s, cx;
     if (!g_spr[SPR_LETTERS].aw || !screen_begin())
         return 0;
-    paper_back(now_ms());
+    if (page)
+        paper_back(now_ms());
     screen_end();
     s = (r - l) / 1420;
     s = s > 1.03f ? 1.03f : s;
@@ -5766,6 +5769,7 @@ int menu_map_back(MapPlace *p)
     p->scale = s;
     p->dx = 2 * X(TX(cx)) / (float)g_bw - 1;
     p->dy = 1 - 2 * Y(TB(715)) / (float)g_bh;
+    p->list_x = (X(TX(map_split() + 60)) - (float)g_bw / 2) / (float)g_bh;
     p->line_x = 2 * TB(7) * g_scale / (float)g_bw;
     p->line_y = 2 * TB(7) * g_scale / (float)g_bh;
     return 1;
@@ -5876,11 +5880,12 @@ static void map_news(const char *s, double t, float in)
 int menu_map_front(const MapScreen *m)
 {
     static const struct { const char *name, *help; int id; } DO[] = {
-        {"CHANGE SKATER", "Pick someone else to skate as.", SPR_PICT_RUNNER},
-        {"SAVE", "Keep your story so far.", SPR_MENU_GAME},
-        {"GG NOTEBOOK", "Every challenge, and how you did.", -1},
-        {"BACK TO GAME", "Carry on skating.", SPR_MENU_RESUME},
-        {"START OVER", "Go back to the start and try again.", SPR_PICT_BOLT},
+        {"CHANGE SKATER", "Switch to another skater.", SPR_PICT_RUNNER},
+        {"SAVE GAME", "Save your current progress.", SPR_MENU_GAME},
+        {"GG NOTEBOOK", "Check your challenges and records.", -1},
+        {"BACK TO GAME", "Get back on the streets.", SPR_MENU_RESUME},
+        {"RESTART MISSION", "Try this mission again from the beginning.", SPR_PICT_BOLT},
+        {"START MISSION", "Hit the streets when you're ready.", SPR_MENU_RESUME},
     };
     const double t = now_ms();
     const float x0 = map_split(), R = board_right() + 300, y = 410;
@@ -5975,7 +5980,7 @@ int menu_map_front(const MapScreen *m)
         g_sv[i].x += TB(1100) * (1 - in) * g_scale;
 
     g_map_hints = (m->can_change ? m->city ? 2 : 1 : 0) | (m->city ? 0 : 4);
-    title_footer(DO[m->list[m->choice]].help, KEYS_MAP, 1, e);
+    title_footer(DO[m->list[m->choice]].help, m->list[0] == 5 ? KEYS_BRIEF : KEYS_MAP, 1, e);
     screen_end();
     return 1;
 }

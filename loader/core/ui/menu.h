@@ -84,14 +84,15 @@ int menu_skater_draw(const SkaterScreen *k, SkaterEmblem out[3]);
 #define MAP_MARKS 32
 typedef struct MapPlace {
     float scale, dx, dy; /* how the game's 3D map goes on ReJet's page (d3d_own_paint) */
+    float list_x; /* the left of the list beside it, from the middle, in heights of the screen */
     float line_x, line_y; /* its outline's thickness, of half the screen */
 } MapPlace;
 typedef struct MapScreen {
     int here, city;             /* the area; the whole city is showing */
     int counts, souls_all, souls, tags, percent;
-    int can_change;             /* L R shows the other map */
     int souls_total, souls_here, tags_here; /* how many there are; 0 if not known */
-    int n, list[4], enabled[4]; /* what there is to do: 0 skater, 1 save, 2 notebook, 3 back to the game, 4 start over */
+    int can_change;             /* L R shows the other map */
+    int n, list[4], enabled[4]; /* what there is to do: 0 skater, 1 save, 2 notebook, 3 back to the game, 4 restart, 5 start (a briefing) */
     int choice;
     const char *news; /* what there is to do now, or NULL: it scrolls under the area's name */
     int labels;
@@ -99,7 +100,7 @@ typedef struct MapScreen {
     int marks; /* souls, people, targets and the player: labels keep off them */
     struct { float x, y; } mark[MAP_MARKS];
 } MapScreen;
-int menu_map_back(MapPlace *p); /* the page under the map; 0 if the game's own should be drawn */
+int menu_map_back(MapPlace *p, int page); /* where the map goes, and `page` draws the page under it; 0 if the game's own should be drawn */
 int menu_map_front(const MapScreen *m);
 
 #define NOTEBOOK_LINES 6

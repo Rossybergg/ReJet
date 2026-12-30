@@ -7,5 +7,6 @@
 
 /* hle.c, once the game is loaded. */
 void gamemenus_install(void);
-/* The draw method now in place of 0xFA1D0 (the map's scrolling line, and the words of the DJ's spoken calls). */
-unsigned long gamemenus_news_method(void);
+/* Whether this draw method is one now in place of 0xFA1D0 (the map's scrolling line, and the words of the DJ's spoken
+ * calls). */
+int gamemenus_news_method(unsigned long draw);
