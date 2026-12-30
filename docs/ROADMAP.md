@@ -14,11 +14,18 @@ Two releases in one (the user, 2026-12-30): your controls and your music, and th
 
 ## Alpha 13: Smooth everywhere
 
-- **Photo mode's panel** in ReJet's style.
+A small finishing release, planned as the last with new features before 1.0 (the user, 2026-12-30).
+
+- **The last of the old look:** photo mode's panel, the lost-controller message, a briefing's "Are you ready?", the Garage's Test Run and Graffiti Wars' score boxes.
+- **Hitches:** find and smooth out what's left, starting with the quarter of a second on entering a new area (KNOWN_BUGS.md).
 - **Less work per frame**, above all for longer draw distances on the Steam Deck.
-- **The white effects on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10)); sooner if its cause is found.
-- **The Japanese disc.**
-- **Smooth motion above 60 fps, a trial:** the camera alone first, dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
+- **Smooth motion above 60 fps, one last trial:** drawing in-between frames, the camera alone first; dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
+- **Shimmering windows and walls, one last try** ([SHIMMER.md](SHIMMER.md)), with **an "Insane" draw distance** to see what drawing everything does, for pop-in too.
+- **The white effects on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10)); it needs more information from the player who saw it.
+- **What players report** from 0.12.0.
+- If there's time: the Classic Garage's Graffiti icon on the Steam Deck. ReJet's own Garage menu comes first.
+
+An alpha 14 only if the fixes need one.
 
 ## Beta, when
 
@@ -28,12 +35,16 @@ Two releases in one (the user, 2026-12-30): your controls and your music, and th
 - every versus mode has been checked;
 - other players have finished the game too.
 
+## Release candidates, then 1.0
+
+After alpha 13, fixes only: finish the story on the NTSC-U disc, check every versus mode, and fix what players find. Once the list above is met, 1.0.0 goes out as release candidates for players to test, as many as it takes, and then as 1.0.0.
+
 ## Backlog
 
 Not promised, in no order:
 
+- **The Japanese disc**, after 1.0.
 - **Precise depth:** a reversed floating-point depth buffer, so layers a model puts almost on top of each other keep their order on every graphics chip (the Garage's Graffiti icon on the Deck). It changes every 3D draw, so it needs a release's worth of testing.
-- **Shimmering windows** (Chuo Street, 99th Street): the cause and what has been tried are in [SHIMMER.md](SHIMMER.md).
 - **The ReJet HUD in OBS's Game Capture** with anti-aliasing on. OBS reads render target 0, so bind the back buffer just before PresentEx and the game's surface again after it, then restore the viewport, which SetRenderTarget resets.
 - **The ReJet HUD's last pieces:** the race finish time, race item 1 (shown as "!"), the yellow tile's other states, the unknown nodes 0x101BC0 and 0x105A90.
 - **To check against the original:** the camera going through scenery, and incoming calls that sometimes cut off near the end.
