@@ -6755,16 +6755,17 @@ int menu_versus_setup(const VersusSetup *v)
         letters(what == 0 ? MODE[v->mode] : what == 1 ? MISSION[v->mission] : STAGE[v->stage], TX(x + 570 * k), TB(cy), TB(900), TB(40), C_FIELD);
     }
     for (int i = band + 1; i < 5 && (i < 3 || joins); i++) { /* what's still to come */
-        const float y = 880 + 112 * (float)(i - band - 1), x = L + 330 + 60 * (float)(i - band - 1);
-        soft_box(TX(x), TB(y), canvas_right() + 300, TB(y + 96), C_INK);
-        letters(STEP[i], TX(x + 40), TB(y + 48), TB(400), TB(40), step == 4 ? C_WHITE : C_FAINT);
+        /* closer together on an ultrawide screen, where the lean takes their left ends further down */
+        const float pitch = wide > 2800 ? 92.0f : 112.0f, y = 880 + pitch * (float)(i - band - 1), x = L + 330 + 60 * (float)(i - band - 1), mid = y + (wide > 2800 ? 40.0f : 48.0f);
+        soft_box(TX(x), TB(y), canvas_right() + 300, TB(y + (wide > 2800 ? 80.0f : 96.0f)), C_INK);
+        letters(STEP[i], TX(x + 40), TB(mid), TB(400), TB(40), step == 4 ? C_WHITE : C_FAINT);
         if (step == 4) {
             const float tx = x + 470 * k, w = letters_wide(TEAM[v->team & 3]) * 40;
-            letters(TEAM[v->team & 3], TX(tx), TB(y + 48), TB(1200), TB(40), C_FIELD);
+            letters(TEAM[v->team & 3], TX(tx), TB(mid), TB(1200), TB(40), C_FIELD);
             if (v->teams)
                 for (int s = -1; s <= 1; s += 2) { /* there are others */
                     const float ax = s < 0 ? tx - 34 : tx + w + 34, reach = (float)s * (18 + 4 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853)));
-                    const float p[6] = {ax, y + 24, ax + reach, y + 48, ax, y + 72};
+                    const float p[6] = {ax, mid - 24, ax + reach, mid, ax, mid + 24};
                     board_shape(p, 3, C_CYAN);
                 }
         }
