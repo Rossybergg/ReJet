@@ -401,7 +401,7 @@ Thanks to everyone who has played ReJet, reported issues and shared feedback.
 
 - [Watch the ReJet showcase](https://www.youtube.com/watch?v=yMTxnX0gxN0) for a look at the game in motion.
 - [See the 72 achievements in action](https://www.youtube.com/shorts/wXVTkwS2K3E) in a YouTube Short.
-- [Tune in to ReJet Radio — 132 FM](https://www.youtube.com/watch?v=AkU26JScE08) for the full **ReJet Theme** by ROSSYBERGG.
+- [Tune in to ReJet Radio — 132 FM](https://www.youtube.com/watch?v=AkU26JScE08) for the full **ReJet Theme**, from the ReJet OST.
 
 ## How ReJet works
 
