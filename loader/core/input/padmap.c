@@ -2,7 +2,7 @@
 #include "input/padmap.h"
 
 /* SDL_GamepadType and SDL_GamepadButtonLabel values (input/sdl3.h; repeated so this file needs nothing of SDL) */
-enum { T_PS3 = 4, T_PS5 = 6, T_SWITCH_PRO = 7, T_GAMECUBE = 11 };
+enum { T_PS3 = 4, T_PS5 = 6, T_SWITCH_PRO = 7, T_GAMECUBE = 11, T_STEAM = 12 };
 enum { L_A = 1, L_TRIANGLE = 8 };
 
 PadLook padmap_look(PadKind kind)
@@ -11,6 +11,7 @@ PadLook padmap_look(PadKind kind)
         [PADKIND_XBOX] = {PADKIND_XBOX, {FACE_A, FACE_B, FACE_X, FACE_Y}},
         [PADKIND_PLAYSTATION] = {PADKIND_PLAYSTATION, {FACE_CROSS, FACE_CIRCLE, FACE_SQUARE, FACE_TRIANGLE}},
         [PADKIND_NINTENDO] = {PADKIND_NINTENDO, {FACE_B, FACE_A, FACE_Y, FACE_X}},
+        [PADKIND_DECK] = {PADKIND_DECK, {FACE_A, FACE_B, FACE_X, FACE_Y}},
     };
     return looks[(unsigned)kind < PADKIND_COUNT ? kind : PADKIND_XBOX];
 }
@@ -19,6 +20,7 @@ PadLook padmap_look_sdl(int sdl_type, const int label[4])
 {
     PadLook k = padmap_look(sdl_type >= T_PS3 && sdl_type <= T_PS5                ? PADKIND_PLAYSTATION
                             : sdl_type >= T_SWITCH_PRO && sdl_type <= T_GAMECUBE ? PADKIND_NINTENDO
+                            : sdl_type == T_STEAM                                ? PADKIND_DECK
                                                                                  : PADKIND_XBOX);
     for (int i = 0; i < 4; i++)
         if (label[i] < L_A || label[i] > L_TRIANGLE)
@@ -34,6 +36,7 @@ const char *padmap_shoulder(PadKind kind, int i)
         [PADKIND_XBOX] = {"LB", "RB", "LT", "RT"},
         [PADKIND_PLAYSTATION] = {"L1", "R1", "L2", "R2"},
         [PADKIND_NINTENDO] = {"L", "R", "ZL", "ZR"},
+        [PADKIND_DECK] = {"L1", "R1", "L2", "R2"},
     };
     return names[(unsigned)kind < PADKIND_COUNT ? kind : PADKIND_XBOX][i & 3];
 }

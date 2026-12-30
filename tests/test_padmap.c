@@ -24,10 +24,10 @@ void test_padmap(void)
         CHECK_EQ(k.kind, PADKIND_NINTENDO);
         CHECK(k.face[0] == FACE_B && k.face[1] == FACE_A && k.face[2] == FACE_Y && k.face[3] == FACE_X);
     }
-    /* Xbox, unknown and Steam controllers, and types SDL adds later */
+    /* Xbox and unknown controllers, and types SDL adds later */
     CHECK_EQ(padmap_look_sdl(3, letters).kind, PADKIND_XBOX);
     CHECK_EQ(padmap_look_sdl(0, unknown).kind, PADKIND_XBOX);
-    CHECK_EQ(padmap_look_sdl(12, unknown).kind, PADKIND_XBOX);
+    CHECK_EQ(padmap_look_sdl(12, unknown).kind, PADKIND_DECK); /* Valve's own */
     CHECK_EQ(padmap_look_sdl(99, unknown).kind, PADKIND_XBOX);
     {
         PadLook k = padmap_look_sdl(0, unknown);
@@ -43,6 +43,7 @@ void test_padmap(void)
     CHECK_EQ(padmap_look((PadKind)7).kind, PADKIND_XBOX);
     CHECK(padmap_shoulder(PADKIND_PLAYSTATION, 2)[0] == 'L' && padmap_shoulder(PADKIND_PLAYSTATION, 2)[1] == '2');
     CHECK(padmap_shoulder(PADKIND_NINTENDO, 3)[0] == 'Z');
+    CHECK(padmap_shoulder(PADKIND_DECK, 0)[0] == 'L' && padmap_shoulder(PADKIND_DECK, 0)[1] == '1');
     CHECK(padmap_face_name(FACE_CROSS)[1] == 'r');
 
     /* players: XInput pads keep XInput's own numbers, as they always had */

@@ -138,7 +138,7 @@ void settings_load(void)
     GET("Game", "CameraInvertX", camera_invert_x, 0, 1);
     GET("Game", "CameraInvertY", camera_invert_y, 0, 1);
     GET("Input", "OtherControllers", other_pads, 0, 1);
-    GET("Input", "ButtonIcons", pad_icons, 0, 3);
+    GET("Input", "ButtonIcons", pad_icons, 0, 4);
     GET("Audio", "Volume", volume, 0, 100);
     GET("Audio", "MuteInBackground", mute_in_background, 0, 1);
     GET("Console", "Language", language, GAME_LANG_JAPANESE, GAME_LANG_ITALIAN);

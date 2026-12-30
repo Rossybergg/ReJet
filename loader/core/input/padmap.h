@@ -4,7 +4,7 @@
 
 #define PAD_PORTS 4
 
-typedef enum PadKind { PADKIND_XBOX, PADKIND_PLAYSTATION, PADKIND_NINTENDO, PADKIND_COUNT } PadKind;
+typedef enum PadKind { PADKIND_XBOX, PADKIND_PLAYSTATION, PADKIND_NINTENDO, PADKIND_DECK, PADKIND_COUNT } PadKind;
 
 /* What is printed on a face button. The first four are the letters, the last four PlayStation's symbols. */
 typedef enum PadFace { FACE_A, FACE_B, FACE_X, FACE_Y, FACE_CROSS, FACE_CIRCLE, FACE_SQUARE, FACE_TRIANGLE } PadFace;

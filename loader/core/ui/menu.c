@@ -960,7 +960,7 @@ static float logo(float x, float y, float h, DWORD c)
 
 /* Controller buttons as icons, `h` canvas units tall at (x, y); return the width. Face buttons
  * as the controller in use has them (pads_look): the Xbox's colours with the letter, PlayStation's symbols, or
- * Nintendo's plain letters; bumpers, triggers and the d-pad in dark grey; Menu
+ * Nintendo's and the Steam Deck's plain letters; bumpers, triggers and the d-pad in dark grey; Menu
  * (Start) and View (Back) with their symbols; the sticks as dark rings with L or R. */
 enum { BTN_A, BTN_B, BTN_X, BTN_Y, BTN_LB, BTN_RB, BTN_LT, BTN_RT, BTN_START, BTN_BACK, BTN_DPAD, BTN_LS, BTN_RS };
 
@@ -990,7 +990,7 @@ static float button_icon(int b, float x, float y, float h)
             shape(SHAPE_PS_CROSS + f - FACE_CROSS, x, y, h, h, symbol[f - FACE_CROSS]);
         }
         else {
-            int plain = look.kind == PADKIND_NINTENDO;
+            int plain = look.kind == PADKIND_NINTENDO || look.kind == PADKIND_DECK;
             shape(SHAPE_CIRCLE, x, y, h, h, plain ? dark : face[f]);
             text(FONT_SMALL, x + h / 2, y + (h - fh) / 2, 1, f == FACE_Y && !plain ? 0xFF1A1A1Au : C_WHITE, letter[f]);
         }
@@ -1481,7 +1481,7 @@ static const char *const HUD_NAMES[] = {"Classic", "Refined", "ReJet"}; /* rejet
 static const int HUD_SIZE[] = {50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}; /* [Game] HudSize, percent */
 static const int RUMBLE[] = {0, 25, 50, 75, 100}; /* [Game] Rumble, percent */
 static const char *const RUMBLE_NAMES[] = {"Off", "25%", "50%", "75%", "100% (original)"};
-static const char *const PAD_ICON_NAMES[] = {"Automatic", "Xbox", "PlayStation", "Nintendo"}; /* PadKind + 1 */
+static const char *const PAD_ICON_NAMES[] = {"Automatic", "Xbox", "PlayStation", "Nintendo", "Steam Deck"}; /* PadKind + 1 */
 static const char *const CAMERA_SPEED_NAMES[] = {"Slow", "Normal", "Fast"};
 static const char *const HUD_SIZE_NAMES[] = {"50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%"};
 static const char *const LANG_NAMES[] = {"Japanese", "English", "French", "German", "Spanish", "Italian"};

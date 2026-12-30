@@ -388,10 +388,12 @@ static DWORD WINAPI pads_thread(LPVOID arg)
 static BOOL CALLBACK pads_start(PINIT_ONCE once, PVOID param, PVOID *context)
 {
     HANDLE h;
+    /* On a Steam Deck every controller comes as XInput with nothing to tell them apart: most likely it's the Deck's own. */
+    PadKind usual = platform_get()->steam_deck ? PADKIND_DECK : PADKIND_XBOX;
     (void)once, (void)param, (void)context;
     for (int i = 0; i < 4; i++)
-        g_xinput_look[i] = padmap_look(PADKIND_XBOX);
-    g_used = padmap_look(PADKIND_XBOX);
+        g_xinput_look[i] = padmap_look(usual);
+    g_used = padmap_look(usual);
     if (env_present("REJET_NOXINPUT")) /* ignore controllers: keyboard only */
         return TRUE;
     scan_xinput(); /* Xbox pads are there from the first read */

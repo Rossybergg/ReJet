@@ -586,5 +586,5 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 ## 2026-12-30 — Alpha 12 started: every controller, with its own buttons
 - **One place for controllers** (`input/pads.c`): five parts of ReJet each asked XInput. Looking for new pads moved to a thread, since asking about an empty slot is slow.
 - **PlayStation, Nintendo and D-Input pads (issue 11)** through SDL 3.4.22, the first third-party library (the user's decision). The repository holds no program files, so the build fetches SDL and checks it against a fixed SHA-256.
-- **Button icons follow the controller used last** (the user's request): PlayStation's symbols, Nintendo's letters, or the Xbox's. Controls > Button icons fixes one.
+- **Button icons follow the controller used last** (the user's request): PlayStation's symbols, Nintendo's letters, or the Xbox's; the Steam Deck's own on a Deck. Controls > Button icons fixes one.
 - Checked with SDL's pretend PS5 and Switch pads: menu, title and icons. **Not yet tried with a real pad that isn't an Xbox one**, nor rumble on one.
