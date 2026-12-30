@@ -147,7 +147,7 @@ static int autopress(XB_GAMEPAD *g)
  * that time (seconds from the first input poll), e.g. "3:start,5:down,6:a,9@2:start". Buttons:
  * a b x y black white start back up down left right lt rt, ls_up/ls_down/ls_left/ls_right and rs_up/rs_down/
  * rs_left/rs_right (a stick pushed fully). Ports named in the script count as connected controllers, so split
- * screen can be tested without real pads. */
+ * screen can be tested without real pads. "unplug" takes a port's controller away for as long as it's held ("9@2:unplug/5"). */
 #define SCRIPT_MAX INPUTSCRIPT_MAX
 typedef InputPress ScriptPress;
 static ScriptPress g_script[SCRIPT_MAX];
@@ -247,6 +247,15 @@ static void record_input(const XB_GAMEPAD *g)
     }
 }
 
+static int script_unplugged(DWORD port)
+{
+    const ULONGLONG t = g_script_t0 ? GetTickCount64() - g_script_t0 : 0;
+    for (int i = 0; i < g_script_n; i++)
+        if (g_script[i].port == port && t >= g_script[i].at_ms && t < g_script[i].at_ms + g_script[i].hold_ms && !strcmp(g_script[i].button, "unplug"))
+            return 1;
+    return 0;
+}
+
 /* Host controller -> Xbox gamepad. Returns 0 if nothing is connected on that port. */
 static int read_port(DWORD port, XB_GAMEPAD *g)
 {
@@ -255,6 +264,8 @@ static int read_port(DWORD port, XB_GAMEPAD *g)
     BindOut out;
     if (g_script_n < 0)
         script_load();
+    if (script_unplugged(port))
+        return 0;
     if (!pads_read_all(port, &s, &pad)) {
         if (port == 0) {
             read_keyboard(g);
