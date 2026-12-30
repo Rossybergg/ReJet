@@ -450,7 +450,9 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
         }
         if (dump_host_min >= 0 && w >= (unsigned)dump_host_min) {
             D3DLOCKED_RECT lr;
-            unsigned row = level_bytes(&fi, w, 1), rows = level_bytes(&fi, w, h) / row;
+            int blocks = (unsigned)fi.host > 0xFFFF; /* DXT: a FourCC; the others are widened from palettes and the like */
+            unsigned rows = blocks ? (h + 3) / 4 : h, row = blocks ? level_bytes(&fi, w, h) / rows
+                                                      : w * (fi.host == D3DFMT_A8R8G8B8 || fi.host == D3DFMT_X8R8G8B8 ? 4 : 2);
             char name[96];
             FILE *fp;
             CreateDirectoryA("texdump", NULL);
