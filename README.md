@@ -350,7 +350,8 @@ ReJet's priority is making the original game as stable and compatible as possibl
 
 - **Alpha 11 (out now), The Butter Update:** smoother frame pacing, stable long sessions, clearer crash reports, an optional [portable setup](#portable-setup), and the whole story played through on a Steam Deck.
 - **Alpha 12, your controls, your music:** more controllers, button remapping and custom soundtracks using music from your PC. All three are in and being tested.
-- **Alpha 13, smooth everywhere:** better performance, above all on the Steam Deck, and the Japanese release.
+- **Alpha 13, the ReJet menus:** the game's old menus redrawn sharp in ReJet's style, with the originals one setting away.
+- **Alpha 14, smooth everywhere:** better performance, above all on the Steam Deck, and the Japanese release.
 
 **Longer-term ideas:**
 

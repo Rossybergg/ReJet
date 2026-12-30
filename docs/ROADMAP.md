@@ -8,13 +8,20 @@ What's being worked on, what comes after, and what each release delivered. Plans
 - **Remapping** for controllers and the keyboard, extra buttons included. In (Controls > Change buttons and keys); still to be played by hand.
 - **Custom soundtrack:** your own music from a folder, played in place of the game's songs, with a "now playing" pop-up for both. In (Audio page); played by hand on the PC, still to be tried on the Steam Deck. The game's program shows no sign of the Xbox's own soundtrack feature (no soundtrack library function or file name found, 2026-12-30), so ReJet does all of it.
 
-## Alpha 13: Smooth everywhere
+## Alpha 13: The ReJet menus
+
+Each of the game's old menus redrawn sharp, in ReJet's style, keeping what makes it feel like JSRF. One setting, **Menus: Classic / ReJet**, beside the HUD's, brings the originals back.
+
+- **Done, on their own branch:** the title menu, the file screen and Now Loading.
+- **Next:** the character select and the map menu, with its GG notebook.
+- **Then, one at a time:** the Garage's menus and VS Mode's.
+
+## Alpha 14: Smooth everywhere
 
 - **Less work per frame**, above all for longer draw distances on the Steam Deck.
 - **The white effects on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10)); sooner if its cause is found.
 - **The Japanese disc.**
 - **Smooth motion above 60 fps, a trial:** the camera alone first, dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
-- **The ReJet title menu, file screen and Now Loading** (built on their own branch: the front of the game in ReJet's style, the originals one setting away).
 
 ## Beta, when
 
