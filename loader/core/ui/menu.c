@@ -6996,7 +6996,7 @@ int menu_result(int kind, float bar, float words, const void *whose)
     }
     g_fade = 1;
     if (split) {
-        flush();
+        screen_layer(); /* into the game's frame, before the view changes back */
         g_view_on = 0;
         g_scale = scale, g_ox = ox, g_oy = oy;
     }
