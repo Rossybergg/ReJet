@@ -378,10 +378,6 @@ static void viewport_players(void)
     CHECK(hudkit_tags_current(16800, 16770));
     CHECK(hudkit_tags_current(5, 0xFFFFFFF0ul)); /* across the frame counter's wrap */
 
-    CHECK(hudkit_item_slot_code(0x10A613));  /* inside the item slot's draw (a split-screen capture's caller) */
-    CHECK(hudkit_item_slot_code(0x10A970));
-    CHECK(!hudkit_item_slot_code(0x10A9A8)); /* past it */
-    CHECK(!hudkit_item_slot_code(0x1081D2)); /* the deferred list that calls it */
     {
         int spin;
         CHECK_EQ(hudkit_item_from_stat(-1, 500, &spin), -1); /* nothing held */

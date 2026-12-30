@@ -2975,29 +2975,13 @@ static void apply_lazy_states(void)
  * Returns 0 to skip the draw. */
 static int after_call(DWORD a);
 
-/* The game's item slot (FUN_0010A590, to 0x10A9A8) among the nearest game-code callers of this draw. */
-static int drawn_by_item_slot(void)
-{
-    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 2048);
-    int n = 0;
-    for (int i = 0; sp + i < end && n < 6; i++) /* real return addresses only, as find_game_callers */
-        if (sp[i] >= GAME_CODE_START + 5 && sp[i] < GAME_CODE_END && after_call(sp[i])) {
-            if (hudkit_item_slot_code(sp[i]))
-                return 1;
-            n++;
-        }
-    return 0;
-}
-
-volatile int g_hide_game_item_slot;
+volatile int g_drop_draws; /* the game's item slot is drawing, and ReJet draws its own (hud.c, item_slot_draw) */
 
 static int prepare_draw(void)
 {
     if (!g_dev)
         return 0;
-    /* The ReJet HUD draws every item itself. In split screen player 1's slot is drawn only through a deferred 3D list
-     * (0x5F0D0 -> 0x1080A0 -> 0x46EF0), outside the HUD walk that leaves it out, so its draws are dropped here. */
-    if (g_hide_game_item_slot && drawn_by_item_slot())
+    if (g_drop_draws)
         return 0;
     { /* REJET_HIDEPATH=vs or ff: hide every draw by vertex programs, or every fixed-function draw (debugging which
        * path a layer is drawn by, 2026-12-16: the shimmering shop front in Chuo Street) */

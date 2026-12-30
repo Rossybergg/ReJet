@@ -462,11 +462,6 @@ int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w
     return hudkit_viewport_player(x, y, w, h, sw, sh);
 }
 
-int hudkit_item_slot_code(unsigned long addr)
-{
-    return addr >= 0x0010A590ul && addr < 0x0010A9A8ul;
-}
-
 int hudkit_item_from_stat(int held, unsigned long since, int *spinning)
 {
     *spinning = 0;

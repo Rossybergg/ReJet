@@ -101,10 +101,6 @@ int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, un
 /* Whose values a HUD tree drawn in that viewport holds: the player's (hudkit_viewport_player), or `shared` for a tree
  * drawn over the whole screen while split screen is on (the race's shared pieces; it moved player 1's HUD into player
  * 2's half, user 2026-12-14). */
-/* Whether a game-code address is inside the item slot's draw (FUN_0010A590, 0x10A590-0x10A9A7): its draws are dropped
- * while the ReJet HUD draws the items (d3d.c, drawn_by_item_slot). */
-int hudkit_item_slot_code(unsigned long addr);
-
 /* The item icon from the held item alone (stat 0xC: -1 none, 0 boost ready, 1-8 a pickup), `since` frames after it was picked
  * up: ReJet's own spin through the nine icons for 180 frames (the slot's), 6 frames each, then the item. -1: no tile
  * (nothing, or boost ready, which is the arrows). */

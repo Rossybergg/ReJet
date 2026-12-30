@@ -199,6 +199,11 @@ The game's objects by number are pointers from `*(0x236580) + 0x98`. ReJet (`ui/
 - Its pages, each drawn by slot 3 of its own object: 0 where to save (0x11EDF0; not seen with only a hard disk), 1 the files (0x11E6E0), 2 yes / no (0x11F4C0; 0 is yes, it starts on no).
 - **The message box**, object 0x12B0, vtable 0x1CDC38, draw 0x6F4D0, its text at `+0xA0`. The save messages are at 0x2019F4, a table for each language: 0 loading, 5 saving, 8 loaded, 9 saved. Those four are said on ReJet's band; any other stays the game's box.
 
+## The DJ's calls (2026-12-30)
+
+- A call is a bubble object, class 0xFE240 (vtable 0x1D5970, draw 0xFE6E0), with a portrait (vtable 0x1D5A38, draw 0x1004A0, the speaker at `+0x4C`). A mission's spoken calls use another, vtable 0x1D58E8, draw 0xFBD40: state `+0x98` (3 to 5 while up), its bubble model `+0x94`, its words `+0xB8` (drawn by 0xFA1D0).
+- Until 0.12 the ReJet HUD hid 0xFBD40, taken for the soul pickup's title, and dropped the portrait in races: draws of the item slot (0x10A590) were told by return addresses on the stack, and old ones left there matched. The slot's own draw method now marks its draws (`item_slot_draw`).
+
 ## Areas, stages and missions (2026-12-13, `REJET_STAGELOG`)
 
 - Each area of the city is a **stage**, numbered as two digits packed in a DWORD (high word, low word): Stg12 is 0x00010002. Stage files are `Media\Stage\Stg%1d%1d_%s` (0x368E0 builds the name; a high digit of 4 or a low digit of 6 and up is a custom stage, from `A:\Media\Stage\Custom\`).

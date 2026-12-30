@@ -458,6 +458,33 @@ static void log_soul_nodes(DWORD draw, const unsigned char *node)
 
 static void __fastcall hud_draw_tree_walk(unsigned char *node);
 
+/* The game's item slot (0x10A590), with its draws dropped while the ReJet HUD shows the item. Leaving it out of the HUD
+ * walk isn't enough: in split screen player 1's is drawn only through a deferred 3D list (0x5F0D0, 0x1080A0, 0x46EF0).
+ * This was told from the return addresses on the stack until 2026-12-30, and ones left over from the slot's last draw
+ * took the DJ's picture and bubble with it in races. */
+typedef void(__fastcall *ItemSlotFn)(void *self, void *edx_unused, int pass);
+static ItemSlotFn g_item_slot;
+
+static void __fastcall item_slot_draw(void *self, void *edx, int pass)
+{
+    g_drop_draws = hud_style_now() == 2;
+    g_item_slot(self, edx, pass);
+    g_drop_draws = 0;
+}
+
+void hud_install(void)
+{
+    DWORD *slot = (DWORD *)(UINT_PTR)GA(0x1D5E34), old; /* vtable 0x1D5E28, slot 3 */
+    if (*slot != GA(0x10A590)) {
+        log_printf("hud: the item slot's vtable isn't as expected; the game's item slot stays\n");
+        return;
+    }
+    g_item_slot = (ItemSlotFn)(UINT_PTR)*slot;
+    VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &old);
+    *slot = (DWORD)(UINT_PTR)item_slot_draw;
+    VirtualProtect(slot, sizeof *slot, old, &old);
+}
+
 /* Players' trees walked this frame and the last: how many players there are, even where two viewports would share a
  * slot (a three-player layout with a full-width half, hudkit_viewport_player). */
 static ULONG g_trees_frame;
@@ -469,7 +496,6 @@ static void __fastcall hud_draw_tree(unsigned char *node)
     static int depth;
     if (depth++ == 0) {
         unsigned long x, y, w, h, sw, sh;
-        g_hide_game_item_slot = hud_style_now() == 2;
         int p;
         static int logged[HUD_PLAYERS + 1];
         d3d_viewport(&x, &y, &w, &h, &sw, &sh);
@@ -505,6 +531,8 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
     for (; node; node = *(unsigned char **)(node + 0x30)) {
         if (!(*(DWORD *)(node + 4) & 0x40000)) {
             DWORD draw = (*(DWORD **)node)[3];
+            if (draw == (DWORD)(UINT_PTR)item_slot_draw)
+                draw = GA(0x10A590);
             note(draw, node);
             log_values(draw, node);
             log_active(draw);
@@ -512,11 +540,15 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             if (draw == GA(0xF8A40) &&
                 hudkit_talk_box_showing(*(const DWORD *)(node + 0x48), *(const DWORD *)(node + 0x170)))
                 g_talk_frame = d3d_frame(); /* the DJ's call and other talk boxes: bottom left, where ReJet's area is */
+            /* the DJ's spoken calls are another object: its bubble model at +0x94, state +0x98 (3 to 5 while up) */
+            if (draw == GA(0xFBD40) && *(const DWORD *)(node + 0x98) - 3 <= 2 && *(const DWORD *)(node + 0xB8))
+                g_talk_frame = d3d_frame();
             log_soul_nodes(draw, node);
             int skip = (g_hide == 1 || photo_active()) && draw >= HUD_CODE_START && draw < HUD_CODE_END; /* photo mode: no HUD */
             /* photo mode: no talk boxes either (Roboy's line stayed up, 2026-12-22): the message window, its bubble and
              * the node that holds them, which live outside the HUD module */
-            if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540)))
+            if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540) || draw == GA(0xFBD40) ||
+                                   draw == GA(0xFA1D0)))
                 skip = 1;
             if (draw == GA(0x10DEA0)) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
                 float top = *(const float *)(node + 0x1D4);
@@ -578,7 +610,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             }
             else if (draw == GA(0x1054D0)) { /* a graffiti soul picked up: its number (+0x11C, its own player's stat
                                           * 0xB + 1). The game shows it on and off through the pickup's camera spin
-                                          * (flag 0x100000), with a 3D title (0xFBD40); ReJet shows "GET No. N" for
+                                          * (flag 0x100000); ReJet shows "GET No. N" for
                                           * as long as the node lives */
                 if (*(const int *)(node + 0x11C) > 0) {
                     ULONG f = d3d_frame();
@@ -698,8 +730,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                 (draw == GA(0x106AD0) || draw == GA(0x10E680) || draw == GA(0x10DEA0) || (draw == GA(0x10A590) && item_hidden) || draw == GA(0x1009F0) ||
                  draw == GA(0x102940) || draw == GA(0x104AD0) || draw == GA(0x1054D0) || draw == GA(0x10F640) ||
                  draw == GA(0x10B170) || /* Jet Technique's score: stat 6, the one ReJet's HUDs show */
-                 (hud_style_now() == 2 && (draw == GA(0x1037D0) || draw == GA(0x104500))) || /* position, lap */
-                 draw == GA(0xFBD40))) /* 0xFBD40: the soul pickup's 3D title, replaced by ReJet's "GET No. N" */
+                 (hud_style_now() == 2 && (draw == GA(0x1037D0) || draw == GA(0x104500))))) /* position, lap */
                 skip = 1;
             if (g_hide == 2) { /* research: from frame 4200, hide HUD_METHODS[k] for 480 frames each, then none */
                 static int last = -1;
