@@ -467,6 +467,13 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node);
 static HudCall g_call;
 static ULONG g_call_frame = (ULONG)-1000;
 
+/* A speech bubble's fields past +0x48, and its words' past +0x170, sit 4 bytes earlier on the US disc (its constructors at
+ * 0xFD8B9 and its words' step at 0xF8B10). */
+static DWORD talk_field(const unsigned char *node, int pal_offset)
+{
+    return *(const DWORD *)(node + pal_offset - (GA(0xFE6E0) != 0xFE6E0 ? 4 : 0));
+}
+
 /* If ReJet's strip shows the call held by `bubble`, takes it in and returns 1: the game's is then left out. The rest
  * stay the game's own: talks you answer or press a button through (they stop you and need its prompts), and Japanese. */
 static int read_call(unsigned char *bubble, int before)
@@ -488,7 +495,7 @@ static int read_call(unsigned char *bubble, int before)
     }
     if (!words) /* not made yet, or already gone: the bubble outlives its words by a few frames */
         return before >= 0 ? before : face != NULL;
-    if (!face || !*(const unsigned char *const *)(words + 0x50) || *(const DWORD *)(words + 0x1A4))
+    if (!face || !*(const unsigned char *const *)(words + 0x50) || talk_field(words, 0x1A4))
         return 0;
     state = *(const DWORD *)(words + 0x170);
     if (state == 6) /* a question */
@@ -545,6 +552,53 @@ static int take_call(unsigned char *bubble)
     return seen[k].taken;
 }
 
+/* The same for a speech bubble (kind 1 at +0x80): its words in `t`. The game keeps its timing, its typing and what it waits
+ * for; a question's answers are the game's own, over the bubble. */
+static int read_talk(const unsigned char *bubble, HudTalk *t)
+{
+    static HudTalk last; /* once a page is done the game moves on from it before the words have faded */
+    const unsigned char *words = NULL, *page;
+    DWORD state;
+    int n = 0;
+    if (hud_style_now() != 2 || d3d_split_screen() || photo_active() || talk_field(bubble, 0x80) != 1 ||
+        !*(const int *)(UINT_PTR)GA(0x258818)) /* Japanese */
+        return 0;
+    memset(t, 0, sizeof *t);
+    t->bubble = bubble;
+    t->button = talk_field(bubble, 0x7C) != 0;
+    for (unsigned char *k = *(unsigned char *const *)(bubble + 0x28); k && n < 16; k = *(unsigned char **)(k + 0x30), n++)
+        if ((*(DWORD **)k)[3] == GA(0xF8A40))
+            words = k;
+    if (!words || !*(const unsigned char *const *)(words + 0x50))
+        return 1;
+    state = *(const DWORD *)(words + 0x170);
+    if (state < 2 || state > 7)
+        return 1;
+    if (state >= 6) {
+        if (last.bubble == bubble) {
+            memcpy(t->text, last.text, sizeof t->text);
+            memcpy(t->marked, last.marked, sizeof t->marked);
+            t->shown = (int)strlen(t->text);
+        }
+    }
+    else {
+        page = *(const unsigned char *const *)(words + 0x50) + *(const DWORD *)(words + 0x15C) * 0x114u;
+        if (!hudkit_call_text(page, words + 0x54, t->text, t->marked, sizeof t->text, &t->shown) && *page)
+            return 0;
+        if (hud_logging() && strcmp(t->text, last.text))
+            log_printf("hud: speech bubble, frame %lu: %s\n", d3d_frame(), t->text);
+        last = *t;
+    }
+    t->fade = state == 7 ? (float)(talk_field(words, 0x1A0) & 0xFF) / 255 : 1;
+    return 1;
+}
+
+static int take_talk(const unsigned char *bubble)
+{
+    static HudTalk t;
+    return read_talk(bubble, &t) && menu_talk_box(&t);
+}
+
 int hud_call(HudCall *out)
 {
     *out = g_call;
@@ -563,6 +617,22 @@ static void __fastcall item_slot_draw(void *self, void *edx, int pass)
     g_drop_draws = hud_style_now() == 2;
     g_item_slot(self, edx, pass);
     g_drop_draws = 0;
+}
+
+/* The icon over someone you can talk to (0x1017A0, kind 1 at +0x60): ReJet draws its own where the game's would have been,
+ * with the game's own movement. Kinds 0 and 2, the game's other markers, stay as they are. */
+static int talk_icon(unsigned char *node)
+{
+    float place[9];
+    if (*(const DWORD *)(node + 0x60) != 1 || hud_style_now() != 2 || !menu_talk_icon(NULL))
+        return 0;
+    d3d_dropped_place(place); /* forget any older one */
+    g_drop_draws = 3;
+    ((NodeDraw)(UINT_PTR)GA(0x1017A0))(node, NULL, 0);
+    g_drop_draws = 0;
+    if (d3d_dropped_place(place))
+        menu_talk_icon(place);
+    return 1;
 }
 
 void hud_install(void)
@@ -645,11 +715,11 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                                    draw == GA(0xFA1D0) || gamemenus_news_method(draw)))
                 skip = 1;
             if (draw == GA(0xFE6E0) || draw == GA(0xFBD40)) {
-                taken = take_call(node) ? node : NULL;
+                taken = take_call(node) || (draw == GA(0xFE6E0) && take_talk(node)) ? node : NULL;
                 if (taken)
                     skip = 1;
             }
-            else if (taken && (draw == GA(0x1004A0) || draw == GA(0xF8A40)) && *(const unsigned char *const *)(node + 0x24) == taken)
+            else if (taken && (draw == GA(0x1004A0) || draw == GA(0xF8A40) || *(DWORD *)node == GA(0x1D2338) /* its button */) && *(const unsigned char *const *)(node + 0x24) == taken)
                 skip = 1;
             if (draw == GA(0x10DEA0)) { /* speed: current (+0x1D0, clamped) over the maximum (+0x1D4), as its update (0x10DDA0) */
                 float top = *(const float *)(node + 0x1D4);
@@ -873,7 +943,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                     d3d_clip_sides(0);
                     *state = was;
                 }
-                else
+                else if (draw != GA(0x1017A0) || !talk_icon(node))
                     ((NodeDraw)(UINT_PTR)draw)(node, NULL, 0);
                 g_hud_in_draw = 0;
                 ((MatrixFn)(UINT_PTR)GA(0x1BB510))();

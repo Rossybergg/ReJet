@@ -108,3 +108,10 @@ Where the notes below differ (bar marks on every strip, sizes), this list is the
 - **Left to the game:** talks you press through, questions (Roboy's), Japanese, split screen and photo mode.
 - **Once decided, a bubble stays decided:** its words go a few frames before the bubble itself, and the game's empty bubble showed for a moment then (the user, 2026-12-30). A banner's bubble can be up at the same time, so each is remembered by itself.
 - `REJET_HUDTEST=5` shows a test call; `REJET_HUDLOG=1` logs each one and who draws it.
+
+### Speech bubbles and the talk icon (2026-12-30)
+
+- With the ReJet HUD, a character's speech bubble keeps the game's shape and place but is drawn sharp at any resolution (the user's pick, B): off-white, a thick near-black outline, a yellow edge down and right. The words are in Barlow Medium, as light as the game's own letters (the user), and type out as the game types them. Marked words are teal. The button to press sits inside, lower right, and is the connected controller's (Xbox, PlayStation, Nintendo, Steam Deck, or the key).
+- **The talk icon** beside someone you can talk to is a small yellow bubble with moving sound bars (the user's pick, 3). It follows the game's own movement: the game's draw is dropped (`g_drop_draws` 3) and its transform kept (`d3d_dropped_place`), and `menu_talk_icon` draws through that.
+- **Where it comes from:** `take_talk` and `talk_icon` (hud.c); `menu_talk_box` and `menu_talk_icon` (menu.c). How the game holds them is in SUBSYSTEMS.md.
+- **Left to the game:** the speaker's name, questions and their answers, portrait talks you press through, Japanese, split screen, photo mode, and everything with Classic or Refined.

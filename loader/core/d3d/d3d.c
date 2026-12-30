@@ -3067,12 +3067,39 @@ static int after_call(DWORD a);
 volatile int g_drop_draws; /* the game's item slot is drawing, and ReJet draws its own (hud.c, item_slot_draw) */
 
 IDirect3DBaseTexture9 *g_dropped_tex;
+static float g_dropped_place[9];
+static int g_dropped_placed;
+
+int d3d_dropped_place(float place[9])
+{
+    const int is = g_dropped_placed;
+    memcpy(place, g_dropped_place, sizeof g_dropped_place);
+    g_dropped_placed = 0;
+    return is;
+}
+
+/* Where the game's transforms put a point of a flat model (its z 0) in its viewport. */
+static void dropped_place(void)
+{
+    const D3DMATRIX wv = mat_mul(&g_xform[6], &g_xform[0]), m = mat_mul(&wv, &g_xform[1]);
+    const int row[3] = {0, 1, 3};
+    for (int i = 0; i < 3; i++) {
+        const float *r = m.m[row[i]];
+        g_dropped_place[3 * i] = (r[0] + r[3]) / 2;
+        g_dropped_place[3 * i + 1] = (r[3] - r[1]) / 2;
+        g_dropped_place[3 * i + 2] = r[3];
+    }
+    g_dropped_placed = 1;
+}
+
 static int prepare_draw(void)
 {
     if (!g_dev)
         return 0;
     if (g_drop_draws) {
         float scale[2];
+        if (g_drop_draws == 3 && !g_dropped_placed && !(g_cur_vs & 1))
+            dropped_place();
         if (!g_dropped_tex && g_drop_draws == 2 && g_textures[0])
             g_dropped_tex = tex_get((IDirect3DDevice9 *)g_dev, g_textures[0], scale);
         return 0;

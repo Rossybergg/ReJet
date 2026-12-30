@@ -65,6 +65,16 @@ typedef struct HudCall {
 /* The newest call; 1 while it's on. */
 int hud_call(HudCall *out);
 
+/* What someone says in a speech bubble while the game stops for it (a cutscene, Roboy): ReJet draws the bubble (menu.c). */
+typedef struct HudTalk {
+    const void *bubble;        /* the game's: another one is another bubble */
+    char text[256];            /* as HudCall's: nothing yet, or no more, is an empty bubble */
+    unsigned char marked[256];
+    int shown;
+    float fade;                /* the words', 0..1 */
+    int button;                /* it waits for A */
+} HudTalk;
+
 #define HUD_PLAYERS 4
 /* How many players' HUDs drew lately (1 single player, 2-4 split screen), and the viewport each drew in (Xbox px). */
 int hud_players(void);

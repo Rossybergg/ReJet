@@ -207,6 +207,11 @@ int menu_versus_pause(int over, int choice);
  * the bar and the words are in (0..1), and the object it's drawn for. 0 if ReJet's HUD is off or it has no such words. */
 int menu_result(int kind, float bar, float words, const void *whose);
 #define MENU_RESULT_LESSON 0x100 /* menu_result's kind for a lesson's GO, and OK after it */
+/* A speech bubble in ReJet's look, into the game's frame; 0 if it can't be drawn now. */
+struct HudTalk;
+int menu_talk_box(const struct HudTalk *talk);
+/* The icon over someone you can talk to, where d3d_dropped_place says. NULL only asks whether it can be drawn now. */
+int menu_talk_icon(const float *place);
 /* The choice after a lost mission: have another go, or leave. */
 int menu_retry(int again, int to_garage);
 int menu_countdown(int at, const float bright[4], const float grow[4], int leaving);

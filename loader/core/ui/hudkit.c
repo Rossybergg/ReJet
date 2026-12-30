@@ -114,6 +114,8 @@ int hudkit_message_text(const unsigned char *s, char *out, int cap)
     return n > 0;
 }
 
+enum { WIDE_DOTS = 0x100 }; /* call_letter: three full stops */
+
 /* The next letter of marked-up text: 0 at its end, -1 for Japanese. Follows the colour. */
 static int call_letter(const unsigned char **at, int *mark)
 {
@@ -122,7 +124,13 @@ static int call_letter(const unsigned char **at, int *mark)
     while (*s && !c) {
         if (*s != '$' || !s[1]) {
             c = *s++;
-            if (c >= 0x7F && c < 0xA0)
+            if (c == 0x81 && !*s) { /* its second half isn't typed yet */
+                c = 0;
+                break;
+            }
+            if (c == 0x81 && wide_sign(*s))
+                c = *s == 0x63 ? WIDE_DOTS : wide_sign(*s), s++;
+            else if (c >= 0x7F && c < 0xA0)
                 c = -1;
             else if (c < 0x20)
                 c = ' ';
@@ -156,7 +164,7 @@ static int call_letters(const unsigned char *s, char *text, unsigned char *marke
             gap = c == '\n' || gap == '\n' ? '\n' : ' ';
             continue;
         }
-        if (n + 2 >= cap)
+        if (n + 4 >= cap)
             return -1;
         if (gap && n) {
             if (text)
@@ -164,11 +172,14 @@ static int call_letters(const unsigned char *s, char *text, unsigned char *marke
             n++;
         }
         if (text) { /* a full stop goes with the words before it */
-            text[n] = (char)c;
-            marked[n] = (unsigned char)(mark || (!gap && n && marked[n - 1] && strchr(".,!?", c)));
+            text[n] = (char)(c == WIDE_DOTS ? '.' : c);
+            marked[n] = (unsigned char)(mark || (!gap && n && marked[n - 1] && strchr(".,!?", text[n])));
         }
         gap = 0;
         n++;
+        for (int i = 0; c == WIDE_DOTS && i < 2; i++, n++)
+            if (text)
+                text[n] = '.', marked[n] = marked[n - 1];
     }
     if (text)
         text[n] = 0;

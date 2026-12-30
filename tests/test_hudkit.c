@@ -259,6 +259,12 @@ static void calls(void)
     CHECK(shown == 18 && !m[0] && !m[17] && m[19] && m[43] && m[44]);
     hudkit_call_lines(s, m, 1);
     CHECK(s[18] == '\n'); /* what to do keeps its own line */
+    /* a speech bubble's wide signs: quotes, three dots and a space (0x81 and a second byte) */
+    n = hudkit_call_text((const unsigned char *)"Heh\x81\x63 the\x81\x40\x81\x67Right Trigger\x81\x68.", (const unsigned char *)"Heh\x81\x63 the\x81",
+                         s, m, sizeof s, &shown);
+    CHECK(n == 27 && !strcmp(s, "Heh... the \"Right Trigger\"."));
+    CHECK(shown == 10); /* half a sign typed isn't shown yet */
+    CHECK(!hudkit_call_text((const unsigned char *)"Hi\x81\x63", NULL, s, m, 5, &shown)); /* no room for the dots: refused */
     n = hudkit_call_text((const unsigned char *)"If you are slow, they are$ngonna grab you. ", (const unsigned char *)"If you", s, m, sizeof s, &shown);
     CHECK(n == 41 && shown == 6 && s[25] == '\n');
     hudkit_call_lines(s, m, 0);

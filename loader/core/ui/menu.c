@@ -122,8 +122,9 @@ static float ease_back(float t) /* overshoots a little, then settles */
 
 /* ------------------------------------------------------------------ font atlas */
 
-enum { FONT_TITLE, FONT_ITEM, FONT_SMALL, FONT_ROW, FONT_COUNT };
-#define ATLAS 2048
+enum { FONT_TITLE, FONT_ITEM, FONT_SMALL, FONT_ROW, FONT_TALK, FONT_COUNT };
+#define ATLAS 2048 /* its width, and its height ... */
+static int g_atlas_h = ATLAS; /* ... but taller above 1440p, where the letters need more room */
 #define FIRST_CHAR 32
 #define LAST_CHAR 255 /* Latin-1 (the game's European text) in the small font; ASCII to 126 in the others */
 #define LAST_ASCII 126
@@ -698,12 +699,13 @@ static int build_atlas(UINT bw, UINT bh)
         {FONT_FACE_LABEL, 36, FW_NORMAL, 0}, /* 36: Barlow Condensed's capitals match Bahnschrift's at 34 */
         {FONT_FACE_TEXT, 24, FW_NORMAL, 0},
         {FONT_FACE_TITLE, 37, FW_BOLD, 0}, /* the ReJet menu's rows; the small font has the letters it lacks (row_font) */
+        {FONT_FACE_TEXT, 50, FW_NORMAL, 0}, /* speech bubbles: as light as the game's own letters */
     };
     HDC dc = CreateCompatibleDC(NULL);
     BITMAPINFO bi;
     DWORD *bits = NULL;
     HBITMAP bm;
-    int x = 0, y = 0, row = 0, logo_top = ATLAS - 8;
+    int x = 0, y = 0, row = 0, logo_top;
     UINT lw = 0, lh = 0;
     DWORD *logo = NULL;
     D3DLOCKED_RECT lr;
@@ -720,11 +722,13 @@ static int build_atlas(UINT bw, UINT bh)
         g_scale = (float)bw / (g_menu_fit ? 960.0f * 16.0f / 9.0f : 1280.0f);
     g_ox = ((float)bw - 1280.0f * g_scale) * 0.5f;
     g_oy = ((float)bh - 960.0f * g_scale) * 0.5f;
+    g_atlas_h = g_scale > 1.51f ? ATLAS * 3 / 2 : ATLAS;
+    logo_top = g_atlas_h - 8;
 
     memset(&bi, 0, sizeof bi);
     bi.bmiHeader.biSize = sizeof bi.bmiHeader;
     bi.bmiHeader.biWidth = ATLAS;
-    bi.bmiHeader.biHeight = -ATLAS;
+    bi.bmiHeader.biHeight = -g_atlas_h;
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&bits, NULL, 0);
@@ -744,23 +748,23 @@ static int build_atlas(UINT bw, UINT bh)
             lw = ATLAS - 16;
             lh = (UINT)((float)lw * (float)g_logo_h / (float)g_logo_w + 0.5f);
         }
-        logo_top = ATLAS - 8 - (int)lh;
+        logo_top = g_atlas_h - 8 - (int)lh;
         g_lu0 = 0.5f / ATLAS;
-        g_lv0 = ((float)logo_top + 0.5f) / ATLAS;
+        g_lv0 = ((float)logo_top + 0.5f) / (float)g_atlas_h;
         g_lu1 = ((float)lw - 0.5f) / ATLAS;
-        g_lv1 = ((float)(logo_top + (int)lh) - 0.5f) / ATLAS;
+        g_lv1 = ((float)(logo_top + (int)lh) - 0.5f) / (float)g_atlas_h;
         g_logo_aspect = (float)g_logo_w / (float)g_logo_h;
     }
     { /* room for the button shapes, bottom right (above the white block), one icon tall */
-        int s = (int)(44.0f * g_scale + 0.5f), sx = ATLAS - 12, top = ATLAS - 12 - s;
+        int s = (int)(44.0f * g_scale + 0.5f), sx = ATLAS - 12, top = g_atlas_h - 12 - s;
         static const int widths[SHAPE_COUNT] = {1, 2, 1, 1, 1, 1, 1}; /* circle, pill, cross, the symbols (in icon heights) */
         for (int k = SHAPE_COUNT - 1; k >= 0; k--) {
             int w = s * widths[k];
             sx -= w + 6;
             g_shape[k].u0 = (float)sx / ATLAS;
-            g_shape[k].v0 = (float)top / ATLAS;
+            g_shape[k].v0 = (float)top / (float)g_atlas_h;
             g_shape[k].u1 = (float)(sx + w) / ATLAS;
-            g_shape[k].v1 = (float)(top + s) / ATLAS;
+            g_shape[k].v1 = (float)(top + s) / (float)g_atlas_h;
             g_shape[k].w = (float)w;
             g_shape[k].h = (float)s;
         }
@@ -787,7 +791,7 @@ static int build_atlas(UINT bw, UINT bh)
         g_font_cap[f] = font_cap_height(dc, (float)px * 0.7f); /* GDI's own figure is wrong for some faces */
         g_font_shift[f] = font_centre_shift((float)tm.tmHeight, (float)tm.tmAscent, g_font_cap[f]);
         g_font_base[f] += g_font_shift[f];
-        for (int c = FIRST_CHAR; c <= (f == FONT_SMALL || f == FONT_ROW ? LAST_CHAR : LAST_ASCII); c++) {
+        for (int c = FIRST_CHAR; c <= (f == FONT_SMALL || f == FONT_ROW || f == FONT_TALK ? LAST_CHAR : LAST_ASCII); c++) {
             WCHAR wc = (WCHAR)c; /* Latin-1 is Unicode's first 256 */
             SIZE sz;
             int cw;
@@ -812,9 +816,9 @@ static int build_atlas(UINT bw, UINT bh)
             }
             TextOutW(dc, x + pad, y, &wc, 1);
             g->u0 = (float)x / ATLAS;
-            g->v0 = (float)y / ATLAS;
+            g->v0 = (float)y / (float)g_atlas_h;
             g->u1 = (float)(x + cw) / ATLAS;
-            g->v1 = (float)(y + tm.tmHeight) / ATLAS;
+            g->v1 = (float)(y + tm.tmHeight) / (float)g_atlas_h;
             g->w = (float)cw;
             g->h = (float)tm.tmHeight;
             g->adv = (float)sz.cx;
@@ -830,7 +834,7 @@ static int build_atlas(UINT bw, UINT bh)
     /* controller button shapes (white coverage, tinted when drawn), bottom right */
     for (int k = 0; k < SHAPE_COUNT; k++) {
         Shape *sh = &g_shape[k];
-        int w = (int)sh->w, h = (int)sh->h, x0 = (int)(sh->u0 * ATLAS), y0 = (int)(sh->v0 * ATLAS);
+        int w = (int)sh->w, h = (int)sh->h, x0 = (int)(sh->u0 * ATLAS), y0 = (int)(sh->v0 * (float)g_atlas_h + 0.5f);
         for (int j = 0; j < h; j++)
             for (int i = 0; i < w; i++) {
                 float px = (float)i + 0.5f - (float)w * 0.5f, py = (float)j + 0.5f - (float)h * 0.5f, d;
@@ -849,16 +853,16 @@ static int build_atlas(UINT bw, UINT bh)
             }
     }
     /* a white block in the bottom-right corner for solid fills */
-    for (int j = ATLAS - 6; j < ATLAS; j++)
+    for (int j = g_atlas_h - 6; j < g_atlas_h; j++)
         for (int i = ATLAS - 6; i < ATLAS; i++)
             bits[j * ATLAS + i] = 0x00FFFFFFu;
     g_white_u = (ATLAS - 3.0f) / ATLAS;
-    g_white_v = (ATLAS - 3.0f) / ATLAS;
+    g_white_v = ((float)g_atlas_h - 3.0f) / (float)g_atlas_h;
 
-    if (SUCCEEDED(IDirect3DDevice9Ex_CreateTexture(DEV, ATLAS, ATLAS, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
+    if (SUCCEEDED(IDirect3DDevice9Ex_CreateTexture(DEV, ATLAS, (UINT)g_atlas_h, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
                                                    D3DPOOL_DEFAULT, &g_atlas, NULL)) &&
         SUCCEEDED(IDirect3DTexture9_LockRect(g_atlas, 0, &lr, NULL, D3DLOCK_DISCARD))) {
-        for (int j = 0; j < ATLAS; j++) {
+        for (int j = 0; j < g_atlas_h; j++) {
             DWORD *dst = (DWORD *)((BYTE *)lr.pBits + (size_t)j * lr.Pitch);
             const DWORD *src = bits + (size_t)j * ATLAS;
             for (int i = 0; i < ATLAS; i++) /* coverage (grey text) -> alpha on white */
@@ -7004,6 +7008,155 @@ int menu_result(int kind, float bar, float words, const void *whose)
     else
         garage_lean(v0, s0, cy, 0);
     screen_end();
+    return 1;
+}
+
+/* Whether something of ReJet's can be drawn in the middle of the game's frame; begins it. */
+static int in_game_begin(void)
+{
+    if (hud_style_now() != 2 || !ready() || !DEV || photo_active() || !d3d_begin_overlay())
+        return 0;
+    g_fade = 1, g_italic = 0, g_tscale = 1;
+    return 1;
+}
+
+/* The bubble's body and the two halves of its tail, on the canvas. */
+static void talk_shape(int inner, float dx, float dy, DWORD c)
+{
+    static const float body[2][16] = {{178, 115, 586, 75, 1111, 115, 1120, 233, 1000, 242, 930, 245, 259, 259, 166, 232},
+                                      {183, 119, 586, 80.5f, 1106, 119, 1114, 228, 990, 241, 930, 239, 261, 251.5f, 174, 228}};
+    static const float upper[2][8] = {{929, 236, 1002, 230, 1026, 254, 966, 257}, {937, 232, 990, 228, 1010, 254, 981, 257}};
+    static const float lower[2][6] = {{966, 252, 1026, 254, 891, 300}, {978, 254, 1010, 253.5f, 910, 293}};
+    soft_shape(body[inner], 8, dx, dy, 1, c);
+    soft_shape(upper[inner], 4, dx, dy, 1, c);
+    soft_shape(lower[inner], 3, dx, dy, 1, c);
+}
+
+/* Part of what's said, on one line; returns how wide it is. Its letters are black, or teal where the game colours them. */
+static float talk_words(const HudTalk *k, int first, int end, float x, float y, int draw)
+{
+    const float x0 = x;
+    for (int i = first; i < end;) {
+        char run[sizeof k->text];
+        const int mark = k->marked[i];
+        int n = 0;
+        while (i < end && k->marked[i] == mark)
+            run[n++] = k->text[i++];
+        run[n] = 0;
+        if (draw)
+            text(FONT_TALK, x, y - g_font_base[FONT_TALK] * g_tscale / g_scale, 0, mark ? C_FIELD_TEAL : C_INK, run);
+        x += text_width(FONT_TALK, run);
+    }
+    return x - x0;
+}
+
+int menu_talk_box(const HudTalk *k)
+{
+    static const void *bubble;
+    static unsigned long last;
+    static double t_in, t_button;
+    const unsigned long f = d3d_frame();
+    const double t = now_ms();
+    int v0, start[5], lines = 0;
+    float in, wide = 0;
+    if (k->bubble == bubble && f == last) /* the game goes over it more than once a frame */
+        return 1;
+    if (!in_game_begin())
+        return 0;
+    if (k->bubble != bubble || f - last > 2)
+        t_in = t;
+    bubble = k->bubble, last = f;
+    if (!k->button)
+        t_button = t;
+    v0 = g_nv;
+    talk_shape(0, 6.5f, 8, V_YELLOW);
+    talk_shape(0, 0, 0, C_INK);
+    talk_shape(1, 0, 0, V_IVORY);
+    start[0] = 0;
+    for (int i = 0; k->text[i] && lines < 3; i++)
+        if (k->text[i] == '\n')
+            start[++lines] = i + 1;
+    start[++lines] = (int)strlen(k->text) + 1;
+    for (int i = 0; i < lines; i++)
+        wide = fmaxf(wide, talk_words(k, start[i], start[i + 1] - 1, 0, 0, 0));
+    g_fade = k->fade;
+    g_tscale = wide > 860 ? 860 / wide : 1;
+    if (lines > 2 && g_tscale > 0.76f)
+        g_tscale = 0.76f;
+    for (int i = 0; i < lines; i++) {
+        const int end = start[i + 1] - 1 < k->shown ? start[i + 1] - 1 : k->shown;
+        const float y = lines > 2 ? 148 + 39 * (float)i : 166 + 53 * (float)i;
+        if (end > start[i])
+            talk_words(k, start[i], end, 222, y, 1);
+    }
+    g_tscale = 1;
+    g_fade = 1;
+    if (k->button) { /* what to press, as the controller in use has it: it bobs */
+        const float bob = 2.5f * sinf((float)fmod((t - t_button) / 1000, 1000) * 6), r = 21 * ease_back((float)((t - t_button) / 180));
+        soft_disc(1062, 203 + bob, r, 0, 0, 1, C_INK);
+        if (r > 15)
+            button_icon(BTN_A, 1062 - 17, 203 + bob - 17, 34);
+    }
+    in = ease_back((float)((t - t_in) / 200)); /* it pops out of its tail */
+    if (in < 1 || t - t_in < 200)
+        for (Vertex *v = g_v + v0; v < g_v + g_nv; v++) {
+            v->x = X(891) + (v->x - X(891)) * in;
+            v->y = Y(300) + (v->y - Y(300)) * in;
+        }
+    screen_end();
+    return 1;
+}
+
+/* A shape on the talk icon's model, `grow` larger about its middle and moved by dx, dy, where the game puts it. */
+static void icon_shape(const float *place, const float *p, int n, float grow, float dx, float dy, DWORD c)
+{
+    float q[16];
+    for (int i = 0; i < n && i < 8; i++) {
+        const float x = 6.72f + (p[2 * i] - 6.72f) * grow + dx, y = 5.9f + (p[2 * i + 1] - 5.9f) * grow + dy;
+        const float w = x * place[2] + y * place[5] + place[8];
+        if (w < 0.0001f)
+            return;
+        q[2 * i] = canvas_left() + (canvas_right() - canvas_left()) * (x * place[0] + y * place[3] + place[6]) / w;
+        q[2 * i + 1] = canvas_top() + (canvas_bottom() - canvas_top()) * (x * place[1] + y * place[4] + place[7]) / w;
+    }
+    soft_shape(q, n, 0, 0, 1, c);
+}
+
+/* A little speech bubble with sound bars in it, as the calls' strip has. The icon's model is about 5 units wide, y up. */
+int menu_talk_icon(const float *place)
+{
+    static const float body[] = {4.65f, 5.15f, 5.1f, 7.75f, 7.65f, 8.25f, 8.8f, 7.0f, 8.8f, 4.7f, 7.8f, 3.55f, 5.3f, 3.95f};
+    static const float tail[] = {5.0f, 4.7f, 6.0f, 4.0f, 5.5f, 3.8f, 3.8f, 3.15f, 4.95f, 4.2f};
+    static const float tall[5] = {1.1f, 2.2f, 1.55f, 2.5f, 1.25f};
+    const float t = (float)fmod(now_ms(), 1e6) / 1000;
+    unsigned long x, y, w, h, sw, sh;
+    int split;
+    if (!place)
+        return hud_style_now() == 2 && ready() && DEV && !photo_active();
+    d3d_viewport(&x, &y, &w, &h, &sw, &sh);
+    if (!in_game_begin())
+        return 0;
+    split = sw && sh && hudkit_split_viewport(w, h, sw, sh);
+    if (split) { /* in that player's part of the screen */
+        const float bx = (float)g_bw / (float)sw, by = (float)g_bh / (float)sh;
+        g_view_on = 1;
+        g_view_x0 = (float)x * bx, g_view_x1 = (float)(x + w) * bx;
+        g_view_y0 = (float)y * by, g_view_y1 = (float)(y + h) * by;
+    }
+    for (int layer = 0; layer < 3; layer++) {
+        const float grow = layer < 2 ? 1.15f : 1, dx = layer ? 0 : 0.14f, dy = layer ? 0 : -0.17f;
+        const DWORD c = layer == 0 ? 0xFF966400u : layer == 1 ? C_INK : V_YELLOW;
+        icon_shape(place, tail, 5, grow, dx, dy, c);
+        icon_shape(place, body, 7, grow, dx, dy, c);
+    }
+    for (int i = 0; i < 5; i++) {
+        const float move = 0.62f + 0.38f * fabsf(sinf(t * (3.1f + 0.7f * (float)i) + (float)i * 1.9f));
+        const float x0 = 5.5f + 0.54f * (float)i, up = tall[i] / 2 * move;
+        const float bar[8] = {x0, 5.92f - up, x0 + 0.3f, 5.92f - up, x0 + 0.3f, 5.92f + up, x0, 5.92f + up};
+        icon_shape(place, bar, 4, 1, 0, 0, C_INK);
+    }
+    screen_end();
+    g_view_on = 0;
     return 1;
 }
 

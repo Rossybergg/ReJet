@@ -15,6 +15,10 @@ extern volatile int g_flat_page;
 extern volatile int g_drop_draws;
 /* The first texture a dropped draw would have used since this was last set to NULL (hud.c, the caller's picture). */
 extern struct IDirect3DBaseTexture9 *g_dropped_tex;
+/* Where the first draw dropped with g_drop_draws at 3 would have been (the talk icon): a point (x, y) of its flat model is at
+ * (x p[0] + y p[3] + p[6]) / w across the viewport and (x p[1] + y p[4] + p[7]) / w down it (0..1), w = x p[2] + y p[5] + p[8].
+ * 0 if nothing has been dropped so since this was last called. */
+int d3d_dropped_place(float place[9]);
 /* The ReJet title menu is about to draw in the middle of the game's frame, under what the game draws next: makes sure
  * the frame has begun. Returns 0 if the game is drawing into a texture, not the screen. */
 int d3d_begin_overlay(void);
