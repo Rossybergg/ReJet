@@ -37,6 +37,7 @@ enum { PAGE_FILES = 1, PAGE_ASK = 2, STATE_CHOOSING = 2 };
 
 typedef void(__fastcall *DrawFn)(void *self, void *edx_unused, int pass);
 static DrawFn g_loading, g_loading_after, g_files, g_ask, g_message;
+static int g_drawn; /* the files page on screen is ReJet's: the question and the messages are on it */
 
 static int ours(void) /* our lettering is English */
 {
@@ -105,7 +106,9 @@ static int read_files(FileScreen *f)
 static void __fastcall files_draw(void *self, void *edx, int pass)
 {
     FileScreen f;
-    if ((pass == 0 || pass == 8) && ours() && read_files(&f) && menu_files_draw(&f)) {
+    if (pass == 0 || pass == 8)
+        g_drawn = ours() && read_files(&f) && menu_files_draw(&f);
+    if ((pass == 0 || pass == 8) && g_drawn) {
         *(float *)((unsigned char *)self + 0x10) = 1.0f; /* as the game's method leaves it */
         return;
     }
@@ -114,8 +117,7 @@ static void __fastcall files_draw(void *self, void *edx, int pass)
 
 static void __fastcall ask_draw(void *self, void *edx, int pass)
 {
-    FileScreen f;
-    if ((pass == 0 || pass == 8) && ours() && read_files(&f)) { /* files_draw has drawn it */
+    if ((pass == 0 || pass == 8) && g_drawn && ours()) {
         *(float *)((unsigned char *)self + 0x10) = 1.0f;
         return;
     }
@@ -125,7 +127,7 @@ static void __fastcall ask_draw(void *self, void *edx, int pass)
 static void __fastcall message_draw(void *self, void *edx, int pass)
 {
     FileScreen f;
-    const void *screen = ours() ? object(FILE_SCREEN) : NULL;
+    const void *screen = g_drawn && ours() ? object(FILE_SCREEN) : NULL;
     if (screen && AT(screen, 0x670) && read_files(&f) && f.message) /* on the band instead: the files page is up */
         return;
     g_message(self, edx, pass);
