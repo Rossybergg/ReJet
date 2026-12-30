@@ -1064,6 +1064,8 @@ static const char *key_text(int vk)
     static char s[16];
     const char *name = bind_key_name(vk);
     UINT c;
+    if (!vk)
+        return "Not set";
     if (name)
         return name;
     c = MapVirtualKeyA((UINT)vk, MAPVK_VK_TO_CHAR) & 0x7FFF;
@@ -1073,6 +1075,8 @@ static const char *key_text(int vk)
         snprintf(s, sizeof s, "Key %d", vk);
     return s;
 }
+
+#define C_UNSET 0xFFB3261Eu /* red ink, for what has no button or key */
 
 /* A binding's row, on the right: the button, then the key. */
 static void draw_binding(int act, float right, float cy, DWORD c)
@@ -1084,15 +1088,18 @@ static void draw_binding(int act, float right, float cy, DWORD c)
     if (act >= ACT_PAD_COUNT)
         snprintf(keys, sizeof keys, "%s  /  %s", act < ACT_LOOK_UP ? "Left stick" : "Right stick", key_text(m->key[act]));
     else if (act == ACT_SCREENSHOT || act == ACT_PHOTO)
-        snprintf(keys, sizeof keys, "%s%s", icon < 0 ? bind_extra_name(button) : "", act == ACT_PHOTO ? "  /  F8" : "  /  F12");
+        snprintf(keys, sizeof keys, "%s", act == ACT_PHOTO ? "/  F8" : "/  F12");
     else
-        snprintf(keys, sizeof keys, "%s  /  %s%s", icon < 0 ? bind_extra_name(button) : "", key_text(m->key[act]),
-                 act == ACT_MAP && m->key[act] != VK_RETURN                  ? ", Enter"
+        snprintf(keys, sizeof keys, "/  %s%s", act == ACT_MAP && !m->key[act] ? "Enter" : key_text(m->key[act]),
+                 act == ACT_MAP && m->key[act] && m->key[act] != VK_RETURN  ? ", Enter"
                  : act == ACT_JUMP && m->key[act] == VK_SPACE && !memchr(m->key, 'Z', sizeof m->key) ? " or Z"
                                                                              : "");
-    text(FONT_SMALL, right, ty, 2, c, keys);
+    text(FONT_SMALL, right, ty, 2, !m->key[act] && act != ACT_MAP && act != ACT_SCREENSHOT && act != ACT_PHOTO ? C_UNSET : c, keys);
+    right -= text_width(FONT_SMALL, keys) + 14;
     if (icon >= 0)
-        button_icon(icon, right - text_width(FONT_SMALL, keys) - 6 - button_width(icon, h), cy - h / 2, h);
+        button_icon(icon, right - button_width(icon, h), cy - h / 2, h);
+    else if (act < ACT_PAD_COUNT)
+        text(FONT_SMALL, right, ty, 2, button == PB_NONE && act < ACT_GAME_COUNT ? C_UNSET : c, bind_extra_name(button));
 }
 
 static void flush(void)
@@ -1341,7 +1348,7 @@ static WPARAM g_bind_held;            /* that key until it's let go: its repeats
 
 int menu_window_message(UINT msg, WPARAM wp)
 {
-    if (g_bind_act >= 0 && (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && wp != VK_F1) {
+    if (g_bind_act >= 0 && msg == WM_KEYDOWN && wp != VK_F1) {
         InterlockedExchange(&g_bind_key, (LONG)wp);
         g_bind_held = wp;
         return 1;
@@ -2298,8 +2305,8 @@ static Item g_controls[] = {
            "PlayStation, Nintendo and D-Input controllers without Steam. Turn it off if another program makes yours count twice."),
 };
 /* Controls > Change buttons and keys. The rows without a help line never move. */
-#define MOVE_HELP "Select it, then press the button or key you want. One that's taken swaps over. The game's own menus follow too."
-#define KEY_HELP "Select it, then press the key you want. One that's taken swaps over. On a controller it's the stick."
+#define MOVE_HELP "Select it, then press the button or key you want. Another action using it loses it. The game's own menus follow too."
+#define KEY_HELP "Select it, then press the key you want. Another action using it loses it. On a controller it's the stick."
 static void binds_reset(void)
 {
     bind_defaults(&g_settings.binds);
@@ -2316,8 +2323,8 @@ static Item g_binds[] = {
     BIND("Camera behind you", ACT_CAMERA, MOVE_HELP),
     BIND("Shuffle", ACT_SHUFFLE, MOVE_HELP),
     BIND("Map, pause", ACT_MAP, "Select it, then press the button or key you want. Enter always works as well."),
-    BIND("Screenshot", ACT_SCREENSHOT, "Give it a spare button on your controller. Press the same one again to clear it. F12 on the keyboard."),
-    BIND("Photo mode", ACT_PHOTO, "Give it a spare button on your controller. Press the same one again to clear it. F8 on the keyboard."),
+    BIND("Screenshot", ACT_SCREENSHOT, "Give it a button on your controller. Press the same one again to clear it. F12 on the keyboard."),
+    BIND("Photo mode", ACT_PHOTO, "Give it a button on your controller. Press the same one again to clear it. F8 on the keyboard."),
     BIND("Forward", ACT_FORWARD, KEY_HELP),
     BIND("Backward", ACT_BACKWARD, KEY_HELP),
     BIND("Left", ACT_LEFT, KEY_HELP),
@@ -2331,6 +2338,21 @@ static Item g_binds[] = {
     INFO("Bug capture, log marker", "F11, F10"),
     ACTION("Put everything back", -3, binds_reset, "Every button and key as the game had them."),
 };
+static const char *bind_label(int act)
+{
+    for (int i = 0; i < (int)(sizeof g_binds / sizeof g_binds[0]); i++)
+        if (g_binds[i].type == IT_BIND && g_binds[i].target == act)
+            return g_binds[i].label;
+    return "";
+}
+
+/* Leaving the page with something of the game's left without a button, or without a key when there's no controller. */
+static void binds_leave(void)
+{
+    const int keys = !pad_connected(), act = bind_missing(&g_settings.binds, keys);
+    if (act >= 0)
+        menu_toast_for(5000, keys ? "Still without a key: %s" : "Still without a button: %s", bind_label(act));
+}
 static Item g_report[] = {
     CHOICE("What went wrong", g_kind_i, REPORT_KINDS, 0, NULL, "Pick the closest."),
     {IT_TEXT, "Note", NULL, NULL, 0, 0, -1, NULL, "Optional: type what happened (keyboard; on a Steam Deck, Steam + X)."},
@@ -2424,6 +2446,8 @@ static void start_close(const char *why)
     if (g_closing)
         return;
     InterlockedExchange(&g_bind_act, -1);
+    if (g_page == PAGE_BINDS)
+        binds_leave();
     log_printf("menu: close (%s)\n", why);
     g_closing = 1;
     g_t_close = now_ms();
@@ -2463,6 +2487,8 @@ static void open_page(int page, int dir)
 
 static void go_back(void)
 {
+    if (g_page == PAGE_BINDS)
+        binds_leave();
     if (g_depth)
         open_page(g_stack[--g_depth], -1);
     else
@@ -2536,24 +2562,20 @@ static int bind_poll(void)
     else if (vk && act != ACT_SCREENSHOT && act != ACT_PHOTO) {
         done = bind_set_key(&g_settings.binds, act, vk, &other);
         if (!done)
-            menu_toast(other < 0 ? "That key can't be moved" : "That key is taken. Move the other one first");
+            menu_toast("That key can't be used");
         else
-            log_printf("menu: action %d is key %d now (swapped with %d)\n", act, vk, other);
+            log_printf("menu: action %d is key %d now (taken from %d)\n", act, vk, other);
     }
     if (button && act < ACT_PAD_COUNT) {
         done = bind_set_pad(&g_settings.binds, act, button, &other);
-        if (!done)
-            menu_toast("That button is taken. Pick a spare one");
-        else
-            log_printf("menu: action %d is button %d now (swapped with %d)\n", act, g_settings.binds.pad[act], other);
+        if (done)
+            log_printf("menu: action %d is button %d now (taken from %d)\n", act, g_settings.binds.pad[act], other);
     }
     if (done) {
         settings_save();
         g_t_value = now_ms();
         if (other >= 0)
-            for (int i = 0; i < (int)(sizeof g_binds / sizeof g_binds[0]); i++)
-                if (g_binds[i].type == IT_BIND && g_binds[i].target == other)
-                    menu_toast("Swapped with: %s", g_binds[i].label);
+            menu_toast(button ? "%s has no button now" : "%s has no key now", bind_label(other));
     }
     if (done || cancel)
         InterlockedExchange(&g_bind_act, -1);
@@ -3321,6 +3343,11 @@ static void draw_menu(void)
         const char *line = it->help && (it->type != IT_INFO || it->info) ? it->help
                            : restart_note                 ? HUDKIT_RESTART_NOTE
                                                           : NULL;
+        if (it->type == IT_BIND && it->target < ACT_GAME_COUNT && pad_connected() && !g_settings.binds.pad[it->target])
+            line = "Nothing on your controller does this now. Select it, then press the button you want.";
+        else if (it->type == IT_BIND && it->target != ACT_MAP && it->target != ACT_SCREENSHOT && it->target != ACT_PHOTO &&
+                 !pad_connected() && !g_settings.binds.key[it->target])
+            line = "No key does this now. Select it, then press the key you want.";
         if (g_page == PAGE_ACH) /* the panel says it */
             line = NULL;
         if (line == it->help && it->restart) { /* explain the row's star */
@@ -4253,14 +4280,15 @@ void menu_ach_banner(const char *name, int icon)
  * without one. */
 static void draw_skip_prompt(void)
 {
-    const int start = bind_icon(g_settings.binds.pad[ACT_MAP]); /* Start, wherever the player has put it */
+    const int button = g_settings.binds.pad[ACT_MAP], start = bind_icon(button); /* Start, wherever the player has put it */
+    const char *name = pad_connected() ? bind_extra_name(button) : "Enter"; /* where it has no icon */
     float p = cutscene_skip_prompt(), h = 34, pad = 22, bh = 72, w, x0, x1, y0, x;
-    int pad_icon = pad_connected();
-    if (p < 0)
+    int pad_icon = pad_connected() && start >= 0;
+    if (p < 0 || (pad_connected() && button == PB_NONE)) /* nothing to hold */
         return;
     g_fade = 1;
     g_italic = 0;
-    w = text_width(FONT_SMALL, "Hold") + 12 + (pad_icon ? button_width(start, h) : text_width(FONT_SMALL, "Enter")) +
+    w = text_width(FONT_SMALL, "Hold") + 12 + (pad_icon ? button_width(start, h) : text_width(FONT_SMALL, name)) +
         12 + text_width(FONT_SMALL, "to skip") + pad * 2;
     x1 = canvas_right() - DW(40), x0 = x1 - w, y0 = canvas_bottom() - DY(40) - bh;
     box(x0, y0, x1, y0 + bh, 0, 0xD0111111u);
@@ -4271,8 +4299,8 @@ static void draw_skip_prompt(void)
     if (pad_icon)
         x += button_icon(start, x, y0 + 18, h) + 12;
     else {
-        text(FONT_SMALL, x, y0 + 21, 0, V_CYAN, "Enter");
-        x += text_width(FONT_SMALL, "Enter") + 12;
+        text(FONT_SMALL, x, y0 + 21, 0, V_CYAN, name);
+        x += text_width(FONT_SMALL, name) + 12;
     }
     text(FONT_SMALL, x, y0 + 21, 0, C_WHITE, "to skip");
 }

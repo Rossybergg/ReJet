@@ -38,7 +38,7 @@ void bind_check(BindMap *m)
     int pads = 1, keys = 1;
     bind_defaults(&d);
     for (int i = 0; i < ACT_PAD_COUNT; i++) {
-        if (m->pad[i] >= PB_COUNT || (!m->pad[i] && i < ACT_GAME_COUNT))
+        if (m->pad[i] >= PB_COUNT)
             pads = 0;
         for (int k = 0; k < i; k++)
             if (m->pad[i] && m->pad[i] == m->pad[k])
@@ -49,10 +49,10 @@ void bind_check(BindMap *m)
             m->key[i] = 0;
             continue;
         }
-        if (!key_ok(i, m->key[i]))
+        if (m->key[i] && !key_ok(i, m->key[i]))
             keys = 0;
         for (int k = 0; k < i; k++)
-            if (m->key[i] == m->key[k])
+            if (m->key[i] && m->key[i] == m->key[k])
                 keys = 0;
     }
     if (!pads)
@@ -80,11 +80,8 @@ int bind_set_pad(BindMap *m, int act, int button, int *other)
         return 1;
     }
     *other = holder(m->pad, ACT_PAD_COUNT, act, button);
-    if (*other >= 0) {
-        if (*other < ACT_GAME_COUNT && !m->pad[act])
-            return 0;
-        m->pad[*other] = m->pad[act];
-    }
+    if (*other >= 0)
+        m->pad[*other] = PB_NONE;
     m->pad[act] = (unsigned char)button;
     return 1;
 }
@@ -97,13 +94,18 @@ int bind_set_key(BindMap *m, int act, int vk, int *other)
     if (m->key[act] == vk)
         return 1;
     *other = holder(m->key, ACT_COUNT, act, vk);
-    if (*other >= 0) {
-        if (!key_ok(*other, m->key[act]))
-            return 0;
-        m->key[*other] = m->key[act];
-    }
+    if (*other >= 0)
+        m->key[*other] = 0;
     m->key[act] = (unsigned char)vk;
     return 1;
+}
+
+int bind_missing(const BindMap *m, int keys)
+{
+    for (int i = 0; i < (keys ? ACT_COUNT : ACT_GAME_COUNT); i++)
+        if (keys ? !m->key[i] && i != ACT_MAP && i != ACT_SCREENSHOT && i != ACT_PHOTO : !m->pad[i])
+            return i;
+    return -1;
 }
 
 int bind_level(const BindPad *p, int button)
@@ -185,5 +187,5 @@ const char *bind_key_name(int vk)
 const char *bind_extra_name(int button)
 {
     static const char *const names[] = {"Extra button", "Paddle 1", "Paddle 2", "Paddle 3", "Paddle 4", "Touchpad"};
-    return button >= PB_MISC && button < PB_COUNT ? names[button - PB_MISC] : "None";
+    return button >= PB_MISC && button < PB_COUNT ? names[button - PB_MISC] : "Not set";
 }

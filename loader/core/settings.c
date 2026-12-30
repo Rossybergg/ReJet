@@ -148,7 +148,7 @@ void settings_load(void)
     for (int i = 0; i < ACT_COUNT; i++) {
         if (i < ACT_PAD_COUNT)
             s->binds.pad[i] = (unsigned char)clampi((int)GetPrivateProfileIntW(L"Buttons", BIND_INI[i], s->binds.pad[i], g_path), 0, 255);
-        if (s->binds.key[i])
+        if (i != ACT_SCREENSHOT && i != ACT_PHOTO)
             s->binds.key[i] = (unsigned char)clampi((int)GetPrivateProfileIntW(L"Keys", BIND_INI[i], s->binds.key[i], g_path), 0, 255);
     }
     bind_check(&s->binds);
@@ -199,7 +199,7 @@ void settings_save(void)
             swprintf(v, 8, L"%d", s->binds.pad[i]);
             WritePrivateProfileStringW(L"Buttons", BIND_INI[i], v, g_path);
         }
-        if (s->binds.key[i]) {
+        if (i != ACT_SCREENSHOT && i != ACT_PHOTO) { /* 0: none */
             swprintf(v, 8, L"%d", s->binds.key[i]);
             WritePrivateProfileStringW(L"Keys", BIND_INI[i], v, g_path);
         }

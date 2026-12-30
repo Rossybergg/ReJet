@@ -80,7 +80,7 @@ static int key(int vk)
 /* Is the player's key for this down? */
 static int act_key(int act)
 {
-    return key(g_settings.binds.key[act]);
+    return g_settings.binds.key[act] && key(g_settings.binds.key[act]);
 }
 
 static SHORT axis_keys(int plus, int minus)

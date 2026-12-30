@@ -13,7 +13,7 @@ typedef enum BindAct {
     ACT_FORWARD, ACT_BACKWARD, ACT_LEFT, ACT_RIGHT, ACT_LOOK_UP, ACT_LOOK_DOWN, ACT_LOOK_LEFT, ACT_LOOK_RIGHT,
     ACT_COUNT
 } BindAct;
-#define ACT_GAME_COUNT ACT_SCREENSHOT /* these always have a button */
+#define ACT_GAME_COUNT ACT_SCREENSHOT /* the game's: missed if they have none */
 #define ACT_PAD_COUNT ACT_FORWARD     /* these can have one */
 
 /* A controller's buttons, by place (named as the Xbox's). Those from PB_MISC on only some controllers have, and only
@@ -25,7 +25,7 @@ typedef enum PadButton {
 
 typedef struct BindMap {
     unsigned char pad[ACT_PAD_COUNT]; /* PadButton */
-    unsigned char key[ACT_COUNT];     /* virtual-key codes; 0 for ReJet's own actions */
+    unsigned char key[ACT_COUNT];     /* virtual-key codes; 0 = none, always so for ReJet's own actions */
 } BindMap;
 
 /* A controller as it is now: XInput's buttons and triggers, and one bit for each button from PB_MISC on. */
@@ -48,11 +48,15 @@ void bind_defaults(BindMap *m);
  * put that half (buttons or keys) back to the defaults. */
 void bind_check(BindMap *m);
 
-/* Gives an action a button or a key. If another action has it, the two swap, and *other is that action (else -1).
- * Returns 0, changing nothing, when it can't be: a key that is ReJet's or Windows' (*other -1), or one another action
- * would lose with nothing to take in return (*other says which). ReJet's own actions let go of a button given twice. */
+/* Gives an action a button or a key. An action that had it loses it, and may be left with none (the user, 2026-12-30):
+ * *other is that action, else -1. Returns 0, changing nothing, for a key that is ReJet's or Windows'. ReJet's own
+ * actions let go of a button given twice. */
 int bind_set_pad(BindMap *m, int act, int button, int *other);
 int bind_set_key(BindMap *m, int act, int vk, int *other);
+
+/* The first of the game's actions with no button (keys = 0) or no key (keys = 1), else -1. The Map key doesn't count:
+ * Enter always does the same. */
+int bind_missing(const BindMap *m, int keys);
 
 /* How far a button is down, 0 to 255 (only the triggers have anything between). */
 int bind_level(const BindPad *p, int button);
