@@ -43,6 +43,10 @@ typedef struct Settings {
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */
     int mute_in_background; /* silent while another program has the focus */
+    int radio;              /* ReJet Radio: the player's own songs instead of the game's (audio/radio.h) */
+    int radio_shuffle;      /* ... in any order (default), or by name */
+    int radio_volume;       /* ... in percent, beside the game's own music at 100 */
+    int now_playing;        /* say which song starts, the game's or the player's */
     /* [Console] */
     int language;  /* GAME_LANG_* (default English); the console always runs at 60 Hz (PAL60) */
 } Settings;

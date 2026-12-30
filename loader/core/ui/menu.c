@@ -30,6 +30,7 @@
 #include "kernel.h"
 #include "platform.h"
 #include "settings.h"
+#include "audio/radio.h"
 #include "d3d/capture.h"
 #include "ui/hud.h"
 #include "ui/hudkit.h"
@@ -1725,7 +1726,7 @@ static Item g_main[] = {
     ACTION("Resume", -1, NULL, "Back to the game."),
     ACTION("Display", PAGE_DISPLAY, NULL, "Resolution, screen shape, window and full screen."),
     ACTION("Graphics", PAGE_GRAPHICS, NULL, "Smooth edges, sharp textures and how far you can see."),
-    ACTION("Audio", PAGE_AUDIO, NULL, "Volume."),
+    ACTION("Audio", PAGE_AUDIO, NULL, "Volume, your own music and the now playing pop-up."),
     ACTION("Game", PAGE_GAME, NULL, "HUD, language and game files."),
     ACTION("Controls", PAGE_CONTROLS, NULL, "Controller and keyboard layout."),
     ACTION("Achievements", PAGE_ACH, NULL, "ReJet's achievements: what you've earned, and how to earn the rest."),
@@ -2046,8 +2047,39 @@ static void display_items_update(void)
     g_display[0].label = g_recommended_label;
     g_display[2].nchoices = g_res_n; /* Internal resolution: the native height may add one */
 }
+/* ReJet Radio (audio/radio.h) */
+static const char *const MUSIC_NAMES[] = {"The game's", "My music"};
+static char g_now_text[200] = "Nothing yet", g_music_help[200];
+static void changed_music(void)
+{
+    settings_save();
+    radio_changed();
+    if (g_settings.radio && radio_songs() == 0)
+        menu_toast("No songs yet: put some in the music folder");
+}
+static void music_open_folder(void)
+{
+    menu_toast(radio_open_folder() ? "The music folder is open" : "The music folder couldn't be opened");
+}
+static void music_next(void)
+{
+    if (radio_on_air())
+        radio_next();
+    else
+        menu_toast(g_settings.radio ? "No songs yet: put some in the music folder" : "Set Music to My music first");
+}
 static Item g_audio[] = {
     {IT_SLIDER, "Volume", &g_settings.volume, NULL, 0, 0, -1, changed_save, "Master volume."},
+    CHOICE("Music", g_settings.radio, MUSIC_NAMES, 0, changed_music, g_music_help),
+    {IT_SLIDER, "My music volume", &g_settings.radio_volume, NULL, 0, 0, -1, changed_save,
+     "How loud your own songs are. The game still turns them down when the DJ talks."},
+    TOGGLE("Shuffle", g_settings.radio_shuffle, 0, changed_save, "Your songs in any order. Off, in order of their file names."),
+    ACTION("Next song", -2, music_next, "Skips to the next of your songs."),
+    ACTION("Open the music folder", -2, music_open_folder,
+           "Put your songs in here: WAV, MP3, FLAC, M4A or WMA. Folders inside it work too."),
+    INFO("Playing", g_now_text),
+    TOGGLE("Now playing pop-up", g_settings.now_playing, 0, changed_save,
+           "Shows the song and artist when a new song starts, the game's or your own."),
     TOGGLE("Mute in background", g_settings.mute_in_background, 0, changed_save,
            "No sound while you're using another window."),
 };
@@ -4444,6 +4476,92 @@ static void draw_ach_banner(void)
     g_fade = saved_f;
 }
 
+/* "Now playing", when a new song starts: the game's own, or one of the player's on ReJet Radio, 132 FM. Slides in under
+ * the health and cans. It waits for the gameplay HUD and goes with it, so it never covers a cutscene or a loading screen. */
+#define NOW_MS 6500
+static void draw_now_playing(void)
+{
+    static RadioNow now;
+    static unsigned long shown;
+    static double at;
+    const float cap_t = 13, cap_a = 8.5f, cap_h = 8.5f, most = 430;
+    float age, slide, h = VS(42), head = VS(15), tab = VS(38), tw, aw, hw, fw = 0, x1, x0, y, saved_t = g_tscale, saved_f = g_fade;
+    const char *header = "NOW PLAYING";
+    HudValues v;
+    radio_now(&now);
+    if (now.seq && now.artist[0])
+        snprintf(g_now_text, sizeof g_now_text, "%s, %s", now.title, now.artist);
+    else if (now.seq)
+        snprintf(g_now_text, sizeof g_now_text, "%s", now.title);
+    {
+        static double hud_since; /* the HUD flickers on for a moment before some cutscenes and loading screens */
+        if (!hud_values(&v) || !(v.show_health || v.show_cans || v.show_speed)) { /* cutscenes hide its parts */
+            hud_since = 0;
+            if (at > 0 && now_ms() - at < NOW_MS / 2) /* cut off before it could be read: again when the HUD is back */
+                shown = 0;
+            at = 0;
+        }
+        else if (hud_since <= 0)
+            hud_since = now_ms();
+        if (now.seq != shown && hud_since > 0 && now_ms() - hud_since > 700) {
+            shown = now.seq;
+            at = now_ms();
+        }
+    }
+    age = at > 0 ? (float)(now_ms() - at) : -1;
+    if (!g_settings.now_playing || age < 0 || age > NOW_MS || now.seq != shown || g_font_cap[FONT_SMALL] <= 0)
+        return;
+    slide = 1 - ease_out(clamp01(age / 320.0f)) + ease_out(clamp01((age - (NOW_MS - 320)) / 320.0f));
+#define CAP(c) (g_tscale = VS(c) * g_scale / g_font_cap[FONT_SMALL])
+    CAP(cap_h);
+    hw = text_width(FONT_SMALL, header);
+    if (now.own)
+        fw = text_width(FONT_SMALL, "132 FM") + VS(20);
+    CAP(cap_t);
+    tw = text_width(FONT_SMALL, now.title);
+    CAP(cap_a);
+    aw = text_width(FONT_SMALL, now.artist);
+    {
+        float squeeze_t = tw > VS(most) * 0.75f ? VS(most) * 0.75f / tw : 1, squeeze_a = aw > VS(most) * 0.75f ? VS(most) * 0.75f / aw : 1;
+        float wide, tx;
+        tw *= squeeze_t, aw *= squeeze_a;
+        wide = tab + VS(30) + (tw > aw ? tw : aw);
+        if (wide < tab + hw + fw + VS(30))
+            wide = tab + hw + fw + VS(30);
+        x1 = DX(1280 - 32) + slide * (wide + VS(60));
+        x0 = x1 - wide;
+        y = DY(128);
+        g_fade = 1;
+        /* its strip on top, with the station's beside it when it's the player's own song */
+        pgram(x1 - hw - fw - VS(26), y, x1 - fw - VS(4), y + head, 0.25f, V_CYAN);
+        CAP(cap_h);
+        text(FONT_SMALL, x1 - fw - VS(15), y + head / 2 + VS(cap_h) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2, C_INK, header);
+        if (now.own) {
+            pgram(x1 - fw, y, x1, y + head, 0.25f, V_YELLOW);
+            text(FONT_SMALL, x1 - VS(10), y + head / 2 + VS(cap_h) / 2 - g_font_base[FONT_SMALL] * g_tscale / g_scale, 2, C_INK, "132 FM");
+        }
+        y += head + VS(3);
+        pgram(x0, y, x1, y + h, 0.25f, C_INK);
+        pgram(x0, y, x0 + tab, y + h, 0.25f, now.own ? V_YELLOW : V_CYAN);
+        for (int i = 0; i < 4; i++) { /* the level bars, dancing */
+            float t = age / 1000.0f, up = 0.35f + 0.65f * fabsf(sinf(t * (5.1f + 1.3f * i) + i * 1.9f) * cosf(t * (2.3f + 0.7f * i)));
+            float bx = x0 + VS(9) + VS(5.6f) * i, by = y + h - VS(9);
+            box(bx, by - VS(24) * up, bx + VS(3.8f), by, VS(24) * up * 0.25f, C_INK);
+        }
+        tx = x0 + tab + VS(12);
+        CAP(cap_t * squeeze_t);
+        g_italic = 0.18f;
+        text(FONT_SMALL, tx, y + (now.artist[0] ? VS(21) : h / 2 + VS(cap_t) / 2) - g_font_base[FONT_SMALL] * g_tscale / g_scale, 0,
+             V_IVORY, now.title);
+        g_italic = 0;
+        CAP(cap_a * squeeze_a);
+        text(FONT_SMALL, tx, y + VS(34.5f) - g_font_base[FONT_SMALL] * g_tscale / g_scale, 0, now.own ? V_YELLOW : V_CYAN, now.artist);
+    }
+#undef CAP
+    g_tscale = saved_t;
+    g_fade = saved_f;
+}
+
 static void draw_rejet_hud(void)
 {
     HudValues v;
@@ -4666,6 +4784,7 @@ void menu_frame(unsigned long frame_draws)
     draw_rejet_hud();
     draw_skip_prompt();
     draw_ach_banner();
+    draw_now_playing();
     draw_fps();
     draw_debug();
     draw_toasts();
@@ -4684,5 +4803,6 @@ void menu_init(const MenuHost *host)
         once = 1;
     }
     g_host = *host;
+    snprintf(g_music_help, sizeof g_music_help, "My music plays your own songs instead of the game's, from %s.", radio_folder_label());
     sync_from_settings(); /* the welcome message comes when the splash ends */
 }

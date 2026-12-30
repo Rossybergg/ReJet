@@ -29,6 +29,7 @@
 #include "perf.h"
 #include "platform.h"
 #include "settings.h"
+#include "audio/radio.h"
 #include "ui/menu.h"
 #include "ui/setup.h"
 #include "version.gen.h"
@@ -742,6 +743,7 @@ static int run(void *image_base, unsigned image_size)
         if (m.steam_deck)
             menu_start_notice("Steam Deck detected: using the Steam Deck settings");
     }
+    radio_changed(); /* starts it if the player has it on */
     log_printf("data: %ls%s\n", datadir(),
                datadir_result() == DATADIR_IMPORTED     ? " (portable; saves and graffiti copied from the usual folder)"
                : datadir_result() == DATADIR_PORTABLE   ? " (portable)"

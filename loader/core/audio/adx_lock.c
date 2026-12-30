@@ -41,6 +41,7 @@
 
 #include "env.h"
 #include "adx_lock.h"
+#include "dsound.h"
 #include "kernel.h"
 #include "platform.h"
 #include "settings.h"
@@ -239,7 +240,13 @@ static int locked_call(int i, int a, int b, int c, int d)
     if (g_stress == 2)
         return g_calls[i].original(a, b, c, d);
     adx_lock();
+    if (i == 3)
+        dsound_adx_begin();
+    if (i == 4) /* the player's own songs may stand in for it (radio.c) */
+        dsound_adx_start((void *)(UINT_PTR)a, (const char *)(UINT_PTR)b);
     r = g_calls[i].original(a, b, c, d); /* the game passes one to three; the rest are only read */
+    if (i == 3)
+        dsound_adx_end((void *)(UINT_PTR)r);
     adx_unlock();
     return r;
 }

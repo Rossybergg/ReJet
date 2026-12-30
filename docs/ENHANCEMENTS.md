@@ -40,7 +40,7 @@ The current alpha's plan is in [ROADMAP.md](ROADMAP.md); these are the candidate
 
 | Idea | Why | What it needs |
 |---|---|---|
-| Custom soundtrack | Your own music in place of the game's songs. Planned, alpha 12. | The game's program shows no sign of the Xbox soundtrack API (no function or file name found, 2026-12-30), so there is nothing to map a folder to: ReJet would decode the files itself and swap them in where the game plays a song. |
+| Custom soundtrack | Your own music in place of the game's songs, and a "now playing" pop-up for both. In, alpha 12 (Audio page). | The game's program shows no sign of the Xbox soundtrack API (no function or file name found, 2026-12-30), so there is nothing to map a folder to: ReJet decodes the files itself and mixes them where the game's song would be heard (`audio/radio.c`, `audio/songkit.c`; SUBSYSTEMS.md, "Your own music"). Off by default, and Use original settings turns off both. |
 | The Japanese disc | More players can use ReJet. The US disc is done (alpha 10); the Japanese one is planned for alpha 13. | Each disc's addresses from our own analysis, keyed by XBE hash. |
 | The game's own button pictures | ReJet's menu, HUD and photo mode show the controller's own buttons (0.12); the game's tutorial and menus still show the Xbox's. | Find those textures and draw ReJet's icons over them. |
 

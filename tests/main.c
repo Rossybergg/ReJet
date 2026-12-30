@@ -66,6 +66,7 @@ static const struct {
     {"achievements", test_achkit},
     {"custom graffiti", test_graffkit},
     {"sound banks", test_sfxbank},
+    {"ReJet Radio songs", test_songkit},
     {"texture-stage state", test_xstate},
     {"texture cache lookup", test_ptrmap},
     {"whole-file writes", test_filewhole},

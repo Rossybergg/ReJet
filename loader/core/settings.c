@@ -14,7 +14,7 @@ Settings g_settings = {
     .width = 1280, .height = 960, .window_height = 960, .aspect = ASPECT_4_3,
     .vsync = 0, /* host vsync off: the emulated vblank paces the game */
     .fullscreen = 0, .anisotropy = 1, .show_fps = 0, .antialiasing = 1, .hud_style = 0,
-    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .volume = 100, .mute_in_background = 0,
+    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .volume = 100, .mute_in_background = 0, .radio = 0, .radio_shuffle = 1, .radio_volume = 100, .now_playing = 1,
     .language = GAME_LANG_ENGLISH,
 };
 
@@ -57,6 +57,7 @@ void settings_recommended(Settings *s, const Machine *m)
     s->draw_distance = 1;
     s->ach_popups = 1;
     s->ach_sound = 1;
+    s->now_playing = 1;
     s->anisotropy = 16;
     s->antialiasing = 4;
     s->language = game_language(m->ui_lang);
@@ -79,6 +80,8 @@ void settings_original(Settings *s)
     s->draw_distance = 0;
     s->ach_popups = 0; /* achievements still unlock, quietly: the menu lists them */
     s->ach_sound = 0;
+    s->radio = 0;
+    s->now_playing = 0;
     s->rumble = 100; /* as the game asks */
     s->camera = 0;   /* the right stick only looks around standing still */
     s->anisotropy = 1;
@@ -154,6 +157,10 @@ void settings_load(void)
     bind_check(&s->binds);
     GET("Audio", "Volume", volume, 0, 100);
     GET("Audio", "MuteInBackground", mute_in_background, 0, 1);
+    GET("Audio", "MyMusic", radio, 0, 1);
+    GET("Audio", "MyMusicShuffle", radio_shuffle, 0, 1);
+    GET("Audio", "MyMusicVolume", radio_volume, 0, 100);
+    GET("Audio", "NowPlaying", now_playing, 0, 1);
     GET("Console", "Language", language, GAME_LANG_JAPANESE, GAME_LANG_ITALIAN);
 #undef GET
     log_printf("settings: %dx%d (window height %d%s), vsync %d, anisotropy %d, language %d\n", s->width, s->height,
@@ -206,6 +213,10 @@ void settings_save(void)
     }
     PUT("Audio", "Volume", volume);
     PUT("Audio", "MuteInBackground", mute_in_background);
+    PUT("Audio", "MyMusic", radio);
+    PUT("Audio", "MyMusicShuffle", radio_shuffle);
+    PUT("Audio", "MyMusicVolume", radio_volume);
+    PUT("Audio", "NowPlaying", now_playing);
     PUT("Console", "Language", language);
 #undef PUT
 }

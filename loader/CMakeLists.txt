@@ -83,6 +83,8 @@ add_library(rejet SHARED
   core/ui/graffiti.c
   core/ui/graffkit.c
   core/audio/sfxbank.c
+  core/audio/songkit.c
+  core/audio/radio.c
   core/ui/hudkit.c
   core/ui/setup.c
   res/rejet.rc)
@@ -93,7 +95,7 @@ file(GLOB REJET_RES_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/hud/
 set_source_files_properties(res/rejet.rc PROPERTIES OBJECT_DEPENDS "${REJET_RES_FILES}")
 target_include_directories(rejet PRIVATE core ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 target_compile_options(rejet PRIVATE /W4 /arch:IA32)
-target_link_libraries(rejet PRIVATE shell32 gdi32 comdlg32 windowscodecs d3d9 d3dcompiler xinput xaudio2 ole32 dbghelp psapi winmm dwmapi)
+target_link_libraries(rejet PRIVATE shell32 gdi32 comdlg32 windowscodecs d3d9 d3dcompiler xinput xaudio2 ole32 dbghelp psapi winmm dwmapi mfuuid)
 # Symbols for the profiler (REJET_PROFILE) and crash logs: rejet.pdb next to the dll, never
 # packaged. /PDBALTPATH keeps the build machine's path out of the dll.
 target_compile_options(rejet PRIVATE /Zi)
@@ -124,6 +126,8 @@ add_executable(rejet_tests
   ../tests/test_vsh.c
   ../tests/test_achkit.c
   ../tests/test_graffkit.c
+  ../tests/test_songkit.c
+  core/audio/songkit.c
   ../tests/test_sfxbank.c
   core/audio/sfxbank.c
   ../tests/test_hudkit.c

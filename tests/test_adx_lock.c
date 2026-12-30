@@ -5,6 +5,11 @@
 #include "audio/adx_lock.h"
 #include "test.h"
 
+/* the mixer (audio/dsound.c) hears of the players and files; not needed here */
+void dsound_adx_begin(void) {}
+void dsound_adx_end(void *player) { (void)player; }
+void dsound_adx_start(void *player, const char *path) { (void)player, (void)path; }
+
 static volatile LONG g_inside, g_overlaps, g_total;
 
 static DWORD WINAPI contender(void *arg)

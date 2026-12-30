@@ -33,6 +33,8 @@
 #include "hle.h"
 #include "kernel.h"
 #include "dsound.h"
+#include "radio.h"
+#include "songkit.h"
 #include "photo.h"
 #include "settings.h"
 #include "audio/s3dkit.h"
@@ -326,6 +328,11 @@ typedef struct Buffer {
     int is3d;                      /* a 3D buffer the game has positioned (any 3D call) */
     S3dSource src;                 /* its 3D settings as the game last set them */
     float g3d[2];                  /* the 3D gains for the left and right outputs (1, 1 when not 3D) */
+    void *player;                  /* the CRI ADX player it belongs to (dsound_adx_end) */
+    char file[64];                 /* what that player last started */
+    int song;                      /* ... which is one of the songs ReJet Radio stands in for */
+    LONGLONG heard;                /* how much of it has been mixed, in output frames */
+    float level;                   /* music: how much of it the last chunk ended on (0 while the radio stands in) */
 } Buffer;
 
 static volatile LONGLONG g_mixed; /* output frames mixed so far (the mix clock) */
@@ -420,6 +427,9 @@ static void mix_chunk(short *out, unsigned frames)
      * each way, so there is no click. */
     static float effects = 1.0f;
     float effects_to = menu_is_open() || photo_active() ? 0.0f : 1.0f;
+    static float radio = 0.0f; /* the player's own song: as loud as the game would have its own */
+    float radio_to = 0.0f;
+    int on_air = radio_on_air();
     memset(acc, 0, frames * 2 * sizeof acc[0]);
     EnterCriticalSection(&g_lock);
     for (unsigned i = 0; i < g_buffer_count; i++) {
@@ -430,11 +440,21 @@ static void mix_chunk(short *out, unsigned frames)
             /* A music buffer holds about 0.4 s: with nothing new in it for a second CRI ADX is stuck, and silence is
              * better than the same bit over and over. It still moves on, and is heard again once it's written to. */
             float heard = g_mixed - b->fed > OUT_RATE ? 0.0f : 1.0f;
-            mix_buffer(b, acc, frames, heard, heard);
+            float to = on_air && b->song ? 0.0f : heard;
+            if (on_air && b->song && heard * voice_amp(&b->v) > radio_to)
+                radio_to = heard * voice_amp(&b->v);
+            if (heard > 0.0f)
+                b->heard += frames;
+            mix_buffer(b, acc, frames, b->level, to);
+            b->level = to;
         }
         else if (effects > 0.0f || effects_to > 0.0f)
             mix_buffer(b, acc, frames, effects, effects_to);
     }
+    radio_to *= g_settings.radio_volume / 100.0f;
+    if (on_air && (radio > 0.0f || radio_to > 0.0f)) /* silent: it holds its place */
+        radio_mix(acc, frames, radio, radio_to);
+    radio = radio_to;
     if (g_ui.playing)
         mix_buffer(&g_ui, acc, frames, 1.0f, 1.0f);
     effects = effects_to;
@@ -673,6 +693,66 @@ static void XBAPI hle_DirectSoundDoWork(void)
 
 /* ------------------------------------------------------------------ buffers */
 
+/* A CRI ADX player's buffers: the ones made while it was. */
+#define ADX_BUFFERS 4
+static __declspec(thread) int t_adx_making, t_adx_n;
+static __declspec(thread) Buffer *t_adx_made[ADX_BUFFERS];
+
+void dsound_adx_begin(void)
+{
+    t_adx_making = 1;
+    t_adx_n = 0;
+}
+
+void dsound_adx_end(void *player)
+{
+    t_adx_making = 0;
+    if (!t_adx_n)
+        return;
+    EnterCriticalSection(&g_lock);
+    for (int i = 0; i < t_adx_n; i++)
+        t_adx_made[i]->player = player;
+    LeaveCriticalSection(&g_lock);
+}
+
+void dsound_adx_start(void *player, const char *path)
+{
+    if (!g_buffer_count || !path)
+        return;
+    EnterCriticalSection(&g_lock);
+    for (unsigned i = 0; i < g_buffer_count; i++) {
+        Buffer *b = g_buffers[i];
+        if (b->effect || b->player != player)
+            continue;
+        strncpy_s(b->file, sizeof b->file, path, _TRUNCATE);
+        b->song = songkit_replaced(path);
+        b->heard = 0;
+    }
+    LeaveCriticalSection(&g_lock);
+}
+
+int dsound_song_now(char *path, unsigned cap, double *seconds, int *replaced)
+{
+    float most = 0.05f; /* below that it's fading in or out: not the one being heard */
+    int found = 0;
+    if (!g_buffer_count)
+        return 0;
+    EnterCriticalSection(&g_lock);
+    for (unsigned i = 0; i < g_buffer_count; i++) {
+        const Buffer *b = g_buffers[i];
+        float amp = mb_to_amp(b->v.volume);
+        if (b->effect || !b->playing || !b->song || b->heard < OUT_RATE / 2 || g_mixed - b->fed > OUT_RATE || amp <= most)
+            continue;
+        most = amp;
+        strncpy_s(path, cap, b->file, _TRUNCATE);
+        *seconds = (double)b->heard / OUT_RATE;
+        found = 1;
+    }
+    *replaced = radio_on_air();
+    LeaveCriticalSection(&g_lock);
+    return found;
+}
+
 static HRESULT XBAPI hle_IDirectSound_CreateSoundBuffer(DsObject *ds, const XDSBUFFERDESC *desc, Buffer **ppBuffer,
                                                         void *pUnkOuter)
 {
@@ -686,6 +766,9 @@ static HRESULT XBAPI hle_IDirectSound_CreateSoundBuffer(DsObject *ds, const XDSB
     b->g3d[0] = b->g3d[1] = 1.0f;
     voice_init(&b->v, desc->lpwfxFormat, desc->dwMixBinMask);
     b->bytes = desc->dwBufferBytes;
+    b->level = 1.0f;
+    if (t_adx_making && t_adx_n < ADX_BUFFERS)
+        t_adx_made[t_adx_n++] = b;
     b->effect = !b->bytes; /* the engine makes its buffers empty and calls SetBufferData; ADX asks for its rings */
     if (b->bytes)
         b->data = (BYTE *)calloc(1, b->bytes);
