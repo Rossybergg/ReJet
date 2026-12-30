@@ -827,15 +827,16 @@ static void ach_icon_draw(int i, float cx, float y, float h, DWORD c)
 /* The width hud_number would draw s at, h tall. */
 /* Each glyph's ink across the digits strip (0..1 of its width), so numbers are spaced by their
  * shapes, not their cells (a 1 is narrow). */
-static float g_glyph_l[11], g_glyph_r[11];
+enum { GLYPHS = 13 };
+static float g_glyph_l[GLYPHS], g_glyph_r[GLYPHS];
 static int g_glyphs;
 static void glyph_bounds(void)
 {
     const DWORD *px = g_spr[SPR_DIGITS].px;
-    UINT w = g_spr[SPR_DIGITS].w, h = g_spr[SPR_DIGITS].h, cw = w / 11;
+    UINT w = g_spr[SPR_DIGITS].w, h = g_spr[SPR_DIGITS].h, cw = w / GLYPHS;
     if (g_glyphs || !px || !cw)
         return;
-    for (UINT k = 0; k < 11; k++) {
+    for (UINT k = 0; k < GLYPHS; k++) {
         UINT l = cw, r = 0;
         for (UINT y = 0; y < h; y++)
             for (UINT x = 0; x < cw; x++)
@@ -852,33 +853,22 @@ static void glyph_bounds(void)
 }
 
 static void box(float x0, float y0, float x1, float y1, float skew, DWORD c);
+static void soft_box(float x0, float y0, float x1, float y1, DWORD c);
 static void tri(float ax, float ay, float bx, float by, float cx, float cy, DWORD c);
+static void soft_shape(const float *p, int n, float ox, float oy, float k, DWORD c);
 
-/* A number in the HUD's digits (sprite strip: 0-9 then x), h tall, glyphs a little apart; returns
+/* A number in the HUD's digits (sprite strip: 0-9, x, comma, full stop), h tall, glyphs a little apart; returns
  * the width. With draw 0 it only measures. */
 static float hud_number_at(const char *s, float x, float y, float h, DWORD c, int draw)
 {
     float x0 = x, gap = h * 0.04f;
     glyph_bounds();
     for (; *s; s++) {
-        int k = *s >= '0' && *s <= '9' ? *s - '0' : *s == 'x' ? 10 : -1;
+        int k = *s >= '0' && *s <= '9' ? *s - '0' : *s == 'x' ? 10 : *s == ',' ? 11 : *s == '.' ? 12 : -1;
         if (k >= 0 && g_glyphs) {
             float w = sprite_width(SPR_DIGITS, h) * (g_glyph_r[k] - g_glyph_l[k]);
             if (draw)
                 sprite_part(SPR_DIGITS, x, y, h, g_glyph_l[k], g_glyph_r[k], c);
-            x += w + gap;
-        }
-        else if (*s == ',' || *s == '.') { /* a separator in the digits' style: an outlined square on their baseline
-                                            * (the ink is rows 0.34..0.95), a comma with a short tail */
-            float d = h * 0.125f, o = h * 0.073f, w = d + 2 * o, by = y + h * 0.95f;
-            if (draw) {
-                box(x, by - d - 2 * o, x + w, by, 0, 0xFF1A1A1Au);
-                if (*s == ',')
-                    tri(x + o * 0.5f, by - o, x + w, by - o, x - o * 0.5f, by + h * 0.12f, 0xFF1A1A1Au);
-                box(x + o, by - d - o, x + o + d, by - o, 0, c);
-                if (*s == ',')
-                    tri(x + o, by - o * 1.2f, x + o + d, by - o * 1.2f, x + o * 0.2f, by + h * 0.12f - o * 1.6f, c);
-            }
             x += w + gap;
         }
         else
@@ -2998,8 +2988,8 @@ static void stroke(float x0, float y0, float x1, float y1, float t, DWORD c)
     y1 += dy * t / 2;
     nx = -dy * t / 2;
     ny = dx * t / 2;
-    tri(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, c);
-    tri(x0 + nx, y0 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, c);
+    const float p[8] = {x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny};
+    soft_shape(p, 4, 0, 0, 1, c);
 }
 
 /* An arrow pointing right (the design's chevron arrows), `w` long, centred on y. */
@@ -3804,16 +3794,16 @@ static void outlined_text(int font, float x, float y, int align, DWORD c, const 
  * number h tall at x, y; returns its width. */
 static float hud_colon_width(float h)
 {
-    return h * (0.125f + 2 * 0.073f + 0.06f);
+    return h * (0.125f + 2 * 0.062f + 0.06f);
 }
 
 static float hud_colon(float x, float y, float h, DWORD c)
 {
-    float d = h * 0.125f, o = h * 0.073f, w = d + 2 * o; /* the digits' stroke and outline (12 and 7 of 96 px) */
+    float d = h * 0.125f, o = h * 0.062f, w = d + 2 * o; /* the digits' stroke and outline */
     for (int i = 0; i < 2; i++) {
         float cy = y + h * (i ? 0.82f : 0.48f);
-        box(x, cy - d / 2 - o, x + w, cy + d / 2 + o, 0, 0xFF1A1A1Au);
-        box(x + o, cy - d / 2, x + o + d, cy + d / 2, 0, c);
+        soft_box(x, cy - d / 2 - o, x + w, cy + d / 2 + o, 0xFF000000u);
+        soft_box(x + o, cy - d / 2, x + o + d, cy + d / 2, c);
     }
     return hud_colon_width(h);
 }
@@ -3864,10 +3854,14 @@ static float draw_race_timer(float t, DWORD colour, float cx, float y)
 #define V_TRACK 0xFF3A3D40u
 #define V_SLOPE 0.6f /* the lean: a parallelogram's top shifts right by this much of its height */
 
-/* A parallelogram whose bottom edge runs x0..x1 at y1, leaning right by `slope` of its height. */
+/* A parallelogram whose bottom edge runs x0..x1 at y1, leaning right by `slope` of its height. Its edges fade over a
+ * pixel, half of it inside, so a narrow one keeps its width. */
 static void pgram(float x0, float y0, float x1, float y1, float slope, DWORD c)
 {
-    box(x0, y0, x1, y1, (y1 - y0) * slope, c);
+    const float lean = (y1 - y0) * slope, in = 0.5f / g_scale;
+    const float p[8] = {x0 + in, y1, x0 + in + lean, y0, x1 - in + lean, y0, x1 - in, y1};
+    if (x1 - x0 > 2 * in && y1 > y0)
+        soft_shape(p, 4, 0, 0, 1, c);
 }
 
 /* The same with an ink frame `p` thick around it (the frame's bottom shifts left to stay even). */
@@ -3932,9 +3926,11 @@ static void varrow(float x, float y, float w, float h, float fill)
                 memcpy(cy, py, sizeof py);
                 n = 4;
             }
-            for (int i = 1; i + 1 < n; i++)
-                tri(cx[0], cy[0], cx[i], cy[i], cx[i + 1], cy[i + 1],
-                    pass == 0 ? C_INK : pass == 1 ? 0xFF555B5Eu : half == 0 ? top : lit);
+            float shape[10];
+            for (int i = 0; i < n; i++)
+                shape[2 * i] = cx[i], shape[2 * i + 1] = cy[i];
+            if (n >= 3)
+                soft_shape(shape, n, 0, 0, 1, pass == 0 ? C_INK : pass == 1 ? 0xFF555B5Eu : half == 0 ? top : lit);
         }
     }
 }
@@ -4008,7 +4004,7 @@ static float draw_race_place(HudValues v, float L, float T)
         ord_bounds();
         snprintf(s, sizeof s, "%d", v.race_place);
         x += hud_number(s, x, y, h, V_YELLOW) + VS(4);
-        sprite_part(SPR_WORD_ORD, x, y + h - sh * 1.05f, sh, g_ord_l[k], g_ord_r[k], V_IVORY);
+        sprite_part(SPR_WORD_ORD, x, y + h * 0.95f - sh * 0.964f, sh, g_ord_l[k], g_ord_r[k], V_IVORY);
         y += h + VS(8);
     }
     if (v.race_lap >= 0 && v.race_laps > 0) {
@@ -4765,7 +4761,7 @@ static void draw_rejet_hud(void)
         float x = DX(40), y = DY(32);
         snprintf(s, sizeof s, "%d", v.score);
         x += hud_number(s, x, y, 36, C_WHITE) + 6;
-        sprite(SPR_WORD_PTS, x, y + 16, 26, C_WHITE); /* low: its p descends */
+        sprite(SPR_WORD_PTS, x, y + 9, 26, C_WHITE); /* on the digits' baseline, as below */
     }
     if (v.combo_fade > 0) { /* the combo popup: points (gold) x multiplier, then the combo's total; it slides in
                              * from the left and fades, on the game's own timing */
@@ -4781,7 +4777,7 @@ static void draw_rejet_hud(void)
             x = DX(40) - DW(320) * (1 - v.combo_slide);
             snprintf(s, sizeof s, "%d", v.trick_total);
             x += hud_number(s, x, y + 46, 32, C_WHITE) + 6;
-            sprite(SPR_WORD_PTS, x, y + 59, 22, C_WHITE);
+            sprite(SPR_WORD_PTS, x, y + 55, 22, C_WHITE);
         }
         g_fade = 1;
     }
@@ -4791,7 +4787,7 @@ static void draw_rejet_hud(void)
         g_fade = v.tricks_fade;
         snprintf(s, sizeof s, "%d", v.tricks);
         x += hud_number(s, x, y, 32, C_WHITE) + 8;
-        sprite(SPR_WORD_TRICKS, x, y + 4, 26, C_WHITE);
+        sprite(SPR_WORD_TRICKS, x, y + 5, 26, C_WHITE);
         g_fade = 1;
     }
     if (v.soul_fade > 0 && v.soul > 0) { /* a graffiti soul picked up: "GET No. N", large in the centre, where
@@ -4802,7 +4798,7 @@ static void draw_rejet_hud(void)
         snprintf(s, sizeof s, "%d", v.soul);
         w = sprite_width(SPR_WORD_GET, wh) + 12 + hud_number_width(s, dh);
         x = (DX(0) + DX(1280)) / 2 - w / 2;
-        x += sprite(SPR_WORD_GET, x, y + dh * 0.95f - wh, wh, C_WHITE) + 12; /* on the digits' baseline */
+        x += sprite(SPR_WORD_GET, x, y + dh * 0.95f - wh * 0.964f, wh, C_WHITE) + 12; /* on the digits' baseline */
         hud_number(s, x, y, dh, 0xFFE6C800u);
         g_fade = 1;
     }
@@ -5201,7 +5197,7 @@ static void soft_shape(const float *p, int n, float ox, float oy, float k, DWORD
     for (int i = 0; i < n; i++) { /* each corner's way out: between those of its two edges */
         const float *a = p + 2 * ((i + n - 1) % n), *b = p + 2 * i, *d = p + 2 * ((i + 1) % n);
         float ex = b[0] - a[0], ey = b[1] - a[1], fx = d[0] - b[0], fy = d[1] - b[1];
-        float e = sqrtf(ex * ex + ey * ey), f = sqrtf(fx * fx + fy * fy), s = area > 0 ? out : -out;
+        float e = sqrtf(ex * ex + ey * ey) + 1e-6f, f = sqrtf(fx * fx + fy * fy) + 1e-6f, s = area > 0 ? out : -out;
         nx[i] = s * (ey / e + fy / f) / 2;
         ny[i] = -s * (ex / e + fx / f) / 2;
     }
