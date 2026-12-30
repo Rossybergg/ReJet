@@ -90,6 +90,7 @@ typedef struct MapScreen {
     int here, city;             /* the area; the whole city is showing */
     int counts, souls_all, souls, tags, percent;
     int can_change;             /* L R shows the other map */
+    int souls_total, souls_here, tags_here; /* how many there are; 0 if not known */
     int n, list[4], enabled[4]; /* what there is to do: 0 skater, 1 save, 2 notebook, 3 back to the game, 4 start over */
     int choice;
     const char *news; /* what there is to do now, or NULL: it scrolls under the area's name */

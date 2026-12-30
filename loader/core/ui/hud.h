@@ -45,6 +45,8 @@ typedef struct HudValues {
 
 /* The file layer (kernel/io.c) calls this when the game opens a stage's file: the area you're in. */
 void hud_install(void);
+/* The tags in the area being played, and those sprayed, counted by the game now. */
+void hud_stage_tags(int *done, int *total);
 void hud_stage_opened(const char *xbox_path, const wchar_t *host_path);
 
 /* The values, and 1 while the game is drawing its gameplay HUD (not on the map or in cutscenes): player 1's, or

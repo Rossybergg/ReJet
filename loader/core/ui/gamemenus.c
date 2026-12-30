@@ -18,7 +18,9 @@
 #include "disc.h"
 #include "kernel.h"
 #include "settings.h"
+#include "ui/achievements.h"
 #include "ui/gamemenus.h"
+#include "ui/hud.h"
 #include "ui/menu.h"
 
 #define GAME_OBJECTS GA(0x236580u) /* the game's objects by number, from +0x98; its flags from +0x7868 */
@@ -516,6 +518,8 @@ static void __fastcall run_panels_draw(void *self, void *edx, int pass)
 {
     if ((pass != 0 && pass != 8) || !panels(1))
         g_run_panels(self, edx, pass);
+static DWORD g_counted; /* when the choices were last drawn */
+
 }
 
 /* A line of the notebook in letters ReJet's lettering has: the signs it names in Japanese, in English. */
@@ -529,6 +533,16 @@ static void notebook_text(char *out, size_t size, const char *in)
         {"->", " > "},
     };
     size_t n = 0;
+    if (d3d_frame() - g_counted > 2) { /* the map has just come up: how many there are of each */
+        int done, total;
+        hud_stage_tags(&done, &total);
+        m->tags_here = done == m->tags ? total : 0;
+        m->souls_here = m->here >= 0 ? achievements_souls(m->here + 2) : 0; /* the same order, from 2 */
+        m->souls_total = achievements_souls(-1);
+        log_printf("map: souls %d of %d here, %d of %d in all; tags %d (%d%%), %d of %d counted\n", m->souls, m->souls_here,
+                   m->souls_all, m->souls_total, m->tags, m->percent, done, total);
+    }
+    g_counted = d3d_frame();
     const int number = in[strspn(in, "0123456789")] == 0 && strlen(in) > 3;
     while (*in && n + 1 < size) {
         unsigned w = 0;

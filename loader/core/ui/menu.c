@@ -5001,7 +5001,7 @@ static int g_title_saves;
 /* Everything but the game's logo, which goes over it. */
 static void title_draw(void)
 {
-    static const char *const help[TITLE_ROWS] = {"Start a new story from the beginning.", "Pick up where you left off.",
+    static const char *const help[TITLE_ROWS] = {"Start a new story in Tokyo-to.", "Pick up where you left off.",
                                                  "Take on your friends in local multiplayer."};
     const float y = TB(T_BAND_Y), h = TB(T_BAND_H), L = canvas_left() - 200, R = canvas_right() + 200;
     const TitleAnim *a = &g_title;
@@ -5304,13 +5304,13 @@ static void files_question(const FileScreen *f, float in)
     g_fade = in;
     soft_box(TX(1690) + dx, y + TB(24), canvas_right() + 200, y + TB(212), C_INK);
     if (f->message) {
-        static const char *const say[] = {"", "Loading...", "Loaded!", "Saving...", "Saved!"};
+        static const char *const say[] = {"", "Loading...", "Load complete!", "Saving...", "Save complete!"};
         info_line(FONT_ITEM, 1.3f, TX(1740) + dx, y + TB(T_BAND_H) / 2, C_FIELD, say[f->message]);
         g_fade = 1;
         return;
     }
     info_line(FONT_SMALL, 1.25f, TX(1730) + dx, y + TB(66), C_WHITE,
-              !f->saving ? "Load this one?" : f->file[f->sel].used ? "Save over this one?" : "Start a new file?");
+              !f->saving ? "Load this save file?" : f->file[f->sel].used ? "Overwrite this save file?" : "Create a new save file?");
     for (int i = 0; i < 2; i++) {
         const int on = i == !f->yes, id = i ? SPR_TITLE_NO : SPR_TITLE_YES;
         const float x = TX(1730 + 245 * (float)i) + dx, w = TB(220), y0 = y + TB(112), y1 = y + TB(190);
@@ -5382,9 +5382,10 @@ int menu_files_draw(const FileScreen *f)
     g_fade = 1;
     turn_drawn(v0, s0, TITLE_TILT, 640, TB(790));
 
-    title_footer(f->asking && !f->saving ? "Load your save." :
-                 f->asking && f->file[f->sel].used ? "The story saved in it will be replaced." :
-                 f->saving ? "Choose where to keep your story." : "Pick up where you left off.",
+    title_footer(!panel ? f->saving ? "Select a slot to save your progress." : "Select a save file to continue." :
+                 !f->saving ? "Continue from your last save in this slot." :
+                 f->asking && f->file[f->sel].used ? "Existing progress in this slot will be lost." :
+                 "Save your current progress to this slot.",
                  f->message == FILES_SAVED ? KEYS_GO_ON : f->busy ? KEYS_NONE : KEYS_PICK, 1, 1);
     screen_end();
     return 1;
@@ -5586,7 +5587,7 @@ static void page_heading(const char *words, int id, float in) { heading(words, i
 
 int menu_skater_draw(const SkaterScreen *k, SkaterEmblem out[3])
 {
-    static const char *const names[SKATER_STATS] = {"Stamina", "Graffiti stamina", "Spray", "Graffiti", "Acceleration", "Cornering", "Grind"};
+    static const char *const names[SKATER_STATS] = {"Stamina", "Graffiti Stamina", "Spray", "Graffiti", "Acceleration", "Cornering", "Grind"};
     const double t = now_ms();
     const float L = canvas_left() - 200, R = canvas_right() + 200;
     SkaterBoard b;
@@ -5646,7 +5647,7 @@ int menu_skater_draw(const SkaterScreen *k, SkaterEmblem out[3])
     }
 
     x = b.big[0] - 70;
-    heading("PICK A SKATER", SPR_PICT_RUNNER, x, 0);
+    heading("SELECT YOUR SKATER", SPR_PICT_RUNNER, x, 0);
 
     v0 = g_nv, s0 = g_nsv; /* the band: the skater, and those either side */
     g_ox += slide * g_scale;
@@ -5684,7 +5685,7 @@ int menu_skater_draw(const SkaterScreen *k, SkaterEmblem out[3])
     for (int i = 0; i < 3; i++)
         out[i].x += slide * g_scale * 640 / (float)g_bw;
 
-    title_footer("Who are you skating as?", k->busy ? KEYS_NONE : k->can_go_back ? KEYS_SKATER_BACK : KEYS_SKATER, 1, 1);
+    title_footer("Who's hitting the streets?", k->busy ? KEYS_NONE : k->can_go_back ? KEYS_SKATER_BACK : KEYS_SKATER, 1, 1);
     screen_end();
     return 1;
 }
@@ -5836,13 +5837,21 @@ static void map_label(const char *s, float x, float y, int here)
     text(FONT_SMALL, x, y - g_font_px[FONT_SMALL] / g_scale / 2, 1, here ? C_INK : C_WHITE, s);
 }
 
-static float count_line(float x, float cy, int id, const char *number, const char *what)
+/* A count: "GRAFFITI SOULS  02 / 05", its numbers starting at `at`. */
+static float count_line(float x, float cy, int id, const char *what, float at, const char *numbers)
 {
     menu_tile(x, cy - TB(38), TB(76), id, 0, 1, 0);
-    info_line(FONT_ITEM, 1.0f, x + TB(104), cy, C_FIELD, number);
-    x += TB(122) + text_width(FONT_ITEM, number);
-    info_line(FONT_SMALL, 1.0f, x, cy + TB(4), C_WHITE, what);
-    return x + text_width(FONT_SMALL, what);
+    info_line(FONT_SMALL, 1.0f, x + TB(104), cy + TB(4), C_WHITE, what);
+    info_line(FONT_ITEM, 1.0f, at, cy, C_FIELD, numbers);
+    return at + text_width(FONT_ITEM, numbers);
+}
+
+static void count_of(char *out, size_t size, int n, int all)
+{
+    if (all > 0 && n <= all)
+        snprintf(out, size, "%02d / %02d", n, all);
+    else
+        snprintf(out, size, "%d", n);
 }
 
 /* The game's scrolling line on the map, on a strip of its own under the area's name. */
@@ -5877,7 +5886,7 @@ int menu_map_front(const MapScreen *m)
     const float x0 = map_split(), R = board_right() + 300, y = 410;
     float in, e;
     int v0, s0, n = m->n;
-    char number[16], what[32];
+    char number[24];
     if (!screen_begin())
         return 0;
     if (t - g_map.last > 500) {
@@ -5910,19 +5919,21 @@ int menu_map_front(const MapScreen *m)
     if (m->counts) {
         const float x = canvas_left() + TB(64);
         if (!m->city) {
-            soft_box(x, TB(1090), x + TB(580), TB(1300), C_INK);
-            sprintf_s(number, sizeof number, "%d", m->souls);
-            count_line(x + TB(26), TB(1146), soul_icon(), number, m->souls == 1 ? "graffiti soul" : "graffiti souls");
-            sprintf_s(number, sizeof number, "%d", m->tags);
-            if (m->percent >= 100)
-                strcpy_s(what, sizeof what, "tags, all sprayed");
-            else
-                sprintf_s(what, sizeof what, "tags, %d%% sprayed", m->percent);
-            count_line(x + TB(26), TB(1244), SPR_PICT_TAG, number, what);
+            const float at = x + TB(178) + text_width(FONT_SMALL, "GRAFFITI SOULS");
+            char all_of[40];
+            soft_box(x, TB(1090), at + TB(390), TB(1300), C_INK);
+            count_of(number, sizeof number, m->souls, m->souls_here);
+            count_line(x + TB(26), TB(1146), soul_icon(), "GRAFFITI SOULS", at, number);
+            count_of(number, sizeof number, m->tags, m->tags_here);
+            snprintf(all_of, sizeof all_of, "%s   %d%%", number, m->percent);
+            count_line(x + TB(26), TB(1244), SPR_PICT_TAG, "GRAFFITI TAGS", at, all_of);
         }
-        sprintf_s(number, sizeof number, "%d", m->souls_all);
-        soft_box(TX(board_right() - 450), TB(150), canvas_right() + 4, TB(250), C_INK);
-        count_line(TX(board_right() - 432), TB(200), soul_icon(), number, "souls in all");
+        count_of(number, sizeof number, m->souls_all, m->souls_total);
+        {
+            const float at = canvas_right() - TB(40) - text_width(FONT_ITEM, number), l = at - TB(152) - text_width(FONT_SMALL, "TOTAL SOULS");
+            soft_box(l - TB(18), TB(150), canvas_right() + 4, TB(250), C_INK);
+            count_line(l, TB(200), soul_icon(), "TOTAL SOULS", at, number);
+        }
     }
 
     v0 = g_nv, s0 = g_nsv; /* the list: the chosen one on the band, the rest after it in turn */
@@ -5995,7 +6006,7 @@ int menu_notebook_draw(const NotebookScreen *b)
     e = ease_out((float)((t - t_move) / 180));
     paper_back(t);
     page_heading(AREAS[b->area].title, area_icon(AREAS[b->area].stage), in * e);
-    info_line(FONT_ITEM, 1.0f, canvas_right() - TB(64) - text_width(FONT_ITEM, "GG notebook"), TB(200), C_FIELD, "GG notebook");
+    info_line(FONT_ITEM, 1.0f, canvas_right() - TB(64) - text_width(FONT_ITEM, "GG Notebook"), TB(200), C_FIELD, "GG Notebook");
     v0 = g_nv, s0 = g_nsv;
     for (int i = 0; i < NOTEBOOK_LINES; i++) {
         const int done = b->done[i];
@@ -6032,7 +6043,7 @@ int menu_notebook_draw(const NotebookScreen *b)
         board_shape(right, 3, C_FIELD);
     }
     g_map_hints = b->arrows ? 8 : 0;
-    title_footer("Every challenge, area by area.", KEYS_BOOK, 1, 1);
+    title_footer("Check your challenges and records.", KEYS_BOOK, 1, 1);
     screen_end();
     return 1;
 }
@@ -6099,7 +6110,7 @@ int menu_grid_draw(const GridScreen *k, SkaterEmblem out[GRID_SLOTS + 1])
     }
     turn_drawn(v0, s0, TITLE_TILT, 640, TB(S_BAND_Y + 110));
     g_map_hints = 0;
-    title_footer("Who are you skating as?", KEYS_SKATER_BACK, 1, 1);
+    title_footer("Who's hitting the streets?", KEYS_SKATER_BACK, 1, 1);
     screen_end();
     return 1;
 }

@@ -78,8 +78,27 @@ The user's picks from mock-ups ("Band" and "Big tape"). Both keep the title menu
 
 The user's picks from mock-ups: "Comic panels" for the player select, "Blueprint" for the map. Same tilt, lettering, tiles and footer as the rest.
 
+- **A mission's briefing:** the map's page with one choice, START MISSION. The game's picture of what kind of mission it is (City Rush, Urban Battle) stands under the list, in its own proportions, where the map can't cover it.
 - **The player select:** the chosen skater stands in tilted black-edged panels, with their name in the title's letters, emblem and stats. A skater's picture never spills out of its box, whatever the pose or emblem size.
 - **The map:** the game's 3D map in flat teal with a black outline and a soft shadow, on squared paper. The area's name is on a black strip with the area's own icon; an objective scrolls on a second strip under it. The game's "Urban Battle" and "City Rush" stay.
 - **Marks:** a soul is big and red, a tag small and orange, a target purple and drawn larger than the game's, anyone else white, the player the yellow arrow, a race's way round white dots with an orange arrow running along it. Nothing that matters is teal. The yellow lines through the player stay, as they show how high things are.
 - **Names** sit on black labels that keep clear of the heading, each other, and every soul, person, target and the player.
 - Land not visited yet on the city map is lighter than the ground, so it reads as land and not as a shadow.
+
+## Words (the user's guide, 2026-12-30)
+
+An early-2000s SEGA game with modern clarity: short, confident, now and then playful. It should feel as if one person wrote every menu.
+
+| What | How | For example |
+|---|---|---|
+| Navigation | short, direct, unambiguous | SAVE GAME, RESTART MISSION |
+| Confirmations | say exactly what will happen | Overwrite this save file? |
+| Warnings | say what the player could lose | Existing progress in this slot will be lost. |
+| Gameplay | energy, with some JSRF personality | Who's hitting the streets? Get back on the streets. |
+| Statistics | numbers, readable at a glance | GRAFFITI SOULS 02 / 08; GRAFFITI TAGS 34 / 34 100% |
+| Headings | upper case | SELECT YOUR SKATER |
+| Descriptions | sentence case, one line, a full stop | Switch to another skater. |
+
+- Keep the original game's terms (Graffiti Souls, Stamina, Grind, GG Notebook), and always Tokyo-to.
+- Humour is occasional and has to fit.
+- Avoid forced slang, chatty questions ("Load this one?") and explanations nobody needs.

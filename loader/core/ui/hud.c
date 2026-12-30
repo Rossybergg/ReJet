@@ -179,6 +179,8 @@ static void stage_tags(int *done, int *total)
     *done = (int)summary[1];
 }
 
+void hud_stage_tags(int *done, int *total) { stage_tags(done, total); }
+
 static int g_hud_log = -1; /* REJET_HUDLOG, or the debug menu's HUD log */
 static int hud_logging(void)
 {

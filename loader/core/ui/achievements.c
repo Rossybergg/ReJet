@@ -127,6 +127,15 @@ void achievements_init(void)
     log_printf("achievements: %d of %d unlocked\n", achkit_unlocked(&g_state), achkit_count());
 }
 
+int achievements_souls(int area)
+{
+    const int *of = (const int *)(UINT_PTR)SOUL_AREAS;
+    int n = 0;
+    for (int i = 0; i < ACH_SOULS_MAX; i++)
+        n += area < 0 ? of[i] >= 0 : of[i] == area;
+    return n;
+}
+
 static void read_game(AchSnapshot *s)
 {
     const unsigned char *p = (const unsigned char *)(UINT_PTR)PROGRESS;

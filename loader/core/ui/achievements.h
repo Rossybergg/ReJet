@@ -7,5 +7,7 @@
 void achievements_init(void);
 /* Each frame (menu.c): reads the game now and then, and unlocks what's done. */
 void achievements_frame(void);
+/* The Graffiti Souls of an area (the game's number for it, 2 to 15; -1 for all of them): how many there are. */
+int achievements_souls(int area);
 /* What the Achievements page lists: the state, and the last snapshot (for progress). */
 void achievements_view(AchState *st, AchSnapshot *s);
