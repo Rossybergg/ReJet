@@ -3744,7 +3744,9 @@ static void draw_splash(unsigned long frame_draws)
         o *= 1 - ease_out(progress(g_splash_end, 500));
         if (progress(g_splash_end, 500) >= 1) {
             g_splash_done = 1;
-            if (pad_connected())
+            if (g_settings.title_menu && *(const int *)(UINT_PTR)GA(0x258818) == 1)
+                ; /* ReJet's title menu (English) says how to open the menu itself */
+            else if (pad_connected())
                 menu_toast_for(8000, "ReJet %s   -   Menu:  [Back]   or   F1", REJET_VERSION);
             else
                 menu_toast_for(8000, "ReJet %s   -   Menu:  F1   (or Back on a controller)", REJET_VERSION);
