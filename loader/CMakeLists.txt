@@ -86,6 +86,7 @@ add_library(rejet SHARED
   core/photo.c
   core/photokit.c
   core/ui/achievements.c
+  core/ui/uisound.c
   core/ui/achkit.c
   core/ui/graffiti.c
   core/ui/graffkit.c

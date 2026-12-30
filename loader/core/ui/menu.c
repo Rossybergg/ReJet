@@ -39,6 +39,7 @@
 #include "ui/graffkit.h"
 #include "ui/letters.gen.h"
 #include "ui/tape.h"
+#include "ui/uisound.h"
 #include "ui/pickit.h"
 #include "ui/menu.h"
 #include "cutscene.h"
@@ -2732,7 +2733,7 @@ static int bind_poll(void)
     return 1;
 }
 
-static void handle(int ev, char ch)
+static void handle_event(int ev, char ch)
 {
     int n;
     Item *items = page_items(g_page, &n), *it;
@@ -2835,9 +2836,9 @@ static void handle(int ev, char ch)
             }
         }
         else if (it->type == IT_TOGGLE || it->type == IT_CHOICE)
-            handle(IN_RIGHT, 0);
+            handle_event(IN_RIGHT, 0);
         else if (it->type == IT_TEXT)
-            handle(IN_DOWN, 0);
+            handle_event(IN_DOWN, 0);
         else if (it->type == IT_BIND)
             bind_begin(it->target);
         break;
@@ -2861,6 +2862,26 @@ static void handle(int ev, char ch)
     }
     items = page_items(g_page, &n);
     g_text_focus = !g_closing && items[g_sel[g_page] < n ? g_sel[g_page] : 0].type == IT_TEXT;
+}
+
+/* An input, with the sound the game's own menus make for it: only when it did something. */
+static void handle(int ev, char ch)
+{
+    int n, page = g_page, sel = g_sel[g_page], tabs = g_ach_tab + 100 * g_gr_tab;
+    const Item *items = page_items(page, &n), *it = &items[sel < n ? sel : 0];
+    int *value = it->type == IT_CHOICE || it->type == IT_TOGGLE || it->type == IT_SLIDER ? it->value : NULL, was = value ? *value : 0;
+    int acts = ev == IN_OK && !item_disabled(it) && (it->type == IT_ACTION || it->type == IT_BIND) && page != PAGE_ACH;
+    if (g_closing)
+        return;
+    handle_event(ev, ch);
+    if (ev == IN_BACK || ev == IN_CLOSE)
+        ui_sound(UI_SOUND_BACK);
+    else if (acts)
+        ui_sound(UI_SOUND_CHOOSE);
+    else if ((value && *value != was) || tabs != g_ach_tab + 100 * g_gr_tab)
+        ui_sound(UI_SOUND_CHANGE);
+    else if (g_sel[page] != sel)
+        ui_sound(UI_SOUND_MOVE);
 }
 
 /* ------------------------------------------------------------------ menu drawing */

@@ -41,7 +41,8 @@
 #include "ui/menu.h"
 #include "xboxkrnl_impl.h"
 #include "xdk_addrs.gen.h"
-#include "disc.h"
+
+#include "disc.h"
 
 #define DSBSTATUS_PLAYING 0x00000001
 #define DSBSTATUS_LOOPING 0x00000004
@@ -193,6 +194,8 @@ static float mb_to_amp(LONG mb)
 
 /* Master volume: REJET_VOLUME=<percent>, or the settings (default 100), read every time so the
  * ReJet menu changes it live; lowered while the menu is open. */
+#define MENU_DIM 0.35f /* the game, while the ReJet menu is open */
+
 static float master_volume(void)
 {
     static float env_m = -2.0f;
@@ -203,7 +206,7 @@ static float master_volume(void)
     }
     m = env_m >= 0.0f ? env_m : (float)g_settings.volume / 100.0f;
     if (menu_is_open())
-        m *= 0.35f;
+        m *= MENU_DIM;
     return m < 0.0f ? 0.0f : m;
 }
 
@@ -456,7 +459,10 @@ static void mix_chunk(short *out, unsigned frames)
         radio_mix(acc, frames, radio, radio_to);
     radio = radio_to;
     if (g_ui.playing)
-        mix_buffer(&g_ui, acc, frames, 1.0f, 1.0f);
+    { /* not dimmed with the game: the menu's own sounds are as loud as in the game's menus */
+        float to = menu_is_open() ? 1.0f / MENU_DIM : 1.0f;
+        mix_buffer(&g_ui, acc, frames, to, to);
+    }
     effects = effects_to;
     LeaveCriticalSection(&g_lock);
     {
