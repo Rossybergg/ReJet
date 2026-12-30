@@ -48,7 +48,7 @@ F9 bursts of the game's Load and Garage screens show they never stand still. The
 - the arrows slide right with fading trails, next to a slowly turning crossed circle;
 - the selected tile (and the selected row) pulses with a soft cyan glow.
 
-## Polish after alpha 7 (2026-12-14)
+## Polish after alpha 7 (2026-12-14, replaced by the look below)
 
 From screenshots of every page: the selected row leans like the page tag (JSRF's tilted panels); short pages (up to 5 rows) use taller rows and a larger face rather than leaving the field empty; small chevrons, like the pause page's arrows, replace "<" and ">"; values on unselected rows sit in solid pale tags for contrast. Magenta and lime are kept back for an "(experimental)" sticker when the first experimental setting arrives.
 
@@ -93,6 +93,16 @@ The user's pick from mock-ups, "A2, game's pictures": the yellow page of the tit
 - **One picture for one thing:** the head means changing skater here, on the map and over the player select; the folder means saving here and on the map.
 - **Practice** shows the lesson's name on a television, and new lessons have a NEW tag. **Sound** is a record deck: the record turns and the arm is on it while that track plays.
 - **Pick graffiti** keeps the game's wall, where the graffiti in use really are. The design hangs in a black frame, with its name under it. The designs found uncover a graffiti soul on the grid, as a picture was uncovered in the original.
+
+## The ReJet menu's own look (2026-12-30)
+
+The user's pick from mock-ups: the ReJet menu joins the menus above, so everything ReJet draws is one family. How it works did not change, only how it looks.
+
+- **Main page:** the ReJet logo stays at its big size at the top left (the user's condition). The pages are tiles on a black band across the screen; the chosen one is large, white and glows cyan, with its name in the title lettering on a black plate under it. The version is small at the top right.
+- **Settings pages:** a heading strip with the page's icon; black rows with yellow values, the chosen row white with a cyan glow; the paused game in a tilted black frame beside them. The help line and the buttons are in the footer, which shows only the buttons that do something on that row.
+- **Achievements:** the groups are tabs with their counts. Earned ones are cyan tiles with a yellow corner, the rest dark, with a thin yellow line for progress. The chosen one's name, what it needs and how far along it is are on a black card. The total is at the top right.
+- **Custom graffiti:** the sizes are tabs with the number of designs; the picture sits in a frame of that size's shape, on a checkerboard so see-through parts show. The page opens on the first row that can be used.
+- **Long names** are broken over lines only where that makes them clearly larger, as evenly as the words allow.
 
 ## Words (the user's guide, 2026-12-30)
 
