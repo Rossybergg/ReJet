@@ -59,6 +59,7 @@ add_library(rejet SHARED
   core/input/xpp.c
   core/input/pads.c
   core/input/padmap.c
+  core/input/bindkit.c
   core/input/inputscript.c
   core/audio/dsound.c
   core/audio/adx_lock.c
@@ -144,6 +145,8 @@ add_executable(rejet_tests
   core/audio/s3dkit.c
   ../tests/test_padkit.c
   ../tests/test_padmap.c
+  ../tests/test_bindkit.c
+  core/input/bindkit.c
   core/input/padmap.c
   core/input/padkit.c
   ../tests/test_camkit.c

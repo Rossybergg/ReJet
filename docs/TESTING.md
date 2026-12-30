@@ -121,7 +121,7 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_HOSTLAYOUT=1` | Keep host threads off the Xbox core by hard affinity, as under Proton |
 | `REJET_AUTOPRESS=1` or `=2`, `REJET_AUTOPRESS_UNTIL=<s>` | Keep pressing buttons to get through menus unattended (1: Start then A; 2: A only), stopping after s seconds |
 | `REJET_NOXINPUT=1` | Ignore controllers of every kind (keyboard only) |
-| `REJET_VIRTUALPAD=ps4`, `ps5`, `switch` or `xbox`, `REJET_PADINPUT=<presses>` | A pretend controller of that make, made by SDL, pressing what `REJET_PADINPUT` says (`REJET_INPUT`'s format, also `ls` and `rs` for the stick clicks). Unlike `REJET_INPUT` it goes the whole way a real one does, so it opens and works ReJet's menu too |
+| `REJET_VIRTUALPAD=ps4`, `ps5`, `switch` or `xbox`, `REJET_PADINPUT=<presses>` | A pretend controller of that make, made by SDL, pressing what `REJET_PADINPUT` says (`REJET_INPUT`'s format, also `ls` and `rs` for the stick clicks, `misc`, `paddle1` to `paddle4` and `touchpad`). Unlike `REJET_INPUT` it goes the whole way a real one does, so it opens and works ReJet's menu too |
 | `REJET_RUNSECONDS=<s>` | Quit after s seconds (the release gate's setup run) |
 | `REJET_GAMEDIR=<folder>` | Extract the game there instead of `%LOCALAPPDATA%\rejet\Game` (the release gate's fresh install) |
 | `REJET_FULLBRIGHT=1` | Vertex colours forced to white (rules vertex lighting in or out) |

@@ -45,6 +45,7 @@ void test_fontmetrics(void);
 void test_debugkit(void);
 void test_padkit(void);
 void test_padmap(void);
+void test_bindkit(void);
 void test_s3dkit(void);
 void test_achkit(void);
 void test_graffkit(void);

@@ -77,26 +77,40 @@ static int key(int vk)
     return (GetAsyncKeyState(vk) & 0x8000) != 0;
 }
 
-/* Keyboard layout for port 1: arrows = d-pad, Enter = Start, Backspace = Back,
- * Space/Z = A, X/Esc = B, C = X, V = Y, Q/E = left/right trigger, WASD = left stick,
- * Shift = left stick click (the shuffle), IJKL = right stick (look around). */
+/* Is the player's key for this down? */
+static int act_key(int act)
+{
+    return key(g_settings.binds.key[act]);
+}
+
+static SHORT axis_keys(int plus, int minus)
+{
+    return (SHORT)((act_key(plus) ? 32767 : 0) - (act_key(minus) ? 32767 : 0));
+}
+
+/* The keyboard on port 1, as the player has it (bindkit.h). These never move: the arrows = d-pad, Enter = Start (as well
+ * as the Map key), Esc = B, Backspace = Back. Z is a second Jump key while Jump's own is Space. */
 static void read_keyboard(XB_GAMEPAD *g)
 {
+    const BindMap *m = &g_settings.binds;
+    int z = m->key[ACT_JUMP] == VK_SPACE && !memchr(m->key, 'Z', sizeof m->key) && key('Z');
     memset(g, 0, sizeof *g);
     if (!keyboard_active())
         return;
-    g->wButtons = (WORD)((key(VK_UP) ? 1 : 0) | (key(VK_DOWN) ? 2 : 0) | (key(VK_LEFT) ? 4 : 0) |
-                         (key(VK_RIGHT) ? 8 : 0) | (key(VK_RETURN) && !key(VK_MENU) ? 0x10 : 0) /* not Alt+Enter: full screen */ | (key(VK_BACK) ? 0x20 : 0) | (key(VK_SHIFT) ? 0x40 : 0));
-    g->bAnalogButtons[0] = (key(VK_SPACE) || key('Z')) ? 255 : 0;
-    g->bAnalogButtons[1] = (key('X') || key(VK_ESCAPE)) ? 255 : 0;
-    g->bAnalogButtons[2] = key('C') ? 255 : 0;
-    g->bAnalogButtons[3] = key('V') ? 255 : 0;
-    g->bAnalogButtons[6] = key('Q') ? 255 : 0;
-    g->bAnalogButtons[7] = key('E') ? 255 : 0;
-    g->sThumbLX = (SHORT)((key('D') ? 32767 : 0) - (key('A') ? 32767 : 0));
-    g->sThumbLY = (SHORT)((key('W') ? 32767 : 0) - (key('S') ? 32767 : 0));
-    g->sThumbRX = (SHORT)((key('L') ? 32767 : 0) - (key('J') ? 32767 : 0));
-    g->sThumbRY = (SHORT)((key('I') ? 32767 : 0) - (key('K') ? 32767 : 0));
+    g->wButtons = (WORD)((key(VK_UP) ? 1 : 0) | (key(VK_DOWN) ? 2 : 0) | (key(VK_LEFT) ? 4 : 0) | (key(VK_RIGHT) ? 8 : 0) |
+                         ((key(VK_RETURN) && !key(VK_MENU)) /* not Alt+Enter: full screen */ ||
+                          (m->key[ACT_MAP] != VK_RETURN && act_key(ACT_MAP)) ? 0x10 : 0) |
+                         (key(VK_BACK) ? 0x20 : 0) | (act_key(ACT_SHUFFLE) ? 0x40 : 0));
+    g->bAnalogButtons[0] = act_key(ACT_JUMP) || z ? 255 : 0;
+    g->bAnalogButtons[1] = act_key(ACT_BOOST) || key(VK_ESCAPE) ? 255 : 0;
+    g->bAnalogButtons[2] = act_key(ACT_TRICK1) ? 255 : 0;
+    g->bAnalogButtons[3] = act_key(ACT_TRICK2) ? 255 : 0;
+    g->bAnalogButtons[6] = act_key(ACT_CAMERA) ? 255 : 0;
+    g->bAnalogButtons[7] = act_key(ACT_SPRAY) ? 255 : 0;
+    g->sThumbLX = axis_keys(ACT_RIGHT, ACT_LEFT);
+    g->sThumbLY = axis_keys(ACT_FORWARD, ACT_BACKWARD);
+    g->sThumbRX = axis_keys(ACT_LOOK_RIGHT, ACT_LOOK_LEFT);
+    g->sThumbRY = axis_keys(ACT_LOOK_UP, ACT_LOOK_DOWN);
 }
 
 /* Test hook (REJET_AUTOPRESS=1): on port 1, tap Start then A for 0.2 s every 3 s, so
@@ -237,9 +251,11 @@ static void record_input(const XB_GAMEPAD *g)
 static int read_port(DWORD port, XB_GAMEPAD *g)
 {
     XINPUT_GAMEPAD s;
+    BindPad pad;
+    BindOut out;
     if (g_script_n < 0)
         script_load();
-    if (!pads_read(port, &s)) {
+    if (!pads_read_all(port, &s, &pad)) {
         if (port == 0) {
             read_keyboard(g);
             autopress(g);
@@ -254,15 +270,9 @@ static int read_port(DWORD port, XB_GAMEPAD *g)
         return 0;
     }
     memset(g, 0, sizeof *g);
-    g->wButtons = s.wButtons & 0x00FF; /* d-pad, start, back, stick clicks share bits */
-    g->bAnalogButtons[0] = (s.wButtons & XINPUT_GAMEPAD_A) ? 255 : 0;
-    g->bAnalogButtons[1] = (s.wButtons & XINPUT_GAMEPAD_B) ? 255 : 0;
-    g->bAnalogButtons[2] = (s.wButtons & XINPUT_GAMEPAD_X) ? 255 : 0;
-    g->bAnalogButtons[3] = (s.wButtons & XINPUT_GAMEPAD_Y) ? 255 : 0;
-    g->bAnalogButtons[4] = (s.wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) ? 255 : 0; /* Black */
-    g->bAnalogButtons[5] = (s.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) ? 255 : 0;  /* White */
-    g->bAnalogButtons[6] = s.bLeftTrigger;
-    g->bAnalogButtons[7] = s.bRightTrigger;
+    bind_apply(&g_settings.binds, &pad, &out); /* as the player has them */
+    g->wButtons = out.buttons;
+    memcpy(g->bAnalogButtons, out.analog, sizeof g->bAnalogButtons);
     g->sThumbLX = s.sThumbLX;
     g->sThumbLY = s.sThumbLY;
     g->sThumbRX = s.sThumbRX;

@@ -53,6 +53,11 @@ int capture_key(unsigned vk)
     return 0;
 }
 
+void capture_screenshot(void)
+{
+    InterlockedExchange(&g_shot_request, 1);
+}
+
 void capture_request(const char *note)
 {
     EnterCriticalSection(&g_capture_note_lock);

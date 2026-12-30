@@ -57,6 +57,7 @@ static const struct {
     {"debug menu", test_debugkit},
     {"menu button", test_padkit},
     {"controller kinds and players", test_padmap},
+    {"button and key layout", test_bindkit},
     {"3D sound", test_s3dkit},
     {"right-stick camera", test_camkit},
     {"photo mode camera", test_photokit},

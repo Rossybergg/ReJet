@@ -7,6 +7,8 @@ struct IDirect3DSurface9;
 void capture_init(void);
 /* 1 if vk is one of F9 to F12. */
 int capture_key(unsigned vk);
+/* A screenshot at the end of this frame, as F12. */
+void capture_screenshot(void);
 void capture_request(const char *note);
 /* Each frame's end, either side of ReJet's overlay. */
 void capture_before_overlay(void);

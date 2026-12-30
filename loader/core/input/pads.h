@@ -6,10 +6,14 @@
 #include <windows.h>
 #include <Xinput.h>
 
+#include "input/bindkit.h"
 #include "input/padmap.h"
 
 /* Player `port` (0 to 3)'s controller in XInput's terms. 0 with nothing pressed when there is none. */
 int pads_read(unsigned port, XINPUT_GAMEPAD *g);
+
+/* The same with the buttons XInput has no names for (paddles, touchpad: SDL's controllers only). */
+int pads_read_all(unsigned port, XINPUT_GAMEPAD *g, BindPad *all);
 
 /* The motors, 0 to 65535, until the next call. */
 void pads_rumble(unsigned port, WORD low, WORD high);

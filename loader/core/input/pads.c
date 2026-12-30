@@ -23,6 +23,7 @@ typedef struct SdlPad {
     SDL_Gamepad *pad; /* the pads thread only */
     unsigned source;  /* PADSRC_SDL, 0 = free */
     XINPUT_GAMEPAD now;
+    WORD extra; /* BindPad's: paddles, touchpad */
     PadLook look;
     WORD want_l, want_r;
     DWORD sent;
@@ -229,6 +230,7 @@ static void sdl_read(SdlPad *p)
         [SDL_GAMEPAD_BUTTON_DPAD_UP] = XINPUT_GAMEPAD_DPAD_UP, [SDL_GAMEPAD_BUTTON_DPAD_DOWN] = XINPUT_GAMEPAD_DPAD_DOWN,
         [SDL_GAMEPAD_BUTTON_DPAD_LEFT] = XINPUT_GAMEPAD_DPAD_LEFT, [SDL_GAMEPAD_BUTTON_DPAD_RIGHT] = XINPUT_GAMEPAD_DPAD_RIGHT};
     XINPUT_GAMEPAD g;
+    WORD extra = 0;
     DWORD want;
     ULONGLONG t = GetTickCount64();
     int16_t lt = S.SDL_GetGamepadAxis(p->pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER),
@@ -237,6 +239,9 @@ static void sdl_read(SdlPad *p)
     for (int b = 0; b < (int)(sizeof bit / sizeof bit[0]); b++)
         if (bit[b] && S.SDL_GetGamepadButton(p->pad, b))
             g.wButtons |= bit[b];
+    for (int b = SDL_GAMEPAD_BUTTON_MISC1; b <= SDL_GAMEPAD_BUTTON_TOUCHPAD; b++) /* in PadButton's order from PB_MISC */
+        if (S.SDL_GetGamepadButton(p->pad, b))
+            extra |= (WORD)(1u << (b - SDL_GAMEPAD_BUTTON_MISC1));
     g.bLeftTrigger = (BYTE)(lt > 0 ? lt >> 7 : 0);
     g.bRightTrigger = (BYTE)(rt > 0 ? rt >> 7 : 0);
     g.sThumbLX = S.SDL_GetGamepadAxis(p->pad, SDL_GAMEPAD_AXIS_LEFTX);
@@ -245,8 +250,9 @@ static void sdl_read(SdlPad *p)
     g.sThumbRY = (SHORT)~S.SDL_GetGamepadAxis(p->pad, SDL_GAMEPAD_AXIS_RIGHTY);
     AcquireSRWLockExclusive(&g_lock);
     p->now = g;
+    p->extra = extra;
     want = (DWORD)p->want_l << 16 | p->want_r;
-    if (in_use(&g)) {
+    if (in_use(&g) || extra) {
         g_used_by = p->source;
         g_used = p->look;
     }
@@ -289,7 +295,7 @@ static void virtual_start(void)
     d.version = sizeof d;
     d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
     d.naxes = SDL_GAMEPAD_AXIS_COUNT;
-    d.nbuttons = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
+    d.nbuttons = SDL_GAMEPAD_BUTTON_TOUCHPAD + 1;
     d.button_mask = (1u << d.nbuttons) - 1;
     d.axis_mask = (1u << d.naxes) - 1;
     d.Rumble = virtual_rumble;
@@ -314,7 +320,8 @@ static void virtual_start(void)
 static void virtual_play(void)
 {
     static const char *const button[] = {"a", "b", "x", "y", "back", "", "start", "ls", "rs", "white", "black",
-                                         "up", "down", "left", "right"}; /* in SDL's order; white and black: LB, RB */
+                                         "up", "down", "left", "right", "misc", "paddle1", "paddle2", "paddle3", "paddle4",
+                                         "touchpad"}; /* in SDL's order; white and black: LB, RB */
     static const struct { const char *name; int axis; int16_t to; } stick[] = {
         {"ls_left", SDL_GAMEPAD_AXIS_LEFTX, -32768}, {"ls_right", SDL_GAMEPAD_AXIS_LEFTX, 32767},
         {"ls_up", SDL_GAMEPAD_AXIS_LEFTY, -32768}, {"ls_down", SDL_GAMEPAD_AXIS_LEFTY, 32767},
@@ -413,9 +420,16 @@ static void start(void)
 
 int pads_read(unsigned port, XINPUT_GAMEPAD *g)
 {
+    BindPad all;
+    return pads_read_all(port, g, &all);
+}
+
+int pads_read_all(unsigned port, XINPUT_GAMEPAD *g, BindPad *all)
+{
     unsigned source;
     int ok = 0;
     memset(g, 0, sizeof *g);
+    memset(all, 0, sizeof *all);
     if (port >= PAD_PORTS)
         return 0;
     start();
@@ -424,6 +438,7 @@ int pads_read(unsigned port, XINPUT_GAMEPAD *g)
     for (int i = 0; source && i < SDL_PADS; i++)
         if (g_sdl[i].source == source) {
             *g = g_sdl[i].now;
+            all->extra = g_sdl[i].extra;
             ok = 1;
         }
     ReleaseSRWLockExclusive(&g_lock);
@@ -444,6 +459,9 @@ int pads_read(unsigned port, XINPUT_GAMEPAD *g)
         }
         ReleaseSRWLockExclusive(&g_lock);
     }
+    all->buttons = g->wButtons;
+    all->lt = g->bLeftTrigger;
+    all->rt = g->bRightTrigger;
     return ok;
 }
 

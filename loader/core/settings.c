@@ -91,6 +91,11 @@ float settings_aspect_ratio(int aspect)
     return aspect >= 0 && aspect < ASPECT_COUNT ? r[aspect] : r[0];
 }
 
+/* rejet.ini's names for BindAct's actions: PadButton numbers in [Buttons], virtual-key codes in [Keys] */
+static const WCHAR *const BIND_INI[ACT_COUNT] = {
+    L"Jump", L"Boost", L"Trick1", L"Trick2", L"Spray", L"Camera", L"Shuffle", L"Map", L"Screenshot", L"PhotoMode",
+    L"Forward", L"Backward", L"Left", L"Right", L"LookUp", L"LookDown", L"LookLeft", L"LookRight"};
+
 static int clampi(int v, int lo, int hi)
 {
     return v < lo ? lo : v > hi ? hi : v;
@@ -139,6 +144,14 @@ void settings_load(void)
     GET("Game", "CameraInvertY", camera_invert_y, 0, 1);
     GET("Input", "OtherControllers", other_pads, 0, 1);
     GET("Input", "ButtonIcons", pad_icons, 0, 4);
+    bind_defaults(&s->binds);
+    for (int i = 0; i < ACT_COUNT; i++) {
+        if (i < ACT_PAD_COUNT)
+            s->binds.pad[i] = (unsigned char)clampi((int)GetPrivateProfileIntW(L"Buttons", BIND_INI[i], s->binds.pad[i], g_path), 0, 255);
+        if (s->binds.key[i])
+            s->binds.key[i] = (unsigned char)clampi((int)GetPrivateProfileIntW(L"Keys", BIND_INI[i], s->binds.key[i], g_path), 0, 255);
+    }
+    bind_check(&s->binds);
     GET("Audio", "Volume", volume, 0, 100);
     GET("Audio", "MuteInBackground", mute_in_background, 0, 1);
     GET("Console", "Language", language, GAME_LANG_JAPANESE, GAME_LANG_ITALIAN);
@@ -180,6 +193,17 @@ void settings_save(void)
     PUT("Game", "CameraInvertY", camera_invert_y);
     PUT("Input", "OtherControllers", other_pads);
     PUT("Input", "ButtonIcons", pad_icons);
+    for (int i = 0; i < ACT_COUNT; i++) {
+        WCHAR v[8];
+        if (i < ACT_PAD_COUNT) {
+            swprintf(v, 8, L"%d", s->binds.pad[i]);
+            WritePrivateProfileStringW(L"Buttons", BIND_INI[i], v, g_path);
+        }
+        if (s->binds.key[i]) {
+            swprintf(v, 8, L"%d", s->binds.key[i]);
+            WritePrivateProfileStringW(L"Keys", BIND_INI[i], v, g_path);
+        }
+    }
     PUT("Audio", "Volume", volume);
     PUT("Audio", "MuteInBackground", mute_in_background);
     PUT("Console", "Language", language);

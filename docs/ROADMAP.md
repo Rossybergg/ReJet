@@ -5,7 +5,7 @@ What's being worked on, what comes after, and what each release delivered. Plans
 ## Alpha 12: Your controls, your music
 
 - **Controllers** ([issue 11](https://github.com/Rossybergg/ReJet/issues/11)): pads that aren't XInput, such as an 8BitDo in D-Input mode or a PlayStation pad, without Steam Input. SDL reads them (the user's decision, 2026-12-30). In, with button icons that match the pad; still to be tried with real pads.
-- **Remapping** for controllers and the keyboard, extra buttons included.
+- **Remapping** for controllers and the keyboard, extra buttons included. In (Controls > Change buttons and keys); still to be played by hand.
 - **Custom soundtrack:** your own music from a folder, played in place of the game's songs. The game's program shows no sign of the Xbox's own soundtrack feature (no soundtrack library function or file name found, 2026-12-30), so ReJet has to do all of it.
 
 ## Alpha 13: Smooth everywhere

@@ -30,6 +30,7 @@
 #include "kernel.h"
 #include "platform.h"
 #include "settings.h"
+#include "d3d/capture.h"
 #include "ui/hud.h"
 #include "ui/hudkit.h"
 #include "ui/achievements.h"
@@ -1047,6 +1048,53 @@ static int pad_connected(void)
     return 0;
 }
 
+/* The icon for a button that has one (PB_A to PB_RS), else -1. */
+static int bind_icon(int button)
+{
+    return button >= PB_A && button <= PB_RT ? BTN_A + button - PB_A
+           : button == PB_START              ? BTN_START
+           : button == PB_LS                 ? BTN_LS
+           : button == PB_RS                 ? BTN_RS
+                                             : -1;
+}
+
+/* A key's name; for punctuation, what it types on this keyboard. */
+static const char *key_text(int vk)
+{
+    static char s[16];
+    const char *name = bind_key_name(vk);
+    UINT c;
+    if (name)
+        return name;
+    c = MapVirtualKeyA((UINT)vk, MAPVK_VK_TO_CHAR) & 0x7FFF;
+    if (c > 32 && c < 127)
+        snprintf(s, sizeof s, "%c", (char)c);
+    else
+        snprintf(s, sizeof s, "Key %d", vk);
+    return s;
+}
+
+/* A binding's row, on the right: the button, then the key. */
+static void draw_binding(int act, float right, float cy, DWORD c)
+{
+    const BindMap *m = &g_settings.binds;
+    const int button = act < ACT_PAD_COUNT ? m->pad[act] : PB_NONE, icon = bind_icon(button);
+    const float h = 34, ty = cy - g_font_px[FONT_SMALL] / g_scale / 2;
+    char keys[48];
+    if (act >= ACT_PAD_COUNT)
+        snprintf(keys, sizeof keys, "%s  /  %s", act < ACT_LOOK_UP ? "Left stick" : "Right stick", key_text(m->key[act]));
+    else if (act == ACT_SCREENSHOT || act == ACT_PHOTO)
+        snprintf(keys, sizeof keys, "%s%s", icon < 0 ? bind_extra_name(button) : "", act == ACT_PHOTO ? "  /  F8" : "  /  F12");
+    else
+        snprintf(keys, sizeof keys, "%s  /  %s%s", icon < 0 ? bind_extra_name(button) : "", key_text(m->key[act]),
+                 act == ACT_MAP && m->key[act] != VK_RETURN                  ? ", Enter"
+                 : act == ACT_JUMP && m->key[act] == VK_SPACE && !memchr(m->key, 'Z', sizeof m->key) ? " or Z"
+                                                                             : "");
+    text(FONT_SMALL, right, ty, 2, c, keys);
+    if (icon >= 0)
+        button_icon(icon, right - text_width(FONT_SMALL, keys) - 6 - button_width(icon, h), cy - h / 2, h);
+}
+
 static void flush(void)
 {
     IDirect3DSurface9 *bb = NULL, *old_rt = NULL;
@@ -1286,8 +1334,24 @@ static void push_event(int type, char ch)
     LeaveCriticalSection(&g_event_lock);
 }
 
+/* Controls > Change buttons and keys: a row is waiting for the button or key to use (bind_poll). */
+static volatile LONG g_bind_act = -1; /* the action, -1 = not waiting */
+static volatile LONG g_bind_key;      /* a key pressed meanwhile */
+static WPARAM g_bind_held;            /* that key until it's let go: its repeats aren't the menu's (the window's thread only) */
+
 int menu_window_message(UINT msg, WPARAM wp)
 {
+    if (g_bind_act >= 0 && (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && wp != VK_F1) {
+        InterlockedExchange(&g_bind_key, (LONG)wp);
+        g_bind_held = wp;
+        return 1;
+    }
+    if (g_bind_held && wp == g_bind_held && msg != WM_CHAR) {
+        if (msg == WM_KEYUP || msg == WM_SYSKEYUP)
+            g_bind_held = 0;
+        else
+            return 1;
+    }
     if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && wp == VK_F1) {
         if (g_open)
             push_event(IN_CLOSE, 0);
@@ -1369,9 +1433,12 @@ static int any_input_held(void)
     return 0;
 }
 
+static int bind_poll(void);
 static void poll_pads(void)
 {
     ULONGLONG now = GetTickCount64();
+    if (bind_poll())
+        return;
     for (DWORD p = 0; p < 4; p++) {
         int dir;
         WORD b = pad_buttons(p, &dir), pressed = (WORD)(b & ~g_pad_prev[p]);
@@ -1426,8 +1493,8 @@ int menu_filter_pad(unsigned port, unsigned short *buttons)
 
 /* ------------------------------------------------------------------ pages */
 
-enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_DEBUG_TOOLS, PAGE_ACH, PAGE_GRAFFITI, PAGE_COUNT };
-enum { IT_ACTION, IT_CHOICE, IT_TOGGLE, IT_SLIDER, IT_TEXT, IT_INFO };
+enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_AUDIO, PAGE_GAME, PAGE_CONTROLS, PAGE_REPORT, PAGE_QUIT, PAGE_DEBUG, PAGE_GRAPHICS, PAGE_DEBUG_TOOLS, PAGE_ACH, PAGE_GRAFFITI, PAGE_BINDS, PAGE_COUNT };
+enum { IT_ACTION, IT_CHOICE, IT_TOGGLE, IT_SLIDER, IT_TEXT, IT_INFO, IT_BIND };
 
 typedef struct Item {
     int type;
@@ -1632,6 +1699,7 @@ static void quit_now(void);
     {IT_CHOICE, label, &var, list, (int)(sizeof list / sizeof list[0]), restart, -1, fn, help}
 #define TOGGLE(label, var, restart, fn, help) {IT_TOGGLE, label, &var, ONOFF, 2, restart, -1, fn, help}
 #define INFO(label, value) {IT_INFO, label, NULL, NULL, 0, 0, -1, NULL, value, {0, 0}}
+#define BIND(label, act, help) {IT_BIND, label, NULL, NULL, 0, 0, act, NULL, help}
 #define PAD(label, b1, b2, keys) {IT_INFO, label, NULL, NULL, 0, 0, -1, NULL, keys, {(b1) + 1, (b2) + 1}}
 
 /* Named by page: a page left out shows no title rather than crashing (Graphics did, 2026-12-14). */
@@ -1639,7 +1707,7 @@ static const char *const PAGE_TITLE[PAGE_COUNT] = {
     [PAGE_MAIN] = "PAUSED",        [PAGE_DISPLAY] = "DISPLAY", [PAGE_GRAPHICS] = "GRAPHICS", [PAGE_AUDIO] = "AUDIO",
     [PAGE_GAME] = "GAME",          [PAGE_CONTROLS] = "CONTROLS", [PAGE_REPORT] = "REPORT A BUG", [PAGE_QUIT] = "QUIT",
     [PAGE_DEBUG] = "DEBUG",        [PAGE_DEBUG_TOOLS] = "PLAYER, HUD, LOGS", [PAGE_ACH] = "ACHIEVEMENTS",
-    [PAGE_GRAFFITI] = "CUSTOM GRAFFITI",
+    [PAGE_GRAFFITI] = "CUSTOM GRAFFITI", [PAGE_BINDS] = "BUTTONS AND KEYS",
 };
 static const char *page_title(int page)
 {
@@ -2213,7 +2281,8 @@ static void gr_preview_update(void)
     }
     free(pic);
 }
-static Item g_controls[] = { /* the game's own layout (its manual); controller icons, then the keys */
+static Item g_controls[] = {
+    ACTION("Change buttons and keys", PAGE_BINDS, NULL, "What each button and key does, and how to move it."),
     CHOICE("Rumble", g_rumble_i, RUMBLE_NAMES, 0, changed_rumble,
            "How strongly the controller shakes when the game asks it to. Off stops it."),
     TOGGLE("Right-stick camera", g_settings.camera, 0, changed_save,
@@ -2227,17 +2296,40 @@ static Item g_controls[] = { /* the game's own layout (its manual); controller i
            "Automatic follows the controller you used last. Pick one if ReJet can't tell which you have."),
     TOGGLE("Other controllers", g_settings.other_pads, 1, changed_save,
            "PlayStation, Nintendo and D-Input controllers without Steam. Turn it off if another program makes yours count twice."),
+};
+/* Controls > Change buttons and keys. The rows without a help line never move. */
+#define MOVE_HELP "Select it, then press the button or key you want. One that's taken swaps over. The game's own menus follow too."
+#define KEY_HELP "Select it, then press the key you want. One that's taken swaps over. On a controller it's the stick."
+static void binds_reset(void)
+{
+    bind_defaults(&g_settings.binds);
+    settings_save();
+    log_printf("menu: buttons and keys back to the original\n");
+    menu_toast("Buttons and keys are back to the original");
+}
+static Item g_binds[] = {
+    BIND("Jump, select", ACT_JUMP, MOVE_HELP),
+    BIND("Boost dash (10 cans), back", ACT_BOOST, MOVE_HELP),
+    BIND("Trick 1", ACT_TRICK1, MOVE_HELP),
+    BIND("Trick 2", ACT_TRICK2, MOVE_HELP),
+    BIND("Spray graffiti, talk", ACT_SPRAY, MOVE_HELP),
+    BIND("Camera behind you", ACT_CAMERA, MOVE_HELP),
+    BIND("Shuffle", ACT_SHUFFLE, MOVE_HELP),
+    BIND("Map, pause", ACT_MAP, "Select it, then press the button or key you want. Enter always works as well."),
+    BIND("Screenshot", ACT_SCREENSHOT, "Give it a spare button on your controller. Press the same one again to clear it. F12 on the keyboard."),
+    BIND("Photo mode", ACT_PHOTO, "Give it a spare button on your controller. Press the same one again to clear it. F8 on the keyboard."),
+    BIND("Forward", ACT_FORWARD, KEY_HELP),
+    BIND("Backward", ACT_BACKWARD, KEY_HELP),
+    BIND("Left", ACT_LEFT, KEY_HELP),
+    BIND("Right", ACT_RIGHT, KEY_HELP),
+    BIND("Look up (standing)", ACT_LOOK_UP, KEY_HELP),
+    BIND("Look down", ACT_LOOK_DOWN, KEY_HELP),
+    BIND("Look left", ACT_LOOK_LEFT, KEY_HELP),
+    BIND("Look right", ACT_LOOK_RIGHT, KEY_HELP),
     PAD("ReJet menu", BTN_BACK, -1, "F1"),
-    INFO("Move", "Left stick  /  W A S D"),
-    PAD("Jump", BTN_A, -1, "Space or Z"),
-    PAD("Boost dash (10 cans)", BTN_B, -1, "X"),
-    PAD("Tricks", BTN_X, BTN_Y, "C, V"),
-    PAD("Spray graffiti, talk", BTN_RT, -1, "E"),
-    PAD("Camera behind you", BTN_LT, -1, "Q"),
-    INFO("Look around (standing)", "Right stick  /  I J K L"),
-    INFO("Shuffle", "Left stick click  /  Shift"),
-    PAD("Map / menus", BTN_START, BTN_DPAD, "Enter, arrow keys"),
-    INFO("Screenshot, capture, marker", "F12, F11, F10"),
+    PAD("Game menus", BTN_DPAD, -1, "Arrow keys, Enter, Esc"),
+    INFO("Bug capture, log marker", "F11, F10"),
+    ACTION("Put everything back", -3, binds_reset, "Every button and key as the game had them."),
 };
 static Item g_report[] = {
     CHOICE("What went wrong", g_kind_i, REPORT_KINDS, 0, NULL, "Pick the closest."),
@@ -2316,6 +2408,7 @@ static Item *page_items(int page, int *n)
     case PAGE_AUDIO: P(g_audio);
     case PAGE_GAME: P(g_game);
     case PAGE_CONTROLS: P(g_controls);
+    case PAGE_BINDS: P(g_binds);
     case PAGE_REPORT: P(g_report);
     case PAGE_GRAFFITI: P(g_graffiti);
     case PAGE_ACH: /* the current group's */
@@ -2330,6 +2423,7 @@ static void start_close(const char *why)
 {
     if (g_closing)
         return;
+    InterlockedExchange(&g_bind_act, -1);
     log_printf("menu: close (%s)\n", why);
     g_closing = 1;
     g_t_close = now_ms();
@@ -2398,6 +2492,72 @@ static void apply_full_screen(void)
     settings_save();
     if (g_host.apply_window)
         g_host.apply_window();
+}
+
+static BindPad g_bind_prev[PAD_PORTS];
+static ULONGLONG g_bind_until; /* gives up then */
+static int g_bind_armed;       /* the Enter or Space that chose the row has been let go */
+
+static void bind_begin(int act)
+{
+    XINPUT_GAMEPAD g;
+    for (unsigned p = 0; p < PAD_PORTS; p++)
+        pads_read_all(p, &g, &g_bind_prev[p]); /* the button that chose the row doesn't count */
+    g_bind_until = GetTickCount64() + 8000;
+    g_bind_armed = 0;
+    InterlockedExchange(&g_bind_key, 0);
+    InterlockedExchange(&g_bind_act, act);
+}
+
+/* While a row waits: takes the next button or key for it. Returns 1 while it does, when the menu gets nothing else. */
+static int bind_poll(void)
+{
+    const int act = (int)g_bind_act, vk = (int)InterlockedExchange(&g_bind_key, 0);
+    int button = PB_NONE, cancel = GetTickCount64() > g_bind_until, done = 0, other = -1;
+    if (act < 0)
+        return 0;
+    for (unsigned p = 0; p < PAD_PORTS; p++) {
+        XINPUT_GAMEPAD g;
+        BindPad now;
+        int dir;
+        pads_read_all(p, &g, &now);
+        if (!button)
+            button = bind_pressed(&g_bind_prev[p], &now);
+        cancel |= (now.buttons & ~g_bind_prev[p].buttons & XINPUT_GAMEPAD_BACK) != 0;
+        g_bind_prev[p] = now;
+        g_pad_prev[p] = pad_buttons(p, &dir); /* what is held now does nothing in the menu afterwards */
+        g_pad_dir_prev[p] = dir;
+        g_repeat_at[p] = GetTickCount64() + 400;
+    }
+    if (!g_bind_armed) /* a held Enter repeats */
+        g_bind_armed = !((GetAsyncKeyState(VK_RETURN) | GetAsyncKeyState(VK_SPACE)) & 0x8000);
+    else if (vk == VK_ESCAPE)
+        cancel = 1;
+    else if (vk && act != ACT_SCREENSHOT && act != ACT_PHOTO) {
+        done = bind_set_key(&g_settings.binds, act, vk, &other);
+        if (!done)
+            menu_toast(other < 0 ? "That key can't be moved" : "That key is taken. Move the other one first");
+        else
+            log_printf("menu: action %d is key %d now (swapped with %d)\n", act, vk, other);
+    }
+    if (button && act < ACT_PAD_COUNT) {
+        done = bind_set_pad(&g_settings.binds, act, button, &other);
+        if (!done)
+            menu_toast("That button is taken. Pick a spare one");
+        else
+            log_printf("menu: action %d is button %d now (swapped with %d)\n", act, g_settings.binds.pad[act], other);
+    }
+    if (done) {
+        settings_save();
+        g_t_value = now_ms();
+        if (other >= 0)
+            for (int i = 0; i < (int)(sizeof g_binds / sizeof g_binds[0]); i++)
+                if (g_binds[i].type == IT_BIND && g_binds[i].target == other)
+                    menu_toast("Swapped with: %s", g_binds[i].label);
+    }
+    if (done || cancel)
+        InterlockedExchange(&g_bind_act, -1);
+    return 1;
 }
 
 static void handle(int ev, char ch)
@@ -2502,6 +2662,8 @@ static void handle(int ev, char ch)
             handle(IN_RIGHT, 0);
         else if (it->type == IT_TEXT)
             handle(IN_DOWN, 0);
+        else if (it->type == IT_BIND)
+            bind_begin(it->target);
         break;
     case IN_BACK:
         go_back();
@@ -3059,11 +3221,21 @@ static void draw_menu(void)
         case IT_INFO:
             snprintf(val, sizeof val, it->pad[0] ? "/   %s" : "%s", it->info ? it->info : it->help);
             break;
+        case IT_BIND: /* drawn below */
+            break;
         default:
             if (on) /* opens a page or acts: the pause page's arrow, small */
                 chevron(right + 2, cy, 18, 1, 4.5f, C_INK);
             break;
         }
+        if (it->type == IT_BIND && it->target == g_bind_act) { /* waiting: a cyan tag, blinking slowly */
+            const char *ask = it->target < ACT_GAME_COUNT ? "Press a button or key" : it->target < ACT_PAD_COUNT ? "Press a button" : "Press a key";
+            float w = text_width(FONT_SMALL, ask);
+            outlined(right - w - 28, cy - 17, right, cy + 17, 3, fmod(t, 900.0) < 600.0 ? C_CYAN : 0xFFFFF3D6u);
+            text(FONT_SMALL, right - 14, cy - g_font_px[FONT_SMALL] / g_scale / 2, 2, C_INK, ask);
+        }
+        else if (it->type == IT_BIND)
+            draw_binding(it->target, right, cy, fg);
         if (it->type == IT_INFO && it->pad[0]) { /* controller icons left of the keys */
             float h = 34, ix = right - text_width(FONT_SMALL, val) - 14;
             for (int b = 1; b >= 0; b--)
@@ -4081,13 +4253,14 @@ void menu_ach_banner(const char *name, int icon)
  * without one. */
 static void draw_skip_prompt(void)
 {
+    const int start = bind_icon(g_settings.binds.pad[ACT_MAP]); /* Start, wherever the player has put it */
     float p = cutscene_skip_prompt(), h = 34, pad = 22, bh = 72, w, x0, x1, y0, x;
     int pad_icon = pad_connected();
     if (p < 0)
         return;
     g_fade = 1;
     g_italic = 0;
-    w = text_width(FONT_SMALL, "Hold") + 12 + (pad_icon ? button_width(BTN_START, h) : text_width(FONT_SMALL, "Enter")) +
+    w = text_width(FONT_SMALL, "Hold") + 12 + (pad_icon ? button_width(start, h) : text_width(FONT_SMALL, "Enter")) +
         12 + text_width(FONT_SMALL, "to skip") + pad * 2;
     x1 = canvas_right() - DW(40), x0 = x1 - w, y0 = canvas_bottom() - DY(40) - bh;
     box(x0, y0, x1, y0 + bh, 0, 0xD0111111u);
@@ -4096,7 +4269,7 @@ static void draw_skip_prompt(void)
     text(FONT_SMALL, x, y0 + 21, 0, C_WHITE, "Hold");
     x += text_width(FONT_SMALL, "Hold") + 12;
     if (pad_icon)
-        x += button_icon(BTN_START, x, y0 + 18, h) + 12;
+        x += button_icon(start, x, y0 + 18, h) + 12;
     else {
         text(FONT_SMALL, x, y0 + 21, 0, V_CYAN, "Enter");
         x += text_width(FONT_SMALL, "Enter") + 12;
@@ -4411,6 +4584,25 @@ static void draw_rejet_hud(void)
     g_fade = saved;
 }
 
+/* ReJet's own actions on a controller, if the player has given them a button: a screenshot, photo mode. */
+static void bind_actions(void)
+{
+    static BindPad prev[PAD_PORTS];
+    const unsigned char *b = g_settings.binds.pad;
+    for (unsigned p = 0; p < PAD_PORTS; p++) {
+        XINPUT_GAMEPAD g;
+        BindPad now;
+        pads_read_all(p, &g, &now);
+        if (!g_swallow) {
+            if (bind_down(&now, b[ACT_SCREENSHOT]) && !bind_down(&prev[p], b[ACT_SCREENSHOT]))
+                capture_screenshot();
+            if (bind_down(&now, b[ACT_PHOTO]) && !bind_down(&prev[p], b[ACT_PHOTO]))
+                photo_toggle();
+        }
+        prev[p] = now;
+    }
+}
+
 void menu_frame(unsigned long frame_draws)
 {
     if (!DEV || !ready())
@@ -4421,6 +4613,7 @@ void menu_frame(unsigned long frame_draws)
         InterlockedExchange(&g_swallow, 0);
     {
         int key = InterlockedExchange(&g_open_request, 0) != 0, pad = pad_open_combo();
+        bind_actions();
         int help = photo_frame(key || pad); /* Back and F1 leave photo mode */
         static int was_photo;
         if (was_photo && !photo_wanted()) /* leaving: buttons still held don't reach the game */
