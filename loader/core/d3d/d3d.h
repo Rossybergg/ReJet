@@ -11,6 +11,7 @@ int d3d_boosting(void);
 /* 1 while the game draws split screen (a viewport narrower than the screen in the last frames). */
 int d3d_split_screen(void);
 /* Set by the HUD while the ReJet HUD draws every item itself: the game's item slot draws nothing. */
+extern volatile int g_flat_page;
 extern volatile int g_drop_draws;
 /* The first texture a dropped draw would have used since this was last set to NULL (hud.c, the caller's picture). */
 extern struct IDirect3DBaseTexture9 *g_dropped_tex;

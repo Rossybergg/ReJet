@@ -22,3 +22,4 @@ pal,here,note
 0x001E440C,0x001DEA6C,the VS Mode setup: slot 3 of its vtable; the only place on the US disc holding its draw method; the methods around it match
 0x001DC7BC,0x001D7BAC,the names on the VS Mode character select: slot 3 of their vtable; the only place on the US disc holding their draw method; the methods around it match
 0x001CE12C,0x001CCA8C,the VS Mode character select: slot 3 of its vtable; the only place on the US disc holding its draw method; the methods around it match
+0x001E411C,0x001DE834,VS Mode's page of the players' graffiti: slot 3 of its vtable; the only place on the US disc holding its draw method; the methods around it match

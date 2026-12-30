@@ -182,6 +182,22 @@ typedef struct {
     int asking, answer; /* the question before the match: 0 OK, 1 NO, 2 GRAFFITI */
 } VersusSelect;
 int menu_versus_select(const VersusSelect *v);
+typedef struct {
+    const void *texture;   /* the game's, or NULL */
+    float u0, v0, u1, v1;  /* the part of it to show; `pixels`: from its corner, u1 x v1 of them */
+    int pixels;
+} VersusPicture;
+enum { WALL_OK, WALL_SIZE, WALL_DESIGN, WALL_READY };
+typedef struct {
+    struct {
+        int on, at, size, own;  /* playing; which box they're on; the size they're changing, SS to XL; to one they made */
+        int number, none;       /* the design, or -1; they have made none */
+        const char *name;       /* their skater's */
+        VersusPicture picture[5];
+    } player[4];
+    int sizes;                  /* only Graffiti Wars uses all five: 5, or 1 (SS) */
+} VersusGraffiti;
+int menu_versus_graffiti(const VersusGraffiti *v);
 /* A match's pause, or what to do after it: choice 0 again, 1 back (to the game, or to the title after it), 2 the setup. */
 int menu_versus_pause(int over, int choice);
 /* The countdown to a race or match: `at` 0..3 is 3, 2, 1 or GO; its brightness and how much bigger it is, 0 to 1. */

@@ -24,16 +24,28 @@
 #define SETUP_REFRESH ((void(__fastcall *)(void *))(UINT_PTR)GA(0x138D30u)) /* works out its open stages and pads */
 #define OBJ_VERSUS 0x1DEB         /* which page is up, at +0x44 */
 #define OBJ_SELECT 0x128A         /* the character select */
+#define TEXTURES GA(0x259038u)    /* the game's textures by handle */
+#define TEXTURE_OF ((int(__fastcall *)(void *, void *, unsigned))(UINT_PTR)GA(0x6E980u)) /* its place in this table, or -1 */
+#define FIVE_SIZES ((int(*)(void))(UINT_PTR)GA(0x135F40u)) /* -1 in Graffiti Wars, which uses every size of graffiti; else 0 */
+#define TEXTURE_TABLE GA(0x26B828u)
+#define TEXTURE_COUNT GA(0x26B830u)
+#define SHEET_OF ((unsigned(__cdecl *)(unsigned, unsigned, unsigned, unsigned))(UINT_PTR)GA(0x25C10u))
+#define OWN_DESIGNS GA(0x265458u) /* the handles of the players' own designs: 5 for each of the 4 */
+#define PRESET_AT GA(0x233310u)   /* on the sheet of the game's designs: where each size's first is, */
+#define PRESET_STEP GA(0x233338u) /* how far to the next */
+#define PRESET_SIZE GA(0x2332C0u) /* and, for each size, its pixels and its part of the sheet */
 #define AT(p, off) (*(int *)((unsigned char *)(p) + (off)))
 #define FAT(p, off) (*(float *)((unsigned char *)(p) + (off)))
 
-enum { PAGE_SETUP = 1, PAGE_SELECT = 2 };
+enum { PAGE_SETUP = 1, PAGE_SELECT = 2, PAGE_GRAFFITI = 3 };
+enum { GRAFFITI_CHOOSING = 5, GRAFFITI_DONE = 7, GRAFFITI_LAST = 8, GRAFFITI_PLAYER = 0x38, GRAFFITI_PICKED = 0x30 };
 enum { SETUP_RUNNING = 7, SETUP_NO_PADS = 10, SELECT_CHOOSING = 2, SELECT_ASKING = 3, SELECT_LEAVING = 4, SELECT_NO_PAD = 10 };
 enum { PAUSE_CLOSING = 5, PAUSE_NO_PAD = 7 };
 enum { CELL = 0x28, CELL_FACE = 0xE8, CELL_OPEN = 0xF0, STATS = 7 };
 
 typedef void(__fastcall *DrawFn)(void *self, void *edx_unused, int pass);
-static DrawFn g_setup, g_select, g_panel, g_name, g_part, g_pause, g_count;
+static DrawFn g_setup, g_select, g_panel, g_name, g_part, g_pause, g_count, g_graffiti;
+static const char *g_skater[4]; /* who each player last picked */
 
 static unsigned char *object(int number)
 {
@@ -125,7 +137,7 @@ static void __fastcall select_draw(void *self, void *edx, int pass)
                 const int face = v.cell[v.player[i].cell].face;
                 const float *stats = *(const float *const *)(panel + 0x88);
                 if (face >= 0 && face < VERSUS_CELLS) {
-                    v.player[i].name = NAMES[face];
+                    v.player[i].name = g_skater[i] = NAMES[face];
                     for (int j = 0; j < STATS && stats; j++)
                         v.player[i].stat[j] = stats[face * STATS + j];
                 }
@@ -157,6 +169,58 @@ static void __fastcall part_draw(void *self, void *edx, int pass)
         g_part(self, edx, pass);
 }
 
+/* What a player would spray in size s: one they made, or one of the game's, small on a sheet of them all. */
+static VersusPicture graffiti_picture(const unsigned char *o, int i, int s)
+{
+    const int own = AT(o, 0x62C + GRAFFITI_PICKED * i + 4 * s), preset = AT(o, 0x644 + GRAFFITI_PICKED * i + 4 * s);
+    const float *size = (const float *)(UINT_PTR)PRESET_SIZE + 4 * s, *at = (const float *)(UINT_PTR)PRESET_AT + 2 * s,
+                *by = (const float *)(UINT_PTR)PRESET_STEP + 2 * s;
+    VersusPicture p = {0};
+    int n;
+    if (own < 0 && preset < 0)
+        return p;
+    n = TEXTURE_OF((void *)(UINT_PTR)TEXTURES, NULL, own >= 0 ? ((const unsigned *)(UINT_PTR)OWN_DESIGNS)[5 * i + s] : SHEET_OF(0x12, 1, 1, 4));
+    if (n >= 0 && n < AT(TEXTURE_COUNT, 0) && AT(TEXTURE_TABLE, 0))
+        p.texture = (*(const void *const *const *)(UINT_PTR)TEXTURE_TABLE)[n];
+    p.pixels = own >= 0;
+    if (p.pixels)
+        p.u1 = size[0], p.v1 = size[1];
+    else {
+        p.u0 = at[0] + by[0] * (float)preset, p.v0 = at[1] + by[1] * (float)preset;
+        p.u1 = p.u0 + size[2], p.v1 = p.v0 + size[3];
+    }
+    return p;
+}
+
+static void __fastcall graffiti_draw(void *self, void *edx, int pass)
+{
+    const int state = AT(self, 0x64);
+    if (pass == 9 && page_up() == PAGE_GRAFFITI && (state == GRAFFITI_CHOOSING || (state >= GRAFFITI_DONE && state <= GRAFFITI_LAST)) && ours()) {
+        VersusGraffiti v = {0};
+        v.sizes = FIVE_SIZES() == -1 ? 5 : 1;
+        for (int i = 0; i < 4; i++) {
+            const unsigned char *p = (const unsigned char *)self + GRAFFITI_PLAYER * i;
+            const int at = AT(p, 0x54C), label = AT(p, 0x560), number = AT(p, 0x558);
+            if (AT(p, 0x55C) < 0 || label < 0 || label > 9)
+                continue;
+            v.player[i].on = 1;
+            v.player[i].at = at == 6 ? WALL_READY : at == 4 ? WALL_DESIGN : at == 2 ? WALL_SIZE : WALL_OK;
+            v.player[i].own = label > 4;
+            v.player[i].size = label % 5;
+            v.player[i].number = label > 4 ? number : AT(self, 0x644 + GRAFFITI_PICKED * i + 4 * label);
+            v.player[i].none = label > 4 && !AT(self, 0x8C);
+            v.player[i].name = g_skater[i];
+            for (int s = 0; s < v.sizes; s++)
+                v.player[i].picture[s] = graffiti_picture(self, i, s);
+        }
+        if (menu_versus_graffiti(&v))
+            return;
+    }
+    g_flat_page = 1;
+    g_graffiti(self, edx, pass);
+    g_flat_page = 0;
+}
+
 /* A match's pause menu, and the same after it (0x98: 1). */
 static void __fastcall pause_draw(void *self, void *edx, int pass)
 {
@@ -185,6 +249,7 @@ void versusmenus_install(void)
         {GA(0x1CE0E4u), GA(0x71470u), (void *)part_draw, (void **)&g_part},
         {GA(0x1CE614u), GA(0x7A450u), (void *)pause_draw, (void **)&g_pause},
         {GA(0x1D6184u), GA(0x10F180u), (void *)count_draw, (void **)&g_count},
+        {GA(0x1E411Cu), GA(0x135580u), (void *)graffiti_draw, (void **)&g_graffiti},
     };
     DWORD old;
     if (g_setup)

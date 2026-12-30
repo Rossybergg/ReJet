@@ -98,9 +98,15 @@ The user's pick from mock-ups, "A2, game's pictures": the yellow page of the tit
 
 ## VS Mode (2026-12-30)
 
+**No figures on skates in ReJet's icons or art** (user, 2026-12-30): use objects. The missions' tiles are a road, a hand and ball, a flag, a spray can and a tagged hoodie, made in ComfyUI (the user's picks); VS is ReJet's lettering, Practice a plain smiley, and the stages numbers over race arrows or an arena's floor.
+
+**Choices side by side:** where left and right change something, every choice is on show in that order, the chosen one large and white in its place, with an arrow at each end.
+
+**Each player's graffiti** (the user's pick): a card for each player in their colour, as in the character select: the designs in their own shapes with the size being changed ringed, and under them three boxes, the size, the design and OK, the one they're on white with the cyan edge.
+
 The user's pick, "B": one step at a time.
 
-- **Setup:** the step being decided is the yellow band across the page: its picture on a white tile, its name large, a line of help, and the other options as cyan tiles at the right. Earlier choices are black strips stacked above the band, later steps dim strips below it. The stage step adds the stage's picture; the last one has a box for each player that turns white as they join, and the teams under it.
+- **Setup:** the step being decided is the yellow band across the page: its name large with a line of help at the left, and its options side by side at the right (below). Earlier choices are black strips stacked above the band, later steps dim strips below it. The stage step adds the stage's picture; the last one has a box for each player that turns white as they join, and the teams under it.
 - **Character select:** the game's diamond of 24 stays in the middle, with a card for each player in the corners: portrait, name and seven stats, in the player's colour (orange, green, blue, dark green, as the game's). Skaters not unlocked yet are a "?".
 - **Question, pause and after the match:** the black strip with yellow lines that the Garage's questions use, over a dimmed screen.
 - **Countdown:** the same strip across the match, with an arrow lighting on each side at each count.

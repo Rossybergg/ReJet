@@ -3313,10 +3313,13 @@ static float g_squeeze = 1.0f; /* this draw's squeeze for pre-transformed vertic
 /* A 2D draw from a menu screen that sets no camera of its own (ws_is_flat_menu_code): stretched
  * like its frame. Only the nearest few game-code callers count (a shared text or sprite routine
  * first, then the screen), and only for draws that would otherwise be squeezed. */
+volatile int g_flat_page; /* such a screen is drawing: said by what wraps it (ui/versusmenus.c) */
 static int drawn_by_flat_menu(void)
 {
     const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 1024);
     int n = 0;
+    if (g_flat_page)
+        return 1;
     for (int i = 0; sp + i < end && n < 3; i++) /* real return addresses only: a stale value isn't a caller */
         if (sp[i] >= GAME_CODE_START && sp[i] < GAME_CODE_END && after_call(sp[i])) {
             if (ws_is_flat_menu_code(sp[i]))

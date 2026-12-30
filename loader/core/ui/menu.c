@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "d3d/d3d.h"
+#include "d3d/tex.h"
 #include "disc.h"
 #include "env.h"
 #include "kernel.h"
@@ -322,9 +323,9 @@ enum {
     SPR_EDIT_SPRAY = SPR_GAME_END, SPR_EDIT_ERASER, SPR_EDIT_ZOOM, SPR_EDIT_STAMP, SPR_EDIT_LETTERING, SPR_EDIT_ERASE_ALL, SPR_EDIT_SAVE,
     SPR_EDIT_WRITE, SPR_EDIT_FONTS, SPR_EDIT_MOVE, SPR_EDIT_SIZE, SPR_EDIT_TURN, SPR_EDIT_VIEW, SPR_EDIT_DESIGN, SPR_EDIT_TOOLS_END,
     SPR_EDIT_STAMPS = SPR_EDIT_TOOLS_END, SPR_EDIT_LETTERS, SPR_EDIT_END,
-    /* VS Mode's, also from the disc: its tiles, and rows of the skaters' portraits (11 across) and the stages' pictures (3) */
-    SPR_VS_BATTLE = SPR_EDIT_END, SPR_VS_PRACTICE, SPR_VS_MISSION, SPR_VS_STAGE = SPR_VS_MISSION + 5, SPR_VS_PAD = SPR_VS_STAGE + 9,
-    SPR_VS_FACES = SPR_VS_PAD + 4, SPR_VS_PLACES = SPR_VS_FACES + 3, SPR_VS_END = SPR_VS_PLACES + 3,
+    /* VS Mode's: ReJet's own tiles, and from the disc rows of the skaters' portraits (11 across) and the stages' pictures (3) */
+    SPR_VS_BATTLE = SPR_EDIT_END, SPR_VS_PRACTICE, SPR_VS_MISSION, SPR_VS_STAGE = SPR_VS_MISSION + 5,
+    SPR_VS_FACES = SPR_VS_STAGE + 9, SPR_VS_PLACES = SPR_VS_FACES + 3, SPR_VS_END = SPR_VS_PLACES + 3,
     /* each achievement's own icon (white, tinted when drawn), by its place in the list: resource ACH_<its key> */
     SPR_ACH0 = SPR_VS_END,
     SPR_LOGO = SPR_ACH0 + ACH_MAX, /* the ReJet logo as large as the splash draws it (elsewhere it's in the font atlas) */
@@ -350,6 +351,9 @@ static struct {
     {L"TITLE_ICON_NEW", 112}, {L"MENU_GAME", 112}, {L"TITLE_ICON_VS", 112},
     {L"MENU_RESUME", 155}, {L"MENU_REPORT", 155}, {L"MENU_DISPLAY", 155}, {L"MENU_GRAPHICS", 155}, {L"MENU_AUDIO", 155},
     {L"MENU_GAME", 155}, {L"MENU_CONTROLS", 155}, {L"MENU_QUIT", 155}, {L"MENU_ACHIEVEMENTS", 155},
+    [SPR_VS_BATTLE] = {L"VS_BATTLE", 112}, {L"VS_PRACTICE", 112}, {L"VS_CITY_RUSH", 112}, {L"VS_BALL_HOG", 112}, {L"VS_FLAG", 112},
+    {L"VS_GRAFFITI_WARS", 112}, {L"VS_TAGGERS_TAG", 112}, {L"VS_STAGE_1", 112}, {L"VS_STAGE_2", 112}, {L"VS_STAGE_3", 112}, {L"VS_STAGE_4", 112},
+    {L"VS_STAGE_5", 112}, {L"VS_STAGE_6", 112}, {L"VS_STAGE_7", 112}, {L"VS_STAGE_8", 112}, {L"VS_STAGE_9", 112},
 };
 /* The achievement icons' canvas height: the most any of them is drawn at (the panel's). */
 #define ACH_ICON_H 112
@@ -577,20 +581,13 @@ static void edit_pictures(void)
     }
 }
 
-/* VS Mode's, on two sheets of the garage file. */
+/* VS Mode's portraits and stage pictures, on two sheets of the garage file. */
 static void versus_pictures(void)
 {
-    static const short TILE[SPR_VS_FACES - SPR_VS_BATTLE][2] = {{69, 76}, {106, 76}, {69, 177}, {106, 177}, {143, 177}, {180, 177}, {217, 177},
-        {274, 266}, {315, 266}, {356, 266}, {274, 306}, {315, 306}, {356, 306}, {396, 306}, {437, 306}, {478, 306},
-        {69, 279}, {106, 279}, {143, 279}, {180, 279}};
     size_t all = 0, size = 0;
-    unsigned char *file = disc_file(L"Garage\\Garage11.dat", &all), *cover;
+    unsigned char *file = disc_file(L"Garage\\Garage11.dat", &all);
     const unsigned char *list = file ? pickit_list(file, all, 1, &size) : NULL;
     int width = 0, ok = 1;
-    cover = edit_sheet(list, size, 0x565D4EABu, 1, &width);
-    for (int i = 0; i < SPR_VS_FACES - SPR_VS_BATTLE; i++) /* each in a frame, which is left out */
-        ok &= edit_sprite(SPR_VS_BATTLE + i, cover, width, TILE[i][0] + 2, TILE[i][1] + 2, 28, 28, 8, 120);
-    free(cover);
     for (int i = 0; i < 6 && ok; i++) {
         const int faces = i < 3, id = SPR_VS_FACES + i, w = faces ? 990 : 801, h = faces ? 90 : 153, y = faces ? i * 90 : 482 + (i - 3) * 153;
         int dxt3 = 0;
@@ -614,7 +611,7 @@ static void versus_pictures(void)
     }
     free(file);
     if (!ok) {
-        for (int i = SPR_VS_BATTLE; i < SPR_VS_END; i++) {
+        for (int i = SPR_VS_FACES; i < SPR_VS_END; i++) {
             free(g_spr[i].px);
             g_spr[i].px = NULL;
         }
@@ -1342,13 +1339,16 @@ static int g_flush_scene; /* flush() draws into the game's own frame, begun and 
 
 /* One picture that isn't ReJet's (a caller's, from the disc), drawn in the batch after its first `at` corners. */
 static struct { IDirect3DTexture9 *tex; int at; Vertex v[6]; } g_face;
+/* The game's own textures shown on a page, over everything else drawn with them. */
+static struct { IDirect3DBaseTexture9 *tex; Vertex v[6]; } g_shown[20];
+static int g_nshown;
 
 static void flush(void)
 {
     IDirect3DSurface9 *bb = NULL, *old_rt = NULL;
     D3DVIEWPORT9 vp = {0, 0, g_bw, g_bh, 0.0f, 1.0f};
     if ((!g_nv && !g_nsv) || !g_atlas) { /* nothing this frame (sprites alone still draw) */
-        g_nsv = 0;
+        g_nsv = g_nshown = 0;
         return;
     }
     if (!g_state && FAILED(IDirect3DDevice9Ex_CreateStateBlock(DEV, D3DSBT_ALL, &g_state)))
@@ -1415,6 +1415,11 @@ static void flush(void)
         IDirect3DDevice9Ex_DrawPrimitiveUP(DEV, D3DPT_TRIANGLELIST, (UINT)g_nsv / 3, g_sv, sizeof(Vertex));
     }
     g_nsv = 0;
+    for (int i = 0; i < g_nshown; i++) {
+        IDirect3DDevice9Ex_SetTexture(DEV, 0, g_shown[i].tex);
+        IDirect3DDevice9Ex_DrawPrimitiveUP(DEV, D3DPT_TRIANGLELIST, 2, g_shown[i].v, sizeof(Vertex));
+    }
+    g_nshown = 0;
     if (!g_flush_scene)
         IDirect3DDevice9Ex_EndScene(DEV);
     g_nv = 0;
@@ -4618,7 +4623,7 @@ static void picture_tile(float x, float y, float z, int id, float iz, int on, fl
 
 static void menu_tile(float x, float y, float z, int id, int on, float dim, float flash)
 {
-    const float iz = z * ((id >= SPR_GAME_SYSTEM && id < SPR_GAME_END) || (id >= SPR_VS_BATTLE && id < SPR_VS_END) ? 1.0f : 0.86f), w = sprite_width(id, iz); /* a wide picture stays inside too */
+    const float iz = z * (id >= SPR_GAME_SYSTEM && id < SPR_GAME_END ? 1.0f : 0.86f), w = sprite_width(id, iz); /* a wide picture stays inside too */
     picture_tile(x, y, z, id, id == SPR_MENU_GAME ? z * 1.2f : w > iz && w > 0 ? iz * iz / w : iz, /* the disc's has a wide margin */ on, dim, flash);
 }
 
@@ -6653,16 +6658,15 @@ static void versus_picture(int id, int n, int across, float x0, float y0, float 
     sprite_piece(id + n / across, TX(x0), TB(y0), TX(x1), TB(y1), ((float)k + in) / (float)across, in, ((float)k + 1 - in) / (float)across, 1 - in, c);
 }
 
-/* The band's big choice: its tile, its name and a line of help. */
-static void versus_choice(float x, int id, const char *name, const char *help, float most, float pop, float e, int dir)
+/* The band's choice: its name and a line of help. */
+static void versus_choice(float x, const char *name, const char *help, float most, float e, int dir)
 {
-    const float z = 200 * pop, slide = 90 * (float)dir * (1 - e);
-    menu_tile(TX(x + 100 - z / 2), TB(705 - z / 2), TB(z), id, 1, 1, 0);
+    const float slide = 90 * (float)dir * (1 - e);
     g_fade = e;
-    letters(name, TX(x + 250 + slide), TB(668), TB(most - 250), TB(120), C_INK);
+    letters(name, TX(x + slide), TB(668), TB(most), TB(120), C_INK);
     { /* the longest place is made to fit */
-        const float w = text_width(FONT_SMALL, help) * 1.5f, room = TB(most - 254);
-        info_line(FONT_SMALL, w > room ? 1.5f * room / w : 1.5f, TX(x + 254 + slide), TB(782), C_INK, help);
+        const float w = text_width(FONT_SMALL, help) * 1.5f, room = TB(most - 4);
+        info_line(FONT_SMALL, w > room ? 1.5f * room / w : 1.5f, TX(x + 4 + slide), TB(782), C_INK, help);
     }
     g_fade = 1;
 }
@@ -6736,18 +6740,22 @@ int menu_versus_setup(const VersusSetup *v)
     if (step < 3) {
         const int most = step == 0 ? 2 : step == 1 ? 5 : 9, chosen = step == 0 ? v->mode : step == 1 ? v->mission : v->stage;
         const int first = step == 0 ? SPR_VS_BATTLE : step == 1 ? SPR_VS_MISSION : SPR_VS_STAGE;
-        const float z = 120 * k, gap = 156 * k;
+        const float gap = 156 * k, big = 190 * k, ends = R - 130, reach = 5 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853));
         float x;
         for (int i = 0; i < most; i++)
             count += i != chosen && (step < 2 || v->open >> i & 1);
-        x = R - 90 - gap * (float)count;
-        run_arrows(TX(x - 230 * k), TB(705), TB(150 * k), 3, t, C_ORANGE);
-        versus_choice(L + 170, first + chosen, step == 0 ? MODE[chosen] : step == 1 ? MISSION[chosen] : STAGE[chosen],
-                      step == 0 ? MODE_SAY[chosen] : step == 1 ? MISSION_SAY[chosen] : place, x - 260 * k - (L + 170), pop, e, anim.dir);
+        x = ends - gap * (float)count - big - 36 * k; /* every choice in its place, the chosen one large */
+        versus_choice(L + 130, step == 0 ? MODE[chosen] : step == 1 ? MISSION[chosen] : STAGE[chosen],
+                      step == 0 ? MODE_SAY[chosen] : step == 1 ? MISSION_SAY[chosen] : place, x - 110 - (L + 130), e, anim.dir);
+        for (int s = -1; s <= 1 && count; s += 2) { /* left and right move along them */
+            const float ax = s < 0 ? x - 26 : ends + 26, p[6] = {ax, 677, ax + (float)s * (30 + reach), 705, ax, 733};
+            board_shape(p, 3, C_INK);
+        }
         for (int i = 0; i < most; i++)
-            if (i != chosen && (step < 2 || v->open >> i & 1)) {
-                menu_tile(TX(x), TB(705 - z / 2), TB(z), first + i, 0, 1, 0);
-                x += gap;
+            if (i == chosen || step < 2 || v->open >> i & 1) {
+                const float slot = i == chosen ? big + 36 * k : gap, z = i == chosen ? big * pop : 120 * k;
+                menu_tile(TX(x + slot / 2 - z / 2), TB(705 - z / 2), TB(z), first + i, i == chosen, 1, 0);
+                x += slot;
             }
     }
     else {
@@ -6997,19 +7005,144 @@ int menu_versus_select(const VersusSelect *v)
     return 1;
 }
 
-/* ------------------------------------------------------------------ the graffiti editor */
-
-int menu_editor_ready(void)
-{
-    return g_settings.title_menu && DEV && ready() && g_spr[SPR_LETTERS].aw && g_spr[SPR_EDIT_LETTERS].aw && !photo_active();
-}
-
 /* A box with the cursor's cyan frame round it. */
 static void editor_framed(float x0, float y0, float x1, float y1, float g, DWORD c)
 {
     soft_box(TX(x0 - g - 6), TB(y0 - g - 6), TX(x1 + g + 6), TB(y1 + g + 6), 0xFF00E5FFu);
     soft_box(TX(x0 - 6), TB(y0 - 6), TX(x1 + 6), TB(y1 + 6), C_INK);
     soft_box(TX(x0), TB(y0), TX(x1), TB(y1), c);
+}
+
+/* One of the game's textures over a box in board units. */
+static void versus_shown(const VersusPicture *p, float x0, float y0, float x1, float y1)
+{
+    static const int corner[6] = {0, 1, 2, 1, 3, 2};
+    float s[2] = {1, 1}, u1 = p->u1, v1 = p->v1;
+    IDirect3DBaseTexture9 *tex = p->texture && g_nshown < (int)(sizeof g_shown / sizeof g_shown[0])
+                                     ? tex_get((IDirect3DDevice9 *)DEV, (const XD3DPixelContainer *)p->texture, s) : NULL;
+    if (!tex)
+        return;
+    if (p->pixels && s[0] < 1) /* one addressed by its pixels */
+        u1 *= s[0], v1 *= s[1];
+    else if (p->pixels)
+        u1 = v1 = 1;
+    g_shown[g_nshown].tex = tex;
+    for (int i = 0; i < 6; i++) {
+        const int c = corner[i];
+        g_shown[g_nshown].v[i] = (Vertex){X(TX(c & 1 ? x1 : x0)) - 0.5f, Y(TB(c & 2 ? y1 : y0)) - 0.5f, 0, 1, with_alpha(C_WHITE, g_fade),
+                                          c & 1 ? u1 : p->u0, c & 2 ? v1 : p->v0};
+    }
+    g_nshown++;
+}
+
+/* One player's card: the five sizes with what they'd spray, then the size being changed, its design and OK. */
+static void versus_wall(const VersusGraffiti *v, int i, float x, float y, float w, float h, float t_ready, float e)
+{
+    static const char *const SIZE[PICK_SIZES] = {"SS", "S", "M", "L", "XL"};
+    const float k = w / 1200, tall = 118 * k;
+    const DWORD colour = PLAYER_COLOUR[i];
+    const char tag[3] = {(char)('1' + i), 'P', 0};
+    const int on = v->player[i].on, at = v->player[i].at, size = v->player[i].size;
+    float px = x + 30 * k;
+    char words[3][24];
+    soft_box(TX(x), TB(y), TX(x + w), TB(y + h), C_INK);
+    soft_box(TX(x), TB(y), TX(x + w), TB(y + 12), on ? colour : C_OFF);
+    if (!on) {
+        letters(tag, TX(x + 36), TB(y + 76), TB(200), TB(60), C_FAINT);
+        info_line(FONT_SMALL, 1.5f, TX(x + w / 2) - text_width(FONT_SMALL, "Not playing") * 0.75f, TB(y + h / 2), C_FAINT, "Not playing");
+        return;
+    }
+    {
+        const float tw = letters_wide(tag) * 44 + 36;
+        char name[24];
+        soft_box(TX(x + 30 * k), TB(y + 34), TX(x + 30 * k + tw), TB(y + 106), colour);
+        letters(tag, TX(x + 30 * k + 18), TB(y + 70), TB(200), TB(44), C_INK);
+        snprintf(name, sizeof name, "%s", v->player[i].name ? v->player[i].name : "");
+        CharUpperA(name);
+        letters(name, TX(x + 30 * k + tw + 26), TB(y + 70), TB(w - tw - 120), TB(54), C_FIELD);
+    }
+    for (int s = 0; s < v->sizes; s++) { /* each in its own shape; the widest is a little lower to fit */
+        const float ph = v->sizes == 1 ? 180 : s == PICK_SIZES - 1 ? 82 * k : tall, pw = ph * PICK_WIDE[s], py = v->sizes == 1 ? y + 144 : y + 196 - ph / 2;
+        const int now = s == size;
+        if (now)
+            soft_box(TX(px - 11 * k), TB(py - 11 * k), TX(px + pw + 11 * k), TB(py + ph + 11 * k), colour);
+        soft_box(TX(px - 5 * k), TB(py - 5 * k), TX(px + pw + 5 * k), TB(py + ph + 5 * k), C_INK);
+        soft_box(TX(px), TB(py), TX(px + pw), TB(py + ph), C_OFF);
+        versus_shown(&v->player[i].picture[s], px, py, px + pw, py + ph);
+        if (v->sizes == 1) {
+            info_line(FONT_SMALL, 1.3f, TX(px + pw + 44 * k), TB(py + ph / 2), C_WHITE, "This mission only uses size SS.");
+            break;
+        }
+        letters(SIZE[s], TX(px + pw / 2) - letters_wide(SIZE[s]) * TB(34) / 2, TB(y + 292), TB(200), TB(34), now ? colour : C_WHITE);
+        px += pw + 34 * k;
+    }
+    if (v->sizes == 1)
+        snprintf(words[0], sizeof words[0], v->player[i].own ? "MY OWN" : "GAME'S");
+    else
+        snprintf(words[0], sizeof words[0], "%s %s", v->player[i].own ? "OWN" : "SIZE", SIZE[size]);
+    if (v->player[i].number >= 0)
+        snprintf(words[1], sizeof words[1], "%s %d", v->player[i].own ? "OWN" : "DESIGN", v->player[i].number + 1);
+    else
+        snprintf(words[1], sizeof words[1], v->player[i].none ? "NONE SAVED" : "PICK ONE");
+    snprintf(words[2], sizeof words[2], at == WALL_READY ? "READY" : "OK");
+    px = x + 30 * k;
+    for (int b = 0; b < 3; b++) {
+        static const float WIDE[3] = {340, 480, 270};
+        const int mine = b == (at == WALL_SIZE ? 0 : at == WALL_DESIGN ? 1 : 2), ready = at == WALL_READY, lit = mine && !ready;
+        const float bw = WIDE[b] * k, y0 = y + 356, y1 = y0 + 100, cy = y0 + 50, room = b < 2 ? bw - 110 * k : bw - 40 * k;
+        const float grow = ready && b == 2 ? 10 * (1 - t_ready) : 0, high = 46 * (k < 0.85f ? 0.85f : 1);
+        const float full = letters_wide(words[b]) * high, ww = full > room ? room : full;
+        const DWORD ink = lit || b == 2 ? C_INK : ready ? C_FAINT : C_WHITE;
+        if (lit)
+            editor_framed(px, y0, px + bw, y1, 4 + 2 * sinf((float)fmod(now_ms() / 1000.0 * 6, 6.2831853)), C_WHITE);
+        else
+            soft_box(TX(px - grow), TB(y0 - grow), TX(px + bw + grow), TB(y1 + grow), b < 2 ? C_OFF : ready ? colour : C_CYAN);
+        g_fade = mine ? e : 1;
+        letters(words[b], TX(b < 2 ? px + 30 * k : px + (bw - ww) / 2), TB(cy), TB(room), TB(high), ink);
+        g_fade = 1;
+        for (int s = -1; s <= 1 && b < 2 && !ready; s += 2) { /* up and down change it */
+            const float ax = px + bw - 46 * k, ay = cy + (float)s * 10, p[6] = {ax - 20 * k, ay, ax + 20 * k, ay, ax, ay + (float)s * 24};
+            board_shape(p, 3, lit ? C_INK : C_FAINT);
+        }
+        px += bw + 25 * k;
+    }
+}
+
+/* What each player sprays: a card for each, laid out as the character select's are. */
+int menu_versus_graffiti(const VersusGraffiti *v)
+{
+    static GarageAnim page, card[4];
+    static double t_ready[4];
+    static int was[4];
+    const double t = now_ms();
+    const float L = board_left(), R = board_right(), w = fminf(1220, (R - L) / 2 - 60), h = 486;
+    int waiting = 0;
+    float in, e;
+    if (!menu_versus_ready() || !screen_begin())
+        return 0;
+    garage_anim(&page, 0, t, &in, &e);
+    screen_back(C_FIELD_TEAL, C_FIELD_TEAL_LOW, 760, C_FIELD_TEAL_LOW, t);
+    for (int i = 0; i < 4; i++) {
+        const float away = 1400 * (1 - in) * (i & 1 ? 1.0f : -1.0f);
+        const int ready = v->player[i].at == WALL_READY;
+        float none;
+        garage_anim(&card[i], v->player[i].at * 100 + v->player[i].size * 1000 + v->player[i].number, t, &none, &e);
+        if (ready != was[i])
+            was[i] = ready, t_ready[i] = t;
+        waiting += v->player[i].on && !ready;
+        versus_wall(v, i, (i & 1 ? 1280 + 20 : 1280 - 20 - w) + away, i < 2 ? 306.0f : 824.0f, w, h, ease_out((float)((t - t_ready[i]) / 250)), e);
+    }
+    page_heading("PICK YOUR GRAFFITI", SPR_VS_MISSION + 3, in);
+    title_footer(!waiting ? "Let's go!" : v->sizes == 1 ? "Pick a design. OK when you're ready." : "Pick a size, then its design. OK when you're ready.", KEYS_SHEET, 1, 1);
+    screen_end();
+    return 1;
+}
+
+/* ------------------------------------------------------------------ the graffiti editor */
+
+int menu_editor_ready(void)
+{
+    return g_settings.title_menu && DEV && ready() && g_spr[SPR_LETTERS].aw && g_spr[SPR_EDIT_LETTERS].aw && !photo_active();
 }
 
 /* A letter by its place in the game's sheet, h high in a cell centred on (cx, cy). */
