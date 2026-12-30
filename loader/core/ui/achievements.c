@@ -124,6 +124,16 @@ int achievements_souls(int area)
     return n;
 }
 
+int achievements_souls_owned(void)
+{
+    const int *of = (const int *)(UINT_PTR)SOUL_AREAS;
+    const unsigned *owned = (const unsigned *)(UINT_PTR)(PROGRESS + 0xF8);
+    int n = 0;
+    for (int i = 0; i < ACH_SOULS_MAX; i++)
+        n += of[i] >= 0 && (owned[i >> 5] >> (i & 31) & 1);
+    return n;
+}
+
 static void read_game(AchSnapshot *s)
 {
     const unsigned char *p = (const unsigned char *)(UINT_PTR)PROGRESS;

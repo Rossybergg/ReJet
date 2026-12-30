@@ -529,7 +529,7 @@ static int panels(int test_run)
     m->here = map_area((unsigned)AT(map, 0x134));
     m->city = AT(map, 0x148) != 0;
     m->counts = !test_run;
-    m->souls_all = AT(map, 0x1B0);
+    m->souls_all = achievements_souls_owned(); /* not the map's + 0x1B0: that counts the starting designs too */
     m->souls = AT(map, 0x1B4);
     m->tags = AT(map, 0x1BC);
     m->percent = AT(map, 0x1C0);
