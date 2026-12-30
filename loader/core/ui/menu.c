@@ -302,6 +302,7 @@ enum {
     SPR_WORD_TRICKS, SPR_WORD_PTS, SPR_WORD_GET, SPR_WORD_LAP, SPR_WORD_ORD,
     /* the title menu's words, large then small (each kept at the size it's drawn), in the game's row order */
     SPR_TITLE_NEW, SPR_TITLE_LOAD, SPR_TITLE_VS, SPR_TITLE_START, SPR_TITLE_NEW_S, SPR_TITLE_LOAD_S, SPR_TITLE_VS_S,
+    SPR_TITLE_ICON_NEW, SPR_TITLE_ICON_LOAD, SPR_TITLE_ICON_VS, /* its tiles, drawn far bigger than the menu's */
     /* the menu's tile icons (white, tinted when drawn) */
     SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT, SPR_MENU_ACH,
     /* each achievement's own icon (white, tinted when drawn), by its place in the list: resource ACH_<its key> */
@@ -321,6 +322,7 @@ static struct {
     {L"HUD_WORD_TRICKS", 36}, {L"HUD_WORD_PTS", 36}, {L"HUD_WORD_GET", 36}, {L"HUD_WORD_LAP", 36}, {L"HUD_WORD_ORD", 36},
     {L"TITLE_NEW_GAME", 66}, {L"TITLE_LOAD_GAME", 66}, {L"TITLE_VS_MODE", 66}, {L"TITLE_PRESS_START", 66},
     {L"TITLE_NEW_GAME", 34}, {L"TITLE_LOAD_GAME", 34}, {L"TITLE_VS_MODE", 34},
+    {L"TITLE_ICON_NEW", 112}, {L"MENU_GAME", 112}, {L"TITLE_ICON_VS", 112},
     {L"MENU_RESUME", 64}, {L"MENU_REPORT", 64}, {L"MENU_DISPLAY", 64}, {L"MENU_GRAPHICS", 64}, {L"MENU_AUDIO", 64},
     {L"MENU_GAME", 64}, {L"MENU_CONTROLS", 64}, {L"MENU_QUIT", 64}, {L"MENU_ACHIEVEMENTS", 64},
 };
@@ -4782,8 +4784,8 @@ static void title_word(int id, float x, float cy, float w, float h, DWORD c)
 /* A square icon tile, z across: cyan, or white with a pulsing cyan glow for the chosen row. */
 static void title_tile(float x, float y, float z, int row, int on, float dim, float flash)
 {
-    static const int icons[TITLE_ROWS] = {SPR_PICT_RUNNER, SPR_MENU_GAME, SPR_PICT_BOLT};
-    const float o = z / 24, saved = g_fade;
+    /* a cassette, the menu's disc, a fist bump (the user's picks); the disc's picture has a wider margin */
+    const float o = z / 24, saved = g_fade, iz = row == TITLE_ROW_LOAD ? z * 1.2f : z;
     if (flash > 0) { /* chosen: white bursts out of the tile */
         float g = o * (2 + 7 * (1 - flash));
         soft_box(x - g - o, y - g - o, x + z + g + o, y + z + g + o, with_alpha(C_WHITE, flash));
@@ -4796,7 +4798,7 @@ static void title_tile(float x, float y, float z, int row, int on, float dim, fl
     soft_box(x - o, y - o, x + z + o, y + z + o, C_INK);
     g_fade = saved * dim;
     soft_box(x, y, x + z, y + z, on ? C_WHITE : C_CYAN);
-    sprite(icons[row], x, y, z, mix(C_INK, C_WHITE, flash));
+    sprite(SPR_TITLE_ICON_NEW + row, x - (iz - z) / 2, y - (iz - z) / 2, iz, mix(C_INK, C_WHITE, flash));
     g_fade = saved;
 }
 

@@ -65,4 +65,4 @@ The user chose the band from mock-ups, and set the motion and the wording. The b
 | Chosen | a white flash from the icon, the other rows leave, then the band, before the game's fade ends |
 | Back | the other rows go back out, "Press Start" returns |
 
-Nothing waits for an animation: the game still runs the menu, and ReJet only draws it. The words are ReJet's own lettering (`tools/art/title_words.py`). VS Mode's lightning bolt is a stand-in.
+Nothing waits for an animation: the game still runs the menu, and ReJet only draws it. The words are ReJet's own lettering (`tools/art/title_words.py`). The tiles are a cassette (New Game), the menu's disc (Load Game) and a fist bump (VS Mode): the cassette and the fists were made in ComfyUI like the achievement icons, the user's picks from nine options.
