@@ -47,6 +47,7 @@ void test_padkit(void);
 void test_padmap(void);
 void test_btnkit(void);
 void test_titlekit(void);
+void test_pickit(void);
 void test_bindkit(void);
 void test_s3dkit(void);
 void test_achkit(void);

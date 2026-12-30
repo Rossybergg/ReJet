@@ -79,6 +79,7 @@ add_library(rejet SHARED
   core/cutscene.c
   core/ui/loadscreens.c
   core/ui/gamemenus.c
+  core/ui/pickit.c
   core/camera.c
   core/camkit.c
   core/photo.c
@@ -156,6 +157,8 @@ add_executable(rejet_tests
   ../tests/test_padmap.c
   ../tests/test_btnkit.c
   ../tests/test_titlekit.c
+  ../tests/test_pickit.c
+  core/ui/pickit.c
   core/ui/btnkit.c
   core/ui/titlekit.c
   ../tests/test_bindkit.c
