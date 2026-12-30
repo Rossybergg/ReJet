@@ -129,6 +129,7 @@ static void recommended_for_machines(void)
     CHECK_EQ(g_settings.height, 800); /* the docked Deck case before */
     CHECK_EQ(g_settings.hud_style, 0);
     CHECK_EQ(g_settings.draw_distance, 0);
+    CHECK_EQ(g_settings.game_buttons, 0); /* the game's own Xbox buttons */
     CHECK_EQ(g_settings.ach_popups, 0); /* the original has no achievement banners */
     CHECK_EQ(g_settings.ach_sound, 0);  /* nor their sound */
     CHECK_EQ(g_settings.rumble, 100);   /* the Xbox rumbled as the game asked */

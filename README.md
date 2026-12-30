@@ -223,7 +223,7 @@ Three- and four-player matches currently use the Classic HUD.
 ### Gameplay and quality of life
 
 - **60 FPS gameplay**, with even frame pacing on 60, 120 and 240 Hz displays. The PAL release's 50 Hz mode is replaced by 60 Hz gameplay.
-- PlayStation, Nintendo and D-Input controllers without Steam Input, as well as Xbox ones (new in 0.12, in testing), with button icons that match the controller in your hands or the Steam Deck.
+- PlayStation, Nintendo and D-Input controllers without Steam Input, as well as Xbox ones (new in 0.12, in testing), with button icons that match the controller in your hands or the Steam Deck, in the game's own dialogue boxes and menus too.
 - Change what each button and key does under **Controls > Change buttons and keys**, and give a spare button to screenshots or photo mode (new in 0.12, in testing).
 - Controller and keyboard support, with rumble strength (or off) under **Controls > Rumble**. The game rumbles when you're hit.
 - Recommended settings automatically selected for your system, including Steam Deck.

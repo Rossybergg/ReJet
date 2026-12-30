@@ -41,6 +41,7 @@
 #include "cutscene.h"
 #include "ui/fontmetrics.h"
 #include "ui/debugkit.h"
+#include "ui/btnkit.h"
 #include "ui/fonts.h"
 #include "input/padkit.h"
 #include "input/pads.h"
@@ -598,22 +599,8 @@ static int build_atlas(UINT bw, UINT bh)
                     d = sdf_box(px, py, arm, bar, bar * 0.4f);
                     d = fminf(d, sdf_box(px, py, bar, arm, bar * 0.4f));
                 }
-                else if (k == SHAPE_PS_CROSS) { /* two thin bars, turned 45 degrees */
-                    float a = (px + py) * 0.70711f, b = (px - py) * 0.70711f, arm = (float)h * 0.27f, bar = (float)h * 0.045f;
-                    d = fminf(sdf_box(a, b, arm, bar, bar * 0.5f), sdf_box(a, b, bar, arm, bar * 0.5f));
-                }
-                else if (k >= SHAPE_PS_CIRCLE) { /* outlines: the distance to the edge, less half the line */
-                    float r = (float)h * 0.21f;
-                    if (k == SHAPE_PS_CIRCLE)
-                        d = sqrtf(px * px + py * py) - r * 1.08f;
-                    else if (k == SHAPE_PS_SQUARE)
-                        d = sdf_box(px, py, r * 0.95f, r * 0.95f, 0);
-                    else { /* a triangle, its middle a little above the button's so it looks centred */
-                        float ty = py + r * 0.05f, side = fabsf(px) * 0.86603f - ty * 0.5f - r * 0.62f, foot = ty - r * 0.62f;
-                        d = fmaxf(side, foot);
-                    }
-                    d = fabsf(d) - (float)h * 0.045f;
-                }
+                else if (k >= SHAPE_PS_CROSS)
+                    d = btnkit_symbol(FACE_CROSS + k - SHAPE_PS_CROSS, px, py, (float)h);
                 else { /* circle or pill: a box with fully rounded ends */
                     float hh = (float)h * 0.5f - 1;
                     d = sdf_box(px, py, (float)w * 0.5f - 1, hh, hh);
@@ -2333,6 +2320,8 @@ static Item g_controls[] = {
     TOGGLE("Invert camera up / down", g_settings.camera_invert_y, 0, changed_save, "Push up to look down."),
     CHOICE("Button icons", g_settings.pad_icons, PAD_ICON_NAMES, 0, changed_save,
            "Automatic follows the controller you used last. Pick one if ReJet can't tell which you have."),
+    TOGGLE("Buttons in the game", g_settings.game_buttons, 0, changed_save,
+           "The game's own button pictures follow Button icons too. Off: the original Xbox ones."),
     TOGGLE("Other controllers", g_settings.other_pads, 1, changed_save,
            "PlayStation, Nintendo and D-Input controllers without Steam. Turn it off if another program makes yours count twice."),
 };

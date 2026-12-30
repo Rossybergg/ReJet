@@ -14,7 +14,7 @@ Settings g_settings = {
     .width = 1280, .height = 960, .window_height = 960, .aspect = ASPECT_4_3,
     .vsync = 0, /* host vsync off: the emulated vblank paces the game */
     .fullscreen = 0, .anisotropy = 1, .show_fps = 0, .antialiasing = 1, .hud_style = 0,
-    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .volume = 100, .mute_in_background = 0, .radio = 0, .radio_shuffle = 1, .radio_volume = 100, .now_playing = 1,
+    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .game_buttons = 1, .volume = 100, .mute_in_background = 0, .radio = 0, .radio_shuffle = 1, .radio_volume = 100, .now_playing = 1,
     .language = GAME_LANG_ENGLISH,
 };
 
@@ -82,6 +82,7 @@ void settings_original(Settings *s)
     s->ach_sound = 0;
     s->radio = 0;
     s->now_playing = 0;
+    s->game_buttons = 0;
     s->rumble = 100; /* as the game asks */
     s->camera = 0;   /* the right stick only looks around standing still */
     s->anisotropy = 1;
@@ -147,6 +148,7 @@ void settings_load(void)
     GET("Game", "CameraInvertY", camera_invert_y, 0, 1);
     GET("Input", "OtherControllers", other_pads, 0, 1);
     GET("Input", "ButtonIcons", pad_icons, 0, 4);
+    GET("Input", "GameButtons", game_buttons, 0, 1);
     bind_defaults(&s->binds);
     for (int i = 0; i < ACT_COUNT; i++) {
         if (i < ACT_PAD_COUNT)
@@ -200,6 +202,7 @@ void settings_save(void)
     PUT("Game", "CameraInvertY", camera_invert_y);
     PUT("Input", "OtherControllers", other_pads);
     PUT("Input", "ButtonIcons", pad_icons);
+    PUT("Input", "GameButtons", game_buttons);
     for (int i = 0; i < ACT_COUNT; i++) {
         WCHAR v[8];
         if (i < ACT_PAD_COUNT) {

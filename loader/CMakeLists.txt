@@ -66,6 +66,8 @@ add_library(rejet SHARED
   core/audio/s3dkit.c
   core/ui/menu.c
   core/ui/fonts.c
+  core/ui/btnart.c
+  core/ui/btnkit.c
   core/input/padkit.c
   core/ui/hud.c
   core/ui/debugkit.c
@@ -149,6 +151,8 @@ add_executable(rejet_tests
   core/audio/s3dkit.c
   ../tests/test_padkit.c
   ../tests/test_padmap.c
+  ../tests/test_btnkit.c
+  core/ui/btnkit.c
   ../tests/test_bindkit.c
   core/input/bindkit.c
   core/input/padmap.c

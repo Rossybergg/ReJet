@@ -39,6 +39,7 @@ typedef struct Settings {
     /* [Input] */
     int other_pads;    /* 1 (default) = controllers that aren't XInput too, through SDL (pads.c); read at start-up */
     int pad_icons;     /* button icons: 0 (default) = the controller's own, else PadKind + 1 (padmap.h) */
+    int game_buttons;  /* 1 (default) = the game's own button pictures show the controller's buttons too (ui/btnart.c) */
     BindMap binds;     /* [Buttons] and [Keys]: which button and key does what (Controls > Change buttons and keys) */
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */
