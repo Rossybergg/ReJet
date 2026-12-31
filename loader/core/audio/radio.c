@@ -477,7 +477,7 @@ static DWORD WINAPI station(void *arg)
             WaitForSingleObject(g_wake, 1000);
             continue;
         }
-        changed = look(&lib);
+        changed = failed && failed < n ? 0 : look(&lib); /* not after every song it can't play */
         if (changed || shuffled != g_settings.radio_shuffle || at >= n) {
             for (i = 0; last && i < lib.n; i++)
                 if (!_wcsicmp(lib.path[i], last))
