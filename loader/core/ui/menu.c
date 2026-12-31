@@ -6674,9 +6674,11 @@ int menu_garage_pick(const PickPage *p)
         menu_tile(TX(L + 90 * k), TB(1070 - 115 * k), TB(230 * k), own ? game_picture(SPR_GAME_EDIT) : -1, 1, 1, 0);
         if (!own)
             letters(SIZE[p->page], TX(L + 205 * k) - letters_wide(SIZE[p->page]) * TB(92 * k) / 2, TB(1070), TB(230 * k), TB(92 * k), C_INK);
-        for (int i = 0; i < 28 && p->choosing != 2; i++) {
-            const int on = inside && i == at, there = p->have[i];
+        for (int n = 0; n < 28 + inside && p->choosing != 2; n++) {
+            const int on = n == 28, i = on ? at : n, there = p->have[i]; /* the one under the cursor last, so its glow is over the rest */
             const float cx = gx + step * (float)(i % 7), cy = gy + step * (float)(i / 7), g = on ? 8 + 4 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853)) : 0;
+            if (!on && inside && i == at)
+                continue;
             if (on) {
                 soft_box(TX(cx - g - 6), TB(cy - g - 6), TX(cx + z + g + 6), TB(cy + z + g + 6), 0xFF00E5FFu);
                 soft_box(TX(cx - 6), TB(cy - 6), TX(cx + z + 6), TB(cy + z + 6), C_INK);
