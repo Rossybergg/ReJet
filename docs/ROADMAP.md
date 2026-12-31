@@ -11,6 +11,7 @@ A small finishing release, planned as the last with new features before 1.0 (the
 - **Smooth motion above 60 fps, one last trial:** drawing in-between frames, the camera alone first; dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
 - **Shimmering windows and walls, one last try** ([SHIMMER.md](SHIMMER.md)), with **an "Insane" draw distance** to see what drawing everything does, for pop-in too.
 - **The white effects on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10)); it needs more information from the player who saw it.
+- **Separate volumes in the ReJet menu** (suggested by Ya3se7r, [issue 17](https://github.com/Rossybergg/ReJet/issues/17)): music, effects, dialogue, the skaters' voices and passers-by, so a player can turn the crowds down and the conversations up. An accessibility option as much as a preference. Music and the recorded dialogue are told apart by the file they play from; the skaters and passers-by have sound banks of their own, and the first step is to prove that a sound being played can be matched to its bank. If it can't, those two stay with the effects. At 100% everything sounds as it does now.
 - **What players report** from 0.12.0, above all what hasn't been tried with the real thing yet: PlayStation and Nintendo controllers ([issue 11](https://github.com/Rossybergg/ReJet/issues/11)), three and four-player matches, and custom music on the Steam Deck.
 - If there's time: the Classic Garage's Graffiti icon on the Steam Deck. ReJet's own Garage menu comes first.
 
