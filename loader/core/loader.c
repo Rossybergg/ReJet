@@ -572,8 +572,28 @@ static void write_chimera_pe(unsigned char *image)
     nt->FileHeader.SizeOfOptionalHeader =
         (WORD)(FIELD_OFFSET(IMAGE_OPTIONAL_HEADER32, DataDirectory) + dirs * sizeof(IMAGE_DATA_DIRECTORY));
     nt->OptionalHeader.NumberOfRvaAndSizes = dirs;
-    log_printf("pe: chimera header, NT at %08X, %u data directories\n",
-               (unsigned)(UINT_PTR)nt, dirs);
+    log_printf("pe: chimera header, NT at +%X, %u data directories\n", CHIMERA_NT_OFFSET, dirs);
+}
+
+/* Puts the XBE's image, headers only, over the stub's. Other threads are already running (the player's music starts
+ * Windows' decoders), and Windows makes no thread or thread pool while the header isn't a PE one: so the new NT headers go
+ * in below the stub's, e_lfanew turns to them, and only then is the rest replaced. */
+static int put_headers(unsigned char *image, unsigned image_size, const unsigned char *file, unsigned size)
+{
+    static unsigned char head[0x1000];
+    const LONG was = ((const IMAGE_DOS_HEADER *)image)->e_lfanew;
+    if (size > sizeof head || was < CHIMERA_NT_OFFSET + (LONG)FIELD_OFFSET(IMAGE_NT_HEADERS32, OptionalHeader.DataDirectory)) {
+        log_printf("error: the headers don't fit (%X, NT at %lX)\n", size, was);
+        return 0;
+    }
+    memcpy(head, file, size);
+    write_chimera_pe(head);
+    memcpy(image + CHIMERA_NT_OFFSET, head + CHIMERA_NT_OFFSET, (size_t)was - CHIMERA_NT_OFFSET);
+    InterlockedExchange(&((IMAGE_DOS_HEADER *)image)->e_lfanew, CHIMERA_NT_OFFSET);
+    memcpy(image + 2, head + 2, FIELD_OFFSET(IMAGE_DOS_HEADER, e_lfanew) - 2); /* "MZ" is there already */
+    memcpy(image + was, head + was, sizeof head - (size_t)was);
+    memset(image + sizeof head, 0, image_size - sizeof head);
+    return 1;
 }
 
 static int map_xbe(unsigned char *image, unsigned image_size, const unsigned char *file, DWORD file_size,
@@ -607,9 +627,8 @@ static int map_xbe(unsigned char *image, unsigned image_size, const unsigned cha
         return 0;
     }
     g_stub_nt = *(const IMAGE_NT_HEADERS32 *)(image + ((const IMAGE_DOS_HEADER *)image)->e_lfanew);
-    memset(image, 0, image_size);
-    memcpy(image, file, h->size_of_headers);
-    write_chimera_pe(image);
+    if (!put_headers(image, image_size, file, h->size_of_headers))
+        return 0;
 
     sec = (const XbeSectionHeader *)(file + (h->section_headers_address - h->base_address));
     for (unsigned i = 0; i < h->section_count; i++, sec++) {
