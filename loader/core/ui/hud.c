@@ -819,11 +819,13 @@ int hud_scores(HudScores *out)
 static int bubble_taken(unsigned char *node, DWORD draw)
 {
     static const unsigned char *taken;
+    static ULONG taken_frame; /* only for this frame: once the bubble is gone, another node may get its address */
     if (draw == GA(0xFE6E0) || draw == GA(0xFBD40) || draw == GA(0xFAF20)) {
         taken = take_call(node, draw == GA(0xFAF20)) || (draw == GA(0xFE6E0) && take_talk(node)) ? node : NULL;
+        taken_frame = d3d_frame();
         return taken != NULL;
     }
-    return taken && (draw == GA(0x1004A0) || draw == GA(0xF8A40) || *(DWORD *)node == GA(0x1D2338) /* its button */) &&
+    return taken && taken_frame == d3d_frame() && (draw == GA(0x1004A0) || draw == GA(0xF8A40) || *(DWORD *)node == GA(0x1D2338) /* its button */) &&
            *(const unsigned char *const *)(node + 0x24) == taken;
 }
 

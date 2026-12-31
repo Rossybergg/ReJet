@@ -266,15 +266,21 @@ static void burst_screenshots(ULONG frame)
 }
 
 /* REJET_SHOTS=<n>: <name>_NNNNN.bmp every n frames (1 = every 300). */
-static void periodic_screenshot(ULONG frame, const char *name)
+static long shots_every(void)
 {
     static long every = -1;
-    char path[MAX_PATH];
     if (every < 0) {
         every = env_long("REJET_SHOTS", 0);
         if (every == 1)
             every = 300;
     }
+    return every;
+}
+
+static void periodic_screenshot(ULONG frame, const char *name)
+{
+    const long every = shots_every();
+    char path[MAX_PATH];
     if (every > 0 && d3d_device() && frame % (ULONG)every == 0) {
         snprintf(path, sizeof path, "%s_%05lu.bmp", name, frame);
         save_backbuffer(path);
@@ -293,10 +299,8 @@ static int shots_include_overlay(void)
 void capture_menu_shot(void)
 {
     static ULONG drawn;
-    static long every = -1;
+    const long every = shots_include_overlay() ? shots_every() : 0;
     char path[MAX_PATH];
-    if (every < 0)
-        every = shots_include_overlay() ? env_long("REJET_SHOTS", 0) : 0;
     if (every > 0 && drawn++ % (ULONG)every == 0) {
         snprintf(path, sizeof path, "menu_%05lu.bmp", drawn - 1);
         save_backbuffer(path);

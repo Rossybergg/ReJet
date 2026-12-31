@@ -234,7 +234,7 @@ static void wall_draw(void *self, void *edx, int pass, DrawFn game, int (*page)(
     void **text = (void **)(objects + 0x98 + OBJ_TEXT * 4), **back, **frame, *text_was, *back_was, *frame_was, **question, *question_was[QUESTIONS];
     PickPage p;
     int there;
-    if (!ours(0) || !o) {
+    if (!ours(0) || !o || !menu_pick_ready()) {
         game(self, edx, pass);
         return;
     }
@@ -414,12 +414,11 @@ static void __fastcall editor_draw(void *self, void *edx, int pass)
     void **text = (void **)(objects + 0x98 + OBJ_TEXT * 4), **tools, **keys, **models, **pal = (void **)(UINT_PTR)PALETTE_OBJECT, *text_was, *pal_was;
     void *kept[TOOL_COUNT + KEY_COUNT + MODELS];
     float *places = (float *)(UINT_PTR)GRAFFITI_PLACES, places_were[PICK_SIZES * 3], stretch = 0;
-    int saving;
-    if (pass != 9 || !ours(0) || !o || !menu_editor_ready()) {
+    const int saving = o && AT(self, 0x44) == ED_USING && AT(o, 0x1C8) == MODE_SAVE;
+    if (pass != 9 || !ours(0) || !o || !menu_editor_ready() || (saving && !menu_pick_ready())) {
         g_editor(self, edx, pass);
         return;
     }
-    saving = AT(self, 0x44) == ED_USING && AT(o, 0x1C8) == MODE_SAVE;
     fx_methods[0x30 / 4] = fx_methods[0x38 / 4] = (void *)fx_begin;
     fx_methods[0x34 / 4] = (void *)fx_end;
     fx[0] = fx_methods;

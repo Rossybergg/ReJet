@@ -145,6 +145,7 @@ typedef struct {
 } PickPage;
 enum { SAVE_NO, SAVE_CHOOSING, SAVE_BUSY, SAVE_CANT_LOAD, SAVE_FULL };
 int menu_garage_pick(const PickPage *p);
+int menu_pick_ready(void); /* it can be drawn now: ask before hiding the game's own */
 
 /* The graffiti editor's own pages, over the game's canvas and scenery. */
 #define EDIT_TOOLS 7 /* on the dock; then the lettering's */

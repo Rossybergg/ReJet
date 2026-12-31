@@ -240,6 +240,10 @@ static void messages(void)
     CHECK(!strcmp(out, "Press the"));
     CHECK(hudkit_message_text((const unsigned char *)"Hehe\x81\x63Now", out, sizeof out));
     CHECK(!strcmp(out, "Hehe...Now"));
+    CHECK(hudkit_message_text((const unsigned char *)"Hehe\x81\x63", out, 8)); /* the dots just fit */
+    CHECK(!strcmp(out, "Hehe..."));
+    CHECK(!hudkit_message_text((const unsigned char *)"Hehe\x81\x63", out, 7)); /* never one or two of them */
+    CHECK(!hudkit_message_text((const unsigned char *)"Hehe\x81\x63", out, 6));
     CHECK(!hudkit_message_text(sjis, out, sizeof out));
     CHECK(!hudkit_message_text((const unsigned char *)"$x120", out, sizeof out)); /* nothing typed yet */
     CHECK(!hudkit_message_text((const unsigned char *)"A long line", out, 6)); /* refused, never cut */

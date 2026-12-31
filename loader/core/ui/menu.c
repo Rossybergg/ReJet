@@ -5969,7 +5969,7 @@ int menu_map_front(const MapScreen *m)
             }
         }
     }
-    if (m->kind > 0 && m->kind <= 5 && g_spr[SPR_VS_FACES].aw) { /* what kind of mission it is, after them */
+    if (m->kind > 0 && m->kind <= 5) { /* what kind of mission it is, after them */
         static const char *const KIND[5] = {"CITY RUSH", "BALL HOG", "FLAG", "GRAFFITI WARS", "TAGGER'S TAG"};
         const float yy = y + 286 + (float)(n - 1) * 140 + 24, x = x0 + 150;
         soft_box(TX(x), TB(yy), TX(R), TB(yy + 118), C_INK);
@@ -6703,6 +6703,8 @@ int menu_message(int kind, int port)
     screen_end();
     return 1;
 }
+
+int menu_pick_ready(void) { return g_spr[SPR_LETTERS].aw && screen_begin(); }
 
 int menu_garage_pick(const PickPage *p)
 {

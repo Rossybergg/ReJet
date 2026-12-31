@@ -90,7 +90,9 @@ int hudkit_message_text(const unsigned char *s, char *out, int cap)
         if (c == 0x81 && wide_sign(*s)) {
             const int dots = *s == 0x63;
             c = (unsigned char)wide_sign(*s++);
-            if (dots && n + space + 3 < cap) {
+            if (dots) {
+                if (n + (space && n > 0) + 3 >= cap)
+                    return out[0] = 0, 0;
                 if (space && n > 0)
                     out[n++] = ' ';
                 space = 0;
