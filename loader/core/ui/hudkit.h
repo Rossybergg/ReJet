@@ -24,7 +24,7 @@ int hudkit_call_text(const unsigned char *page, const unsigned char *typed, char
  * where the marking changes; more than two become two, split at the space nearest the middle. */
 void hudkit_call_lines(char *text, const unsigned char *marked, int one_line);
 
-/* A caller's name by the number of their picture (Media\Disp\charicon), for the ones there's no doubt about, or NULL. */
+/* A caller's name by the number of their picture (Media\Disp\charicon; the names are the user's), or NULL. */
 const char *hudkit_caller(int picture);
 
 /* Whether a tag popup's numbers ("N/M" when something is sprayed) are the area's tags, so the counter can take

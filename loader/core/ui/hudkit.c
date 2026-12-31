@@ -227,9 +227,32 @@ const char *hudkit_caller(int picture)
     case 1: case 25: return "GUM";
     case 2: case 26: return "CORN";
     case 3: return "COMBO";
+    case 4: return "BOOGIE";
+    case 5: return "GARAM";
+    case 6: return "RHYTH";
+    case 7: return "CUBE";
     case 8: case 32: return "YO-YO";
+    case 9: return "SODA";
+    case 10: return "CLUTCH";
+    case 11: return "JAZZ";
+    case 12: return "POISON JAM";
+    case 13: return "RAPID 99";
+    case 14: return "IMMORTALS";
+    case 15: return "NOISE TANKS";
+    case 16: return "DOOM RIDER";
+    case 17: return "LOVE SHOCKERS";
     case 18: return "POTS";
     case 19: return "DJ PROFESSOR K";
+    case 20: case 21: case 22: case 38: return "ROKKAKU POLICE";
+    case 24: return "HAYASHI";
+    case 29: return "ROKKAKU OFFICER";
+    case 30: return "ROKKAKU COMMANDER";
+    case 34: return "ZERO BEAT";
+    case 35: return "ROBOY";
+    case 39: return "NT-3000";
+    case 40: return "GOUJI ROKKAKU";
+    case 41: return "A.KU.MU";
+    case 42: return "GOLDEN RHINOS";
     default: return NULL;
     }
 }

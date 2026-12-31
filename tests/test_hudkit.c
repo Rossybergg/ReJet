@@ -279,6 +279,7 @@ static void calls(void)
     CHECK(!hudkit_call_text(NULL, NULL, s, m, sizeof s, &shown));
     CHECK(hudkit_call_text(page, NULL, s, m, sizeof s, &shown) == 45 && shown == 0);
     CHECK(!strcmp(hudkit_caller(19), "DJ PROFESSOR K") && !hudkit_caller(23) && !hudkit_caller(-1));
+    CHECK(!strcmp(hudkit_caller(38), "ROKKAKU POLICE") && !strcmp(hudkit_caller(41), "A.KU.MU") && !hudkit_caller(43));
 }
 
 /* The area strip covered the lap and position display in a race (user, 2026-12-14). */
