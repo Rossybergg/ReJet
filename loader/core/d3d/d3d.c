@@ -3067,6 +3067,7 @@ static int after_call(DWORD a);
 volatile int g_drop_draws; /* the game's item slot is drawing, and ReJet draws its own (hud.c, item_slot_draw) */
 
 IDirect3DBaseTexture9 *g_dropped_tex;
+static const XD3DPixelContainer *g_dropped_sheet;
 static float g_dropped_place[9];
 static int g_dropped_placed;
 
@@ -3100,7 +3101,11 @@ static int prepare_draw(void)
         float scale[2];
         if (g_drop_draws == 3 && !g_dropped_placed && !(g_cur_vs & 1))
             dropped_place();
-        if (!g_dropped_tex && g_drop_draws == 2 && g_textures[0])
+        if (g_drop_draws != 4)
+            g_dropped_sheet = NULL;
+        else if (!g_dropped_sheet)
+            g_dropped_sheet = g_textures[0]; /* a match call's box: its first picture is the box's own, the next the face */
+        if (!g_dropped_tex && (g_drop_draws == 2 || (g_drop_draws == 4 && g_textures[0] != g_dropped_sheet)) && g_textures[0])
             g_dropped_tex = tex_get((IDirect3DDevice9 *)g_dev, g_textures[0], scale);
         return 0;
     }

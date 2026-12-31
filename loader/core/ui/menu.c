@@ -3645,18 +3645,18 @@ static VelState *g_velp = &g_vels[0];
 static int g_split_hud; /* drawing one player's HUD in split screen: compact, no area, objective or shared timer */
 static int g_hud_sized; /* drawing the single-player HUD at a HUD size other than 100%, over the whole screen */
 
-/* The item slot's icons by the game's item number (0 boost, 1-8 the pickups), as ReJet's pictograms: every one has
- * its own, so the game's slot is never needed under the ReJet HUD (d3d.c, drawn_by_item_slot). Matched in play against
- * the Classic HUD (2026-12-14): 2 bolt, 3 skull, 4 one bomb, 5 two, 6 three, 7 the test tube, 8 a can with "x1". 0 is
+/* The item slot's icons by the game's item number (0 boost, 1-9 the pickups, 10 Ball Hog's ball), as ReJet's
+ * pictograms, so the game's slot isn't needed under the ReJet HUD. Matched in play against
+ * the Classic HUD (2026-12-14): 2 bolt, 3 skull, 4 one bomb, 5 two, 6 three, 7 the test tube, 8 a can with "x1"; 9 a can with "x20" and 10 the ball (2026-12-31). 0 is
  * boost ready (the game's slot draws it in versus as a can with "x20"; the user, 2026-12-14): ReJet shows it with the
- * arrows and BOOST READY, so it gets no tile outside the spin. 1 is still unseen: ReJet's "!" stands in. The slot's
- * constructor (FUN_0010A320) gives each its sprite: 0x41 0x3E 0x3F 0x40 0x42 0x43 0x44 0x3D 0x45. */
-static const int ITEM_PICT[9] = {SPR_PICT_CANX20, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_SKULL, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3,
-                                 SPR_PICT_TUBE, SPR_PICT_CANX1};
+ * arrows and BOOST READY, so it gets no tile outside the spin. 1 is still unseen: ReJet's "!" stands in. 11 too, and stays the game's. The slot's
+ * constructor (FUN_0010A320) gives each its sprite: 0x41 0x3E 0x3F 0x40 0x42 0x43 0x44 0x3D 0x45 0x46 0x3B 0x47. */
+static const int ITEM_PICT[12] = {SPR_PICT_CANX20, SPR_PICT_ALERT, SPR_PICT_BOLT, SPR_PICT_SKULL, SPR_PICT_BOMB1, SPR_PICT_BOMB2, SPR_PICT_BOMB3,
+                                  SPR_PICT_TUBE, SPR_PICT_CANX1, SPR_PICT_CANX20, SPR_PICT_BALL, -1};
 
 int hud_item_drawn(int item)
 {
-    return item >= 0 && item <= 8; /* all of them (ITEM_PICT) */
+    return item >= 0 && item < 12 && ITEM_PICT[item] >= 0;
 }
 
 /* ST, ND, RD and TH in their one sprite: each word's ink across it (0..1), found from the gaps between them. */
@@ -4296,7 +4296,7 @@ static void draw_call(const HudValues *test)
     static double last, pressed;
     static float up;
     const double now = now_ms();
-    const float dt = last > 0 && now - last < 100 ? (float)(now - last) / 1000 : 0.016f;
+    const float dt = last > 0 && now - last < 100 ? (float)(now - last) / 1000 : 0.016f, saved_scale = g_scale;
     HudCall c;
     int on = hud_call(&c), v0, s0, n, cut = -1;
     float x, y, z = VS(84), wide = VS(520), tile, out, scale, most = VS(452), w = 0;
@@ -4314,6 +4314,13 @@ static void draw_call(const HudValues *test)
         return;
     tile = ease_out(clamp01(up / 0.55f)), out = ease_out(clamp01((up - 0.45f) / 0.55f));
     x = (DX(0) + DX(1280)) / 2 - VS(310), y = DY(588) + (1 - tile) * (canvas_bottom() - DY(560));
+    if (c.match) { /* a little smaller: at the left, over the line that shows how the match is going; or in the middle, as the game's */
+        const float k = 0.88f, high = VS(84) * k;
+        const float left = c.match == 1 ? canvas_left() + VS(32) : (canvas_left() + canvas_right() - VS(604) * k) / 2;
+        const float top = (c.match == 1 ? DY(572) - high : DY(360) - high / 2) + (1 - tile) * (canvas_bottom() - DY(490));
+        x = (X(left) - g_ox) / (g_scale * k), y = (Y(top) - g_oy) / (g_scale * k);
+        g_scale *= k;
+    }
     scale = VS(15.2f) * g_scale / g_font_cap[FONT_SMALL];
     g_fade = 1;
     v0 = g_nv, s0 = g_nsv;
@@ -4379,6 +4386,7 @@ static void draw_call(const HudValues *test)
         soft_box(x - VS(3), y, x + VS(0.8f), y + z, V_CYAN), soft_box(x + z - VS(0.8f), y, x + z + VS(3), y + z, V_CYAN);
         turn_drawn(v0, s0, 2, x + z / 2, y + z / 2);
     }
+    g_scale = saved_scale;
 }
 
 /* Someone joins the GGs (docs/HUD.md): their name slams in on a yellow block, "has joined you!" runs out under it. It

@@ -20,6 +20,10 @@ int hudkit_message_text(const unsigned char *s, char *out, int cap);
  * none, for Japanese text, or if it doesn't fit in `cap`. */
 int hudkit_call_text(const unsigned char *page, const unsigned char *typed, char *text, unsigned char *marked, int cap, int *shown);
 
+/* A match's call, for hudkit_call_text: `raw`, the disc's line, with the player's name where it says $p. The name is found
+ * in `made`, the game's own version, which has it but runs the words of two lines together. 0 if the two don't say the same. */
+int hudkit_match_text(const char *raw, const char *made, char *out, int cap);
+
 /* "Beat" has joined you!, in any of the disc's languages: takes the name between the quotes, in capitals, into `name` and
  * what comes after it into `rest`, on one line. 0 if `text` (a page's plain text) isn't a line with a name of plain
  * letters in quotes and words after it. */

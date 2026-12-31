@@ -633,3 +633,8 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 - **"Beat" has joined you!** (the user's ask): the name slams in on a yellow block at the left, clear of the skater's face. Seen by the user in Beat's own scene (PAL, 1440p), and with a long name in the HUD test at 16:9 and 4:3. From the user's look at it: sharper lettering on the strip, and its button clear of the block. **Not yet seen:** the others who join, the US disc, the other languages in play, those two fixes in Beat's scene.
 - **A call's sound bars** settled once the words were typed, while the voice went on: they move all the while now (the user). Built, not yet watched in play.
 - **A yes or no question in a speech bubble** (Beat's before the race) has ReJet's band for its answers, both ways between them: seen in a scripted run with Beat's lines given to Roboy in a throwaway copy of the game. The docs still said it was the game's.
+
+## 2026-12-31 — From the user's PC test day
+
+- **A graffiti design was lost** when saved over in a session that had used the debug menu's area jump. Saving is blocked from then, but only writes were: the game cleared up after its refused save by deleting the old design. Deletes are refused too now (`debugkit_blocks_save`, tested). With saving on, saving over a design works: earlier logs show it, the folder reused and nothing deleted.
+- **Ball Hog:** the ball and the "x20" can are on ReJet's item tile, and the match's slim call box is on ReJet's strip, clear of the progress line. Seen in play by the user on the PAL disc; not yet with three or four players, or on the US disc.

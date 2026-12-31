@@ -485,6 +485,33 @@ static int asks_question(const unsigned char *words)
     return 0;
 }
 
+/* Shows a call on ReJet's strip: who is calling, and their picture, are from its portrait `face`; a match's box (c->match)
+ * has the DJ's in its own model. */
+static void call_shown(HudCall *c, unsigned char *face)
+{
+    const ULONG f = d3d_frame();
+    c->caller = c->match ? 19 : *(const int *)(face + 0x44);
+    c->picture = g_call.picture;
+    if (hud_logging() && strcmp(c->text, g_call.text))
+        log_printf("hud: call from picture %d, frame %lu: %s\n", c->caller, f, c->text);
+    if (!c->picture || c->caller != g_call.caller || f - g_call_frame > 30) { /* its picture, from the draw that would have used it */
+        g_dropped_tex = NULL;
+        g_drop_draws = c->match ? 4 : 2;
+        ((void(__fastcall *)(void *, void *, int))(UINT_PTR)(*(DWORD **)face)[3])(face, NULL, 0);
+        g_drop_draws = 0;
+        if (g_dropped_tex && IDirect3DBaseTexture9_GetType(g_dropped_tex) != D3DRTYPE_TEXTURE)
+            g_dropped_tex = NULL;
+        if (g_dropped_tex)
+            IDirect3DBaseTexture9_AddRef(g_dropped_tex);
+        if (g_call.picture)
+            IDirect3DBaseTexture9_Release((IDirect3DBaseTexture9 *)g_call.picture);
+        c->picture = g_dropped_tex;
+        g_dropped_tex = NULL;
+    }
+    g_call = *c;
+    g_call_frame = f;
+}
+
 /* If ReJet's strip shows the call held by `bubble`, takes it in and returns 1: the game's is then left out. The rest
  * stay the game's own: talks with a question to answer, and Japanese. */
 static int read_call(unsigned char *bubble, int before)
@@ -492,7 +519,6 @@ static int read_call(unsigned char *bubble, int before)
     unsigned char *face = NULL, *words = NULL;
     const unsigned char *page;
     HudCall c;
-    ULONG f = d3d_frame();
     DWORD state;
     int n = 0;
     if (hud_style_now() != 2 || d3d_split_screen() || photo_active())
@@ -518,32 +544,48 @@ static int read_call(unsigned char *bubble, int before)
     /* state 1 waits to start the next page: the last one's letters may still be there */
     if (!hudkit_call_text(page, state == 1 ? NULL : words + 0x54, c.text, c.marked, sizeof c.text, &c.shown))
         return 0;
-    c.caller = *(const int *)(face + 0x44);
     c.button = talk_field(words, 0x1A4) && state == 4;
-    c.picture = g_call.picture;
-    if (hud_logging() && strcmp(c.text, g_call.text))
-        log_printf("hud: call from picture %d, frame %lu: %s\n", c.caller, f, c.text);
-    if (!c.picture || c.caller != g_call.caller || f - g_call_frame > 30) { /* its picture, from the draw that would have used it */
-        g_dropped_tex = NULL;
-        g_drop_draws = 2;
-        ((void(__fastcall *)(void *, void *, int))(UINT_PTR)(*(DWORD **)face)[3])(face, NULL, 0);
-        g_drop_draws = 0;
-        if (g_dropped_tex && IDirect3DBaseTexture9_GetType(g_dropped_tex) != D3DRTYPE_TEXTURE)
-            g_dropped_tex = NULL;
-        if (g_dropped_tex)
-            IDirect3DBaseTexture9_AddRef(g_dropped_tex);
-        if (g_call.picture)
-            IDirect3DBaseTexture9_Release((IDirect3DBaseTexture9 *)g_call.picture);
-        c.picture = g_dropped_tex;
-        g_dropped_tex = NULL;
+    call_shown(&c, face);
+    return 1;
+}
+
+/* A match's calls (the DJ's in VS Mode; draw 0xFAF20): a bubble whose words, all on one line, run through a slim box from
+ * the right, over static. Its line is number +0x80 of the table at 0x25F158, 20 bytes each (+0 its kind, 3 made of two;
+ * +0x10 the text), and +0xBC the text as the game made it up. Every one is short enough to show whole. */
+static int read_match_call(unsigned char *bubble, int before)
+{
+    const char *const made = (const char *)(UINT_PTR)talk_field(bubble, 0xBC);
+    const unsigned char *const lines = *(const unsigned char *const *)(UINT_PTR)GA(0x25F158);
+    const DWORD at = talk_field(bubble, 0x80);
+    char line[256];
+    HudCall c;
+    if (hud_style_now() != 2 || photo_active())
+        return 0;
+    if (!made || !lines || at >= 100) /* between two calls */
+        return before > 0;
+    {
+        const char *raw = *(const char *const *)(lines + at * 20 + 0x10);
+        int whole = raw && hudkit_match_text(raw, made, line, sizeof line);
+        for (int i = 0; raw && !whole && i < 100 && *(const int *)(lines + at * 20) == 3; i++) { /* a flag taken, and how many are left */
+            const char *more = *(const char *const *)(lines + i * 20 + 0x10);
+            char both[256];
+            if (more && *more && *(const int *)(lines + i * 20) == 0 && strlen(raw) + strlen(more) < sizeof both) {
+                snprintf(both, sizeof both, "%s%s", raw, more);
+                whole = hudkit_match_text(both, made, line, sizeof line);
+            }
+        }
+        memset(&c, 0, sizeof c);
+        if (!hudkit_call_text((const unsigned char *)(whole ? line : made), NULL, c.text, c.marked, sizeof c.text, &c.shown))
+            return 0; /* no words, or Japanese */
     }
-    g_call = c;
-    g_call_frame = f;
+    c.shown = (int)strlen(c.text);
+    c.match = *(const float *)(bubble + 0xB4 - (GA(0xFE6E0) != 0xFE6E0 ? 4 : 0)) < 300 ? 2 : 1;
+    call_shown(&c, bubble);
     return 1;
 }
 
 /* The same, keeping to what was decided for this bubble, so the game's never shows for a moment as a call comes or goes. */
-static int take_call(unsigned char *bubble)
+static int take_call(unsigned char *bubble, int match)
 {
     static struct { const unsigned char *bubble; ULONG frame; int taken; } seen[4]; /* a banner's can be up with a call's */
     const ULONG f = d3d_frame();
@@ -558,7 +600,7 @@ static int take_call(unsigned char *bubble)
     }
     seen[k].bubble = bubble;
     seen[k].frame = f;
-    seen[k].taken = read_call(bubble, before);
+    seen[k].taken = match ? read_match_call(bubble, before) : read_call(bubble, before);
     if (hud_logging() && seen[k].taken != before)
         log_printf("hud: talk box %p is %s, frame %lu\n", (const void *)bubble, seen[k].taken ? "ReJet's" : "the game's", f);
     return seen[k].taken;
@@ -777,8 +819,8 @@ int hud_scores(HudScores *out)
 static int bubble_taken(unsigned char *node, DWORD draw)
 {
     static const unsigned char *taken;
-    if (draw == GA(0xFE6E0) || draw == GA(0xFBD40)) {
-        taken = take_call(node) || (draw == GA(0xFE6E0) && take_talk(node)) ? node : NULL;
+    if (draw == GA(0xFE6E0) || draw == GA(0xFBD40) || draw == GA(0xFAF20)) {
+        taken = take_call(node, draw == GA(0xFAF20)) || (draw == GA(0xFE6E0) && take_talk(node)) ? node : NULL;
         return taken != NULL;
     }
     return taken && (draw == GA(0x1004A0) || draw == GA(0xF8A40) || *(DWORD *)node == GA(0x1D2338) /* its button */) &&
@@ -830,7 +872,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             int skip = (g_hide == 1 || photo_active()) && draw >= HUD_CODE_START && draw < HUD_CODE_END; /* photo mode: no HUD */
             /* photo mode: no talk boxes either (Roboy's line stayed up, 2026-12-22): the message window, its bubble and
              * the node that holds them, which live outside the HUD module */
-            if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540) || draw == GA(0xFBD40) ||
+            if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540) || draw == GA(0xFBD40) || draw == GA(0xFAF20) ||
                                    draw == GA(0xFA1D0) || gamemenus_news_method(draw)))
                 skip = 1;
             if (bubble_taken(node, draw) || join_taken(node, draw))
@@ -983,7 +1025,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             /* HUD: ReJet draws its own health, cans and speed meter (menu.c) */
             /* 0x10A590: the item slot; its boost icon (from 10 cans) is in ReJet's cans meter, a pickup is the game's */
             int item_hidden = 1;
-            if (draw == GA(0x10A590)) { /* the item slot: 0 boost, 1-8 the pickups (hudkit_item_icon) */
+            if (draw == GA(0x10A590)) { /* the item slot: 0 boost, 1-8 the pickups, then the ball (hudkit_item_icon) */
                 int state = *(const int *)(node + 0x8C), shown = *(const int *)(node + 0x7C);
                 float fade = *(const float *)(node + 0x94);
                 g_values.item = hudkit_item_icon(state, *(const int *)(node + 0x74), shown, *(const int *)(node + 0x80));

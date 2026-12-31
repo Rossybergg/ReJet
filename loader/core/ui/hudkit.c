@@ -220,6 +220,49 @@ void hudkit_call_lines(char *text, const unsigned char *marked, int one_line)
         text[best] = '\n';
 }
 
+int hudkit_match_text(const char *raw, const char *made, char *out, int cap)
+{
+    const char *p = strstr(raw, "$p");
+    int n = 0, before = 0, after = 0, len = (int)strlen(made);
+    if (!p)
+        p = strstr(raw, "$P");
+    if (p) { /* the name is what's left of the game's own text without what comes before and after it */
+        for (const char *s = raw; *s; s++) {
+            if (*s == '$' && s[1])
+                s++;
+            else if (s < p)
+                before++;
+            else
+                after++;
+        }
+        if (before + after > len)
+            return 0;
+    }
+    for (const char *s = raw; *s; s++) {
+        if (s == p) {
+            for (int i = before; i < len - after; i++) {
+                if (n + 1 >= cap)
+                    return 0;
+                out[n++] = made[i];
+            }
+            s++;
+            continue;
+        }
+        if (n + 1 >= cap)
+            return 0;
+        out[n++] = *s;
+    }
+    out[n] = 0;
+    n = 0;
+    for (const char *s = out; *s; s++) { /* without its marks it has to be the game's own */
+        if (*s == '$' && s[1])
+            s++;
+        else if (*s != made[n++])
+            return 0;
+    }
+    return n > 0 && !made[n];
+}
+
 int hudkit_joined(const char *text, char *name, int name_cap, char *rest, int rest_cap)
 {
     const char *open = strchr(text, '"'), *close = open ? strchr(open + 1, '"') : NULL;
@@ -548,7 +591,7 @@ int hudkit_item_icon(int state, int held, int shown, int spin)
 {
     if (state == 8)
         return spin >= 0 && spin <= 8 ? spin : 0;
-    if (held < 0 || shown < 0 || shown > 8)
+    if (held < 0 || shown < 0 || shown > 11)
         return -1;
     return shown;
 }

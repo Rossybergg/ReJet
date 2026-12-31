@@ -320,6 +320,8 @@ static void race_and_items(void)
     CHECK_EQ(hudkit_item_icon(8, 6, 0, 3), 3); /* spinning: the spin's icon, not the held one */
     CHECK_EQ(hudkit_item_icon(8, 6, 0, -1), 0); /* the spin before its first step */
     CHECK_EQ(hudkit_item_icon(2, 0, 0, -1), 0); /* boost from 10 cans */
+    CHECK_EQ(hudkit_item_icon(2, 10, 11, -1), 11); /* past the pickups: the ball */
+    CHECK_EQ(hudkit_item_icon(2, 10, 12, -1), -1);
 }
 
 /* Split screen: each viewport's player (2026-12-14). */
@@ -480,6 +482,19 @@ void test_hudkit(void)
         memset(&v, 0, sizeof v);
         v.cans = 3;
         v.item = -1;
+        { /* a match's call: the line with the player's name in it */
+            char out[64];
+            CHECK_EQ(hudkit_match_text("One lap... $a$rin the lead it's...$n$p!!!$r$e$r", "One lap... in the lead it's...Gum!!!", out, sizeof out), 1);
+            CHECK(strcmp(out, "One lap... $a$rin the lead it's...$nGum!!!$r$e$r") == 0);
+            CHECK_EQ(hudkit_match_text("$p $nis out!$r", "Beat is out!", out, sizeof out), 1);
+            CHECK(strcmp(out, "Beat $nis out!$r") == 0);
+            CHECK_EQ(hudkit_match_text("7 left!$r", "7 left!", out, sizeof out), 1); /* no name: the line as it is */
+            CHECK(strcmp(out, "7 left!$r") == 0);
+            CHECK_EQ(hudkit_match_text("$p is out!", "short", out, sizeof out), 0);
+            CHECK_EQ(hudkit_match_text("7 left!$r", "7 left!", out, 8), 0);
+            CHECK_EQ(hudkit_match_text("$p!$ngot it!$a$r6 left!$r", "Gum!got it!7 left!", out, sizeof out), 0); /* other words */
+            CHECK_EQ(hudkit_match_text("", "", out, sizeof out), 0);
+        }
         { /* someone joins, as each language on the disc says it */
             static const struct { const char *line, *name, *rest; } joins[] = {
                 {"\"Beat\" has joined you!", "BEAT", "has joined you!"},

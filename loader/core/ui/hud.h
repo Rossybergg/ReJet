@@ -62,6 +62,7 @@ typedef struct HudCall {
     unsigned char marked[256]; /* ... its letters the game colours ... */
     int shown;                 /* ... and how many are typed (hudkit_call_text) */
     int button;                /* it waits for A */
+    int match;                 /* a match's: 1 above the line along the bottom, 2 in the middle (three or four players) */
 } HudCall;
 /* Someone joining the GGs, which the game's centre banner says ("Beat" has joined you!): their name and the rest of it. */
 typedef struct HudJoin {
