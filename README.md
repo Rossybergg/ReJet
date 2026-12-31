@@ -339,7 +339,7 @@ Eight original songs made for ReJet, free to download and play in the game.
 
 To play them in ReJet, unzip the album into your [music folder](docs/guides/CUSTOM_MUSIC.md) and set **Audio > Music** to Custom.
 
-You may share the songs for free and use them in videos and streams about ReJet, with credit to "ReJet OST Vol.1 by ReJet". Please don't sell them or upload them as your own. They were made with Suno, an AI music generator, and aren't covered by the licence of ReJet's code.
+You may share the songs for free and use them in videos and streams about ReJet, with credit to "ReJet OST Vol.1 by ReJet". Please don't sell them or upload them as your own.
 
 ## ReJet media
 
