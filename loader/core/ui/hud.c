@@ -475,7 +475,17 @@ static DWORD talk_field(const unsigned char *node, int pal_offset)
 }
 
 /* If ReJet's strip shows the call held by `bubble`, takes it in and returns 1: the game's is then left out. The rest
- * stay the game's own: talks you answer or press a button through (they stop you and need its prompts), and Japanese. */
+ * stay the game's own: talks with a question to answer, and Japanese. */
+static int asks_question(const unsigned char *words)
+{
+    const unsigned char *const pages = *(const unsigned char *const *)(words + 0x50);
+    const DWORD count = *(const DWORD *)(words + 0x158); /* how many */
+    for (DWORD i = 0; i < count && i < 64; i++)
+        if (*(const DWORD *)(pages + i * 0x114u + 0x100) == 1)
+            return 1;
+    return 0;
+}
+
 static int read_call(unsigned char *bubble, int before)
 {
     unsigned char *face = NULL, *words = NULL;
@@ -495,7 +505,7 @@ static int read_call(unsigned char *bubble, int before)
     }
     if (!words) /* not made yet, or already gone: the bubble outlives its words by a few frames */
         return before >= 0 ? before : face != NULL;
-    if (!face || !*(const unsigned char *const *)(words + 0x50) || talk_field(words, 0x1A4))
+    if (!face || !*(const unsigned char *const *)(words + 0x50) || (talk_field(words, 0x1A4) && asks_question(words)))
         return 0;
     state = *(const DWORD *)(words + 0x170);
     if (state == 6) /* a question */
@@ -508,6 +518,7 @@ static int read_call(unsigned char *bubble, int before)
     if (!hudkit_call_text(page, state == 1 ? NULL : words + 0x54, c.text, c.marked, sizeof c.text, &c.shown))
         return 0;
     c.caller = *(const int *)(face + 0x44);
+    c.button = talk_field(words, 0x1A4) && state == 4;
     c.picture = g_call.picture;
     if (hud_logging() && strcmp(c.text, g_call.text))
         log_printf("hud: call from picture %d, frame %lu: %s\n", c.caller, f, c.text);

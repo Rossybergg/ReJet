@@ -54,13 +54,14 @@ void hud_stage_opened(const char *xbox_path, const wchar_t *host_path);
 int hud_values(HudValues *out);
 int hud_values_for(int player, HudValues *out); /* player HUD_PLAYERS: the shared tree drawn over the whole screen */
 
-/* A call (the DJ's, or anyone's that plays by itself) in the ReJet HUD: ReJet draws it, on its own strip (menu.c). */
+/* A call (the DJ's, or anyone's; some wait for a button) in the ReJet HUD: ReJet draws it, on its own strip (menu.c). */
 typedef struct HudCall {
     void *picture;             /* the caller's, a Direct3D 9 texture (the game's own, from the disc), or NULL */
     int caller;                /* its number (hudkit_caller) */
     char text[256];            /* the page being typed out ... */
     unsigned char marked[256]; /* ... its letters the game colours ... */
     int shown;                 /* ... and how many are typed (hudkit_call_text) */
+    int button;                /* it waits for A */
 } HudCall;
 /* The newest call; 1 while it's on. */
 int hud_call(HudCall *out);

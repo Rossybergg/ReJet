@@ -4293,7 +4293,7 @@ static float call_words(const HudCall *c, int first, int end, float x, float y, 
  * strip runs out of it; both go back the same way. */
 static void draw_call(const HudValues *test)
 {
-    static double last, talked;
+    static double last, talked, pressed;
     static float up;
     const double now = now_ms();
     const float dt = last > 0 && now - last < 100 ? (float)(now - last) / 1000 : 0.016f;
@@ -4350,7 +4350,14 @@ static void draw_call(const HudValues *test)
         typing = c.shown < n;
         if (typing)
             talked = now;
-        for (int i = 0; i < 5; i++) { /* the sound bars: they settle once the page is out */
+        if (!c.button)
+            pressed = now;
+        else { /* what to press, as the controller in use has it, where the bars were: it bobs, as in a speech bubble */
+            const float s = VS(26) * ease_back((float)((now - pressed) / 180)), bob = VS(1.6f) * sinf((float)fmod((now - pressed) / 1000, 1000) * 6);
+            if (s > VS(8))
+                button_icon(BTN_A, x + z + VS(495.5f) - s / 2, y + VS(43) + bob - s / 2, s);
+        }
+        for (int i = 0; i < 5 && !c.button; i++) { /* the sound bars: they settle once the page is out */
             static const float tall[5] = {9, 18, 12, 22, 14};
             const float t = (float)fmod(now, 1e6) / 1000, calm = clamp01((float)(now - talked - 900) / 500);
             const float move = 0.3f + 0.7f * fabsf(sinf(t * (6.1f + 1.3f * (float)i) + (float)i * 1.9f));
