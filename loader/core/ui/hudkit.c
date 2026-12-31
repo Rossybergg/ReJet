@@ -239,7 +239,7 @@ const char *hudkit_caller(int picture)
     case 13: return "RAPID 99";
     case 14: return "IMMORTALS";
     case 15: return "NOISE TANKS";
-    case 16: return "DOOM RIDER";
+    case 16: return "DOOM RIDERS";
     case 17: return "LOVE SHOCKERS";
     case 18: return "POTS";
     case 19: return "DJ PROFESSOR K";
