@@ -4320,8 +4320,16 @@ static void draw_rejet_hud(void)
         hud_values(&v);
         hudkit_test_state(&v, g_dbg_hudtest, (float)((now_ms() - g_dbg_hudtest_ms) / 1000.0));
     }
-    else
-        playing = hud_values(&v);
+    else if ((playing = hud_values(&v)) != 0) {
+        /* A new scene can start as play for a frame or two before its cutscene. The game's HUD is black with the rest of
+         * its picture then; ours is drawn over it, so one coming back waits until it's here to stay. */
+        static unsigned long since, last = (unsigned long)-1000;
+        const unsigned long f = d3d_frame();
+        if (f - last > 10)
+            since = f;
+        last = f;
+        playing = f - since >= 8;
+    }
     if (hud_style_now() == 2) { /* a call shows whether the rest of the HUD is up or not, as the game's does */
         draw_call(g_dbg_hudtest ? &v : NULL);
         draw_scores();

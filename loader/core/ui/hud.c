@@ -719,9 +719,40 @@ int hud_scores(HudScores *out)
     return d3d_frame() - g_scores_frame <= 1 && g_scores.n > 0;
 }
 
+/* Whether the node is a speech bubble ReJet draws, or one of its parts, which come after it in the tree. */
+static int bubble_taken(unsigned char *node, DWORD draw)
+{
+    static const unsigned char *taken;
+    if (draw == GA(0xFE6E0) || draw == GA(0xFBD40)) {
+        taken = take_call(node) || (draw == GA(0xFE6E0) && take_talk(node)) ? node : NULL;
+        return taken != NULL;
+    }
+    return taken && (draw == GA(0x1004A0) || draw == GA(0xF8A40) || *(DWORD *)node == GA(0x1D2338) /* its button */) &&
+           *(const unsigned char *const *)(node + 0x24) == taken;
+}
+
+/* While the game is on hold (a controller lost, for one) it walks the same tree with other methods: `slot` 6, 12 or 15,
+ * most of which draw nothing, but a bubble's draw it as ever (slot 3). */
+static void hud_draw_held(unsigned char *node, int slot)
+{
+    for (; node; node = *(unsigned char **)(node + 0x30)) {
+        const DWORD *methods = *(const DWORD **)node;
+        if (!(*(DWORD *)(node + 4) & 0x40000) && !bubble_taken(node, methods[3])) {
+            ((MatrixFn)(UINT_PTR)GA(0x1BB480))();
+            ((NodeDraw)(UINT_PTR)methods[slot])(node, NULL, 0);
+            ((MatrixFn)(UINT_PTR)GA(0x1BB510))();
+        }
+        if (*(unsigned char **)(node + 0x28))
+            hud_draw_held(*(unsigned char **)(node + 0x28), slot);
+    }
+}
+
+static void __fastcall hud_draw_held6(unsigned char *node) { hud_draw_held(node, 6); }
+static void __fastcall hud_draw_held12(unsigned char *node) { hud_draw_held(node, 12); }
+static void __fastcall hud_draw_held15(unsigned char *node) { hud_draw_held(node, 15); }
+
 static void __fastcall hud_draw_tree_walk(unsigned char *node)
 {
-    static const unsigned char *taken; /* the bubble whose call is on ReJet's strip */
     if (g_hide < 0) {
         int ch = env_char("REJET_HUDHIDE");
         g_hide = ch == 'c' ? 2 : ch == '1';
@@ -748,12 +779,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540) || draw == GA(0xFBD40) ||
                                    draw == GA(0xFA1D0) || gamemenus_news_method(draw)))
                 skip = 1;
-            if (draw == GA(0xFE6E0) || draw == GA(0xFBD40)) {
-                taken = take_call(node) || (draw == GA(0xFE6E0) && take_talk(node)) ? node : NULL;
-                if (taken)
-                    skip = 1;
-            }
-            else if (taken && (draw == GA(0x1004A0) || draw == GA(0xF8A40) || *(DWORD *)node == GA(0x1D2338) /* its button */) && *(const unsigned char *const *)(node + 0x24) == taken)
+            if (bubble_taken(node, draw))
                 skip = 1;
             if (draw == GA(0x10D480) && hud_style_now() == 2 && menu_scores_ready() && read_scores(node))
                 skip = 1;
@@ -1126,5 +1152,8 @@ static int hud_values_of(HudValues *out, ULONG f)
 
 const HlePatch g_hud_patches[] = {
     {PA(0x11220), (void *)hud_draw_tree, "game::draw node tree (HUD)"},
+    {PA(0x11450), (void *)hud_draw_held6, "game::draw node tree, on hold"},
+    {PA(0x118B0), (void *)hud_draw_held12, "game::draw node tree, on hold (2)"},
+    {PA(0x11AE0), (void *)hud_draw_held15, "game::draw node tree, on hold (3)"},
 };
 const unsigned g_hud_patch_count = sizeof g_hud_patches / sizeof g_hud_patches[0];
