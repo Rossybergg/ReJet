@@ -164,8 +164,8 @@ static IDirect3DTexture9 *g_atlas;
 static UINT g_bw, g_bh;             /* back-buffer size the atlas was built for */
 static float g_scale, g_ox, g_oy;   /* canvas -> back buffer: x' = g_ox + x * g_scale, y' = g_oy + y * g_scale */
 /* While the menu is open the canvas fits a 16:9 area, centred and scaled evenly, so its designs
- * (drawn on a 16:9 board) keep their shapes below 16:9 (the 4:3 default); the atlas is built for
- * whichever canvas is in use. */
+ * (drawn on a 16:9 board) keep their shapes below 16:9 (the 4:3 default). There's an atlas for each
+ * canvas (ready). */
 static int g_menu_fit, g_atlas_fit;
 
 /* ------------------------------------------------------------------ logo */
@@ -691,6 +691,12 @@ static void build_sprites(void)
     }
 }
 
+static float canvas_scale(UINT bw, UINT bh, int menu_fit)
+{
+    const float scale = (float)bh / 960.0f, wide = menu_fit ? 960.0f * 16.0f / 9.0f : 1280.0f;
+    return (float)bw < wide * scale ? (float)bw / wide : scale; /* narrower: fit the width */
+}
+
 static int build_atlas(UINT bw, UINT bh)
 {
     static const struct { const WCHAR *face; int size, weight, italic; } fonts[FONT_COUNT] = {
@@ -717,9 +723,7 @@ static int build_atlas(UINT bw, UINT bh)
     g_bw = bw;
     g_bh = bh;
     g_atlas_fit = g_menu_fit;
-    g_scale = (float)bh / 960.0f;
-    if ((float)bw < (g_menu_fit ? 960.0f * 16.0f / 9.0f : 1280.0f) * g_scale) /* narrower: fit the width */
-        g_scale = (float)bw / (g_menu_fit ? 960.0f * 16.0f / 9.0f : 1280.0f);
+    g_scale = canvas_scale(bw, bh, g_menu_fit);
     g_ox = ((float)bw - 1280.0f * g_scale) * 0.5f;
     g_oy = ((float)bh - 960.0f * g_scale) * 0.5f;
     g_atlas_h = g_scale > 1.51f ? ATLAS * 3 / 2 : ATLAS;
@@ -887,6 +891,83 @@ static int build_atlas(UINT bw, UINT bh)
     DeleteDC(dc);
     build_sprites();
     return g_atlas != NULL;
+}
+
+/* The canvas not in use, with all that build_atlas makes: building one takes a large part of a second on a Steam Deck,
+ * too long to do each time the menu opens and closes. */
+static struct {
+    IDirect3DTexture9 *atlas, *spr_tex;
+    UINT bw, bh, spr_size;
+    int fit, atlas_h;
+    float scale, ox, oy, lu0, lv0, lu1, lv1, white_u, white_v;
+    float px[FONT_COUNT], base[FONT_COUNT], cap[FONT_COUNT], shift[FONT_COUNT];
+    Glyph glyph[FONT_COUNT][LAST_CHAR - FIRST_CHAR + 1];
+    Shape shape[SHAPE_COUNT];
+    struct { UINT ax, ay, aw, ah; } spr[SPR_COUNT];
+} g_other;
+
+#define SWAP(type, a, b) do { type was_ = (a); (a) = (b); (b) = was_; } while (0)
+static void swap_bytes(void *a, void *b, size_t n)
+{
+    unsigned char *x = a, *y = b;
+    for (size_t i = 0; i < n; i++)
+        SWAP(unsigned char, x[i], y[i]);
+}
+
+static void swap_canvas(void)
+{
+    SWAP(IDirect3DTexture9 *, g_atlas, g_other.atlas);
+    SWAP(IDirect3DTexture9 *, g_spr_tex, g_other.spr_tex);
+    SWAP(UINT, g_bw, g_other.bw);
+    SWAP(UINT, g_bh, g_other.bh);
+    SWAP(UINT, g_spr_size, g_other.spr_size);
+    SWAP(int, g_atlas_fit, g_other.fit);
+    SWAP(int, g_atlas_h, g_other.atlas_h);
+    SWAP(float, g_scale, g_other.scale);
+    SWAP(float, g_ox, g_other.ox);
+    SWAP(float, g_oy, g_other.oy);
+    SWAP(float, g_lu0, g_other.lu0);
+    SWAP(float, g_lv0, g_other.lv0);
+    SWAP(float, g_lu1, g_other.lu1);
+    SWAP(float, g_lv1, g_other.lv1);
+    SWAP(float, g_white_u, g_other.white_u);
+    SWAP(float, g_white_v, g_other.white_v);
+    swap_bytes(g_font_px, g_other.px, sizeof g_font_px);
+    swap_bytes(g_font_base, g_other.base, sizeof g_font_base);
+    swap_bytes(g_font_cap, g_other.cap, sizeof g_font_cap);
+    swap_bytes(g_font_shift, g_other.shift, sizeof g_font_shift);
+    swap_bytes(g_glyph, g_other.glyph, sizeof g_glyph);
+    swap_bytes(g_shape, g_other.shape, sizeof g_shape);
+    for (int i = 0; i < SPR_COUNT; i++) {
+        SWAP(UINT, g_spr[i].ax, g_other.spr[i].ax);
+        SWAP(UINT, g_spr[i].ay, g_other.spr[i].ay);
+        SWAP(UINT, g_spr[i].aw, g_other.spr[i].aw);
+        SWAP(UINT, g_spr[i].ah, g_other.spr[i].ah);
+    }
+}
+
+/* Has the canvas for this back buffer and g_menu_fit in use. Both are built at once, behind the start-up splash; where
+ * they're the same size (16:9 and wider), one does for both. */
+static void choose_canvas(UINT bw, UINT bh)
+{
+    const int fit = g_menu_fit, same = canvas_scale(bw, bh, 0) == canvas_scale(bw, bh, 1);
+    if (g_atlas && g_bw == bw && g_bh == bh) {
+        if (same)
+            g_atlas_fit = fit;
+        if (g_atlas_fit == fit)
+            return;
+        if (g_other.atlas && g_other.bw == bw && g_other.bh == bh && g_other.fit == fit) {
+            swap_canvas();
+            return;
+        }
+    }
+    if (!same) {
+        g_menu_fit = !fit;
+        build_atlas(bw, bh);
+        swap_canvas();
+        g_menu_fit = fit;
+    }
+    build_atlas(bw, bh);
 }
 
 /* ------------------------------------------------------------------ drawing */
@@ -1447,8 +1528,7 @@ static int ready(void)
         return 0;
     IDirect3DSurface9_GetDesc(bb, &d);
     IDirect3DSurface9_Release(bb);
-    if (!g_atlas || d.Width != g_bw || d.Height != g_bh || g_atlas_fit != g_menu_fit)
-        build_atlas(d.Width, d.Height);
+    choose_canvas(d.Width, d.Height);
     return g_atlas != NULL;
 }
 
@@ -3231,8 +3311,9 @@ static void draw_rejet_hud(void);
 
 static void run_menu(void)
 {
-    log_printf("menu: opened\n");
-    g_menu_fit = 1; /* its 16:9 canvas (the next ready() rebuilds the atlas for it) */
+    const double asked = now_ms();
+    int shown = 0;
+    g_menu_fit = 1; /* its 16:9 canvas, from the next ready() */
     sync_from_settings();
     freeze_frame();
     g_depth = 0;
@@ -3301,6 +3382,8 @@ static void run_menu(void)
                     Sleep(1);
         }
         g_host.present();
+        if (!shown++)
+            log_printf("menu: opened, on screen after %.0f ms\n", now_ms() - asked);
     }
     g_text_focus = 0;
     if (g_frozen) {
