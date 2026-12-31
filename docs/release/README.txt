@@ -53,6 +53,14 @@ PLAYING
   Triggers                                     LT / RT / Q / E
   Start / Back                                 Start / Back / Enter / Backspace
 
+PlayStation, Nintendo and D-Input controllers work too. Change any button or key under
+Controls > Change buttons and keys in the ReJet menu.
+
+Your own music: Audio > Open the music folder, put your songs in, then set Music to Custom.
+Your own graffiti: Game > Custom graffiti.
+
+Step-by-step guides: https://github.com/Rossybergg/ReJet#guides
+
 Settings (resolution, widescreen, full screen, filtering, volume) are in the ReJet menu and are
 remembered between sessions (rejet.ini, next to ReJet.exe). Saves are kept in
 %LOCALAPPDATA%\rejet, or in the data folder here with portable.txt.

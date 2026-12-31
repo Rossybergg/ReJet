@@ -7,8 +7,9 @@
   <a href="https://www.youtube.com/watch?v=yMTxnX0gxN0">Watch the showcase</a> &nbsp;•&nbsp;
   <a href="#getting-started">Getting started</a> &nbsp;•&nbsp;
   <a href="#playing-on-a-steam-deck">Steam Deck</a> &nbsp;•&nbsp;
-  <a href="#faq">FAQ</a> &nbsp;•&nbsp;
   <a href="#features">Features</a> &nbsp;•&nbsp;
+  <a href="#guides">Guides</a> &nbsp;•&nbsp;
+  <a href="#faq">FAQ</a> &nbsp;•&nbsp;
   <a href="#found-a-bug">Report a bug</a> &nbsp;•&nbsp;
   <a href="https://discord.gg/BWtm7c2KBj">Discord</a>
 </p>
@@ -24,7 +25,7 @@
 
 **ReJet** is a free, open-source fan project that runs the original Xbox game *Jet Set Radio Future* natively on Windows and on Steam Deck through Proton.
 
-Skate through Tokyo-to at 60 FPS in widescreen, turn your own artwork into graffiti and freeze a mid-air trick in photo mode. Pick up where you left off or chase all **72 achievements**.
+Skate through Tokyo-to at 60 FPS in widescreen, with your own music on the radio, your own artwork on the walls and the controller you already own. Freeze a mid-air trick in photo mode, take on friends in split screen, or chase all **72 achievements**.
 
 > [!IMPORTANT]
 > You'll need your own **European (PAL) or North American (NTSC-U) Xbox copy** as an ISO or extracted game folder. No game files are included.
@@ -33,15 +34,18 @@ Skate through Tokyo-to at 60 FPS in widescreen, turn your own artwork into graff
 >
 > ReJet is still in **alpha**, so expect some bugs. The European (PAL) story has been played through in full; the North American (NTSC-U) version has had less testing. [Let us know if you hit a bug](#found-a-bug).
 
-| Picture and performance | Ways to play |
-|---|---|
-| [Up to 4K and ultrawide support](#modern-visuals) | [Widescreen local multiplayer](#local-multiplayer) |
-| [Three HUD styles](#three-hud-styles) | [72 achievements](#achievements) |
-| [Photo mode](#photo-mode) | [Custom graffiti](#custom-graffiti) |
-
-[![Watch the ReJet showcase on YouTube — widescreen gameplay with the ReJet HUD](docs/images/gameplay.png)](https://www.youtube.com/watch?v=yMTxnX0gxN0)
+[![Skating over Shibuya with the ReJet HUD](docs/images/gameplay.png)](https://www.youtube.com/watch?v=yMTxnX0gxN0)
 
 <p align="center"><a href="https://www.youtube.com/watch?v=yMTxnX0gxN0"><b>▶ Watch the ReJet showcase on YouTube</b></a></p>
+
+### New in 0.12.0, the year-end update
+
+- **The old menus, reborn.** The game's blurry 2002 menus redrawn, sharp at any resolution. The originals are [one setting away](#new-menus).
+- **[Your own music](#your-own-music)** in place of the game's, with a "now playing" pop-up.
+- **[PlayStation, Nintendo and D-Input controllers](#controllers)**, with matching button icons, and every button and key yours to change.
+- **[A sharper HUD](#three-hud-styles)**, now for three and four players too.
+
+See the [release notes](https://github.com/Rossybergg/ReJet/releases) for the full list.
 
 ## System requirements
 
@@ -84,40 +88,18 @@ ReJet starts in fullscreen at your display's native resolution and aspect ratio,
 
 Your saves and settings are retained between sessions. To switch back to the original visual style, select **Display > Use original settings** in the ReJet menu. **Use recommended settings** restores ReJet's recommended configuration.
 
-![First-time setup](docs/images/setup.png)
+<img src="docs/images/setup.png" width="560" alt="First-time setup">
 
 </details>
 
-### Updating ReJet
+<a id="portable-setup"></a>
+### Updating and portable setup
 
-Download the latest release and replace your existing ReJet files. Your saves, achievements and settings are retained.
-
-Existing settings are preserved rather than automatically overwritten. To apply the latest defaults, select **Display > Use recommended settings** after updating.
-
-### Portable setup
-
-Want everything in one folder, to keep on another drive or move to another PC? Create an empty file called **`portable.txt`** next to `ReJet.exe`. From the next start, ReJet keeps your saves, custom graffiti, shader cache and game files in its own folder, beside your settings and achievements.
-
-- Your existing saves and graffiti are copied in the first time. The originals stay where they were.
-- To move ReJet, close it and move the whole folder.
-- Already set up? Move the `Game` folder from `%LOCALAPPDATA%\rejet` next to `ReJet.exe` too, or leave it where it is if you're staying on this PC.
-- Photos are still saved to `Pictures\ReJet`.
-
-To go back, delete `portable.txt`. ReJet then uses the saves in `%LOCALAPPDATA%\rejet` again; anything saved while portable stays in the `data` folder.
+To update, copy the new release's files over your old ones. Your saves, achievements and settings are kept. To keep everything in one folder, create an empty file called **`portable.txt`** next to `ReJet.exe`. [Updating, saves and portable setup](docs/guides/SAVES_AND_PORTABLE.md) has the details.
 
 ### Playing on a Steam Deck
 
-1. In **Desktop mode**, download the [ReJet ZIP](https://github.com/Rossybergg/ReJet/releases) and extract it to a folder with enough space for the game. An SD card is fine. Copy your game ISO there too.
-2. Open Steam and choose **Add a Game > Add a Non-Steam Game**, then select `ReJet.exe`.
-3. Right-click ReJet in your Steam library and open **Properties > Compatibility**.
-4. Enable **Force the use of a specific Steam Play compatibility tool** and select a Proton version.
-5. Return to **Game mode**, launch ReJet and complete the first-time setup.
-
-ReJet detects the Steam Deck and selects settings aimed at maintaining 60 FPS on its built-in display. Higher draw distance settings can reduce performance.
-
-Use the **View** button (the two overlapping squares to the left of the screen) to open the ReJet menu, and **Quit ReJet** to exit. Press **Steam + X** to bring up the on-screen keyboard when entering a bug report.
-
-For custom Steam library artwork, the repository includes `tools/art/make_steam_art.ps1`, which generates covers and banners on a PC. Apply them through **Manage > Set custom artwork** in Steam.
+Extract ReJet in Desktop mode, add `ReJet.exe` to Steam as a non-Steam game, and turn on Proton for it under **Properties > Compatibility**. ReJet spots the Deck and picks settings aimed at 60 FPS. The [Steam Deck guide](docs/guides/STEAM_DECK.md) goes through it step by step.
 
 <p align="center">
   <a href="https://decompbuddy.com/games/jet-set-radio-future-rejet-xbox?install"><img alt="Install With Decomp Buddy" src="https://decompbuddy.com/install-button.svg"></a>
@@ -125,151 +107,114 @@ For custom Steam library artwork, the repository includes `tools/art/make_steam_
 
 ## Features
 
-### Modern visuals
+### New menus
 
-- **High-resolution rendering:** play at resolutions up to 4K, rather than the original Xbox's 640×480.
-- **Widescreen and ultrawide:** support for 16:10, 16:9 and 21:9, with an expanded field of view and correctly proportioned gameplay HUDs. Original 4:3 menus and loading screens are stretched to fill the screen.
-- **Anti-aliasing:** 2x, 4x and 8x MSAA for smoother edges.
-- **Anisotropic filtering:** sharper textures, particularly on roads and surfaces viewed at an angle.
-- **Adjustable draw distance:** reduce building pop-in and see spray cans and other items from further away.
-- **Cleaner presentation:** improved 2D rendering at high resolutions and smoother boost effects.
-- **Fullscreen and resizable windowed modes**, with support for high-DPI displays.
+![The original map beside ReJet's](docs/images/compare-map.png)
 
-### Three HUD styles
-
-Choose your preferred HUD under **Game > HUD** in the ReJet menu.
-
-| HUD | Description |
-|---|---|
-| **ReJet** (default) | An original HUD inspired by JSRF's visual style, with a speed meter, health and boost indicators, trick names, graffiti progress, area names and current objectives. Supports single-player, practice and versus for two to four players, including race positions, lap counters and items. |
-| **Refined** | A cel-shaded redraw of the original HUD, with new artwork designed to stay sharp at modern resolutions. Available in single-player; split-screen uses Classic. |
-| **Classic** | The original Xbox HUD, unchanged. |
-
-**Game > HUD size** makes the ReJet HUD smaller or bigger, from 50% to 150%.
-
-**Game > Menus** chooses the title menu, the screen where you pick a save file, Now Loading, the player select, a mission's briefing, the map with its GG Notebook, the Garage's menus and VS Mode's: ReJet's, or Classic, the game's own. ReJet's are in English only, so the other languages keep the Classic ones.
-
-The ReJet HUD adapts to gameplay, moving area and objective information out of the way during radio calls. Characters' speech bubbles and the icon beside someone you can talk to are redrawn too, sharp at any resolution, with your controller's own button. Objectives are displayed in the game's selected language.
-
-### Achievements
-
-There's another reason to explore every corner of Tokyo-to. Earn **72 achievements** by completing graffiti, collecting Graffiti Souls, unlocking characters, progressing through the story and mastering your skating skills.
-
-- Browse your collection, each achievement with its own hand-drawn icon, and track progress in the ReJet menu's **Achievements** page.
-- Celebrate unlocks with an in-game notification and Professor K's familiar radio call, taken from your own copy of the game.
-- Receive credit for progress already recorded in your save, without starting over.
-- Keep earned achievements across playthroughs.
-
-Notifications and sound can be toggled separately under **Game > Achievement pop-ups** and **Achievement sound**.
-
-![An achievement notification during gameplay](docs/images/achievement-banner.png)
-
-[Watch the achievements Short](https://www.youtube.com/shorts/wXVTkwS2K3E) · [Read the achievement guide](docs/ACHIEVEMENTS.md)
-
-### Photo mode
-
-Press **F8** or choose **Game > Photo mode** during single-player gameplay to freeze the action and hide the HUD. Move the camera around your skater, try a fisheye lens or add a filter. Press **A** or **Space** to save a PNG in the **ReJet** folder under Pictures.
-
-<img width="2560" alt="ReJet photo mode" src="https://github.com/user-attachments/assets/407ce2d7-8e9b-463d-b568-422b48ed6fb8" />
-
-<details>
-<summary><strong>Photo mode controls, lenses and filters</strong></summary>
-
-| | Controller | Keyboard |
-|---|---|---|
-| Take a photo | A | Space or Enter |
-| Move | Left stick | W A S D |
-| Look | Right stick | Arrow keys |
-| Down, up | LT, RT | Q, E |
-| Faster | Left stick click (held) | Shift |
-| Choose an option | D-pad up, down | I, K |
-| Change it | D-pad left, right | J, L |
-| Hide the controls and options | Y | H |
-| Leave | B or Back | Esc or F8 |
-
-The options, top left, change the picture:
-
-- **Field of view:** from half the game's 90° to 1.6 times it, a real wider or narrower view.
-- **Roll:** tilts the horizon up to 45° either way.
-- **Lens:** Normal, Wide (a wider view, straight lines kept straight) or Fisheye (wider still, bent round the edges).
-- **Filter:** None, Vivid, Black and white, Noir, Sepia, Cyan or Faded.
-- **Vignette:** darkens the corners.
-
-Settings last until you close ReJet. The camera stays within about 20 metres of your skater. Photos use the game’s rendering resolution and exclude controls and messages.
-
-</details>
-
-### Custom graffiti
-
-Put your own pictures on the walls of Tokyo-to. Drop PNG or JPEG files into `%LOCALAPPDATA%\rejet\graffiti` (`data\graffiti` in a [portable setup](#portable-setup)), then open **Game > Custom graffiti** in the ReJet menu:
-
-- A tab for each size, from SS to XL (LB / RB), showing how many designs you have of it, with a live preview of the picture on that size's canvas as you pick it.
-- **Whole picture** fits all of it with see-through edges; **Fill the design** covers the design and trims the overflow.
-- **Save** adds the picture to the game as a new design. Transparent parts stay transparent on walls. Pick it in the game's graffiti menu to spray it.
-- **Delete** removes one of your designs from the game for good (press it twice).
-
-You don't need to draw anything in the game's graffiti editor first, and ReJet never changes the designs you drew. The game has room for 280 designs. Designs belong to the disc you play: PAL and NTSC-U discs keep their own.
-
-<img width="2560" alt="Custom graffiti in ReJet" src="https://github.com/user-attachments/assets/f52e47db-d233-4dfd-b9d4-edece5eeeb8c" />
-
-### Local multiplayer
-
-Enjoy local versus in widescreen, with improved setup screens, correctly positioned split-screen HUDs and full ReJet HUD support for two to four players. Flag matches also have improved aspect ratio handling.
-
-Setting up a match, choosing skaters and pausing have ReJet's look too (**Game > Menus**), with the game's own portraits and stage pictures.
-
-Three- and four-player matches currently use the Classic HUD.
-
-| Local multiplayer | Achievements |
-|---|---|
-| ![Two-player split-screen race](docs/images/versus-race.png) | ![ReJet achievement gallery](docs/images/achievements.png) |
-
-### Gameplay and quality of life
-
-- **60 FPS gameplay**, with even frame pacing on 60, 120 and 240 Hz displays. The PAL release's 50 Hz mode is replaced by 60 Hz gameplay.
-- PlayStation, Nintendo and D-Input controllers without Steam Input, as well as Xbox ones (new in 0.12, in testing), with button icons that match the controller in your hands or the Steam Deck, in the game's own dialogue boxes and menus too.
-- Change what each button and key does under **Controls > Change buttons and keys**, and give a spare button to screenshots or photo mode (new in 0.12, in testing).
-- Controller and keyboard support, with rumble strength (or off) under **Controls > Rumble**. The game rumbles when you're hit.
-- Recommended settings automatically selected for your system, including Steam Deck.
-- Play your own songs instead of the game's, like the Xbox's custom soundtracks: put WAV, MP3, FLAC, M4A or WMA files in the folder that **Audio > Open the music folder** opens and set **Audio > Music** to Custom (new in 0.12, in testing). They play at the game's own loudness, and the game still turns them down when the DJ talks.
-- A "now playing" pop-up with the song and artist, for the game's songs and your own. Turn it off under **Audio > Now playing pop-up** (new in 0.12, in testing).
-- Volume controls, mute when the game loses focus, VSync and an FPS counter.
-- Positional sound, as on the Xbox: sounds in the world fade with distance and come from their side.
-- Skippable graffiti warning and introductory logos using Start or A.
-- Hold Start (Enter on a keyboard) to skip a cutscene, even the first time you see it.
-- Simple first-time setup and built-in bug reporting.
-
-## Visual comparisons
-
-The following comparisons show the same frame of the intro fly-through with original and enhanced rendering settings, enlarged 2x to highlight the differences.
-
-### Anti-aliasing
-
-Smooths jagged edges on rails, buildings and character outlines.
-
-![Original rendering compared with 8x MSAA](docs/images/compare-antialiasing.png)
-
-### Texture filtering
-
-Keeps textures sharp when viewed at an angle, particularly on roads and rooftops.
-
-![Original rendering compared with 16x anisotropic filtering](docs/images/compare-filtering.png)
-
-<details>
-<summary>More screenshots</summary>
+More than 25 of the game's own screens have been redrawn in ReJet's style: the title menu, save files, loading screen, player select, map, mission briefings, the whole Garage, the graffiti editor and VS Mode. The map also shows what you've found **out of the total**.
 
 | | |
 |---|---|
-| ![Dialogue and cutscenes](docs/images/dialogue.png) | ![Title screen](docs/images/title.png) |
-| ![Map screen](docs/images/map.png) | ![Versus character selection](docs/images/versus-select.png) |
-| ![Display settings](docs/images/rejet-display.png) | ![First-time setup](docs/images/setup.png) |
+| ![Title menu](docs/images/title-menu.png) | ![Player select](docs/images/player-select.png) |
+| ![The Garage's sound page](docs/images/garage-sound.png) | ![The graffiti editor](docs/images/graffiti-editor.png) |
 
-</details>
+Prefer the originals? Set **Game > Menus** to Classic. The new menus are in English only, so other languages keep the original ones.
+
+### Your own music
+
+Drop your songs in a folder and skate to them, with a "now playing" pop-up on 132 FM. WAV, MP3, FLAC, M4A and WMA files work, they're matched to the game's loudness, and the DJ still talks over them.
+
+![The now playing pop-up](docs/images/now-playing.png)
+
+**[How to add your own music](docs/guides/CUSTOM_MUSIC.md)**
+
+### Custom graffiti
+
+Put your own pictures on the walls of Tokyo-to. Drop in a PNG or JPEG, choose a size and save it as a design. You don't need to draw anything in the game's editor.
+
+![Turning a picture into a graffiti design](docs/images/custom-graffiti.png)
+
+**[How to add your own graffiti](docs/guides/CUSTOM_GRAFFITI.md)**
+
+### Controllers
+
+PlayStation, Nintendo and D-Input controllers work alongside Xbox ones, without Steam Input. The buttons on screen match the controller in your hands, in the game's own dialogue and menus too, and you can change what every button and key does.
+
+![Changing a button, with PlayStation icons](docs/images/change-buttons.png)
+
+**[Controllers and controls](docs/guides/CONTROLS.md)**
+
+### Photo mode
+
+Press **F8** to freeze the action, move the camera round your skater, try a fisheye lens or a filter, and save the picture.
+
+![Photo mode](docs/images/photo-mode.png)
+
+**[Photo mode guide](docs/guides/PHOTO_MODE.md)**
+
+### Achievements
+
+Earn **72 achievements** for graffiti, Graffiti Souls, characters, the story and your skating. Each unlock comes with a call from Professor K, played from your own copy of the game. Progress already in your save counts, so there's no need to start over.
+
+| | |
+|---|---|
+| ![The achievements page](docs/images/achievements.png) | ![An achievement unlocked while skating](docs/images/achievement-banner.png) |
+
+[Watch the achievements Short](https://www.youtube.com/shorts/wXVTkwS2K3E) · [Read the achievement guide](docs/ACHIEVEMENTS.md)
+
+### Three HUD styles
+
+Choose one under **Game > HUD**, and its size under **Game > HUD size**.
+
+| HUD | Description |
+|---|---|
+| **ReJet** (default) | An original HUD inspired by the game's style: speed, health, boost, trick names and combos, graffiti progress, area names and objectives. Works in single-player, practice and versus for up to four players. Radio calls, speech bubbles and countdowns match it. |
+| **Refined** | The original HUD redrawn in a cel-shaded style, sharp at modern resolutions. Single-player only; split screen uses Classic. |
+| **Classic** | The original Xbox HUD, unchanged. |
+
+| | |
+|---|---|
+| ![A radio call while skating](docs/images/radio-call.png) | ![A redrawn speech bubble](docs/images/speech-bubble.png) |
+
+### Local multiplayer
+
+Split-screen versus in widescreen for two to four players, with a clearer match setup, a card for each player and the ReJet HUD for everyone.
+
+| | |
+|---|---|
+| ![Four players in Graffiti Wars](docs/images/versus-four-players.png) | ![The countdown to a two-player race](docs/images/versus-countdown.png) |
+
+### Modern visuals
+
+- **Up to 4K,** rather than the original 640×480.
+- **Widescreen and ultrawide:** 16:10, 16:9 and 21:9 with a wider field of view.
+- **Anti-aliasing and anisotropic filtering** for smoother edges and sharper textures. See the [comparisons](docs/guides/GRAPHICS.md#comparisons).
+- **Draw distance:** less building pop-in, and items visible from further away.
+- **Full screen and resizable windows,** with support for high-DPI displays.
+
+### Gameplay and quality of life
+
+- **60 FPS** with even frame pacing on 60, 120 and 240 Hz displays. The PAL version runs at 60 Hz too.
+- Hold Start (Enter on a keyboard) to skip any cutscene, even the first time.
+- Skip the graffiti warning and the logos with Start or A.
+- An optional right-stick camera, and rumble with adjustable strength.
+- Positional sound, as on the Xbox, volume controls and mute in the background.
+- Recommended settings chosen for your PC or Steam Deck, and built-in bug reporting.
+
+## Guides
+
+| Guide | What's in it |
+|---|---|
+| [Add your own graffiti](docs/guides/CUSTOM_GRAFFITI.md) | Step by step, with the best picture sizes |
+| [Play your own music](docs/guides/CUSTOM_MUSIC.md) | Adding songs, albums in order, and what to do if one won't play |
+| [Controllers and controls](docs/guides/CONTROLS.md) | Default controls, supported controllers and changing buttons |
+| [Photo mode](docs/guides/PHOTO_MODE.md) | Controls, lenses, filters and tips |
+| [Graphics settings](docs/guides/GRAPHICS.md) | What each does, draw distance and comparisons |
+| [Steam Deck](docs/guides/STEAM_DECK.md) | Setup and performance |
+| [Updating, saves and portable setup](docs/guides/SAVES_AND_PORTABLE.md) | Where your files are and how to move them |
+| [Achievements](docs/ACHIEVEMENTS.md) | How each one is earned |
 
 ## Controls
-
-<details>
-<summary><strong>Controller and keyboard shortcuts</strong></summary>
 
 | Action | Controller | Keyboard |
 |---|---|---|
@@ -277,48 +222,21 @@ Keeps textures sharp when viewed at an angle, particularly on roads and rooftops
 | Jump | A | Space or Z |
 | Boost dash (10 cans) | B | X |
 | Tricks | X / Y | C / V |
-| Spray graffiti / talk | RT | E |
-| Recentre camera | LT | Q |
-| Look around (while stationary) | Right stick | I J K L |
-| Turn the camera while skating (optional: **Controls > Right-stick camera**) | Right stick | |
-| Shuffle | Left stick click | Shift |
+| Spray graffiti, talk | RT | E |
+| Camera behind you | LT | Q |
 | Map | Start | Enter |
-| Navigate menus | D-pad | Arrow keys |
 | **ReJet menu** | **Back / View** | **F1** |
-| Toggle fullscreen | | Alt + Enter |
+| Photo mode | | F8 |
 
-From 0.12 you can move these under **Controls > Change buttons and keys**. The ReJet menu's own buttons, the D-pad, Enter, Esc and the arrow keys always stay where they are.
-
-</details>
+The full list, and how to change it, is in [Controllers and controls](docs/guides/CONTROLS.md).
 
 ## The ReJet menu
 
-Press **F1** on your keyboard or **Back / View** on your controller to pause the game and open the ReJet menu. Press the same button again, or Start on a controller, to resume playing.
+Press **F1** on your keyboard or **Back / View** on your controller to pause the game and open the ReJet menu. Everything ReJet adds is in here, and settings save as you change them. Press the same button again, or Start on a controller, to carry on skating.
 
-Inspired by JSRF's Garage interface, the menu supports both controller and keyboard navigation. Settings are saved automatically as you change them.
-
-Access display and graphics options, game and audio settings, your achievements, and built-in bug reporting without leaving the game. **Restart ReJet** on the Quit page takes you back to the title screen.
-
-| ReJet menu | Graphics settings |
+| | |
 |---|---|
-| ![ReJet pause menu](docs/images/rejet-menu.png) | ![Graphics settings](docs/images/rejet-graphics.png) |
-
-### Draw distance
-
-<details>
-<summary><strong>Compare draw distance settings and Steam Deck performance</strong></summary>
-
-The original Xbox game can show noticeable building pop-in as you move between areas within a level. ReJet offers three settings under **Graphics > Draw distance**:
-
-| Setting | Description |
-|---|---|
-| **Original** | Preserves the original Xbox draw distance. Default on Steam Deck. |
-| **Nearby** | Draws more of the surrounding environment and makes items visible from further away. Recommended on PC. |
-| **Far** | Extends the draw distance further, at a greater performance cost. |
-
-On Steam Deck, Nearby can dip to around 45 FPS during quick turns, while Far has been observed dropping to 20–30 FPS. Original is recommended if maintaining 60 FPS is your priority.
-
-</details>
+| ![The ReJet menu](docs/images/rejet-menu.png) | ![Graphics settings](docs/images/rejet-graphics.png) |
 
 ## FAQ
 
@@ -328,7 +246,7 @@ No. You only need your own [supported Xbox copy](#supported-game-versions). ReJe
 
 **Will I lose progress when I update or switch discs?**
 
-[Updating ReJet](#updating-rejet) keeps your saves, settings and achievements. PAL and NTSC-U have separate saves and graffiti designs, but share achievements.
+[Updating ReJet](docs/guides/SAVES_AND_PORTABLE.md#updating-rejet) keeps your saves, settings and achievements. PAL and NTSC-U have separate saves and graffiti designs, but share achievements.
 
 **Do I have to start over to earn achievements?**
 
@@ -336,7 +254,15 @@ No. ReJet gives you credit for progress it can read from your save. See [Achieve
 
 **Can I keep the Xbox look?**
 
-Choose **Game > HUD > Classic** for the original HUD or **Display > Use original settings** to restore the original visual style.
+Yes. **Display > Use original settings** brings back the original look, menus and HUD in one go. You can also set **Game > HUD** and **Game > Menus** to Classic separately.
+
+**How do I add my own graffiti or music?**
+
+There's a guide for each: [graffiti](docs/guides/CUSTOM_GRAFFITI.md) and [music](docs/guides/CUSTOM_MUSIC.md).
+
+**Will my controller work?**
+
+Xbox, PlayStation, Nintendo and many D-Input controllers do. [Controllers and controls](docs/guides/CONTROLS.md) has the details.
 
 **Can I play online?**
 
@@ -350,8 +276,7 @@ The original game updates 60 times per second. See the [roadmap](#roadmap) for d
 
 ReJet's priority is making the original game as stable and compatible as possible while continuing to improve the PC experience.
 
-- **Alpha 11 (out now), The Butter Update:** smoother frame pacing, stable long sessions, clearer crash reports, an optional [portable setup](#portable-setup), and the whole story played through on a Steam Deck.
-- **Alpha 12, the year-end update:** more controllers, button remapping, custom soundtracks using music from your PC, and the game's old menus redrawn sharp in ReJet's style, with the originals one setting away. All of it is in and being tested.
+- **Alpha 12 (out now), the year-end update:** new menus, your own music, more controllers, button remapping and a sharper HUD.
 - **Alpha 13, smooth everywhere:** a small finishing release: fewer hitches and better performance, above all on the Steam Deck. It also has one more try at smoother motion above 60 fps and at shimmering walls.
 
 **Longer-term ideas:**
@@ -367,9 +292,10 @@ ReJet is still in development. The following limitations are currently worth bei
 
 - Distant windows and signs on walls shimmer during movement, particularly in Chuo Street and 99th Street. The game's own models place them right on the wall, so this most likely happened on the Xbox too; a fix is being looked into. Some grind rails also show flickering dark patches during the intro.
 - Custom graffiti saved with ReJet 0.9.0 or earlier shows as a box on walls. Open it in the graffiti editor and save it again, then choose it again in the graffiti select menu. Choosing again is also needed after saving over any design, as on the original Xbox.
-- On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected.
-- Three- and four-player versus has only been tried with pretend controllers so far, not yet with three or four people playing.
-- Your own music (from 0.12) hasn't been tried on the Steam Deck yet, where MP3, FLAC, M4A and WMA depend on Proton. If a song is skipped there, try it as a WAV.
+- On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected, with **Game > Menus** set to Classic.
+- Three- and four-player versus, and PlayStation and Nintendo controllers, have only been tested with simulated controllers so far. Reports from real ones are very welcome.
+- Your own music hasn't been tested on the Steam Deck yet, where MP3, FLAC, M4A and WMA depend on Proton. If a song is skipped there, try it as a WAV.
+- Buttons named in the game's text, such as "Right Trigger", keep their Xbox names on other controllers.
 - OBS Game Capture may omit the ReJet HUD when anti-aliasing is enabled. Use Window Capture or disable anti-aliasing as a workaround.
 - Practice Flag matches may briefly switch to 4:3.
 - The original Graffiti Soul pickup text may occasionally appear alongside the ReJet notification. Please report this while it is visible if you encounter it.
@@ -401,6 +327,20 @@ For release announcements, help and a chat with other players, join the [ReJet D
 
 Thanks to everyone who has played ReJet, reported issues and shared feedback.
 
+## ReJet OST Vol.1
+
+<p align="center"><img src="docs/images/ost_vol1.png" width="420" alt="ReJet OST Vol.1 album cover"></p>
+
+Eight original songs made for ReJet, free to download and play in the game.
+
+**[Download ReJet OST Vol.1](https://github.com/Rossybergg/ReJet/releases/download/v0.12.0/ReJet-OST-Vol.1.zip)** (MP3, 63 MB)
+
+*ReJet Theme · Wet Paint! · Shutters Down · Exact Change · No Ticket · Low Battery · Rooftop Weather · Dead Air*
+
+To play them in ReJet, unzip the album into your [music folder](docs/guides/CUSTOM_MUSIC.md) and set **Audio > Music** to Custom.
+
+You may share the songs for free and use them in videos and streams about ReJet, with credit to "ReJet OST Vol.1 by ReJet". Please don't sell them or upload them as your own. They were made with Suno, an AI music generator, and aren't covered by the licence of ReJet's code.
+
 ## ReJet media
 
 - [Watch the ReJet showcase](https://www.youtube.com/watch?v=yMTxnX0gxN0) for a look at the game in motion.
@@ -429,40 +369,11 @@ ReJet was developed independently and does not use code from other JSRF decompil
   <a href="https://github.com/Rossybergg/ReJet/commits/feat/alpha12"><img alt="Last commit on alpha 12" src="https://img.shields.io/github/last-commit/Rossybergg/ReJet/feat%2Falpha12?label=alpha%2012%20last%20commit"></a>
 </p>
 
-### Building from source
-
-<details>
-<summary><strong>Build requirements and instructions</strong></summary>
-
-Requirements:
-
-- Visual Studio with **Desktop development with C++** installed (Visual Studio 2026 is the tested version).
-- Python 3.
-
-From the repository root, run:
-
-```bat
-tools\loader\build.bat
-```
-
-This builds `ReJet.exe` and `rejet.dll` in `build\loader`.
-
-Developers can also launch the game directly:
-
-```text
-ReJet.exe <path to default.xbe> [seconds]
-```
-
-Developer tools include scripted input, screenshots, captures and a hidden debug menu for area navigation, health and spray can controls, HUD testing and logging. Saving is disabled for the session once a debug tool modifies the game.
-
-Versions follow [Semantic Versioning](https://semver.org/) using the `VERSION` file. Release ZIPs are created from a committed working tree with `python tools/make_release.py`.
-
-</details>
-
 ### Documentation
 
 | Document | Description |
 |---|---|
+| [Building from source](docs/BUILDING.md) | Requirements, build and developer options |
 | [Testing](docs/TESTING.md) | Testing tools, debug features and command-line options |
 | [Tests](tests/README.md) | Unit tests and release checks |
 | [Subsystems](docs/SUBSYSTEMS.md) | Technical architecture and implementation |
