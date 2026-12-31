@@ -31,7 +31,7 @@ enum { LIST_HOME = 0, LIST_PRACTICE = 3, LIST_SOUND = 5, LIST_RUN = 6 };      /*
 enum { ENTRY_NUMBER = 0, ENTRY_OPEN = 8, ENTRY_VALUE = 12, ENTRY_SIZE = 16 }; /* what an entry holds */
 
 typedef void(__fastcall *DrawFn)(void *self, void *edx_unused, int pass);
-static DrawFn g_home, g_system, g_options, g_practice, g_sound, g_run, g_graffiti, g_pick, g_editor;
+static DrawFn g_home, g_system, g_options, g_practice, g_sound, g_run, g_graffiti, g_pick, g_edit, g_editor;
 
 static int ours(int pass) /* our lettering is English */
 {
@@ -128,6 +128,9 @@ enum { PICKED = 0x409C, PICKED_OWN = 0x4088, OWN_THERE = 0x90E, OWN_SIZE = 0xA26
 enum { PICK_SIZE = 2, PICK_ONE = 3, PICK_SURE = 4, PICK_LEAVING = 9, PICK_READING = 10, PICK_READING2 = 11, PICK_LOAD = 12, PICK_LOAD_END = 15,
        PICK_FADE_IN = 16, PICK_FADE_OUT = 17, PICK_FAILED = 18, PICK_ARRIVING = 21 };
 
+/* Choosing a design to edit is a page of its own over the same wall, with its own states. */
+enum { EDIT_ARRIVED = 3, EDIT_FADE_IN = 6, EDIT_FADE_OUT = 7, EDIT_SURE = 8, EDIT_LEAVING = 9, EDIT_AGAIN = 11, EDIT_FAILED = 12 };
+
 static int __fastcall blank_draw(void *self, void *edx, int a, int b)
 {
     (void)self, (void)edx, (void)a, (void)b;
@@ -185,6 +188,33 @@ static int pick_page(const unsigned char *self, const unsigned char *o, PickPage
     return 1;
 }
 
+static int edit_page(const unsigned char *self, const unsigned char *o, PickPage *p)
+{
+    const int state = AT(self, 0x44), size = AT(o, 0x1DC);
+    memset(p, 0, sizeof *p);
+    p->editing = 1;
+    p->page = PICK_SIZES;
+    p->x = AT(o, 0xB48);
+    p->y = AT(o, 0xB4C);
+    p->sheet = AT(o, 0xB40);
+    p->sheets = OWN_SHEETS;
+    p->in_use = p->shown = -1;
+    if (state < EDIT_ARRIVED || state > EDIT_AGAIN || p->sheet < 0 || p->sheet >= OWN_SHEETS || p->y < 0 || p->y > 3)
+        return 0;
+    p->choosing = state == EDIT_SURE || (state == EDIT_LEAVING && *(const short *)(o + 0x90C)) ? 2 : 1; /* leaving with one chosen */
+    p->no = AT(o, 0x1138) != 0;
+    for (int i = 0; i < 28; i++) {
+        p->have[i] = o[OWN_THERE + p->sheet * 28 + i] != 0;
+        p->tag[i] = o[OWN_SIZE + p->sheet * 28 + i];
+    }
+    if ((state == EDIT_FADE_IN || state == EDIT_FADE_OUT || state == EDIT_SURE) && size >= 0 && size < PICK_SIZES) {
+        p->shown = size;
+        p->drawn = 1;
+        p->shown_name = "Your own graffiti";
+    }
+    return 1;
+}
+
 /* Has the game show designs of size i in ReJet's frame. */
 static float pick_place(int i, float *places)
 {
@@ -195,7 +225,7 @@ static float pick_place(int i, float *places)
     return stretch;
 }
 
-static void __fastcall pick_draw(void *self, void *edx, int pass)
+static void wall_draw(void *self, void *edx, int pass, DrawFn game, int (*page)(const unsigned char *, const unsigned char *, PickPage *), int failed)
 {
     unsigned char *objects = *(unsigned char **)(UINT_PTR)GAME_OBJECTS, *o = objects ? *(unsigned char **)(objects + 0x98 + OBJ_GRAFFITI * 4) : NULL;
     float *places = (float *)(UINT_PTR)GRAFFITI_PLACES, kept[PICK_SIZES * 3], stretch = 0;
@@ -204,11 +234,11 @@ static void __fastcall pick_draw(void *self, void *edx, int pass)
     void **text = (void **)(objects + 0x98 + OBJ_TEXT * 4), **back, **frame, *text_was, *back_was, *frame_was, **question, *question_was[QUESTIONS];
     PickPage p;
     int there;
-    if (pass != 4 || !ours(0) || !o) {
-        g_pick(self, edx, pass);
+    if (!ours(0) || !o) {
+        game(self, edx, pass);
         return;
     }
-    there = pick_page(self, o, &p);
+    there = page(self, o, &p);
     memcpy(shown, o + SHOWN, MODELS);
     memcpy(kept, places, sizeof kept);
     for (int i = 0; i < MODELS; i++) /* the wall and what's on it stay */
@@ -231,7 +261,7 @@ static void __fastcall pick_draw(void *self, void *edx, int pass)
     *back = *frame = blank;
     *text = NULL;
     d3d_own_flat(stretch);
-    g_pick(self, edx, pass);
+    game(self, edx, pass);
     d3d_own_flat(0);
     *text = text_was;
     *back = back_was;
@@ -241,9 +271,25 @@ static void __fastcall pick_draw(void *self, void *edx, int pass)
     memcpy(o + SHOWN, shown, MODELS);
     if (there)
         menu_garage_pick(&p);
-    if (AT(self, 0x44) == PICK_FAILED)
+    if (AT(self, 0x44) == failed)
         menu_message(MESSAGE_NO_GRAFFITI, -1);
     lost_pad(o);
+}
+
+static void __fastcall pick_draw(void *self, void *edx, int pass)
+{
+    if (pass == 4)
+        wall_draw(self, edx, pass, g_pick, pick_page, PICK_FAILED);
+    else
+        g_pick(self, edx, pass);
+}
+
+static void __fastcall edit_draw(void *self, void *edx, int pass)
+{
+    if (pass == 9)
+        wall_draw(self, edx, pass, g_edit, edit_page, EDIT_FAILED);
+    else
+        g_edit(self, edx, pass);
 }
 
 /* ---------------------------------------------------------------- creating graffiti */
@@ -442,6 +488,7 @@ void garagemenus_install(void)
         {GA(0x1DE4C4u), GA(0x1201A0u), (void *)sound_draw, (void **)&g_sound},
         {GA(0x1DD41Cu), GA(0x11D120u), (void *)run_draw, (void **)&g_run},
         {GA(0x1DF81Cu), GA(0x1255A0u), (void *)pick_draw, (void **)&g_pick},
+        {GA(0x1DE674u), GA(0x1228E0u), (void *)edit_draw, (void **)&g_edit},
         {GA(0x1DF85Cu), GA(0x127A50u), (void *)graffiti_draw, (void **)&g_graffiti},
         {GA(0x1DF8ACu), GA(0x12BC50u), (void *)editor_draw, (void **)&g_editor},
     };

@@ -6636,7 +6636,7 @@ int menu_garage_pick(const PickPage *p)
     else
         head = 1; /* from one part of the page to the other the heading stays */
     pop = 0.6f + 0.4f * ease_back((float)((t - anim[grid].t_move) / 260));
-    page_heading(p->saving ? "SAVE GRAFFITI" : "PICK GRAFFITI", game_picture(p->saving ? SPR_GAME_SAVE : SPR_GAME_PICK), head);
+    page_heading(p->saving ? "SAVE GRAFFITI" : p->editing ? "EDIT GRAFFITI" : "PICK GRAFFITI", game_picture(p->saving ? SPR_GAME_SAVE : p->editing ? SPR_GAME_EDIT : SPR_GAME_PICK), head);
     if (p->shown >= 0 && p->shown < PICK_SIZES) { /* the design, framed: the game has drawn it already */
         float f[4], w;
         pick_frame(p->shown, f);
@@ -6694,7 +6694,7 @@ int menu_garage_pick(const PickPage *p)
         }
         if (p->choosing == 2) { /* yes or no */
             const float h = 130 * k, w = (gw - 40 * k) / 2;
-            info_line(FONT_SMALL, 2 * k, TX(gx), TB(gy + 70 * k), C_FIELD, p->saving ? (can ? "Overwrite it?" : "Save it here?") : "Use this one?");
+            info_line(FONT_SMALL, 2 * k, TX(gx), TB(gy + 70 * k), C_FIELD, p->saving ? (can ? "Overwrite it?" : "Save it here?") : p->editing ? "Edit this one?" : "Use this one?");
             for (int i = 0; i < 2; i++) {
                 const int on = i == (p->no != 0);
                 const float bx = gx + (w + 40 * k) * (float)i, by = gy + 170 * k, g = on ? 8 + 4 * sinf((float)fmod(t / 1000.0 * 6, 6.2831853)) : 0;
@@ -6741,7 +6741,7 @@ int menu_garage_pick(const PickPage *p)
         title_footer("", p->saving == SAVE_BUSY ? KEYS_NONE : KEYS_GO_ON, 1, 1);
     }
     else
-        title_footer(p->saving ? (p->choosing == 2 ? "Is this what ya want?" : "Pick a place to save.") : p->choosing == 2 ? "It goes on the walls you spray." : grid ? "Choose the graffiti to spray." : p->page == PICK_SIZES ? "Use graffiti you've made." : "Choose the size to change.",
+        title_footer(p->saving ? (p->choosing == 2 ? "Is this what ya want?" : "Pick a place to save.") : p->editing ? (p->choosing == 2 ? "Your old one stays until you save." : "Choose the graffiti to edit.") : p->choosing == 2 ? "It goes on the walls you spray." : grid ? "Choose the graffiti to spray." : p->page == PICK_SIZES ? "Use graffiti you've made." : "Choose the size to change.",
                  p->choosing == 2 ? KEYS_SKATER_BACK : grid ? KEYS_SHEET : KEYS_SKATER_BACK, 1, 1);
     screen_end();
     return 1;

@@ -138,6 +138,7 @@ typedef struct {
     unsigned char tag[28];    /* own ones: the size they're for */
     int in_use;               /* the one being sprayed, or -1 */
     int saving;               /* the editor's: choosing where to save; SAVE_... while there's a message */
+    int editing;              /* choosing the one to edit */
     int shown, drawn;         /* the size of the design on show, or -1; the game has drawn it where menu_garage_pick_place says */
     const char *name, *shown_name; /* the game's names for the one under the cursor and the one on show */
 } PickPage;
