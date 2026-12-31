@@ -3109,6 +3109,7 @@ static int prepare_draw(void)
             g_dropped_tex = tex_get((IDirect3DDevice9 *)g_dev, g_textures[0], scale);
         return 0;
     }
+    g_paint.grow = 1; /* only what paint_draw enlarges */
     if (g_paint.f && !(g_cur_vs & 1) && (g_cur_vs & D3DFVF_NORMAL) && !paint_draw())
         return 0;
     { /* REJET_HIDEPATH=vs or ff: hide every draw by vertex programs, or every fixed-function draw (debugging which
