@@ -55,6 +55,14 @@ static void load_clamp_and_round_trip(void)
     settings_set_game_folder(L"D:\\Games\\JSRF");
     settings_game_folder(folder, MAX_PATH);
     CHECK(wcscmp(folder, L"D:\\Games\\JSRF") == 0);
+    g_settings = defaults; /* on "Use original settings" since before 0.12: its new options stay off */
+    write_ini(path, "[Display]\nHeight=960\nHud=0\n[Game]\nAchievementPopups=0\nAchievementSound=0\n");
+    settings_load();
+    CHECK_EQ(g_settings.title_menu + g_settings.game_buttons + g_settings.now_playing, 0);
+    g_settings = defaults; /* the Classic HUD alone doesn't say that */
+    write_ini(path, "[Display]\nHeight=960\nHud=0\n");
+    settings_load();
+    CHECK_EQ(g_settings.title_menu + g_settings.game_buttons + g_settings.now_playing, 3);
     g_settings = defaults;
     SetEnvironmentVariableW(L"REJET_INI", NULL);
     DeleteFileW(path);

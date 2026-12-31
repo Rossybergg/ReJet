@@ -141,6 +141,9 @@ void settings_load(void)
     GET("Display", "DrawDistance", draw_distance, 0, 2);
     GET("Game", "AchievementPopups", ach_popups, 0, 1);
     GET("Game", "AchievementSound", ach_sound, 0, 1);
+    if (!g_settings_fresh && !s->hud_style && !s->ach_popups && !s->ach_sound &&
+        GetPrivateProfileIntW(L"Game", L"TitleMenu", -1, g_path) == -1) /* a file from before 0.12, on "Use original settings": */
+        s->title_menu = s->game_buttons = s->now_playing = 0;           /* what is new since stays off too */
     GET("Game", "HudSize", hud_size, 50, 150);
     GET("Game", "TitleMenu", title_menu, 0, 1);
     GET("Game", "Rumble", rumble, 0, 100);
