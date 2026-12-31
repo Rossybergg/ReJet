@@ -467,8 +467,8 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node);
 static HudCall g_call;
 static ULONG g_call_frame = (ULONG)-1000;
 
-/* A speech bubble's fields past +0x48, and its words' past +0x170, sit 4 bytes earlier on the US disc (its constructors at
- * 0xFD8B9 and its words' step at 0xF8B10). */
+/* A speech bubble's fields past +0x48, its words' past +0x170, and a mission's spoken call's, sit 4 bytes earlier on the US
+ * disc (its constructors at 0xFD8B9, its words' step at 0xF8B10 and that call's draw at 0xFB380). */
 static DWORD talk_field(const unsigned char *node, int pal_offset)
 {
     return *(const DWORD *)(node + pal_offset - (GA(0xFE6E0) != 0xFE6E0 ? 4 : 0));
@@ -866,7 +866,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                 hudkit_talk_box_showing(*(const DWORD *)(node + 0x48), *(const DWORD *)(node + 0x170)))
                 g_talk_frame = d3d_frame(); /* the DJ's call and other talk boxes: bottom left, where ReJet's area is */
             /* the DJ's spoken calls are another object: its bubble model at +0x94, state +0x98 (3 to 5 while up) */
-            if (draw == GA(0xFBD40) && *(const DWORD *)(node + 0x98) - 3 <= 2 && *(const DWORD *)(node + 0xB8))
+            if (draw == GA(0xFBD40) && talk_field(node, 0x98) - 3 <= 2 && talk_field(node, 0xB8))
                 g_talk_frame = d3d_frame();
             log_soul_nodes(draw, node);
             int skip = (g_hide == 1 || photo_active()) && draw >= HUD_CODE_START && draw < HUD_CODE_END; /* photo mode: no HUD */
