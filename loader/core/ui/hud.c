@@ -565,7 +565,7 @@ static int take_call(unsigned char *bubble)
 }
 
 /* The same for a speech bubble (kind 1 at +0x80): its words in `t`. The game keeps its timing, its typing and what it waits
- * for; a question's answers are the game's own, over the bubble. */
+ * for; a question's answers are over the bubble, on ReJet's band (loadscreens.c). */
 static int read_talk(const unsigned char *bubble, HudTalk *t)
 {
     static HudTalk last; /* once a page is done the game moves on from it before the words have faded */

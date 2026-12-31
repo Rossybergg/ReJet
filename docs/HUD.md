@@ -103,7 +103,7 @@ Where the notes below differ (bar marks on every strip, sizes), this list is the
 
 ### Calls: the on air strip (2026-12-30)
 
-- With the ReJet HUD, a call (the DJ's, or a skater's) shows on ReJet's own slim strip, low in the middle: the caller's picture in a cyan frame, their name, one or two lines typed out as the game types them, moving sound bars, a yellow line underneath. The words a caller marks (the game colours them) are yellow. The tile comes up from below and the strip runs out of it; the same backwards at the end. Classic and Refined keep the game's bubble.
+- With the ReJet HUD, a call (the DJ's, or a skater's) shows on ReJet's own slim strip, low in the middle: the caller's picture in a cyan frame, their name, one or two lines typed out as the game types them, sound bars that move all the while it's up (the voice goes on after the words are typed; the user, 2026-12-31), a yellow line underneath. The words a caller marks (the game colours them) are yellow. The tile comes up from below and the strip runs out of it; the same backwards at the end. Classic and Refined keep the game's bubble.
 - **Where it comes from:** `take_call` (hud.c) reads the bubble's own portrait and words as the HUD is walked and leaves its drawing out; how the game holds a call is in SUBSYSTEMS.md. The words come from the whole page, so the strip knows how many lines it needs before they are typed.
 - **The picture is the game's own texture**, from the player's disc: the portrait's draw is dropped after its texture is noted (`g_drop_draws` 2), and `flush()` draws it inside ReJet's own batch, with ReJet's state. (Drawn on its own in the middle of the HUD it left the game's state changed: every character came out black.)
 - **Calls that wait for a button** (a save point's explanation, the first time) are on the strip too since 2026-12-31 (the user): once the page is typed, the connected controller's button takes the sound bars' place.
@@ -115,6 +115,7 @@ Where the notes below differ (bar marks on every strip, sizes), this list is the
 - It is the disc's own line, in its five languages: the name between the quotes, then what follows it. Anything before the name (Italian's "Ora,") is left out.
 - It never reaches the middle of the screen, where the skater stands: a longer name is smaller, not wider (the user).
 - The game's banner, its button and the small caption with the speaker's name are left out while it's up. **Left to the game:** Japanese, split screen and photo mode.
+- Its button sits clear of the block and its shadow, bobbing or not.
 - HUD test 11 ("Someone joins") shows it with a long name.
 - **Once decided, a bubble stays decided:** its words go a few frames before the bubble itself, and the game's empty bubble showed for a moment then (the user, 2026-12-30). A banner's bubble can be up at the same time, so each is remembered by itself.
 - `REJET_HUDTEST=5` shows a test call; `REJET_HUDLOG=1` logs each one and who draws it.
@@ -124,4 +125,4 @@ Where the notes below differ (bar marks on every strip, sizes), this list is the
 - With the ReJet HUD, a character's speech bubble keeps the game's shape and place but is drawn sharp at any resolution (the user's pick, B): off-white, a thick near-black outline, a yellow edge down and right. The words are in Barlow Medium, as light as the game's own letters (the user), and type out as the game types them. Marked words are teal. The button to press sits inside, lower right, and is the connected controller's (Xbox, PlayStation, Nintendo, Steam Deck, or the key).
 - **The talk icon** beside someone you can talk to is a small yellow bubble with moving sound bars (the user's pick, 3). It follows the game's own movement: the game's draw is dropped (`g_drop_draws` 3) and its transform kept (`d3d_dropped_place`), and `menu_talk_icon` draws through that.
 - **Where it comes from:** `take_talk` and `talk_icon` (hud.c); `menu_talk_box` and `menu_talk_icon` (menu.c). How the game holds them is in SUBSYSTEMS.md.
-- **Left to the game:** the speaker's name, questions and their answers, Japanese, split screen, photo mode, and everything with Classic or Refined.
+- **Left to the game:** the speaker's name, Japanese, split screen, photo mode, and everything with Classic or Refined.

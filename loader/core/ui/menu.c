@@ -4293,12 +4293,12 @@ static float call_words(const HudCall *c, int first, int end, float x, float y, 
  * strip runs out of it; both go back the same way. */
 static void draw_call(const HudValues *test)
 {
-    static double last, talked, pressed;
+    static double last, pressed;
     static float up;
     const double now = now_ms();
     const float dt = last > 0 && now - last < 100 ? (float)(now - last) / 1000 : 0.016f;
     HudCall c;
-    int on = hud_call(&c), v0, s0, n, cut = -1, typing;
+    int on = hud_call(&c), v0, s0, n, cut = -1;
     float x, y, z = VS(84), wide = VS(520), tile, out, scale, most = VS(452), w = 0;
     const char *name;
     last = now;
@@ -4347,9 +4347,6 @@ static void draw_call(const HudValues *test)
             if (c.shown > cut + 1)
                 call_words(&c, cut + 1, c.shown < n ? c.shown : n, x + z + VS(16), y + VS(66), scale, 1);
         }
-        typing = c.shown < n;
-        if (typing)
-            talked = now;
         if (!c.button)
             pressed = now;
         else { /* what to press, as the controller in use has it, where the bars were: it bobs, as in a speech bubble */
@@ -4357,11 +4354,11 @@ static void draw_call(const HudValues *test)
             if (s > VS(8))
                 button_icon(BTN_A, x + z + VS(495.5f) - s / 2, y + VS(43) + bob - s / 2, s);
         }
-        for (int i = 0; i < 5 && !c.button; i++) { /* the sound bars: they settle once the page is out */
+        for (int i = 0; i < 5 && !c.button; i++) { /* the sound bars, all the while: the voice goes on after the words are out */
             static const float tall[5] = {9, 18, 12, 22, 14};
-            const float t = (float)fmod(now, 1e6) / 1000, calm = clamp01((float)(now - talked - 900) / 500);
+            const float t = (float)fmod(now, 1e6) / 1000;
             const float move = 0.3f + 0.7f * fabsf(sinf(t * (6.1f + 1.3f * (float)i) + (float)i * 1.9f));
-            const float h = VS(tall[i]) * (move + (0.35f - move) * calm), bx = x + z + VS(484 + (float)i * 5.5f), by = y + VS(43);
+            const float h = VS(tall[i]) * move, bx = x + z + VS(484 + (float)i * 5.5f), by = y + VS(43);
             soft_box(bx, by - h / 2, bx + VS(3), by + h / 2, V_CYAN);
         }
     }
@@ -4395,7 +4392,7 @@ static void draw_join(const HudJoin *test)
     HudJoin next;
     const int on = test ? 1 : hud_join(&next), v0 = g_nv, s0 = g_nsv;
     const float left = canvas_left() + VS(38), middle = (canvas_left() + canvas_right()) / 2;
-    float most = middle - VS(135) - left, cap, wide, high, low = VS(44), strip, k, out, away, size, y, cx, cy;
+    float most = middle - VS(135) - left, cap, wide, high, low = VS(50), strip, k, out, away, size, y, cx, cy;
     if (on) {
         if (!was || now - seen > 500)
             t_in = now, pressed = 0;
@@ -4409,7 +4406,7 @@ static void draw_join(const HudJoin *test)
     else if (was)
         t_out = now;
     was = on;
-    if (!j.name[0] || g_font_cap[FONT_SMALL] <= 0 || (!on && now - t_out > 220))
+    if (!j.name[0] || g_font_cap[FONT_TALK] <= 0 || (!on && now - t_out > 220))
         return;
     cap = letters_height(j.name, most - VS(60), VS(82));
     wide = letters_wide(j.name) * cap + VS(60), high = cap + VS(38);
@@ -4417,11 +4414,11 @@ static void draw_join(const HudJoin *test)
     k = progress(t_in, 170), out = ease_out(progress(t_in + 150, 200)), away = on ? 0 : clamp01((float)((now - t_out) / 220));
     g_fade = 1;
     if (out > 0) { /* the strip, from behind the block */
-        const float scale = VS(21) * g_scale / g_font_cap[FONT_SMALL], saved = g_tscale, x0 = left + VS(36), base = y + high + VS(29);
+        const float scale = VS(21) * g_scale / g_font_cap[FONT_TALK], saved = g_tscale, x0 = left + VS(36), base = y + high + VS(34);
         const float s = VS(28) * (pressed > 0 ? ease_back((float)((now - pressed) / 180)) : 0);
         float words, p[8];
         g_tscale = scale;
-        words = text_width(FONT_SMALL, j.rest);
+        words = text_width(FONT_TALK, j.rest);
         if (words > most - VS(110))
             g_tscale *= (most - VS(110)) / words, words = most - VS(110);
         strip = words + VS(80);
@@ -4429,11 +4426,12 @@ static void draw_join(const HudJoin *test)
         p[4] = p[2] - VS(9), p[5] = y + high + low, p[6] = x0 - VS(9), p[7] = p[5];
         soft_shape(p, 4, 0, 0, 1, C_INK);
         if (out >= 1)
-            text(FONT_SMALL, x0 + VS(14), base - g_font_base[FONT_SMALL] * g_tscale / g_scale, 0, V_IVORY, j.rest);
+            text(FONT_TALK, x0 + VS(14), base - g_font_base[FONT_TALK] * g_tscale / g_scale, 0, V_IVORY, j.rest);
         g_tscale = saved;
         if (s > VS(8)) {
+            /* clear of the block and its shadow, bobbing or not */
             const float bob = VS(1.6f) * sinf((float)fmod((now - pressed) / 1000, 1000) * 6);
-            button_icon(BTN_A, x0 + strip - VS(32) - s / 2, y + high + VS(20) + bob - s / 2, s);
+            button_icon(BTN_A, x0 + strip - VS(32) - s / 2, y + high + VS(28) + bob - s / 2, s);
         }
     }
     {
