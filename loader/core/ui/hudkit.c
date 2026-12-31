@@ -3,6 +3,7 @@
  * and its designs recreated other than through this code, are not open source (ASSETS-LICENSE.md). */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 /* The pure parts of the Velocity HUD (see hudkit.h; drawn by menu.c, docs/HUD.md). */
 #include "ui/hud.h"
@@ -53,6 +54,18 @@ int hudkit_stage_from_path(const char *path)
     return (name[3] - '0') * 10 + (name[4] - '0');
 }
 
+/* The Japanese signs the English text uses too, after their first byte (0x81): the curly quotes around a button's name in
+ * the lessons, the wide space and the dots. 0 for any other. */
+static int wide_sign(unsigned char second)
+{
+    switch (second) {
+    case 0x40: return ' ';
+    case 0x63: return '.'; /* three of them */
+    case 0x67: case 0x68: return '"';
+    default: return 0;
+    }
+}
+
 int hudkit_message_text(const unsigned char *s, char *out, int cap)
 {
     int n = 0, space = 0;
@@ -72,6 +85,20 @@ int hudkit_message_text(const unsigned char *s, char *out, int cap)
                 space = 1;
             continue;
         }
+        if (c == 0x81 && !*s) /* its second half isn't typed yet */
+            break;
+        if (c == 0x81 && wide_sign(*s)) {
+            const int dots = *s == 0x63;
+            c = (unsigned char)wide_sign(*s++);
+            if (dots) {
+                if (n + (space && n > 0) + 3 >= cap)
+                    return out[0] = 0, 0;
+                if (space && n > 0)
+                    out[n++] = ' ';
+                space = 0;
+                out[n++] = '.', out[n++] = '.';
+            }
+        }
         if (c >= 0x7F && c < 0xA0)
             return out[0] = 0, 0;
         if (c < 0x20 || c == ' ') {
@@ -87,6 +114,215 @@ int hudkit_message_text(const unsigned char *s, char *out, int cap)
     }
     out[n] = 0;
     return n > 0;
+}
+
+enum { WIDE_DOTS = 0x100 }; /* call_letter: three full stops */
+
+/* The next letter of marked-up text: 0 at its end, -1 for Japanese. Follows the colour. */
+static int call_letter(const unsigned char **at, int *mark)
+{
+    const unsigned char *s = *at;
+    int c = 0;
+    while (*s && !c) {
+        if (*s != '$' || !s[1]) {
+            c = *s++;
+            if (c == 0x81 && !*s) { /* its second half isn't typed yet */
+                c = 0;
+                break;
+            }
+            if (c == 0x81 && wide_sign(*s))
+                c = *s == 0x63 ? WIDE_DOTS : wide_sign(*s), s++;
+            else if (c >= 0x7F && c < 0xA0)
+                c = -1;
+            else if (c < 0x20)
+                c = ' ';
+            continue;
+        }
+        s += 2;
+        switch (s[-1]) {
+        case 'n': c = '\n'; break;
+        case 'c':
+            *mark = *s != '1';
+            if (*s >= '0' && *s <= '9')
+                s++;
+            break;
+        case 'x': case 'y': case 'f': case 'm': case 'h': case 'o':
+            while (*s >= '0' && *s <= '9')
+                s++;
+            break;
+        default: break;
+        }
+    }
+    *at = s;
+    return c;
+}
+
+/* All of it into text and marked (either may be NULL to only count): how many letters, or -1. */
+static int call_letters(const unsigned char *s, char *text, unsigned char *marked, int cap)
+{
+    int n = 0, gap = 0, mark = 0, c;
+    while ((c = call_letter(&s, &mark)) > 0) {
+        if (c == ' ' || c == '\n') {
+            gap = c == '\n' || gap == '\n' ? '\n' : ' ';
+            continue;
+        }
+        if (n + 4 >= cap)
+            return -1;
+        if (gap && n) {
+            if (text)
+                text[n] = (char)gap, marked[n] = (unsigned char)mark;
+            n++;
+        }
+        if (text) { /* a full stop goes with the words before it */
+            text[n] = (char)(c == WIDE_DOTS ? '.' : c);
+            marked[n] = (unsigned char)(mark || (!gap && n && marked[n - 1] && strchr(".,!?", text[n])));
+        }
+        gap = 0;
+        n++;
+        for (int i = 0; c == WIDE_DOTS && i < 2; i++, n++)
+            if (text)
+                text[n] = '.', marked[n] = marked[n - 1];
+    }
+    if (text)
+        text[n] = 0;
+    return c < 0 ? -1 : n;
+}
+
+int hudkit_call_text(const unsigned char *page, const unsigned char *typed, char *text, unsigned char *marked, int cap, int *shown)
+{
+    int n;
+    *shown = 0;
+    if (cap < 1)
+        return 0;
+    n = page ? call_letters(page, text, marked, cap) : 0;
+    if (n <= 0) {
+        text[0] = 0;
+        return 0;
+    }
+    *shown = typed ? call_letters(typed, NULL, NULL, cap) : 0;
+    *shown = *shown < 0 ? 0 : *shown > n ? n : *shown;
+    return n;
+}
+
+void hudkit_call_lines(char *text, const unsigned char *marked, int one_line)
+{
+    int breaks = 0, at = -1, n = (int)strlen(text), best = -1;
+    for (int i = 0; i < n; i++)
+        if (text[i] == '\n')
+            breaks++, at = i;
+    if (!breaks || (breaks == 1 && (!one_line || (at > 0 && marked[at - 1] != marked[at + 1]))))
+        return;
+    for (int i = 0; i < n; i++) {
+        if (text[i] == '\n')
+            text[i] = ' ';
+        if (text[i] == ' ' && (best < 0 || abs(2 * i - n) < abs(2 * best - n)))
+            best = i;
+    }
+    if (!one_line && best > 0)
+        text[best] = '\n';
+}
+
+int hudkit_match_text(const char *raw, const char *made, char *out, int cap)
+{
+    const char *p = strstr(raw, "$p");
+    int n = 0, before = 0, after = 0, len = (int)strlen(made);
+    if (!p)
+        p = strstr(raw, "$P");
+    if (p) { /* the name is what's left of the game's own text without what comes before and after it */
+        for (const char *s = raw; *s; s++) {
+            if (*s == '$' && s[1])
+                s++;
+            else if (s < p)
+                before++;
+            else
+                after++;
+        }
+        if (before + after > len)
+            return 0;
+    }
+    for (const char *s = raw; *s; s++) {
+        if (s == p) {
+            for (int i = before; i < len - after; i++) {
+                if (n + 1 >= cap)
+                    return 0;
+                out[n++] = made[i];
+            }
+            s++;
+            continue;
+        }
+        if (n + 1 >= cap)
+            return 0;
+        out[n++] = *s;
+    }
+    out[n] = 0;
+    n = 0;
+    for (const char *s = out; *s; s++) { /* without its marks it has to be the game's own */
+        if (*s == '$' && s[1])
+            s++;
+        else if (*s != made[n++])
+            return 0;
+    }
+    return n > 0 && !made[n];
+}
+
+int hudkit_joined(const char *text, char *name, int name_cap, char *rest, int rest_cap)
+{
+    const char *open = strchr(text, '"'), *close = open ? strchr(open + 1, '"') : NULL;
+    int n = 0;
+    if (!close || close == open + 1 || close - open - 1 >= name_cap || open - text > 8) /* 8: "Ora, " and the like */
+        return 0;
+    for (const char *p = open + 1; p < close; p++) {
+        const char c = *p >= 'a' && *p <= 'z' ? (char)(*p - 'a' + 'A') : *p;
+        if ((c < 'A' || c > 'Z') && c != '-')
+            return 0;
+        name[n++] = c;
+    }
+    name[n] = 0;
+    n = 0;
+    for (const char *p = close + 1; *p && n < rest_cap - 1; p++)
+        if ((*p != ' ' && *p != '\n') || (n && rest[n - 1] != ' '))
+            rest[n++] = *p == '\n' ? ' ' : *p;
+    while (n && rest[n - 1] == ' ')
+        n--;
+    rest[n] = 0;
+    return n > 0;
+}
+
+const char *hudkit_caller(int picture)
+{
+    switch (picture) { /* 23, 27, 28, 31, 33, 36 and 37 are the game's own placeholders: a number on white */
+    case 0: return "BEAT";
+    case 1: case 25: return "GUM";
+    case 2: case 26: return "CORN";
+    case 3: return "COMBO";
+    case 4: return "BOOGIE";
+    case 5: return "GARAM";
+    case 6: return "RHYTH";
+    case 7: return "CUBE";
+    case 8: case 32: return "YO-YO";
+    case 9: return "SODA";
+    case 10: return "CLUTCH";
+    case 11: return "JAZZ";
+    case 12: return "POISON JAM";
+    case 13: return "RAPID 99";
+    case 14: return "IMMORTALS";
+    case 15: return "NOISE TANKS";
+    case 16: return "DOOM RIDERS";
+    case 17: return "LOVE SHOCKERS";
+    case 18: return "POTS";
+    case 19: return "DJ PROFESSOR K";
+    case 20: case 21: case 22: case 38: return "ROKKAKU POLICE";
+    case 24: return "HAYASHI";
+    case 29: return "ROKKAKU OFFICER";
+    case 30: return "ROKKAKU COMMANDER";
+    case 34: return "ZERO BEAT";
+    case 35: return "ROBOY";
+    case 39: return "NT-3000";
+    case 40: return "GOUJI ROKKAKU";
+    case 41: return "A.KU.MU";
+    case 42: return "GOLDEN RHINOS";
+    default: return NULL;
+    }
 }
 
 int hudkit_mission_from_path(const char *path)
@@ -357,7 +593,7 @@ int hudkit_item_icon(int state, int held, int shown, int spin)
 {
     if (state == 8)
         return spin >= 0 && spin <= 8 ? spin : 0;
-    if (held < 0 || shown < 0 || shown > 8)
+    if (held < 0 || shown < 0 || shown > 11)
         return -1;
     return shown;
 }
@@ -462,11 +698,6 @@ int hudkit_hud_slot(int split, unsigned long x, unsigned long y, unsigned long w
     return hudkit_viewport_player(x, y, w, h, sw, sh);
 }
 
-int hudkit_item_slot_code(unsigned long addr)
-{
-    return addr >= 0x0010A590ul && addr < 0x0010A9A8ul;
-}
-
 int hudkit_item_from_stat(int held, unsigned long since, int *spinning)
 {
     *spinning = 0;
@@ -524,7 +755,7 @@ const char *hudkit_test_name(int test)
 {
     static const char *const names[HUDTEST_COUNT] = {"Off",       "Boost ready", "Health",     "Area name",
                                                      "Objective", "Call",        "Items",      "Combo",
-                                                     "Soul",      "Area done",   "Race"};
+                                                     "Soul",      "Area done",   "Race",       "Someone joins"};
     return test >= 0 && test < HUDTEST_COUNT ? names[test] : "Off";
 }
 
@@ -619,9 +850,7 @@ int hudkit_list_first(int sel, int n, int vis, int first)
     return first < 0 ? 0 : first;
 }
 
-int hudkit_style(int style, int split, int players)
+int hudkit_style(int style, int split)
 {
-    if (split && (style == 1 || players >= 3))
-        return 0;
-    return style;
+    return split && style == 1 ? 0 : style;
 }

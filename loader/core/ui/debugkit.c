@@ -62,8 +62,11 @@ int debugkit_blocks_save(const wchar_t *host, const wchar_t *udata, unsigned lon
     n = wcslen(udata);
     if (_wcsnicmp(host, udata, n))
         return 0;
-    if (options & 1) /* FILE_DIRECTORY_FILE: only a new folder (a save slot) */
-        return disposition == 2;
+    if (options & 0x1000) /* FILE_DELETE_ON_CLOSE */
+        return 1;
+    if (options & 1) /* FILE_DIRECTORY_FILE: a new folder (a save slot), or one opened to be deleted with all that's in it,
+                      * which is how the game clears up after a save that was refused */
+        return disposition == 2 || (access & (0x10000u | 0x10000000u));
     return (access & writes) || disposition == 0 || disposition == 2 || disposition == 4 || disposition == 5;
 }
 

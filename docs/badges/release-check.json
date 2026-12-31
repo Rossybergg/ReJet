@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
  "label": "release check",
- "message": "passed for 0.11.0",
+ "message": "passed for 0.12.0",
  "color": "brightgreen"
 }

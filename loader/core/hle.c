@@ -14,6 +14,10 @@
 #include "stagetrace.h"
 #include "camera.h"
 #include "cutscene.h"
+#include "ui/loadscreens.h"
+#include "ui/gamemenus.h"
+#include "ui/garagemenus.h"
+#include "ui/versusmenus.h"
 #include "popin.h"
 #include "ui/hud.h"
 #include "kernel.h"
@@ -120,6 +124,11 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
     if (gametext_wanted())
         n += (unsigned)gametext_set_logging(1, patch_table);
     n += (unsigned)popin_install(); /* Graphics > Draw distance; Original leaves the game's choice alone */
+    loadscreens_install(); /* ReJet's file and loading screens */
+    gamemenus_install();   /* its player select and map */
+    garagemenus_install(); /* its Garage */
+    versusmenus_install(); /* its VS Mode */
+    hud_install();
     n += (unsigned)cutscene_install(); /* hold Start to skip a cutscene */
     n += (unsigned)camera_install();   /* Controls > Right-stick camera */
     if (stagetrace_wanted())
@@ -129,12 +138,12 @@ int hle_apply(const unsigned char *xbe_file, unsigned long xbe_size)
         n += (unsigned)flow_install();
     if (adx_lock_wanted()) { /* CRI ADX's priority lock can let two threads in (audio/adx_lock.c) */
         n += patch_table(g_adx_lock_patches, g_adx_lock_patch_count);
-        if (adx_calls_prepare())
-            n += patch_table(g_adx_call_patches, g_adx_call_patch_count);
         log_printf("hle: CRI ADX lock replaced by a real lock\n");
     } else {
         log_printf("hle: CRI ADX keeps its original lock (AudioLock=0 or REJET_ADXLOCK=0)\n");
     }
+    if (adx_calls_prepare(adx_lock_wanted())) /* either way: they tell the mixer which song plays (audio/radio.c) */
+        n += patch_table(g_adx_call_patches, g_adx_call_patch_count);
     FlushInstructionCache(GetCurrentProcess(), NULL, 0);
     log_printf("hle: xbe hash ok, %u functions patched\n", n);
     return 1;

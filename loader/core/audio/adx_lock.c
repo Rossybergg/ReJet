@@ -41,6 +41,7 @@
 
 #include "env.h"
 #include "adx_lock.h"
+#include "dsound.h"
 #include "kernel.h"
 #include "platform.h"
 #include "settings.h"
@@ -226,6 +227,7 @@ static int g_stress;                /* REJET_ADXSTRESS, below */
 static int g_song[3];               /* the last file started: for the stress test */
 static char g_song_name[MAX_PATH];
 
+static int g_calls_lock; /* 0 with AudioLock=0: the calls are still watched, for ReJet Radio, but not locked */
 static int locked_call(int i, int a, int b, int c, int d)
 {
     int r;
@@ -238,9 +240,17 @@ static int locked_call(int i, int a, int b, int c, int d)
     }
     if (g_stress == 2)
         return g_calls[i].original(a, b, c, d);
-    adx_lock();
+    if (g_calls_lock)
+        adx_lock();
+    if (i == 3)
+        dsound_adx_begin();
+    if (i == 4) /* the player's own songs may stand in for it (radio.c) */
+        dsound_adx_start((void *)(UINT_PTR)a, (const char *)(UINT_PTR)b);
     r = g_calls[i].original(a, b, c, d); /* the game passes one to three; the rest are only read */
-    adx_unlock();
+    if (i == 3)
+        dsound_adx_end((void *)(UINT_PTR)r);
+    if (g_calls_lock)
+        adx_unlock();
     return r;
 }
 #define LOCKED(i) static int __cdecl locked_##i(int a, int b, int c, int d) { return locked_call(i, a, b, c, d); }
@@ -250,8 +260,9 @@ LOCKED(2)
 LOCKED(3)
 LOCKED(4)
 
-int adx_calls_prepare(void)
+int adx_calls_prepare(int lock)
 {
+    g_calls_lock = lock;
     g_stress = (int)env_long("REJET_ADXSTRESS", 0);
     if (g_stress)
         log_printf("adx: REJET_ADXSTRESS=%d\n", g_stress);

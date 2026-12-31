@@ -36,7 +36,7 @@ int adx_lock_wanted(void);
 extern const HlePatch g_adx_lock_patches[];
 
 /* The game's calls that change a stream, locked. Prepare copies the originals' first bytes: before they're patched. */
-int adx_calls_prepare(void); /* 0: no memory, leave them alone */
+int adx_calls_prepare(int lock); /* 0: no memory, leave them alone */
 extern const HlePatch g_adx_call_patches[];
 extern const unsigned g_adx_call_patch_count;
 

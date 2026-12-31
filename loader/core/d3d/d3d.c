@@ -24,7 +24,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <Xinput.h>
 
 #include "env.h"
 #include "boost.h"
@@ -35,6 +34,7 @@
 #include "audio/adx_lock.h"
 #include "hle.h"
 #include "input/padkit.h"
+#include "input/pads.h"
 #include "kernel.h"
 #include "memstats.h"
 #include "memdump.h"
@@ -507,6 +507,11 @@ static HRESULT XBAPI hle_D3DDevice_Clear(DWORD Count, const D3DRECT *pRects, DWO
                 g_cur_rt ? " -> rt" : "");
     if (!g_dev)
         return S_OK;
+    /* The last draw may have been 2D clipped to the middle 4:3 (squeeze_2d), which D3D9 clips a clear to as well:
+     * the sides kept their old depth, and what's drawn next was hidden there. The next draw sets its own. */
+    if (g_vp_partial)
+        IDirect3DDevice9Ex_SetScissorRect(g_dev, &g_vp_rect);
+    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
     if (Count && pRects) {
         D3DRECT r[16];
         if (Count > 16)
@@ -745,9 +750,8 @@ static void warning_check_draw(void)
 static int skip_pressed(void)
 {
     for (DWORD i = 0; i < 4; i++) {
-        XINPUT_STATE st;
-        if (XInputGetState(i, &st) == ERROR_SUCCESS &&
-            (st.Gamepad.wButtons & (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_A)))
+        XINPUT_GAMEPAD g;
+        if (pads_read(i, &g) && (g.wButtons & (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_A)))
             return 1;
     }
     return GetForegroundWindow() == g_wnd &&
@@ -874,8 +878,10 @@ static int winframe_ready(LONG cw, LONG ch)
 static void present(void)
 {
     RECT c, d;
-    if (menu_is_open())
+    if (menu_is_open()) {
+        capture_menu_shot();
         capture_f12_screenshot(); /* the menu presents here too, so F12 captures it */
+    }
     LONG cw, ch;
     static LONG last_cw, last_ch;
     GetClientRect(g_wnd, &c);
@@ -1984,6 +1990,19 @@ static int menu_on_stack(void)
     return 0;
 }
 
+static float g_own_view; /* d3d_own_view */
+
+void d3d_own_view(float stretch)
+{
+    g_own_view = stretch;
+    if (stretch > 0)
+        g_menu_frame = g_frame; /* what else is in the frame is a menu's: not squeezed */
+}
+
+static float g_own_flat; /* d3d_own_flat */
+
+void d3d_own_flat(float stretch) { g_own_flat = stretch; }
+
 static float widescreen_k(void)
 {
     if (g_frame - g_menu_frame <= 1) /* a menu screen: stretched 4:3 */
@@ -1993,7 +2012,7 @@ static float widescreen_k(void)
 
 static void XBAPI hook_set_projection(void *self, int fov, float zn, float zf)
 {
-    float *planes = (float *)(UINT_PTR)CULL_PLANES, k = ws_k(g_hw, g_hh); /* always wide: no pop-in after a menu */
+    float *planes = (float *)(UINT_PTR)CULL_PLANES, k = g_own_view > 0 ? g_own_view : ws_k(g_hw, g_hh); /* always wide: no pop-in after a menu */
     fov = photo_fov(fov); /* photo mode's field of view (the game's own otherwise) */
     g_orig_set_projection(self, fov, zn, zf);
     {
@@ -2027,7 +2046,7 @@ static void widescreen_projection(D3DMATRIX *m)
 {
     static WsProjection st;
     g_proj = m;
-    ws_patch_projection(&st, m, widescreen_k());
+    ws_patch_projection(&st, m, g_own_view > 0 ? g_own_view : widescreen_k());
 }
 
 static HRESULT XBAPI hle_D3DDevice_SetTransform(DWORD State, const D3DMATRIX *pMatrix)
@@ -2972,33 +2991,126 @@ static void apply_lazy_states(void)
     rs(D3DRS_AMBIENT, XRENDER_STATE[105]);
 }
 
+static struct { /* d3d_own_paint */
+    D3dPaintFn f;
+    float scale, dx, dy;
+    int depth;
+    float grow, cx, cy; /* this draw: larger, about its origin's place in the view (-1 to 1) */
+} g_paint;
+
+#define PAINT_GROW 1.8f
+
+void d3d_own_paint(D3dPaintFn f, float scale, float dx, float dy, int depth)
+{
+    if (!f && g_paint.f && g_dev) { /* back to what the game set */
+        IDirect3DDevice9Ex_SetMaterial(g_dev, &g_material);
+        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZENABLE, g_rs[D3DRS_ZENABLE]);
+        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZWRITEENABLE, g_rs[D3DRS_ZWRITEENABLE]);
+    }
+    if (depth == 2 && g_dev)
+        IDirect3DDevice9Ex_Clear(g_dev, 0, NULL, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+    g_paint.f = f;
+    g_paint.scale = scale;
+    g_paint.dx = dx;
+    g_paint.dy = dy;
+    g_paint.depth = depth;
+    g_paint.grow = 1;
+}
+
+static void paint_place(D3DMATRIX *p)
+{
+    for (int r = 0; r < 4; r++) {
+        p->m[r][0] = p->m[r][0] * g_paint.scale + p->m[r][3] * g_paint.dx;
+        p->m[r][1] = p->m[r][1] * g_paint.scale + p->m[r][3] * g_paint.dy;
+        p->m[r][0] = p->m[r][0] * g_paint.grow + p->m[r][3] * g_paint.cx * (1 - g_paint.grow);
+        p->m[r][1] = p->m[r][1] * g_paint.grow + p->m[r][3] * g_paint.cy * (1 - g_paint.grow);
+    }
+}
+
+/* 0: leave this draw out. */
+static int paint_draw(void)
+{
+    D3DMATRIX p = g_xform[1], wv = mat_mul(&g_xform[6], &g_xform[0]), wvp;
+    D3DMATERIAL9 m = {0};
+    DWORD c = 0;
+    float flat = 1, w;
+    int kind;
+    g_paint.grow = 1;
+    paint_place(&p);
+    wvp = mat_mul(&wv, &p);
+    w = wvp._44 > 0.001f || wvp._44 < -0.001f ? wvp._44 : 1;
+    kind = g_paint.f(&g_material.Diffuse.r, (wvp._41 / w + 1) / 2 * (float)g_hw, (1 - wvp._42 / w) / 2 * (float)g_hh, &c, &flat);
+    if (!kind)
+        return 0;
+    if (kind == 2) {
+        g_paint.grow = PAINT_GROW;
+        g_paint.cx = wvp._41 / w;
+        g_paint.cy = wvp._42 / w;
+    }
+    m.Emissive.r = (float)((c >> 16) & 255) / 255 * flat;
+    m.Emissive.g = (float)((c >> 8) & 255) / 255 * flat;
+    m.Emissive.b = (float)(c & 255) / 255 * flat;
+    m.Diffuse.r = (float)((c >> 16) & 255) / 255 * (1 - flat);
+    m.Diffuse.g = (float)((c >> 8) & 255) / 255 * (1 - flat);
+    m.Diffuse.b = (float)(c & 255) / 255 * (1 - flat);
+    m.Diffuse.a = (float)(c >> 24) / 255;
+    IDirect3DDevice9Ex_SetMaterial(g_dev, &m);
+    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZENABLE, g_paint.depth ? g_rs[D3DRS_ZENABLE] : FALSE);
+    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZWRITEENABLE, g_paint.depth ? g_rs[D3DRS_ZWRITEENABLE] : FALSE);
+    return 1;
+}
+
 /* Bind the current vertex program (or FVF), constants, textures and pixel shader (ReWhacked).
  * Returns 0 to skip the draw. */
 static int after_call(DWORD a);
 
-/* The game's item slot (FUN_0010A590, to 0x10A9A8) among the nearest game-code callers of this draw. */
-static int drawn_by_item_slot(void)
+volatile int g_drop_draws; /* the game's item slot is drawing, and ReJet draws its own (hud.c, item_slot_draw) */
+
+IDirect3DBaseTexture9 *g_dropped_tex;
+static const XD3DPixelContainer *g_dropped_sheet;
+static float g_dropped_place[9];
+static int g_dropped_placed;
+
+int d3d_dropped_place(float place[9])
 {
-    const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 2048);
-    int n = 0;
-    for (int i = 0; sp + i < end && n < 6; i++) /* real return addresses only, as find_game_callers */
-        if (sp[i] >= GAME_CODE_START + 5 && sp[i] < GAME_CODE_END && after_call(sp[i])) {
-            if (hudkit_item_slot_code(sp[i]))
-                return 1;
-            n++;
-        }
-    return 0;
+    const int is = g_dropped_placed;
+    memcpy(place, g_dropped_place, sizeof g_dropped_place);
+    g_dropped_placed = 0;
+    return is;
 }
 
-volatile int g_hide_game_item_slot;
+/* Where the game's transforms put a point of a flat model (its z 0) in its viewport. */
+static void dropped_place(void)
+{
+    const D3DMATRIX wv = mat_mul(&g_xform[6], &g_xform[0]), m = mat_mul(&wv, &g_xform[1]);
+    const int row[3] = {0, 1, 3};
+    for (int i = 0; i < 3; i++) {
+        const float *r = m.m[row[i]];
+        g_dropped_place[3 * i] = (r[0] + r[3]) / 2;
+        g_dropped_place[3 * i + 1] = (r[3] - r[1]) / 2;
+        g_dropped_place[3 * i + 2] = r[3];
+    }
+    g_dropped_placed = 1;
+}
 
 static int prepare_draw(void)
 {
     if (!g_dev)
         return 0;
-    /* The ReJet HUD draws every item itself. In split screen player 1's slot is drawn only through a deferred 3D list
-     * (0x5F0D0 -> 0x1080A0 -> 0x46EF0), outside the HUD walk that leaves it out, so its draws are dropped here. */
-    if (g_hide_game_item_slot && drawn_by_item_slot())
+    if (g_drop_draws) {
+        float scale[2];
+        if (g_drop_draws == 3 && !g_dropped_placed && !(g_cur_vs & 1))
+            dropped_place();
+        if (g_drop_draws != 4)
+            g_dropped_sheet = NULL;
+        else if (!g_dropped_sheet)
+            g_dropped_sheet = g_textures[0]; /* a match call's box: its first picture is the box's own, the next the face */
+        if (!g_dropped_tex && (g_drop_draws == 2 || (g_drop_draws == 4 && g_textures[0] != g_dropped_sheet)) && g_textures[0])
+            g_dropped_tex = tex_get((IDirect3DDevice9 *)g_dev, g_textures[0], scale);
+        return 0;
+    }
+    g_paint.grow = 1; /* only what paint_draw enlarges */
+    if (g_paint.f && !(g_cur_vs & 1) && (g_cur_vs & D3DFVF_NORMAL) && !paint_draw())
         return 0;
     { /* REJET_HIDEPATH=vs or ff: hide every draw by vertex programs, or every fixed-function draw (debugging which
        * path a layer is drawn by, 2026-12-16: the shimmering shop front in Chuo Street) */
@@ -3234,10 +3346,13 @@ static float g_squeeze = 1.0f; /* this draw's squeeze for pre-transformed vertic
 /* A 2D draw from a menu screen that sets no camera of its own (ws_is_flat_menu_code): stretched
  * like its frame. Only the nearest few game-code callers count (a shared text or sprite routine
  * first, then the screen), and only for draws that would otherwise be squeezed. */
+volatile int g_flat_page; /* such a screen is drawing: said by what wraps it (ui/versusmenus.c) */
 static int drawn_by_flat_menu(void)
 {
     const DWORD *sp = (const DWORD *)_AddressOfReturnAddress(), *end = stack_walk_end(sp, 1024);
     int n = 0;
+    if (g_flat_page)
+        return 1;
     for (int i = 0; sp + i < end && n < 3; i++) /* real return addresses only: a stale value isn't a caller */
         if (sp[i] >= GAME_CODE_START && sp[i] < GAME_CODE_END && after_call(sp[i])) {
             if (ws_is_flat_menu_code(sp[i]))
@@ -3280,6 +3395,10 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
         return c[0] != 1.0f;
     }
     if (rhw) {
+        if (g_own_flat > 0 && !g_cur_rt) {
+            g_squeeze = 1.0f / g_own_flat;
+            return g_squeeze != 1.0f;
+        }
         if (k <= 1.01f || g_cur_rt || !verts)
             return 0;
         for (UINT v = first; v <= last; v++) {
@@ -3336,6 +3455,8 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
         }
         if (capture_active() && p._34 == 0.0f) /* where 2D lands */
             capture_printf("      squeeze: x %.3f..%.3f, scale %.3f, projection _31 %.3f\n", mn, mx, sq, p._31);
+        if (g_paint.f)
+            paint_place(&p);
         IDirect3DDevice9Ex_SetTransform(g_dev, D3DTS_PROJECTION, &p);
         return sq != 1.0f;
     }
@@ -3527,6 +3648,17 @@ static int boost_composite(const BYTE *verts, UINT count, UINT stride, const WOR
     return x0 <= 0.5f && y0 <= 0.5f && x1 >= (float)g_xw - 0.5f && y1 >= (float)g_xh - 0.5f;
 }
 
+static float *g_measure; /* d3d_measure */
+
+void d3d_measure(float box[4])
+{
+    g_measure = box;
+    if (box) {
+        box[0] = box[1] = 1e30f;
+        box[2] = box[3] = -1e30f;
+    }
+}
+
 static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, const WORD *idx)
 {
     D3DPRIMITIVETYPE pt;
@@ -3548,6 +3680,16 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
     }
     else
         g_dl_verts = NULL; /* not the last draw's vertices with this draw's count */
+    if (g_measure) {
+        for (UINT i = 0; verts && stride >= 12 && i < count; i++) {
+            const float *q = (const float *)(verts + (SIZE_T)(idx ? idx[i] : i) * stride);
+            for (int k = 0; k < 2; k++) {
+                g_measure[k] = q[k] < g_measure[k] ? q[k] : g_measure[k];
+                g_measure[2 + k] = q[k] > g_measure[2 + k] ? q[k] : g_measure[2 + k];
+            }
+        }
+        return;
+    }
     if (!verts || !stride || !convert_prim(xprim, count, &pt, &prims, &quads) || !prepare_draw())
         return;
     if (!g_cur_rt) /* the boost's blur overlay, drawn from the small target */
@@ -3894,6 +4036,31 @@ const HlePatch g_d3d_patches[] = {
 };
 #undef P
 const unsigned g_d3d_patch_count = sizeof g_d3d_patches / sizeof g_d3d_patches[0];
+
+void d3d_clip_sides(float how)
+{
+    RECT r = {0, 0, (LONG)g_hw, (LONG)g_hh};
+    LONG side = ((LONG)g_hw - (LONG)g_hh * 4 / 3) / 2;
+    if (!g_dev)
+        return;
+    side = side > 0 && how > 0 ? (LONG)((float)side * how) : 0;
+    r.left += side;
+    r.right -= side;
+    if (side)
+        IDirect3DDevice9Ex_SetScissorRect(g_dev, &r);
+    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, side != 0);
+}
+
+int d3d_begin_overlay(void)
+{
+    if (!g_dev || g_cur_rt)
+        return 0;
+    if (!g_in_scene) {
+        IDirect3DDevice9Ex_BeginScene(g_dev);
+        g_in_scene = 1;
+    }
+    return 1;
+}
 
 void d3d_viewport(unsigned long *x, unsigned long *y, unsigned long *w, unsigned long *h, unsigned long *sw,
                   unsigned long *sh)

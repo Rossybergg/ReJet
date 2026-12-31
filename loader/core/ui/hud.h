@@ -44,12 +44,54 @@ typedef struct HudValues {
 } HudValues;
 
 /* The file layer (kernel/io.c) calls this when the game opens a stage's file: the area you're in. */
+void hud_install(void);
+/* The tags in the area being played, and those sprayed, counted by the game now. */
+void hud_stage_tags(int *done, int *total);
 void hud_stage_opened(const char *xbox_path, const wchar_t *host_path);
 
 /* The values, and 1 while the game is drawing its gameplay HUD (not on the map or in cutscenes): player 1's, or
  * player `player`'s (0-3) in split screen. */
 int hud_values(HudValues *out);
 int hud_values_for(int player, HudValues *out); /* player HUD_PLAYERS: the shared tree drawn over the whole screen */
+
+/* A call (the DJ's, or anyone's; some wait for a button) in the ReJet HUD: ReJet draws it, on its own strip (menu.c). */
+typedef struct HudCall {
+    void *picture;             /* the caller's, a Direct3D 9 texture (the game's own, from the disc), or NULL */
+    int caller;                /* its number (hudkit_caller) */
+    char text[256];            /* the page being typed out ... */
+    unsigned char marked[256]; /* ... its letters the game colours ... */
+    int shown;                 /* ... and how many are typed (hudkit_call_text) */
+    int button;                /* it waits for A */
+    int match;                 /* a match's: 1 above the line along the bottom, 2 in the middle (three or four players) */
+} HudCall;
+/* Someone joining the GGs, which the game's centre banner says ("Beat" has joined you!): their name and the rest of it. */
+typedef struct HudJoin {
+    char name[24], rest[96];
+    int button; /* it waits for A */
+} HudJoin;
+int hud_join(HudJoin *out); /* 1 while it's up */
+/* The newest call; 1 while it's on. */
+int hud_call(HudCall *out);
+
+/* The players' scores in a match or a story battle, which the game shows in boxes: up to four, 1 while they're up. */
+typedef struct HudScores {
+    int n, middle;             /* how many; between four players' screens, or near the bottom */
+    struct {
+        int player;            /* 0 to 3, or -1 for a rival */
+        int face, score, team; /* the VS portrait; its side, 1 or 2 (0: none) */
+    } p[4];
+} HudScores;
+int hud_scores(HudScores *out);
+
+/* What someone says in a speech bubble while the game stops for it (a cutscene, Roboy): ReJet draws the bubble (menu.c). */
+typedef struct HudTalk {
+    const void *bubble;        /* the game's: another one is another bubble */
+    char text[256];            /* as HudCall's: nothing yet, or no more, is an empty bubble */
+    unsigned char marked[256];
+    int shown;
+    float fade;                /* the words', 0..1 */
+    int button;                /* it waits for A */
+} HudTalk;
 
 #define HUD_PLAYERS 4
 /* How many players' HUDs drew lately (1 single player, 2-4 split screen), and the viewport each drew in (Xbox px). */
@@ -60,7 +102,7 @@ void hud_player_viewport(int player, unsigned long *x, unsigned long *y, unsigne
 int hud_item_drawn(int item);
 
 /* The HUD style in use: the setting (0 Classic, 1 Refined, 2 ReJet), but Classic in split screen for Refined, which
- * only knows player 1, and for three or four players, which the ReJet HUD doesn't support yet (hudkit_style). */
+ * only knows player 1 (hudkit_style). */
 int hud_style_now(void);
 
 /* The debug menu's player tools, carried out on the game's thread the next time the player's health is drawn (with

@@ -24,7 +24,7 @@ static const AchDef DEFS[] = {
     {"tags_expo_stadium", ACH_AREA_TAGS, 13, 0, "Work in Progress", "Spray every tag in Future Site of Rokkaku Expo Stadium."},
     {"tags_dinosaurian_square", ACH_AREA_TAGS, 12, 0, "Jurassic Art", "Spray every tag in Sky Dinosaurian Square."},
     {"tags_fortified_zone", ACH_AREA_TAGS, 10, 0, "No Trespassing", "Spray every tag in Fortified Residential Zone."},
-    {"tags_all", ACH_ALL_TAGS, 0, ACH_CITY_AREAS, "All City", "Spray every tag across all 14 areas of Tokyo."},
+    {"tags_all", ACH_ALL_TAGS, 0, ACH_CITY_AREAS, "All City", "Spray every tag across all 14 areas of Tokyo-to."},
     /* every soul in each area that has some (the game's table gives area 13 none) */
     {"souls_dogenzaka_hill", ACH_AREA_SOULS, 4, 0, "Uphill Struggle", "Collect every Graffiti Soul in Dogenzaka Hill."},
     {"souls_shibuya_terminal", ACH_AREA_SOULS, 2, 0, "The Soul of Shibuya", "Collect every Graffiti Soul in Shibuya Terminal."},
@@ -41,7 +41,7 @@ static const AchDef DEFS[] = {
     {"souls_fortified_zone", ACH_AREA_SOULS, 10, 0, "Restricted Access", "Collect every Graffiti Soul in Fortified Residential Zone."},
     {"souls_first", ACH_SOULS, 0, 1, "Got Soul?", "Collect your first Graffiti Soul."},
     {"souls_50", ACH_SOULS, 0, 50, "Soul Survivor", "Collect 50 Graffiti Souls."},
-    {"souls_all", ACH_SOULS, 0, 0, "Heart and Soul", "Collect every Graffiti Soul in Tokyo."},
+    {"souls_all", ACH_SOULS, 0, 0, "Heart and Soul", "Collect every Graffiti Soul in Tokyo-to."},
     /* each character you unlock, by their bit; none for Corn (1), Gum (2) and Yo-yo (6), who are there from the start
      * (the user, 2026-12-14: what's yours from the start isn't an achievement); then all of them */
     {"char_beat", ACH_CHARACTER, 0, 0, "Back to the Beat", "Recruit Beat to the GGs."},
@@ -67,7 +67,7 @@ static const AchDef DEFS[] = {
     {"char_zero_beat", ACH_CHARACTER, 23, 0, "Absolute Zero", "Unlock Zero Beat as a playable character."},
     {"crew_all", ACH_CHARACTERS_N, 0, ACH_CHARACTERS, "Everyone's Here", "Unlock all 24 playable characters."},
     /* the story's chapters */
-    {"chapter_1", ACH_CHAPTER, 1, 0, "Welcome to Tokyo", "Complete Chapter 1."},
+    {"chapter_1", ACH_CHAPTER, 1, 0, "Welcome to Tokyo-to", "Complete Chapter 1."},
     {"chapter_2", ACH_CHAPTER, 2, 0, "Making a Name", "Complete Chapter 2."},
     {"chapter_3", ACH_CHAPTER, 3, 0, "Taking Back the Streets", "Complete Chapter 3."},
     {"chapter_4", ACH_CHAPTER, 4, 0, "Turning Up the Heat", "Complete Chapter 4."},

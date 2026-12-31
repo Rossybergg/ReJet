@@ -35,6 +35,8 @@ static void load_clamp_and_round_trip(void)
     CHECK_EQ(g_settings.vsync, defaults.vsync); /* missing: the default */
     CHECK_EQ(g_settings.language, defaults.language);
     CHECK_EQ(defaults.hud_size, 100); /* a fresh install: the HUD at its designed size */
+    CHECK_EQ(defaults.other_pads, 1); /* PlayStation and D-Input pads work out of the box */
+    CHECK_EQ(defaults.pad_icons, 0);  /* with their own buttons shown */
     CHECK_EQ(defaults.rumble, 100);   /* and rumble as the game asks */
     CHECK_EQ(defaults.camera, 0);     /* the right-stick camera off until chosen; normal speed, not inverted */
     CHECK_EQ(defaults.camera_speed, 1);
@@ -42,7 +44,9 @@ static void load_clamp_and_round_trip(void)
     CHECK_EQ(defaults.camera_invert_x + defaults.camera_invert_y, 0);
     g_settings.height = 1440;
     g_settings.show_fps = 1;
+    CHECK_EQ(defaults.title_menu, 1); /* the ReJet title menu, the original one choice away */
     g_settings.hud_size = 70;
+    g_settings.title_menu = 0;
     settings_save();
     saved = g_settings;
     g_settings = defaults;
@@ -51,6 +55,14 @@ static void load_clamp_and_round_trip(void)
     settings_set_game_folder(L"D:\\Games\\JSRF");
     settings_game_folder(folder, MAX_PATH);
     CHECK(wcscmp(folder, L"D:\\Games\\JSRF") == 0);
+    g_settings = defaults; /* on "Use original settings" since before 0.12: its new options stay off */
+    write_ini(path, "[Display]\nHeight=960\nHud=0\n[Game]\nAchievementPopups=0\nAchievementSound=0\n");
+    settings_load();
+    CHECK_EQ(g_settings.title_menu + g_settings.game_buttons + g_settings.now_playing, 0);
+    g_settings = defaults; /* the Classic HUD alone doesn't say that */
+    write_ini(path, "[Display]\nHeight=960\nHud=0\n");
+    settings_load();
+    CHECK_EQ(g_settings.title_menu + g_settings.game_buttons + g_settings.now_playing, 3);
     g_settings = defaults;
     SetEnvironmentVariableW(L"REJET_INI", NULL);
     DeleteFileW(path);
@@ -127,6 +139,7 @@ static void recommended_for_machines(void)
     CHECK_EQ(g_settings.height, 800); /* the docked Deck case before */
     CHECK_EQ(g_settings.hud_style, 0);
     CHECK_EQ(g_settings.draw_distance, 0);
+    CHECK_EQ(g_settings.game_buttons, 0); /* the game's own Xbox buttons */
     CHECK_EQ(g_settings.ach_popups, 0); /* the original has no achievement banners */
     CHECK_EQ(g_settings.ach_sound, 0);  /* nor their sound */
     CHECK_EQ(g_settings.rumble, 100);   /* the Xbox rumbled as the game asked */

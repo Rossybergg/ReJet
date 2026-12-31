@@ -13,6 +13,29 @@ int hudkit_trick_ascii(const unsigned char *s, char *out, int cap);
  * Returns 1 if there is text left; 0 otherwise, or if it does not fit (never cut). */
 int hudkit_message_text(const unsigned char *s, char *out, int cap);
 
+/* A caller's words for ReJet's call strip, from the page the game is typing out (`page`: all of it; `typed`: as far as it
+ * has got; the markup of hudkit_message_text). `text` gets the page's plain text with '\n' for its line breaks, `marked`
+ * a 1 for each letter the game colours (what to press or do: $c with anything but 1), and `shown` how many letters are
+ * typed. Knowing the whole page lets the strip lay it out before it's typed. Returns the letters in all: 0 if there are
+ * none, for Japanese text, or if it doesn't fit in `cap`. */
+int hudkit_call_text(const unsigned char *page, const unsigned char *typed, char *text, unsigned char *marked, int cap, int *shown);
+
+/* A match's call, for hudkit_call_text: `raw`, the disc's line, with the player's name where it says $p. The name is found
+ * in `made`, the game's own version, which has it but runs the words of two lines together. 0 if the two don't say the same. */
+int hudkit_match_text(const char *raw, const char *made, char *out, int cap);
+
+/* "Beat" has joined you!, in any of the disc's languages: takes the name between the quotes, in capitals, into `name` and
+ * what comes after it into `rest`, on one line. 0 if `text` (a page's plain text) isn't a line with a name of plain
+ * letters in quotes and words after it. */
+int hudkit_joined(const char *text, char *name, int name_cap, char *rest, int rest_cap);
+
+/* The call strip's one or two lines: `text`'s '\n's are moved. One line if `one_line` says it fits, unless the break is
+ * where the marking changes; more than two become two, split at the space nearest the middle. */
+void hudkit_call_lines(char *text, const unsigned char *marked, int one_line);
+
+/* A caller's name by the number of their picture (Media\Disp\charicon; the names are the user's), or NULL. */
+const char *hudkit_caller(int picture);
+
 /* Whether a tag popup's numbers ("N/M" when something is sprayed) are the area's tags, so the counter can take
  * them at once: its total must be the area's (`area_total`, from walking the area's tag spots). Spraying the
  * police in a fight shows a popup counting them instead (seen 2026-12-13: the counter flicked between 35/35 and
@@ -101,10 +124,6 @@ int hudkit_viewport_player(unsigned long x, unsigned long y, unsigned long w, un
 /* Whose values a HUD tree drawn in that viewport holds: the player's (hudkit_viewport_player), or `shared` for a tree
  * drawn over the whole screen while split screen is on (the race's shared pieces; it moved player 1's HUD into player
  * 2's half, user 2026-12-14). */
-/* Whether a game-code address is inside the item slot's draw (FUN_0010A590, 0x10A590-0x10A9A7): its draws are dropped
- * while the ReJet HUD draws the items (d3d.c, drawn_by_item_slot). */
-int hudkit_item_slot_code(unsigned long addr);
-
 /* The item icon from the held item alone (stat 0xC: -1 none, 0 boost ready, 1-8 a pickup), `since` frames after it was picked
  * up: ReJet's own spin through the nine icons for 180 frames (the slot's), 6 frames each, then the item. -1: no tile
  * (nothing, or boost ready, which is the arrows). */
@@ -204,6 +223,7 @@ enum {
     HUDTEST_SOUL,      /* a graffiti soul picked up */
     HUDTEST_TAGS,      /* the last tag of an area sprayed */
     HUDTEST_RACE,      /* a race: timer, position and lap */
+    HUDTEST_JOINED,    /* someone joins the GGs, with one of the longer names */
     HUDTEST_COUNT
 };
 #define HUDTEST_LOOP 6.0f
@@ -217,6 +237,5 @@ void hudkit_test_state(struct HudValues *v, int test, float t);
 int hudkit_list_first(int sel, int n, int vis, int first);
 
 /* The HUD style in use for setting `style` (0 Classic, 1 Refined, 2 ReJet): Refined only knows player 1, so split
- * screen gets Classic; the ReJet HUD is made and play-checked for one and two players only, so three or four get
- * Classic until it's done for them (the user, 2026-12-14: no controllers here to test more; docs/KNOWN_BUGS.md). */
-int hudkit_style(int style, int split, int players);
+ * screen gets Classic. The ReJet HUD does every player's (three and four since 2026-12-30). */
+int hudkit_style(int style, int split);

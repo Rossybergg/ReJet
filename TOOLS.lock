@@ -18,6 +18,13 @@ sha256  = "339b2f67563bbb8b5217740319b7f3eae9e9bbacf1f3a8aa29151f7ecb7d5152"
 source  = "github.com/XboxDev/ghidra-xbe releases"
 install = "%APPDATA%\\ghidra\\ghidra_12.1.4_PUBLIC\\Extensions\\ghidra-xbe"
 
+[sdl]
+# Ships with ReJet as SDL3.dll. tools/loader/fetch_sdl.py fetches it and checks both hashes.
+version = "3.4.22"
+file    = "SDL3-devel-3.4.22-VC.zip"
+sha256  = "8e2abf2c6a0d91593b1cc9af6da5368f916da7fc8defae1bb1921247ba30954b"
+source  = "github.com/libsdl-org/SDL releases"
+
 [gradle]
 version = "9.8.1"
 sha256  = "dce76f55f8e251a3a1f130eb120f30b3d271de2b76c9b0729d316b5a1b6dc01f"

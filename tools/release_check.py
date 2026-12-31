@@ -214,7 +214,7 @@ def find_iso(arg):
 def check_setup(iso):
     """Step 3: a new player's first run, from a folder with only the program files."""
     with tempfile.TemporaryDirectory(prefix="rejet-setup-") as tmp:
-        for f in ("ReJet.exe", "rejet.dll"):
+        for f in ("ReJet.exe", "rejet.dll", "SDL3.dll"):
             with open(os.path.join(BUILD, f), "rb") as src, open(os.path.join(tmp, f), "wb") as dst:
                 dst.write(src.read())
         ini = os.path.join(tmp, "rejet.ini")

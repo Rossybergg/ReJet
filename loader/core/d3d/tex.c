@@ -22,6 +22,7 @@
 #include "ptrmap.h"
 #include "tex.h"
 #include "texconv.h"
+#include "ui/btnart.h"
 
 typedef struct Entry {
     uint32_t data, format, size;
@@ -31,6 +32,7 @@ typedef struct Entry {
     IDirect3DBaseTexture9 *host;
     IDirect3DBaseTexture9 *stage; /* system-memory copy, kept for textures that are re-uploaded */
     int hd; /* host is an HD replacement (hdtex.c), not sized like the original */
+    unsigned art; /* the button pictures drawn over it (ui/btnart.h); 0 = none */
     int decoded; /* DXT decoded to A8R8G8B8 (FormatInfo.decode) */
     LONG host_bytes; /* about: for the memory counters */
 } Entry;
@@ -275,6 +277,8 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
         }
         e = &g_tex[i];
     }
+    if (e->host && btnart_want(e->hash) != e->art) /* another controller is in use now */
+        release_host(e);
     /* Contents are checked (sampled hash) at most once per frame per texture. */
     if (e->host && e->data == x->Resource.Data && e->format == x->Format && e->size == x->Size) {
         if (e->checked == g_tex_frame)
@@ -310,6 +314,31 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
     if (fi.dxt && !volume && faces == 1 && !x->Size && dxt_has_transparency(&fi, data, w, h)) {
         fi.decode = 1; /* see dxt_decode: no dark seams around 2D art */
         fi.host = D3DFMT_A8R8G8B8;
+    }
+    e->art = fi.decode ? btnart_want(hash) : 0;
+    if (e->art) { /* the game's button pictures, redrawn for this controller */
+        DWORD *px = (DWORD *)malloc((size_t)w * h * 4);
+        IDirect3DTexture9 *t = NULL;
+        if (px) {
+            dxt_decode(&fi, data, w, h, px);
+            bleed_colour(px, w, h);
+            t = btnart_texture(dev, px);
+            free(px);
+        }
+        if (t) {
+            if (e->host)
+                release_host(e);
+            e->host = (IDirect3DBaseTexture9 *)t;
+            e->hd = 1;
+            host_made(e, w * h * 16);
+            e->data = x->Resource.Data;
+            e->format = x->Format;
+            e->size = x->Size;
+            e->hash = hash;
+            e->quick = quick;
+            perf_end(PERF_TEXUP, t_up);
+            return e->host;
+        }
     }
     if (e->host && e->decoded != fi.decode) { /* transparency appeared or went: other host format */
         release_host(e);
@@ -450,7 +479,9 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
         }
         if (dump_host_min >= 0 && w >= (unsigned)dump_host_min) {
             D3DLOCKED_RECT lr;
-            unsigned row = level_bytes(&fi, w, 1), rows = level_bytes(&fi, w, h) / row;
+            int blocks = (unsigned)fi.host > 0xFFFF; /* DXT: a FourCC; the others are widened from palettes and the like */
+            unsigned rows = blocks ? (h + 3) / 4 : h, row = blocks ? level_bytes(&fi, w, h) / rows
+                                                      : w * (fi.host == D3DFMT_A8R8G8B8 || fi.host == D3DFMT_X8R8G8B8 ? 4 : fi.host == D3DFMT_L8 || fi.host == D3DFMT_A8 ? 1 : 2);
             char name[96];
             FILE *fp;
             CreateDirectoryA("texdump", NULL);

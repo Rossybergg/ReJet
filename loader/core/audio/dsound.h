@@ -9,3 +9,12 @@ void dsound_play_ui(const SfxWave *w);
 /* How long the longest-neglected CRI ADX buffer has played without new sound written to it, in ms (0: none
  * playing). They hold about 0.4 s, so past that the same bit of music repeats. */
 unsigned dsound_music_unfed_ms(void);
+
+/* CRI ADX's players and their files (adx_lock.c): the buffers made on this thread between begin and end are `player`'s,
+ * and `path` is what it starts. The mixer leaves the game's songs out while ReJet Radio is on the air (radio.c). */
+void dsound_adx_begin(void);
+void dsound_adx_end(void *player);
+void dsound_adx_start(void *player, const char *path);
+
+/* The game's song being heard, or standing in for one of the player's (*replaced). 0: none. */
+int dsound_song_now(char *path, unsigned cap, double *seconds, int *replaced);

@@ -3,6 +3,7 @@
  * override where they exist. The in-game ReJet menu (ui/menu.c) changes them and saves them
  * back, so they are kept between sessions. */
 #pragma once
+#include "input/bindkit.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -26,6 +27,7 @@ typedef struct Settings {
     int show_fps;      /* frame-rate counter in the corner */
     int antialiasing;  /* MSAA samples: 1 = off (default, as the Xbox), 2, 4 or 8 */
     int hud_style;     /* 0 = Classic (the game's own), 1 = Refined (the game's, redrawn), 2 = ReJet (ours; docs/HUD.md) */
+    int title_menu;    /* ReJet's versions of the game's menus: 0 = Classic (the game's own), 1 (default) = ReJet */
     int draw_distance; /* scenery beyond the camera's zone: 0 Original (the zone's own list), 1 Nearby zones, 2 Far (popin.h) */
     int ach_sound;     /* [Game] 1 = the DJ's "goal" call (the game's own sound) with an unlock; Use original settings: 0 */
     int ach_popups;    /* [Game] 1 = a banner when an achievement unlocks (achievements.c); Use original settings: 0 */
@@ -35,9 +37,18 @@ typedef struct Settings {
     int camera_speed;  /* [Game] how fast it turns: 0 slow, 1 normal (default), 2 fast */
     int camera_recentre; /* [Game] 1 = the camera swings behind you after 3 s without the right stick; 0 (default) = never */
     int camera_invert_x, camera_invert_y; /* [Game] 1 = turn the other way across / up and down */
+    /* [Input] */
+    int other_pads;    /* 1 (default) = controllers that aren't XInput too, through SDL (pads.c); read at start-up */
+    int pad_icons;     /* button icons: 0 (default) = the controller's own, else PadKind + 1 (padmap.h) */
+    int game_buttons;  /* 1 (default) = the game's own button pictures show the controller's buttons too (ui/btnart.c) */
+    BindMap binds;     /* [Buttons] and [Keys]: which button and key does what (Controls > Change buttons and keys) */
     /* [Audio] */
     int volume;             /* master volume in percent (default 100) */
     int mute_in_background; /* silent while another program has the focus */
+    int radio;              /* ReJet Radio: the player's own songs instead of the game's (audio/radio.h) */
+    int radio_shuffle;      /* ... in any order (default), or by name */
+    int radio_volume;       /* ... in percent, beside the game's own music at 100 */
+    int now_playing;        /* say which song starts, the game's or the player's */
     /* [Console] */
     int language;  /* GAME_LANG_* (default English); the console always runs at 60 Hz (PAL60) */
 } Settings;

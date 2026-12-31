@@ -67,6 +67,14 @@ rasteriser rounds differently from a PC's, so how visible it was on a real Xbox 
 3. Alternatives: draw paired passes with ZFUNC LESSEQUAL on a depth pre-pass, or write the depth of decal passes
    unchanged and test them with EQUAL plus the bias; on the Deck (DXVK), D24FS8 may be offered.
 
+4. **For alpha 13, one last try** (the user, 2026-12-30: being close to a wall mostly cures it). That fits the cause: depth
+   steps grow with the square of the distance. Try, in this order:
+   - **a further near plane**: the steps shrink in proportion to how far out it is. It could settle the surfaces a fraction
+     of a unit apart, but not the ones exactly on the wall's plane, and it mustn't cut into what's close to the camera;
+   - **an "Insane" draw distance** that draws every scenery group. Original, Nearby and Far shimmer alike, so it isn't
+     expected to change this, but it's cheap to try and may help pop-in;
+   - steps 1 and 2 above, for the surfaces exactly on the plane.
+
 ## The probe in bug captures
 
 `draws.txt` ends with "same-depth pairs": every 4 game pixels, each fixed-function 3D draw covering the point is

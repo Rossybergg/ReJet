@@ -45,7 +45,7 @@ Save $b $g "cover.png"
 
 # wide capsule: the street and the bridge, the badge across the middle
 $b, $g = New-Canvas 920 430
-Draw-Shot $g 920 430 160 200 1280 598
+Draw-Shot $g 920 430 160 140 1280 598
 Draw-Fade $g 920 430 230
 Draw-Badge $g 460 340 600
 Save $b $g "wide.png"

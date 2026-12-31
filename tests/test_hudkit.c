@@ -234,11 +234,56 @@ static void messages(void)
     CHECK(!strcmp(out, "Two lines, one line"));
     CHECK(hudkit_message_text(accents, out, sizeof out));
     CHECK(!strcmp(out, (const char *)accents));
+    CHECK(hudkit_message_text((const unsigned char *)"\x81\x40$n$x097Press the $c5\x81\x67" "A button\x81\x68$c1 now!", out, sizeof out)); /* a lesson's */
+    CHECK(!strcmp(out, "Press the \"A button\" now!"));
+    CHECK(hudkit_message_text((const unsigned char *)"Press the $c5\x81", out, sizeof out)); /* half a sign typed */
+    CHECK(!strcmp(out, "Press the"));
+    CHECK(hudkit_message_text((const unsigned char *)"Hehe\x81\x63Now", out, sizeof out));
+    CHECK(!strcmp(out, "Hehe...Now"));
+    CHECK(hudkit_message_text((const unsigned char *)"Hehe\x81\x63", out, 8)); /* the dots just fit */
+    CHECK(!strcmp(out, "Hehe..."));
+    CHECK(!hudkit_message_text((const unsigned char *)"Hehe\x81\x63", out, 7)); /* never one or two of them */
+    CHECK(!hudkit_message_text((const unsigned char *)"Hehe\x81\x63", out, 6));
     CHECK(!hudkit_message_text(sjis, out, sizeof out));
     CHECK(!hudkit_message_text((const unsigned char *)"$x120", out, sizeof out)); /* nothing typed yet */
     CHECK(!hudkit_message_text((const unsigned char *)"A long line", out, 6)); /* refused, never cut */
     CHECK(!out[0]);
     CHECK(!hudkit_message_text(NULL, out, sizeof out));
+}
+
+/* The words of a call, as ReJet's strip lays them out. */
+static void calls(void)
+{
+    static const unsigned char sjis[] = {'$', 'x', '9', 0x83, 0x43, 0};
+    const unsigned char *page = (const unsigned char *)"$x148Run into the cops!$n$c5Spray those on the ground$c1.";
+    char s[64];
+    unsigned char m[64];
+    int shown, n = hudkit_call_text(page, (const unsigned char *)"$x148Run into the cops!$n$c", s, m, sizeof s, &shown);
+    CHECK(n == 45 && !strcmp(s, "Run into the cops!\nSpray those on the ground."));
+    CHECK(shown == 18 && !m[0] && !m[17] && m[19] && m[43] && m[44]);
+    hudkit_call_lines(s, m, 1);
+    CHECK(s[18] == '\n'); /* what to do keeps its own line */
+    /* a speech bubble's wide signs: quotes, three dots and a space (0x81 and a second byte) */
+    n = hudkit_call_text((const unsigned char *)"Heh\x81\x63 the\x81\x40\x81\x67Right Trigger\x81\x68.", (const unsigned char *)"Heh\x81\x63 the\x81",
+                         s, m, sizeof s, &shown);
+    CHECK(n == 27 && !strcmp(s, "Heh... the \"Right Trigger\"."));
+    CHECK(shown == 10); /* half a sign typed isn't shown yet */
+    CHECK(!hudkit_call_text((const unsigned char *)"Hi\x81\x63", NULL, s, m, 5, &shown)); /* no room for the dots: refused */
+    n = hudkit_call_text((const unsigned char *)"If you are slow, they are$ngonna grab you. ", (const unsigned char *)"If you", s, m, sizeof s, &shown);
+    CHECK(n == 41 && shown == 6 && s[25] == '\n');
+    hudkit_call_lines(s, m, 0);
+    CHECK(s[25] == '\n'); /* too long for one line: the game's break */
+    hudkit_call_lines(s, m, 1);
+    CHECK(!strcmp(s, "If you are slow, they are gonna grab you."));
+    strcpy(s, "one\ntwo three\nfour"), memset(m, 0, sizeof m);
+    hudkit_call_lines(s, m, 0); /* three lines into two */
+    CHECK(!strcmp(s, "one two\nthree four"));
+    CHECK(!hudkit_call_text(sjis, NULL, s, m, sizeof s, &shown) && !s[0]);
+    CHECK(!hudkit_call_text((const unsigned char *)"Far too long for that", NULL, s, m, 8, &shown));
+    CHECK(!hudkit_call_text(NULL, NULL, s, m, sizeof s, &shown));
+    CHECK(hudkit_call_text(page, NULL, s, m, sizeof s, &shown) == 45 && shown == 0);
+    CHECK(!strcmp(hudkit_caller(19), "DJ PROFESSOR K") && !hudkit_caller(23) && !hudkit_caller(-1));
+    CHECK(!strcmp(hudkit_caller(38), "ROKKAKU POLICE") && !strcmp(hudkit_caller(41), "A.KU.MU") && !hudkit_caller(43));
 }
 
 /* The area strip covered the lap and position display in a race (user, 2026-12-14). */
@@ -279,6 +324,8 @@ static void race_and_items(void)
     CHECK_EQ(hudkit_item_icon(8, 6, 0, 3), 3); /* spinning: the spin's icon, not the held one */
     CHECK_EQ(hudkit_item_icon(8, 6, 0, -1), 0); /* the spin before its first step */
     CHECK_EQ(hudkit_item_icon(2, 0, 0, -1), 0); /* boost from 10 cans */
+    CHECK_EQ(hudkit_item_icon(2, 10, 11, -1), 11); /* past the pickups: the ball */
+    CHECK_EQ(hudkit_item_icon(2, 10, 12, -1), -1);
 }
 
 /* Split screen: each viewport's player (2026-12-14). */
@@ -354,6 +401,7 @@ static void viewport_players(void)
     CHECK_EQ(hudkit_viewport_player(0, 0, 640, 240, 640, 480), 0);     /* two players stacked, top */
     CHECK_EQ(hudkit_viewport_player(0, 240, 640, 240, 640, 480), 1);   /* stacked, bottom */
     CHECK_EQ(hudkit_viewport_player(320, 240, 320, 240, 640, 480), 3); /* four players, bottom right */
+    CHECK_EQ(hudkit_viewport_player(160, 240, 320, 240, 640, 480), 2); /* three players, bottom middle */
     CHECK_EQ(hudkit_viewport_player(0, 240, 320, 240, 640, 480), 2);   /* four players, bottom left */
     CHECK_EQ(hudkit_hud_slot(1, 0, 0, 640, 480, 640, 480, 4), 4);      /* split: the whole-screen tree is shared */
     CHECK_EQ(hudkit_hud_slot(1, 320, 0, 320, 480, 640, 480, 4), 1);    /* split: the right half is player 2 */
@@ -378,10 +426,6 @@ static void viewport_players(void)
     CHECK(hudkit_tags_current(16800, 16770));
     CHECK(hudkit_tags_current(5, 0xFFFFFFF0ul)); /* across the frame counter's wrap */
 
-    CHECK(hudkit_item_slot_code(0x10A613));  /* inside the item slot's draw (a split-screen capture's caller) */
-    CHECK(hudkit_item_slot_code(0x10A970));
-    CHECK(!hudkit_item_slot_code(0x10A9A8)); /* past it */
-    CHECK(!hudkit_item_slot_code(0x1081D2)); /* the deferred list that calls it */
     {
         int spin;
         CHECK_EQ(hudkit_item_from_stat(-1, 500, &spin), -1); /* nothing held */
@@ -428,6 +472,7 @@ void test_hudkit(void)
     race_and_items();
     item_slot();
     area_strip();
+    calls();
     messages();
     grouping();
     stages();
@@ -441,6 +486,43 @@ void test_hudkit(void)
         memset(&v, 0, sizeof v);
         v.cans = 3;
         v.item = -1;
+        { /* a match's call: the line with the player's name in it */
+            char out[64];
+            CHECK_EQ(hudkit_match_text("One lap... $a$rin the lead it's...$n$p!!!$r$e$r", "One lap... in the lead it's...Gum!!!", out, sizeof out), 1);
+            CHECK(strcmp(out, "One lap... $a$rin the lead it's...$nGum!!!$r$e$r") == 0);
+            CHECK_EQ(hudkit_match_text("$p $nis out!$r", "Beat is out!", out, sizeof out), 1);
+            CHECK(strcmp(out, "Beat $nis out!$r") == 0);
+            CHECK_EQ(hudkit_match_text("7 left!$r", "7 left!", out, sizeof out), 1); /* no name: the line as it is */
+            CHECK(strcmp(out, "7 left!$r") == 0);
+            CHECK_EQ(hudkit_match_text("$p is out!", "short", out, sizeof out), 0);
+            CHECK_EQ(hudkit_match_text("7 left!$r", "7 left!", out, 8), 0);
+            CHECK_EQ(hudkit_match_text("$p!$ngot it!$a$r6 left!$r", "Gum!got it!7 left!", out, sizeof out), 0); /* other words */
+            CHECK_EQ(hudkit_match_text("", "", out, sizeof out), 0);
+        }
+        { /* someone joins, as each language on the disc says it */
+            static const struct { const char *line, *name, *rest; } joins[] = {
+                {"\"Beat\" has joined you!", "BEAT", "has joined you!"},
+                {"\"Beat\" s'est joint \xE0 toi ! ", "BEAT", "s'est joint \xE0 toi !"},
+                {"\"Beat\" hat sich\ndir angeschlossen!", "BEAT", "hat sich dir angeschlossen!"},
+                {"\xA1\"Clutch\" est\xE1 contigo! ", "CLUTCH", "est\xE1 contigo!"},
+                {"Ora, \"Boogie\" \xE8 con te! ", "BOOGIE", "\xE8 con te!"},
+            };
+            char name[24], rest[96], tiny[4];
+            for (int i = 0; i < 5; i++) {
+                CHECK_EQ(hudkit_joined(joins[i].line, name, sizeof name, rest, sizeof rest), 1);
+                CHECK(strcmp(name, joins[i].name) == 0);
+                CHECK(strcmp(rest, joins[i].rest) == 0);
+            }
+            CHECK_EQ(hudkit_joined("", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("Spray the backs!", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"Beat", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"\" has joined you!", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"Beat\"", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("Head for the so-called \"Graffiti\" now", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"Beat\" has joined you!", tiny, sizeof tiny, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"Beat\" has joined you!", name, sizeof name, tiny, sizeof tiny), 1);
+            CHECK(strcmp(tiny, "has") == 0);
+        }
         hudkit_test_state(&v, HUDTEST_OFF, 1);
         CHECK_EQ(v.cans, 3); /* off: untouched */
         CHECK_EQ(v.show_cans, 0);
@@ -481,14 +563,12 @@ void test_hudkit(void)
         CHECK(strcmp(hudkit_test_name(HUDTEST_RACE), "Race") == 0);
         CHECK(strcmp(hudkit_test_name(99), "Off") == 0);
     }
-    /* the HUD in use: the ReJet HUD for one or two players, Classic for three or four (not made for them yet) */
-    CHECK_EQ(hudkit_style(2, 0, 1), 2);
-    CHECK_EQ(hudkit_style(2, 1, 2), 2);
-    CHECK_EQ(hudkit_style(2, 1, 3), 0);
-    CHECK_EQ(hudkit_style(2, 1, 4), 0);
-    CHECK_EQ(hudkit_style(1, 0, 1), 1); /* Refined: player 1 only */
-    CHECK_EQ(hudkit_style(1, 1, 2), 0);
-    CHECK_EQ(hudkit_style(0, 1, 4), 0);
+    /* the HUD in use: the ReJet HUD for any number of players; Refined knows player 1 only */
+    CHECK_EQ(hudkit_style(2, 0), 2);
+    CHECK_EQ(hudkit_style(2, 1), 2);
+    CHECK_EQ(hudkit_style(1, 0), 1);
+    CHECK_EQ(hudkit_style(1, 1), 0);
+    CHECK_EQ(hudkit_style(0, 1), 0);
 
     { /* a long menu page scrolls just enough to keep the selected row in view (hudkit_list_first) */
         CHECK_EQ(hudkit_list_first(5, 6, 8, 0), 0);   /* it all fits */

@@ -32,7 +32,7 @@ With the ReJet menu open, press **LB, RB, LB, RB, Y** on a controller (or type `
 
 Not every mission can be jumped to from anywhere: mission 0252 (a later one in 99th Street) crashed loading after a jump from the Garage (a stale object read at 0x11B6E4, 2026-12-13), probably a story event that needs an earlier step. Go to an area (its first mission) is the safe way.
 
-Once a tool that changes the game is used (the jump, or a player tool), **saving is blocked until ReJet closes**: writing a save is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
+Once a tool that changes the game is used (the jump, or a player tool), **saving is blocked until ReJet closes**: writing or deleting a save or a graffiti design is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
 
 **Restart ReJet** (on the Quit page, not only in debug): ReJet closes and starts again with the same command line, back at the title. The new one waits for the old one to be gone (up to 15 s) before it opens its log and window. Saving works again after a restart.
 
@@ -71,7 +71,7 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 3. **Display:** change the internal resolution, the aspect and full screen from the menu while playing. The picture is right after each change, with no stretching and the HUD in place.
 4. **Play for 10 minutes** with `REJET_PERFLOG=1`: the Garage, a street stage, a cutscene, the map, spraying graffiti. Nothing looks wrong (the known bugs aside), and `python tools/perf_report.py` shows no new stutters.
 5. **Achievements:** load a save with some progress; what it already has unlocks with one banner and the DJ's "goal", the Achievements page (LB / RB through the groups) shows each one's description and progress, and spraying a tag moves its area's count (`achievements:` lines in loader.log say what was read). docs/ACHIEVEMENTS.md.
-6. **Sound:** music, effects and voices play; the menu's volume works.
+6. **Sound:** music, effects and voices play; the menu's volume works. With a few songs in the music folder and Audio > Music on Custom, they play instead of the game's, Next song skips, and the now playing pop-up shows in play only, never over a cutscene.
 7. **The build string** in the menu (bottom right) matches the release.
 8. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it on `main` as well, since GitHub shows `main`'s README, then merge `main` into the new branch (tests/README.md, "The README badges").
 9. **The Decomp Buddy listing** (`.decompbuddy.json`): the release check fails if it misses a supported disc or the achievement count; also make sure its description mentions the release's headline features. Decomp Buddy reads it from `main`, so it goes live with the merge. It also fails if the file breaks one of their rules, since they then ignore all of it. Facts such as "playable start to finish" come from sentences in the README. After publishing, tell them there is a new version (they otherwise check once a day; it sends only the project's link): `curl -fsS -X POST https://tanookistudios.com/api/decomp-ping -d "repo=https://github.com/Rossybergg/ReJet"`.
@@ -82,9 +82,9 @@ Set as environment variables before starting `ReJet.exe`:
 
 | Switch | Effect |
 |---|---|
-| `REJET_INPUT='<s>[@<port>]:<button>[/<held s>],...'` | Timed button presses (0.2 s each, the D-pad 0.1 s as the menus take a longer one as two, or as long as given: `36.8:ls_up/0.94`), e.g. `36:start,45:a,72:ls_up`. Sticks pushed fully: `ls_up`/`ls_down`/`ls_left`/`ls_right` and `rs_up`/`rs_down`/`rs_left`/`rs_right`; presses 0.2 s apart join into one hold |
+| `REJET_INPUT='<s>[@<port>]:<button>[/<held s>],...'` | Timed button presses (0.2 s each, the D-pad 0.1 s as the menus take a longer one as two, or as long as given: `36.8:ls_up/0.94`), e.g. `36:start,45:a,72:ls_up`. Sticks pushed fully: `ls_up`/`ls_down`/`ls_left`/`ls_right` and `rs_up`/`rs_down`/`rs_left`/`rs_right`; presses 0.2 s apart join into one hold. `unplug` takes that port's controller away for as long as it's held (`66@2:unplug/5`) |
 | `REJET_INPUTLOG=1` | Logs what is pressed on port 1 as `input: pressed <s>:<button> held <s>, frame <n>`, in `REJET_INPUT`'s names and clock: play a route by hand once, then script it |
-| `REJET_SHOTS=<n>` | `shot_NNNNN.bmp` every n frames (`tools/contact_sheet.py` makes a labelled sheet) |
+| `REJET_SHOTS=<n>` | `shot_NNNNN.bmp` every n frames (`tools/contact_sheet.py` makes a labelled sheet). With `REJET_SHOTSOVERLAY=2`, each frame twice, before ReJet draws (`shot_`) and after (`hud_`), to compare HUD designs on the same picture. With `REJET_SHOTSOVERLAY=1`, `menu_NNNNN.bmp` too, every n frames of the ReJet menu, while it holds the game |
 | `REJET_CAPTURE_AT=<frame>` | Bug capture of that frame (as F11) |
 | `REJET_DRAWLOG=<frame>` | That frame's draws in `loader.log` |
 | `REJET_TRACE=1` | Every kernel call in the log |
@@ -120,7 +120,8 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_ADXLOCK=0` | CRI ADX's original lock instead of ReJet's real one (the default everywhere since 0.6.2, issue 4). Wins over `[Audio] AudioLock` in `rejet.ini`, the players' way back; the log says which is in use (`hle: CRI ADX ...`) |
 | `REJET_HOSTLAYOUT=1` | Keep host threads off the Xbox core by hard affinity, as under Proton |
 | `REJET_AUTOPRESS=1` or `=2`, `REJET_AUTOPRESS_UNTIL=<s>` | Keep pressing buttons to get through menus unattended (1: Start then A; 2: A only), stopping after s seconds |
-| `REJET_NOXINPUT=1` | Ignore controllers (keyboard only) |
+| `REJET_NOXINPUT=1` | Ignore controllers of every kind (keyboard only) |
+| `REJET_VIRTUALPAD=ps4`, `ps5`, `switch` or `xbox`, `REJET_PADINPUT=<presses>` | A pretend controller of that make, made by SDL, pressing what `REJET_PADINPUT` says (`REJET_INPUT`'s format, also `ls` and `rs` for the stick clicks, `misc`, `paddle1` to `paddle4` and `touchpad`). Unlike `REJET_INPUT` it goes the whole way a real one does, so it opens and works ReJet's menu too |
 | `REJET_RUNSECONDS=<s>` | Quit after s seconds (the release gate's setup run) |
 | `REJET_GAMEDIR=<folder>` | Extract the game there instead of `%LOCALAPPDATA%\rejet\Game` (the release gate's fresh install) |
 | `REJET_FULLBRIGHT=1` | Vertex colours forced to white (rules vertex lighting in or out) |

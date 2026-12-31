@@ -14,7 +14,7 @@ Settings g_settings = {
     .width = 1280, .height = 960, .window_height = 960, .aspect = ASPECT_4_3,
     .vsync = 0, /* host vsync off: the emulated vblank paces the game */
     .fullscreen = 0, .anisotropy = 1, .show_fps = 0, .antialiasing = 1, .hud_style = 0,
-    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .volume = 100, .mute_in_background = 0,
+    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .game_buttons = 1, .title_menu = 1, .volume = 100, .mute_in_background = 0, .radio = 0, .radio_shuffle = 1, .radio_volume = 100, .now_playing = 1,
     .language = GAME_LANG_ENGLISH,
 };
 
@@ -53,10 +53,12 @@ void settings_recommended(Settings *s, const Machine *m)
         if (SETTINGS_WINDOW_H[i] <= m->scaled_h * 4 / 5)
             s->window_height = SETTINGS_WINDOW_H[i];
     s->fullscreen = 1;
+    s->title_menu = 1;
     s->hud_style = 2; /* the ReJet HUD (the user, 2026-12-13) */
     s->draw_distance = 1;
     s->ach_popups = 1;
     s->ach_sound = 1;
+    s->now_playing = 1;
     s->anisotropy = 16;
     s->antialiasing = 4;
     s->language = game_language(m->ui_lang);
@@ -76,9 +78,13 @@ void settings_original(Settings *s)
     s->aspect = ASPECT_4_3;
     s->width = ((int)(s->height * settings_aspect_ratio(ASPECT_4_3) + 0.5f) + 1) & ~1;
     s->hud_style = 0;
+    s->title_menu = 0;
     s->draw_distance = 0;
     s->ach_popups = 0; /* achievements still unlock, quietly: the menu lists them */
     s->ach_sound = 0;
+    s->radio = 0;
+    s->now_playing = 0;
+    s->game_buttons = 0;
     s->rumble = 100; /* as the game asks */
     s->camera = 0;   /* the right stick only looks around standing still */
     s->anisotropy = 1;
@@ -90,6 +96,11 @@ float settings_aspect_ratio(int aspect)
     static const float r[ASPECT_COUNT] = {4.0f / 3.0f, 16.0f / 10.0f, 16.0f / 9.0f, 21.0f / 9.0f};
     return aspect >= 0 && aspect < ASPECT_COUNT ? r[aspect] : r[0];
 }
+
+/* rejet.ini's names for BindAct's actions: PadButton numbers in [Buttons], virtual-key codes in [Keys] */
+static const WCHAR *const BIND_INI[ACT_COUNT] = {
+    L"Jump", L"Boost", L"Trick1", L"Trick2", L"Spray", L"Camera", L"Shuffle", L"Map", L"Screenshot", L"PhotoMode",
+    L"Forward", L"Backward", L"Left", L"Right", L"LookUp", L"LookDown", L"LookLeft", L"LookRight"};
 
 static int clampi(int v, int lo, int hi)
 {
@@ -130,15 +141,34 @@ void settings_load(void)
     GET("Display", "DrawDistance", draw_distance, 0, 2);
     GET("Game", "AchievementPopups", ach_popups, 0, 1);
     GET("Game", "AchievementSound", ach_sound, 0, 1);
+    if (!g_settings_fresh && !s->hud_style && !s->ach_popups && !s->ach_sound &&
+        GetPrivateProfileIntW(L"Game", L"TitleMenu", -1, g_path) == -1) /* a file from before 0.12, on "Use original settings": */
+        s->title_menu = s->game_buttons = s->now_playing = 0;           /* what is new since stays off too */
     GET("Game", "HudSize", hud_size, 50, 150);
+    GET("Game", "TitleMenu", title_menu, 0, 1);
     GET("Game", "Rumble", rumble, 0, 100);
     GET("Game", "Camera", camera, 0, 1);
     GET("Game", "CameraSpeed", camera_speed, 0, 2);
     GET("Game", "CameraRecentre", camera_recentre, 0, 1);
     GET("Game", "CameraInvertX", camera_invert_x, 0, 1);
     GET("Game", "CameraInvertY", camera_invert_y, 0, 1);
+    GET("Input", "OtherControllers", other_pads, 0, 1);
+    GET("Input", "ButtonIcons", pad_icons, 0, 4);
+    GET("Input", "GameButtons", game_buttons, 0, 1);
+    bind_defaults(&s->binds);
+    for (int i = 0; i < ACT_COUNT; i++) {
+        if (i < ACT_PAD_COUNT)
+            s->binds.pad[i] = (unsigned char)clampi((int)GetPrivateProfileIntW(L"Buttons", BIND_INI[i], s->binds.pad[i], g_path), 0, 255);
+        if (i != ACT_SCREENSHOT && i != ACT_PHOTO)
+            s->binds.key[i] = (unsigned char)clampi((int)GetPrivateProfileIntW(L"Keys", BIND_INI[i], s->binds.key[i], g_path), 0, 255);
+    }
+    bind_check(&s->binds);
     GET("Audio", "Volume", volume, 0, 100);
     GET("Audio", "MuteInBackground", mute_in_background, 0, 1);
+    GET("Audio", "MyMusic", radio, 0, 1);
+    GET("Audio", "MyMusicShuffle", radio_shuffle, 0, 1);
+    GET("Audio", "MyMusicVolume", radio_volume, 0, 100);
+    GET("Audio", "NowPlaying", now_playing, 0, 1);
     GET("Console", "Language", language, GAME_LANG_JAPANESE, GAME_LANG_ITALIAN);
 #undef GET
     log_printf("settings: %dx%d (window height %d%s), vsync %d, anisotropy %d, language %d\n", s->width, s->height,
@@ -170,14 +200,33 @@ void settings_save(void)
     PUT("Game", "AchievementPopups", ach_popups);
     PUT("Game", "AchievementSound", ach_sound);
     PUT("Game", "HudSize", hud_size);
+    PUT("Game", "TitleMenu", title_menu);
     PUT("Game", "Rumble", rumble);
     PUT("Game", "Camera", camera);
     PUT("Game", "CameraSpeed", camera_speed);
     PUT("Game", "CameraRecentre", camera_recentre);
     PUT("Game", "CameraInvertX", camera_invert_x);
     PUT("Game", "CameraInvertY", camera_invert_y);
+    PUT("Input", "OtherControllers", other_pads);
+    PUT("Input", "ButtonIcons", pad_icons);
+    PUT("Input", "GameButtons", game_buttons);
+    for (int i = 0; i < ACT_COUNT; i++) {
+        WCHAR v[8];
+        if (i < ACT_PAD_COUNT) {
+            swprintf(v, 8, L"%d", s->binds.pad[i]);
+            WritePrivateProfileStringW(L"Buttons", BIND_INI[i], v, g_path);
+        }
+        if (i != ACT_SCREENSHOT && i != ACT_PHOTO) { /* 0: none */
+            swprintf(v, 8, L"%d", s->binds.key[i]);
+            WritePrivateProfileStringW(L"Keys", BIND_INI[i], v, g_path);
+        }
+    }
     PUT("Audio", "Volume", volume);
     PUT("Audio", "MuteInBackground", mute_in_background);
+    PUT("Audio", "MyMusic", radio);
+    PUT("Audio", "MyMusicShuffle", radio_shuffle);
+    PUT("Audio", "MyMusicVolume", radio_volume);
+    PUT("Audio", "NowPlaying", now_playing);
     PUT("Console", "Language", language);
 #undef PUT
 }

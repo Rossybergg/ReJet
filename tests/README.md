@@ -43,6 +43,7 @@ python tools/release_check.py
 | font metrics | HUD words scaled by GDI's capital height, which is wrong (half the em for every face: BOOST READY overflowed its plate) |
 | debug menu | the unlock sequence missed or taken by accident; a mission number turned into the wrong file; saving allowed after a debug tool was used, or a save read refused; an area jump started outside play |
 | REJET_* switches | a debugging switch read wrongly: unset taken for set, a value too long for its buffer taken as set, `=0` taken as on, a number's fallback used when it is set |
+| the game's menu pictures | a damaged or unexpected packed file read past its end; the tile's plate drawn as part of the picture; a hole in a picture filled in |
 | vertex programs | Garage icons losing their picture or tile (issue 3): programs with the XDK screen-space ending hand their depth to the GPU undivided, so it is rounded once |
 
    Then **the other discs' address table** (`gen_disc_maps.py --check`, no disc needed): it fails if the loader uses a game address the generated table lacks. That disc would get our PAL address instead: photo mode, added after the table was made, refused to start on the US disc (2026-12-22). Regenerate the table with the discs (`python tools/loader/gen_disc_maps.py`).

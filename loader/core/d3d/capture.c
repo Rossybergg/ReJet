@@ -53,6 +53,11 @@ int capture_key(unsigned vk)
     return 0;
 }
 
+void capture_screenshot(void)
+{
+    InterlockedExchange(&g_shot_request, 1);
+}
+
 void capture_request(const char *note)
 {
     EnterCriticalSection(&g_capture_note_lock);
@@ -260,35 +265,53 @@ static void burst_screenshots(ULONG frame)
     }
 }
 
-/* REJET_SHOTS=<n>: shot_NNNNN.bmp every n frames (1 = every 300). */
-static void periodic_screenshot(ULONG frame)
+/* REJET_SHOTS=<n>: <name>_NNNNN.bmp every n frames (1 = every 300). */
+static long shots_every(void)
 {
     static long every = -1;
-    char path[MAX_PATH];
     if (every < 0) {
         every = env_long("REJET_SHOTS", 0);
         if (every == 1)
             every = 300;
     }
+    return every;
+}
+
+static void periodic_screenshot(ULONG frame, const char *name)
+{
+    const long every = shots_every();
+    char path[MAX_PATH];
     if (every > 0 && d3d_device() && frame % (ULONG)every == 0) {
-        snprintf(path, sizeof path, "shot_%05lu.bmp", frame);
+        snprintf(path, sizeof path, "%s_%05lu.bmp", name, frame);
         save_backbuffer(path);
     }
 }
 
+/* REJET_SHOTSOVERLAY: 0 before ReJet draws, 1 after, 2 the same frame both ways (shot_ and hud_). */
 static int shots_include_overlay(void)
 {
     static int on = -1;
     if (on < 0)
-        on = env_flag("REJET_SHOTSOVERLAY");
+        on = (int)env_long("REJET_SHOTSOVERLAY", 0);
     return on;
+}
+
+void capture_menu_shot(void)
+{
+    static ULONG drawn;
+    const long every = shots_include_overlay() ? shots_every() : 0;
+    char path[MAX_PATH];
+    if (every > 0 && drawn++ % (ULONG)every == 0) {
+        snprintf(path, sizeof path, "menu_%05lu.bmp", drawn - 1);
+        save_backbuffer(path);
+    }
 }
 
 void capture_before_overlay(void)
 {
     ULONG frame = d3d_frame();
-    if (!shots_include_overlay())
-        periodic_screenshot(frame);
+    if (shots_include_overlay() != 1)
+        periodic_screenshot(frame, "shot");
     write_markers(frame);
     update_capture(frame);
 }
@@ -306,5 +329,5 @@ void capture_after_overlay(void)
     capture_f12_screenshot();
     burst_screenshots(frame);
     if (shots_include_overlay())
-        periodic_screenshot(frame);
+        periodic_screenshot(frame, shots_include_overlay() == 2 ? "hud" : "shot");
 }

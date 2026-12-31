@@ -57,12 +57,18 @@ add_library(rejet SHARED
   core/d3d/texconv.c
   core/d3d/vsh.c
   core/input/xpp.c
+  core/input/pads.c
+  core/input/padmap.c
+  core/input/bindkit.c
   core/input/inputscript.c
   core/audio/dsound.c
   core/audio/adx_lock.c
   core/audio/s3dkit.c
   core/ui/menu.c
   core/ui/fonts.c
+  core/ui/btnart.c
+  core/ui/btnkit.c
+  core/ui/titlekit.c
   core/input/padkit.c
   core/ui/hud.c
   core/ui/debugkit.c
@@ -71,17 +77,26 @@ add_library(rejet SHARED
   core/stagetrace.c
   core/flow.c
   core/cutscene.c
+  core/ui/loadscreens.c
+  core/ui/gamemenus.c
+  core/ui/garagemenus.c
+  core/ui/versusmenus.c
+  core/ui/pickit.c
   core/camera.c
   core/camkit.c
   core/photo.c
   core/photokit.c
   core/ui/achievements.c
+  core/ui/uisound.c
   core/ui/achkit.c
   core/ui/graffiti.c
   core/ui/graffkit.c
   core/audio/sfxbank.c
+  core/audio/songkit.c
+  core/audio/radio.c
   core/ui/hudkit.c
   core/ui/setup.c
+  core/ui/softdraw.c
   res/rejet.rc)
 # The resource script embeds the art (res/hud/*.png, fonts): rebuild it when any of them change, not only when
 # rejet.rc does (a replaced menu icon was left out of a build, 2026-12-14).
@@ -90,7 +105,7 @@ file(GLOB REJET_RES_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/hud/
 set_source_files_properties(res/rejet.rc PROPERTIES OBJECT_DEPENDS "${REJET_RES_FILES}")
 target_include_directories(rejet PRIVATE core ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 target_compile_options(rejet PRIVATE /W4 /arch:IA32)
-target_link_libraries(rejet PRIVATE shell32 gdi32 comdlg32 windowscodecs d3d9 d3dcompiler xinput xaudio2 ole32 dbghelp psapi winmm dwmapi)
+target_link_libraries(rejet PRIVATE shell32 gdi32 comdlg32 windowscodecs d3d9 d3dcompiler xinput xaudio2 ole32 dbghelp psapi winmm dwmapi mfuuid)
 # Symbols for the profiler (REJET_PROFILE) and crash logs: rejet.pdb next to the dll, never
 # packaged. /PDBALTPATH keeps the build machine's path out of the dll.
 target_compile_options(rejet PRIVATE /Zi)
@@ -121,6 +136,8 @@ add_executable(rejet_tests
   ../tests/test_vsh.c
   ../tests/test_achkit.c
   ../tests/test_graffkit.c
+  ../tests/test_songkit.c
+  core/audio/songkit.c
   ../tests/test_sfxbank.c
   core/audio/sfxbank.c
   ../tests/test_hudkit.c
@@ -141,6 +158,18 @@ add_executable(rejet_tests
   ../tests/test_s3dkit.c
   core/audio/s3dkit.c
   ../tests/test_padkit.c
+  ../tests/test_padmap.c
+  ../tests/test_btnkit.c
+  ../tests/test_titlekit.c
+  ../tests/test_pickit.c
+  ../tests/test_softdraw.c
+  core/ui/softdraw.c
+  core/ui/pickit.c
+  core/ui/btnkit.c
+  core/ui/titlekit.c
+  ../tests/test_bindkit.c
+  core/input/bindkit.c
+  core/input/padmap.c
   core/input/padkit.c
   ../tests/test_camkit.c
   ../tests/test_photokit.c

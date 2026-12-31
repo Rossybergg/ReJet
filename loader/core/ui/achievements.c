@@ -12,6 +12,7 @@
 #include "ui/achievements.h"
 #include "ui/hud.h"
 #include "ui/menu.h"
+#include "ui/uisound.h"
 #include "audio/dsound.h"
 #include "disc.h"
 
@@ -26,32 +27,19 @@ static AchState g_state;
 static AchSnapshot g_snap;
 static WCHAR g_file[MAX_PATH];
 static int g_ready;
-static unsigned char *g_bank; /* the radio DJ's sound bank, read from the player's own game; kept for the sound */
 static SfxWave g_sound;
 static int g_have_sound;
 
 /* The unlock sound: the DJ's "goal" call, sound 3 in Media\Sounds\SE\se_djk.dat (the user's pick, 2026-12-14). Read
  * from the game the player installed, never shipped. Played by ReJet's mixer, not the game's buffers or CRI ADX. */
-#define SOUND_BANK L"\\Media\\Sounds\\SE\\se_djk.dat"
+#define SOUND_BANK L"se_djk.dat"
 #define SOUND_INDEX 3
 
 static void load_sound(void)
 {
-    WCHAR path[MAX_PATH];
-    HANDLE h;
-    DWORD size, got = 0;
-    swprintf(path, MAX_PATH, L"%ls" SOUND_BANK, io_disc_dir());
-    h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    if (h == INVALID_HANDLE_VALUE) {
-        log_printf("achievements: no unlock sound (can't open the DJ's sound bank)\n");
-        return;
-    }
-    size = GetFileSize(h, NULL);
-    if (size != INVALID_FILE_SIZE && size < (16u << 20) && (g_bank = (unsigned char *)malloc(size)) != NULL)
-        ReadFile(h, g_bank, size, &got, NULL);
-    CloseHandle(h);
-    g_have_sound = g_bank && got == size && sfxbank_find(g_bank, got, SOUND_INDEX, &g_sound);
-    log_printf("achievements: unlock sound %s\n", g_have_sound ? "ready" : "not found in the bank");
+    static const unsigned index = SOUND_INDEX;
+    g_have_sound = ui_sound_load(SOUND_BANK, &index, &g_sound, 1);
+    log_printf("achievements: unlock sound %s\n", g_have_sound ? "ready" : "not found on the disc");
 }
 
 /* The file is written on a thread of its own: getting it safely onto the disk takes about 7 ms on an SSD and more on
@@ -125,6 +113,25 @@ void achievements_init(void)
     flow_install(); /* which mission is playing: achievements count in the story only */
     g_ready = 1;
     log_printf("achievements: %d of %d unlocked\n", achkit_unlocked(&g_state), achkit_count());
+}
+
+int achievements_souls(int area)
+{
+    const int *of = (const int *)(UINT_PTR)SOUL_AREAS;
+    int n = 0;
+    for (int i = 0; i < ACH_SOULS_MAX; i++)
+        n += area < 0 ? of[i] >= 0 : of[i] == area;
+    return n;
+}
+
+int achievements_souls_owned(void)
+{
+    const int *of = (const int *)(UINT_PTR)SOUL_AREAS;
+    const unsigned *owned = (const unsigned *)(UINT_PTR)(PROGRESS + 0xF8);
+    int n = 0;
+    for (int i = 0; i < ACH_SOULS_MAX; i++)
+        n += of[i] >= 0 && (owned[i >> 5] >> (i & 31) & 1);
+    return n;
 }
 
 static void read_game(AchSnapshot *s)

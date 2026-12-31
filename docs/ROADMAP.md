@@ -2,18 +2,19 @@
 
 What's being worked on, what comes after, and what each release delivered. Plans change with what testing finds. How things were done is in [PROGRESS.md](PROGRESS.md), open problems in [KNOWN_BUGS.md](KNOWN_BUGS.md), and enhancements in [ENHANCEMENTS.md](ENHANCEMENTS.md).
 
-## Alpha 12: Your controls, your music
+## Alpha 13: Performance and polish
 
-- **Controllers** ([issue 11](https://github.com/Rossybergg/ReJet/issues/11)): pads that aren't XInput, such as an 8BitDo in D-Input mode or a PlayStation pad, without Steam Input. SDL is the likely way. It would be ReJet's first third-party library, so what it brings is looked at before deciding.
-- **Remapping** for controllers and the keyboard, extra buttons included, and button prompts that match the pad.
-- **Custom soundtrack:** your own music from a folder, the way the Xbox played music from its hard disk.
+A small finishing release, planned as the last with new features before 1.0 (the user, 2026-12-30).
 
-## Alpha 13: Smooth everywhere
-
+- **Hitches:** find and smooth out what's left, starting with the quarter of a second on entering a new area (KNOWN_BUGS.md).
 - **Less work per frame**, above all for longer draw distances on the Steam Deck.
-- **The white effects on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10)); sooner if its cause is found.
-- **The Japanese disc.**
-- **Smooth motion above 60 fps, a trial:** the camera alone first, dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
+- **Smooth motion above 60 fps, one last trial:** drawing in-between frames, the camera alone first; dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
+- **Shimmering windows and walls, one last try** ([SHIMMER.md](SHIMMER.md)), with **an "Insane" draw distance** to see what drawing everything does, for pop-in too.
+- **The white effects on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10)); it needs more information from the player who saw it.
+- **What players report** from 0.12.0, above all what hasn't been tried with the real thing yet: PlayStation and Nintendo controllers ([issue 11](https://github.com/Rossybergg/ReJet/issues/11)), three and four-player matches, and custom music on the Steam Deck.
+- If there's time: the Classic Garage's Graffiti icon on the Steam Deck. ReJet's own Garage menu comes first.
+
+An alpha 14 only if the fixes need one.
 
 ## Beta, when
 
@@ -23,14 +24,18 @@ What's being worked on, what comes after, and what each release delivered. Plans
 - every versus mode has been checked;
 - other players have finished the game too.
 
+## Release candidates, then 1.0
+
+After alpha 13, fixes only: finish the story on the NTSC-U disc, check every versus mode, and fix what players find. Once the list above is met, 1.0.0 goes out as release candidates for players to test, as many as it takes, and then as 1.0.0.
+
 ## Backlog
 
 Not promised, in no order:
 
+- **The Japanese disc**, if players ask for it.
 - **Precise depth:** a reversed floating-point depth buffer, so layers a model puts almost on top of each other keep their order on every graphics chip (the Garage's Graffiti icon on the Deck). It changes every 3D draw, so it needs a release's worth of testing.
-- **Shimmering windows** (Chuo Street, 99th Street): the cause and what has been tried are in [SHIMMER.md](SHIMMER.md).
 - **The ReJet HUD in OBS's Game Capture** with anti-aliasing on. OBS reads render target 0, so bind the back buffer just before PresentEx and the game's surface again after it, then restore the viewport, which SetRenderTarget resets.
-- **The ReJet HUD's last pieces:** the race finish time, race item 1 (shown as "!"), the yellow tile's other states, the unknown nodes 0x101BC0, 0x1017A0 and 0x105A90, and 3 or 4 players.
+- **The ReJet HUD's last pieces:** the race finish time, race item 1 (shown as "!"), the yellow tile's other states, the unknown nodes 0x101BC0 and 0x105A90.
 - **To check against the original:** the camera going through scenery, and incoming calls that sometimes cut off near the end.
 - **Saves from a real Xbox or xemu:** those are signed with the console's key, which ReJet leaves empty and can't ship; see whether the game accepts one.
 - **Mission times and personal bests**, an accessibility page, HD texture packs, supersampling (it needs the game's picture kept apart from the swap chain, and a better downscale).
@@ -64,3 +69,4 @@ Not planned:
 | 0.10.2 | 2026-12-23 | 10 | Hotfix: textures going missing in a long session, and then a crash, because ReJet never freed the graphics memory the game had finished with. |
 | 0.10.3 | 2026-12-29 | 10 | ReJet says so when it crashes and offers its log, the achievements file is saved whole or not at all, and the freeze report can no longer crash the game. |
 | 0.11.0 | 2026-12-29 | 11 | The Butter Update: frames finished before they're due, so motion is even; the whole PAL story played through on a Steam Deck; portable setup (issue 12); combo totals, Jet Technique's HUD (issue 15) and the story's last achievement (issue 16) fixed; a rare hang at start-up fixed. The release gate now also plays the NTSC-U disc, saves and loads, and limits memory growth. |
+| 0.12.0 | 2026-12-31 | 12 | The year-end update: over 25 of the game's screens redrawn in ReJet's style (Menus: Classic / ReJet), VS Mode redesigned with the ReJet HUD for up to four players, custom music with a now playing pop-up, PlayStation, Nintendo and D-Input controllers with matching button icons (issue 11), full remapping, Velocity 2.0, and a separate soundtrack, ReJet OST Vol.1. |
