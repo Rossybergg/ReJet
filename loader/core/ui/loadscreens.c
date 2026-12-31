@@ -26,6 +26,7 @@
 #include "disc.h"
 #include "kernel.h"
 #include "settings.h"
+#include "ui/gamemenus.h"
 #include "ui/loadscreens.h"
 #include "ui/menu.h"
 
@@ -47,6 +48,12 @@ static int ours(void) /* our lettering is English */
     return g_settings.title_menu && AT(LANGUAGE, 0) == 1;
 }
 
+static void *object(int number)
+{
+    unsigned char *all = *(unsigned char **)(UINT_PTR)GAME_OBJECTS;
+    return all ? *(void **)(all + 0x98 + number * 4) : NULL;
+}
+
 static void __fastcall loading_draw(void *self, void *edx, int pass)
 {
     if (AT(self, 0x98) == 1 && !(AT(self, 0xA4) & 2) && ours() && menu_loading_draw())
@@ -54,17 +61,25 @@ static void __fastcall loading_draw(void *self, void *edx, int pass)
     g_loading(self, edx, pass);
 }
 
+static int message_kind(const void *box);
+
+/* Loading is over but a message is still up (graffiti that's gone, for one), and what comes next already runs behind it.
+ * The game's picture is far behind both; ReJet's covers all that was drawn before it, so it makes way for the player
+ * select, and the message goes on top of it again. */
 static void __fastcall loading_after_draw(void *self, void *edx, int pass)
 {
-    if ((AT(self, 0xA4) & 8) && !(AT(self, 0xA4) & 2) && ours() && menu_loading_draw())
-        return;
+    if ((AT(self, 0xA4) & 8) && !(AT(self, 0xA4) & 2) && ours()) {
+        const void *box = object(MESSAGE_BOX);
+        if (gamemenus_select_shown())
+            return;
+        if (menu_loading_draw()) {
+            const int kind = box ? message_kind(box) : -1;
+            if (kind >= 0)
+                menu_message(kind, AT(box, 0x9C));
+            return;
+        }
+    }
     g_loading_after(self, edx, pass);
-}
-
-static void *object(int number)
-{
-    unsigned char *all = *(unsigned char **)(UINT_PTR)GAME_OBJECTS;
-    return all ? *(void **)(all + 0x98 + number * 4) : NULL;
 }
 
 /* Which of the messages ReJet says itself the game's box holds: FILES_*. */

@@ -10,3 +10,5 @@ void gamemenus_install(void);
 /* Whether this draw method is one now in place of 0xFA1D0 (the map's scrolling line, and the words of the DJ's spoken
  * calls). */
 int gamemenus_news_method(unsigned long draw);
+/* ReJet's player select was drawn this frame or the last. */
+int gamemenus_select_shown(void);

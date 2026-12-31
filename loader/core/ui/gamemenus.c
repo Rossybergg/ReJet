@@ -186,6 +186,13 @@ static void emblems_draw(void *origin, void *const *model, const SkaterEmblem *e
     nearer(renderer, 0);
 }
 
+static unsigned long g_select_frame; /* when ReJet's player select was last drawn */
+
+int gamemenus_select_shown(void)
+{
+    return g_select_frame && d3d_frame() - g_select_frame <= 1;
+}
+
 static void __fastcall select_draw(void *self, void *edx, int pass)
 {
     const int state = AT(self, 0x44), sel = AT(self, 0x5C);
@@ -220,6 +227,7 @@ static void __fastcall select_draw(void *self, void *edx, int pass)
             for (int i = 0; i < 3; i++)
                 model[i] = *(void **)((unsigned char *)self + 0x60 + id[i] * 4);
             emblems_draw((unsigned char *)self + 0x4C, model, e, 3, v.stretch);
+            g_select_frame = d3d_frame();
             return;
         }
     }
