@@ -2,17 +2,7 @@
 
 What's being worked on, what comes after, and what each release delivered. Plans change with what testing finds. How things were done is in [PROGRESS.md](PROGRESS.md), open problems in [KNOWN_BUGS.md](KNOWN_BUGS.md), and enhancements in [ENHANCEMENTS.md](ENHANCEMENTS.md).
 
-## Alpha 12: The year-end update
-
-Two releases in one (the user, 2026-12-30): your controls and your music, and the ReJet menus. Aimed at New Year.
-
-- **Controllers** ([issue 11](https://github.com/Rossybergg/ReJet/issues/11)): pads that aren't XInput, such as an 8BitDo in D-Input mode or a PlayStation pad, without Steam Input. SDL reads them (the user's decision, 2026-12-30). In, with button icons that match the pad, the game's own pictures of buttons included; still to be tried with real pads.
-- **Remapping** for controllers and the keyboard, extra buttons included. In (Controls > Change buttons and keys); still to be played by hand.
-- **Custom soundtrack:** your own music from a folder, played in place of the game's songs, with a "now playing" pop-up for both. In (Audio page); played by hand on the PC, still to be tried on the Steam Deck. The game's program shows no sign of the Xbox's own soundtrack feature (no soundtrack library function or file name found, 2026-12-30), so ReJet does all of it.
-- **The ReJet menus:** each of the game's old menus redrawn sharp, in ReJet's style, keeping what makes it feel like JSRF. One setting, **Menus: Classic / ReJet**, brings the originals back. In: the title menu, the file screen, Now Loading, the player select, the briefing before a mission, the map with its GG Notebook, the Garage's menus with the graffiti editor, VS Mode's, and the game's questions and messages.
-- **The rest of ReJet's look to match.** In: the ReJet menu, the HUD (Velocity 2.0), calls on their own strip, Graffiti Wars' score boxes, photo mode's options, the splash and the setup window. Still to be tried on the Steam Deck, in split screen and in a real versus match.
-
-## Alpha 13: Smooth everywhere
+## Alpha 13: Performance and polish
 
 A small finishing release, planned as the last with new features before 1.0 (the user, 2026-12-30).
 
@@ -21,7 +11,7 @@ A small finishing release, planned as the last with new features before 1.0 (the
 - **Smooth motion above 60 fps, one last trial:** drawing in-between frames, the camera alone first; dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
 - **Shimmering windows and walls, one last try** ([SHIMMER.md](SHIMMER.md)), with **an "Insane" draw distance** to see what drawing everything does, for pop-in too.
 - **The white effects on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10)); it needs more information from the player who saw it.
-- **What players report** from 0.12.0.
+- **What players report** from 0.12.0, above all what hasn't been tried with the real thing yet: PlayStation and Nintendo controllers ([issue 11](https://github.com/Rossybergg/ReJet/issues/11)), three and four-player matches, and custom music on the Steam Deck.
 - If there's time: the Classic Garage's Graffiti icon on the Steam Deck. ReJet's own Garage menu comes first.
 
 An alpha 14 only if the fixes need one.
@@ -79,3 +69,4 @@ Not planned:
 | 0.10.2 | 2026-12-23 | 10 | Hotfix: textures going missing in a long session, and then a crash, because ReJet never freed the graphics memory the game had finished with. |
 | 0.10.3 | 2026-12-29 | 10 | ReJet says so when it crashes and offers its log, the achievements file is saved whole or not at all, and the freeze report can no longer crash the game. |
 | 0.11.0 | 2026-12-29 | 11 | The Butter Update: frames finished before they're due, so motion is even; the whole PAL story played through on a Steam Deck; portable setup (issue 12); combo totals, Jet Technique's HUD (issue 15) and the story's last achievement (issue 16) fixed; a rare hang at start-up fixed. The release gate now also plays the NTSC-U disc, saves and loads, and limits memory growth. |
+| 0.12.0 | 2026-12-31 | 12 | The year-end update: over 25 of the game's screens redrawn in ReJet's style (Menus: Classic / ReJet), VS Mode redesigned with the ReJet HUD for up to four players, custom music with a now playing pop-up, PlayStation, Nintendo and D-Input controllers with matching button icons (issue 11), full remapping, Velocity 2.0, and a separate soundtrack, ReJet OST Vol.1. |
