@@ -8,6 +8,7 @@
   <a href="#getting-started">Getting started</a> &nbsp;•&nbsp;
   <a href="#playing-on-a-steam-deck">Steam Deck</a> &nbsp;•&nbsp;
   <a href="#features">Features</a> &nbsp;•&nbsp;
+  <a href="#rejet-ost-vol1">ReJet Radio</a> &nbsp;•&nbsp;
   <a href="#guides">Guides</a> &nbsp;•&nbsp;
   <a href="#faq">FAQ</a> &nbsp;•&nbsp;
   <a href="#found-a-bug">Report a bug</a> &nbsp;•&nbsp;
@@ -30,9 +31,9 @@ Skate through Tokyo-to at 60 FPS in widescreen, with your own music on the radio
 > [!IMPORTANT]
 > You'll need your own **European (PAL) or North American (NTSC-U) Xbox copy** as an ISO or extracted game folder. No game files are included.
 >
-> **Jet Set Radio Future is 100% playable in ReJet, from start to finish:** the whole story can be completed.
+> **Playable from start to finish.** The complete European (PAL) story has been played through on Steam Deck, from the opening mission to the end credits. The North American (NTSC-U) release is also supported, although it has had less testing.
 >
-> ReJet is still in **alpha**, so expect some bugs. The European (PAL) story has been played through in full; the North American (NTSC-U) version has had less testing. [Let us know if you hit a bug](#found-a-bug).
+> ReJet is still in **alpha**, so expect some bugs. [Let us know if you hit a bug](#found-a-bug).
 
 [![Skating over Shibuya with the ReJet HUD](docs/images/gameplay.png)](https://www.youtube.com/watch?v=yMTxnX0gxN0)
 
@@ -43,7 +44,9 @@ Skate through Tokyo-to at 60 FPS in widescreen, with your own music on the radio
 - **The old menus, reborn.** The game's blurry 2002 menus redrawn, sharp at any resolution. The originals are [one setting away](#new-menus).
 - **[Your own music](#your-own-music)** in place of the game's, with a "now playing" pop-up.
 - **[PlayStation, Nintendo and D-Input controllers](#controllers)**, with matching button icons, and every button and key yours to change.
-- **[A sharper HUD](#three-hud-styles)**, now for three and four players too.
+- **[Local multiplayer, redesigned](#local-multiplayer).** New match setup, character select, graffiti cards and countdowns, with the ReJet HUD for up to four players.
+- **[Velocity 2.0](#three-hud-styles)**, a sharper ReJet HUD to match the new menus.
+- **[ReJet OST Vol.1](#rejet-ost-vol1)**, eight original songs to skate to.
 
 See the [release notes](https://github.com/Rossybergg/ReJet/releases) for the full list.
 
@@ -61,7 +64,7 @@ See the [release notes](https://github.com/Rossybergg/ReJet/releases) for the fu
 <details>
 <summary><strong>Supported discs and regional differences</strong></summary>
 
-ReJet supports the **European (PAL) Xbox release**, sold in Europe and Australia, and the **North American (NTSC-U) release**. The PAL release has had the most testing; the NTSC-U release has been played through its opening, with the HUD, achievements, custom graffiti and photo mode checked. Support for the Japanese release is planned.
+ReJet supports the **European (PAL) Xbox release**, sold in Europe and Australia, and the **North American (NTSC-U) release**. The PAL release has had the most testing; the NTSC-U release has been played through its opening, with the HUD, achievements, custom graffiti and photo mode checked. The Japanese release may follow if players ask for it.
 
 Each release keeps its own saves and graffiti designs. Achievements are shared between them.
 
@@ -128,6 +131,20 @@ Drop your songs in a folder and skate to them, with a "now playing" pop-up on 13
 
 **[How to add your own music](docs/guides/CUSTOM_MUSIC.md)**
 
+### ReJet OST Vol.1
+
+<p align="center"><img src="docs/images/ost_vol1.png" width="420" alt="ReJet OST Vol.1 album cover"></p>
+
+Looking for something new to skate to? Eight original songs made for ReJet, free to download and play in the game. Tune in to ReJet Radio on 132 FM and take them for a spin around Tokyo-to.
+
+**[Download ReJet OST Vol.1](https://github.com/Rossybergg/ReJet/releases/download/v0.12.0/ReJet-OST-Vol.1.zip)** (MP3, 62 MB)
+
+*ReJet Theme · Wet Paint! · Shutters Down · Exact Change · No Ticket · Low Battery · Rooftop Weather · Dead Air*
+
+To play them in ReJet, unzip the album into your [music folder](docs/guides/CUSTOM_MUSIC.md) and set **Audio > Music** to Custom.
+
+You may share the songs for free and use them in videos and streams about ReJet, with credit to "ReJet OST Vol.1 by ReJet". Please don't sell them or upload them as your own.
+
 ### Custom graffiti
 
 Put your own pictures on the walls of Tokyo-to. Drop in a PNG or JPEG, choose a size and save it as a design. You don't need to draw anything in the game's editor.
@@ -164,13 +181,20 @@ Earn **72 achievements** for graffiti, Graffiti Souls, characters, the story and
 
 ### Three HUD styles
 
-Choose one under **Game > HUD**, and its size under **Game > HUD size**.
+Switch at any time under **Game > HUD**, and set the size to suit your screen under **Game > HUD size**.
 
-| HUD | Description |
-|---|---|
-| **ReJet** (default) | An original HUD inspired by the game's style: speed, health, boost, trick names and combos, graffiti progress, area names and objectives. Works in single-player, practice and versus for up to four players. Radio calls, speech bubbles and countdowns match it. |
-| **Refined** | The original HUD redrawn in a cel-shaded style, sharp at modern resolutions. Single-player only; split screen uses Classic. |
-| **Classic** | The original Xbox HUD, unchanged. |
+| Classic | Refined | ReJet |
+|---|---|---|
+| ![The Classic HUD](docs/images/hud-classic.png) | ![The Refined HUD](docs/images/hud-refined.png) | ![The ReJet HUD](docs/images/hud-rejet.png) |
+| The original Xbox HUD, unchanged. | The original design, redrawn for modern screens. Single-player only; split screen uses Classic. | Our own design, and the default. |
+
+**The ReJet HUD, Velocity 2.0,** brings the style of the new menus into play while keeping your view of Tokyo-to clear:
+
+- Speed, health and boost at a glance.
+- Trick names and combos as you land them.
+- Area names, objectives and graffiti progress.
+- Redrawn radio calls, speech bubbles and countdowns.
+- Up to four players in split screen.
 
 | | |
 |---|---|
@@ -274,15 +298,23 @@ The original game updates 60 times per second. See the [roadmap](#roadmap) for d
 
 ## Roadmap
 
-ReJet's priority is making the original game as stable and compatible as possible while continuing to improve the PC experience.
+With most of ReJet's major features in place, the focus is moving to stability, performance and compatibility on the way to a release candidate. These are plans rather than promises.
 
-- **Alpha 12 (out now), the year-end update:** new menus, your own music, more controllers, button remapping and a sharper HUD.
-- **Alpha 13, smooth everywhere:** a small finishing release: fewer hitches and better performance, above all on the Steam Deck. It also has one more try at smoother motion above 60 fps and at shimmering walls.
+**Alpha 13: Performance & Polish**
 
-**Longer-term ideas:**
+- Fewer hitches and steadier frame pacing.
+- Better performance, above all on the Steam Deck.
+- Exploring smoother motion on high-refresh displays. [Read more about high frame rates](docs/HIGH_FRAME_RATE.md).
+- Work on distant shimmering and other visual glitches.
+- Fixes for the bugs you report.
 
+**Towards 1.0**
+
+- Release candidates, with wider testing on more PCs, controllers and both supported discs.
+- The Japanese release, if players ask for it.
 - HD texture pack support.
-- Experimental smooth-motion support for high-refresh-rate displays. The original game logic runs at 60 updates per second, so higher displayed frame rates would require interpolation. [Read more about high frame rates](docs/HIGH_FRAME_RATE.md).
+
+Your testing and feedback play a big part in getting ReJet to its first stable release.
 
 See the [full enhancement list](docs/ENHANCEMENTS.md) and [development roadmap](docs/ROADMAP.md) for more details.
 
@@ -326,20 +358,6 @@ If ReJet crashes, a message says so and can show you the file to send: `loader.l
 For release announcements, help and a chat with other players, join the [ReJet Discord](https://discord.gg/BWtm7c2KBj).
 
 Thanks to everyone who has played ReJet, reported issues and shared feedback.
-
-## ReJet OST Vol.1
-
-<p align="center"><img src="docs/images/ost_vol1.png" width="420" alt="ReJet OST Vol.1 album cover"></p>
-
-Eight original songs made for ReJet, free to download and play in the game.
-
-**[Download ReJet OST Vol.1](https://github.com/Rossybergg/ReJet/releases/download/v0.12.0/ReJet-OST-Vol.1.zip)** (MP3, 63 MB)
-
-*ReJet Theme · Wet Paint! · Shutters Down · Exact Change · No Ticket · Low Battery · Rooftop Weather · Dead Air*
-
-To play them in ReJet, unzip the album into your [music folder](docs/guides/CUSTOM_MUSIC.md) and set **Audio > Music** to Custom.
-
-You may share the songs for free and use them in videos and streams about ReJet, with credit to "ReJet OST Vol.1 by ReJet". Please don't sell them or upload them as your own.
 
 ## ReJet media
 
@@ -385,7 +403,9 @@ ReJet was developed independently and does not use code from other JSRF decompil
 
 ### AI-assisted development
 
-ReJet is a human-led project developed with AI assistance. Most of its code and development notes were written with [Claude Code](https://claude.com/claude-code) (Anthropic), with human direction, review and hands-on playtesting.
+ReJet is an independent, human-led project. [Claude Code](https://claude.com/claude-code) (Anthropic) has been used extensively throughout, including to write most of the code and technical documentation.
+
+The project's direction, design decisions, review, hands-on playtesting and releases are the responsibility of its developer.
 
 ## Disclaimer
 
