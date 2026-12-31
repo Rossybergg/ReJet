@@ -108,6 +108,14 @@ Where the notes below differ (bar marks on every strip, sizes), this list is the
 - **The picture is the game's own texture**, from the player's disc: the portrait's draw is dropped after its texture is noted (`g_drop_draws` 2), and `flush()` draws it inside ReJet's own batch, with ReJet's state. (Drawn on its own in the middle of the HUD it left the game's state changed: every character came out black.)
 - **Calls that wait for a button** (a save point's explanation, the first time) are on the strip too since 2026-12-31 (the user): once the page is typed, the connected controller's button takes the sound bars' place.
 - **Left to the game:** talks with a question in them (Roboy's), Japanese, split screen and photo mode.
+
+### Someone joins (2026-12-31)
+
+- The game's centre banner says "Beat" has joined you! over the skater's face. With the ReJet HUD their name slams in on a yellow block at the left instead (the user's pick of three, C), the rest of the line runs out on a black strip under it, and the connected controller's button shows while the game waits for it.
+- It is the disc's own line, in its five languages: the name between the quotes, then what follows it. Anything before the name (Italian's "Ora,") is left out.
+- It never reaches the middle of the screen, where the skater stands: a longer name is smaller, not wider (the user).
+- The game's banner, its button and the small caption with the speaker's name are left out while it's up. **Left to the game:** Japanese, split screen and photo mode.
+- HUD test 11 ("Someone joins") shows it with a long name.
 - **Once decided, a bubble stays decided:** its words go a few frames before the bubble itself, and the game's empty bubble showed for a moment then (the user, 2026-12-30). A banner's bubble can be up at the same time, so each is remembered by itself.
 - `REJET_HUDTEST=5` shows a test call; `REJET_HUDLOG=1` logs each one and who draws it.
 

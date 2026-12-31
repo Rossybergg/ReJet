@@ -4384,6 +4384,76 @@ static void draw_call(const HudValues *test)
     }
 }
 
+/* Someone joins the GGs (docs/HUD.md): their name slams in on a yellow block, "has joined you!" runs out under it. It
+ * keeps to the left: they stand in the middle, so a longer name is smaller, never wider. */
+static void draw_join(const HudJoin *test)
+{
+    static double t_in, t_out, pressed, seen;
+    static HudJoin j;
+    static int was;
+    const double now = now_ms();
+    HudJoin next;
+    const int on = test ? 1 : hud_join(&next), v0 = g_nv, s0 = g_nsv;
+    const float left = canvas_left() + VS(38), middle = (canvas_left() + canvas_right()) / 2;
+    float most = middle - VS(135) - left, cap, wide, high, low = VS(44), strip, k, out, away, size, y, cx, cy;
+    if (on) {
+        if (!was || now - seen > 500)
+            t_in = now, pressed = 0;
+        j = test ? *test : next;
+        if (!j.button)
+            pressed = 0;
+        else if (!pressed)
+            pressed = now;
+        seen = now;
+    }
+    else if (was)
+        t_out = now;
+    was = on;
+    if (!j.name[0] || g_font_cap[FONT_SMALL] <= 0 || (!on && now - t_out > 220))
+        return;
+    cap = letters_height(j.name, most - VS(60), VS(82));
+    wide = letters_wide(j.name) * cap + VS(60), high = cap + VS(38);
+    y = DY(330) - high / 2;
+    k = progress(t_in, 170), out = ease_out(progress(t_in + 150, 200)), away = on ? 0 : clamp01((float)((now - t_out) / 220));
+    g_fade = 1;
+    if (out > 0) { /* the strip, from behind the block */
+        const float scale = VS(21) * g_scale / g_font_cap[FONT_SMALL], saved = g_tscale, x0 = left + VS(36), base = y + high + VS(29);
+        const float s = VS(28) * (pressed > 0 ? ease_back((float)((now - pressed) / 180)) : 0);
+        float words, p[8];
+        g_tscale = scale;
+        words = text_width(FONT_SMALL, j.rest);
+        if (words > most - VS(110))
+            g_tscale *= (most - VS(110)) / words, words = most - VS(110);
+        strip = words + VS(80);
+        p[0] = x0, p[1] = y + high - VS(4), p[2] = x0 + strip * out, p[3] = p[1];
+        p[4] = p[2] - VS(9), p[5] = y + high + low, p[6] = x0 - VS(9), p[7] = p[5];
+        soft_shape(p, 4, 0, 0, 1, C_INK);
+        if (out >= 1)
+            text(FONT_SMALL, x0 + VS(14), base - g_font_base[FONT_SMALL] * g_tscale / g_scale, 0, V_IVORY, j.rest);
+        g_tscale = saved;
+        if (s > VS(8)) {
+            const float bob = VS(1.6f) * sinf((float)fmod((now - pressed) / 1000, 1000) * 6);
+            button_icon(BTN_A, x0 + strip - VS(32) - s / 2, y + high + VS(20) + bob - s / 2, s);
+        }
+    }
+    {
+        const float p[8] = {left, y, left + wide, y, left + wide - VS(18), y + high, left - VS(18), y + high};
+        soft_shape(p, 4, VS(6), VS(6), 1, C_INK);
+        soft_shape(p, 4, 0, 0, 1, V_YELLOW);
+        letters(j.name, left + VS(21), y + high / 2, wide, cap, C_INK);
+    }
+    cx = left + wide / 2, cy = y + high / 2;
+    turn_drawn(v0, s0, 4, cx, cy);
+    size = 1 + 0.9f * (1 - k) * (1 - k); /* it lands from nearer the screen */
+    for (int pass = 0; pass < 2; pass++) {
+        Vertex *v = pass ? g_sv + s0 : g_v + v0;
+        for (int n = pass ? g_nsv - s0 : g_nv - v0; n > 0; n--, v++) {
+            v->x = X(cx) + (v->x - X(cx)) * size - away * away * (X(middle) - X(canvas_left()));
+            v->y = Y(cy) + (v->y - Y(cy)) * size;
+        }
+    }
+}
+
 static void draw_scores(void);
 static void draw_rejet_hud(void)
 {
@@ -4421,7 +4491,9 @@ static void draw_rejet_hud(void)
         playing = f - since >= 8;
     }
     if (hud_style_now() == 2) { /* a call shows whether the rest of the HUD is up or not, as the game's does */
+        static const HudJoin test = {"BOOGIE", "has joined you!", 1};
         draw_call(g_dbg_hudtest ? &v : NULL);
+        draw_join(g_dbg_hudtest == HUDTEST_JOINED ? &test : NULL);
         draw_scores();
         g_fade = saved;
     }

@@ -63,6 +63,12 @@ typedef struct HudCall {
     int shown;                 /* ... and how many are typed (hudkit_call_text) */
     int button;                /* it waits for A */
 } HudCall;
+/* Someone joining the GGs, which the game's centre banner says ("Beat" has joined you!): their name and the rest of it. */
+typedef struct HudJoin {
+    char name[24], rest[96];
+    int button; /* it waits for A */
+} HudJoin;
+int hud_join(HudJoin *out); /* 1 while it's up */
 /* The newest call; 1 while it's on. */
 int hud_call(HudCall *out);
 

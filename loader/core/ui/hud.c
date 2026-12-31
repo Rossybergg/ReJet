@@ -474,8 +474,7 @@ static DWORD talk_field(const unsigned char *node, int pal_offset)
     return *(const DWORD *)(node + pal_offset - (GA(0xFE6E0) != 0xFE6E0 ? 4 : 0));
 }
 
-/* If ReJet's strip shows the call held by `bubble`, takes it in and returns 1: the game's is then left out. The rest
- * stay the game's own: talks with a question to answer, and Japanese. */
+/* Whether a talk's words have a page with a question to answer. */
 static int asks_question(const unsigned char *words)
 {
     const unsigned char *const pages = *(const unsigned char *const *)(words + 0x50);
@@ -486,6 +485,8 @@ static int asks_question(const unsigned char *words)
     return 0;
 }
 
+/* If ReJet's strip shows the call held by `bubble`, takes it in and returns 1: the game's is then left out. The rest
+ * stay the game's own: talks with a question to answer, and Japanese. */
 static int read_call(unsigned char *bubble, int before)
 {
     unsigned char *face = NULL, *words = NULL;
@@ -608,6 +609,48 @@ static int take_talk(const unsigned char *bubble)
 {
     static HudTalk t;
     return read_talk(bubble, &t) && menu_talk_box(&t);
+}
+
+/* Whether the node is part of someone joining, which ReJet draws (menu.c): the banner that says so, its button (a child of
+ * the same parent), and the caption with the speaker's name at the bottom, which would say it twice. */
+static HudJoin g_join;
+static ULONG g_join_frame = (ULONG)-1000;
+
+static int join_taken(const unsigned char *node, DWORD draw)
+{
+    static const unsigned char *parent;
+    const DWORD state = draw == GA(0xF8A40) ? *(const DWORD *)(node + 0x170) : 0;
+    if (hud_style_now() != 2 || d3d_split_screen() || photo_active() || !*(const int *)(UINT_PTR)GA(0x258818)) /* Japanese */
+        return 0;
+    if (draw == GA(0xF8A40) && (*(const DWORD *)(node + 0x48) & 0x40000000u) && state >= 2 && state <= 7) {
+        const unsigned char *pages = *(const unsigned char *const *)(node + 0x50);
+        HudJoin j;
+        char text[256];
+        unsigned char marked[256];
+        int shown;
+        if (!pages || !hudkit_call_text(pages + *(const DWORD *)(node + 0x15C) * 0x114u, NULL, text, marked, sizeof text, &shown) ||
+            !hudkit_joined(text, j.name, sizeof j.name, j.rest, sizeof j.rest) || banner_is_objective(node + 0x54, state >= 3) > 0)
+            return 0;
+        j.button = state == 4;
+        if (hud_logging() && d3d_frame() - g_join_frame > 60)
+            log_printf("hud: %s joins, frame %lu\n", j.name, d3d_frame());
+        parent = *(const unsigned char *const *)(node + 0x24);
+        g_join = j;
+        if (state < 7) /* closing: ReJet's goes at once */
+            g_join_frame = d3d_frame();
+        return 1;
+    }
+    if (d3d_frame() - g_join_frame > 40) /* past the banner's own fade */
+        return 0;
+    if (*(const DWORD *)node == GA(0x1D2338))
+        return *(const unsigned char *const *)(node + 0x24) == parent;
+    return draw == GA(0xF8A40) && !strncmp((const char *)node + 0x54, "$x320$n$x", 9); /* the caption's place */
+}
+
+int hud_join(HudJoin *out)
+{
+    *out = g_join;
+    return d3d_frame() - g_join_frame <= 2;
 }
 
 int hud_call(HudCall *out)
@@ -748,7 +791,7 @@ static void hud_draw_held(unsigned char *node, int slot)
 {
     for (; node; node = *(unsigned char **)(node + 0x30)) {
         const DWORD *methods = *(const DWORD **)node;
-        if (!(*(DWORD *)(node + 4) & 0x40000) && !bubble_taken(node, methods[3])) {
+        if (!(*(DWORD *)(node + 4) & 0x40000) && !bubble_taken(node, methods[3]) && !join_taken(node, methods[3])) {
             ((MatrixFn)(UINT_PTR)GA(0x1BB480))();
             ((NodeDraw)(UINT_PTR)methods[slot])(node, NULL, 0);
             ((MatrixFn)(UINT_PTR)GA(0x1BB510))();
@@ -790,7 +833,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540) || draw == GA(0xFBD40) ||
                                    draw == GA(0xFA1D0) || gamemenus_news_method(draw)))
                 skip = 1;
-            if (bubble_taken(node, draw))
+            if (bubble_taken(node, draw) || join_taken(node, draw))
                 skip = 1;
             if (draw == GA(0x10D480) && hud_style_now() == 2 && menu_scores_ready() && read_scores(node))
                 skip = 1;

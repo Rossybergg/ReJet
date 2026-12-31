@@ -20,6 +20,11 @@ int hudkit_message_text(const unsigned char *s, char *out, int cap);
  * none, for Japanese text, or if it doesn't fit in `cap`. */
 int hudkit_call_text(const unsigned char *page, const unsigned char *typed, char *text, unsigned char *marked, int cap, int *shown);
 
+/* "Beat" has joined you!, in any of the disc's languages: takes the name between the quotes, in capitals, into `name` and
+ * what comes after it into `rest`, on one line. 0 if `text` (a page's plain text) isn't a line with a name of plain
+ * letters in quotes and words after it. */
+int hudkit_joined(const char *text, char *name, int name_cap, char *rest, int rest_cap);
+
 /* The call strip's one or two lines: `text`'s '\n's are moved. One line if `one_line` says it fits, unless the break is
  * where the marking changes; more than two become two, split at the space nearest the middle. */
 void hudkit_call_lines(char *text, const unsigned char *marked, int one_line);
@@ -214,6 +219,7 @@ enum {
     HUDTEST_SOUL,      /* a graffiti soul picked up */
     HUDTEST_TAGS,      /* the last tag of an area sprayed */
     HUDTEST_RACE,      /* a race: timer, position and lap */
+    HUDTEST_JOINED,    /* someone joins the GGs, with one of the longer names */
     HUDTEST_COUNT
 };
 #define HUDTEST_LOOP 6.0f

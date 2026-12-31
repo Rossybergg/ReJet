@@ -480,6 +480,30 @@ void test_hudkit(void)
         memset(&v, 0, sizeof v);
         v.cans = 3;
         v.item = -1;
+        { /* someone joins, as each language on the disc says it */
+            static const struct { const char *line, *name, *rest; } joins[] = {
+                {"\"Beat\" has joined you!", "BEAT", "has joined you!"},
+                {"\"Beat\" s'est joint \xE0 toi ! ", "BEAT", "s'est joint \xE0 toi !"},
+                {"\"Beat\" hat sich\ndir angeschlossen!", "BEAT", "hat sich dir angeschlossen!"},
+                {"\xA1\"Clutch\" est\xE1 contigo! ", "CLUTCH", "est\xE1 contigo!"},
+                {"Ora, \"Boogie\" \xE8 con te! ", "BOOGIE", "\xE8 con te!"},
+            };
+            char name[24], rest[96], tiny[4];
+            for (int i = 0; i < 5; i++) {
+                CHECK_EQ(hudkit_joined(joins[i].line, name, sizeof name, rest, sizeof rest), 1);
+                CHECK(strcmp(name, joins[i].name) == 0);
+                CHECK(strcmp(rest, joins[i].rest) == 0);
+            }
+            CHECK_EQ(hudkit_joined("", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("Spray the backs!", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"Beat", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"\" has joined you!", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"Beat\"", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("Head for the so-called \"Graffiti\" now", name, sizeof name, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"Beat\" has joined you!", tiny, sizeof tiny, rest, sizeof rest), 0);
+            CHECK_EQ(hudkit_joined("\"Beat\" has joined you!", name, sizeof name, tiny, sizeof tiny), 1);
+            CHECK(strcmp(tiny, "has") == 0);
+        }
         hudkit_test_state(&v, HUDTEST_OFF, 1);
         CHECK_EQ(v.cans, 3); /* off: untouched */
         CHECK_EQ(v.show_cans, 0);

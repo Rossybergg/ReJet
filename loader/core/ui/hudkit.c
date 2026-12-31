@@ -220,6 +220,29 @@ void hudkit_call_lines(char *text, const unsigned char *marked, int one_line)
         text[best] = '\n';
 }
 
+int hudkit_joined(const char *text, char *name, int name_cap, char *rest, int rest_cap)
+{
+    const char *open = strchr(text, '"'), *close = open ? strchr(open + 1, '"') : NULL;
+    int n = 0;
+    if (!close || close == open + 1 || close - open - 1 >= name_cap || open - text > 8) /* 8: "Ora, " and the like */
+        return 0;
+    for (const char *p = open + 1; p < close; p++) {
+        const char c = *p >= 'a' && *p <= 'z' ? (char)(*p - 'a' + 'A') : *p;
+        if ((c < 'A' || c > 'Z') && c != '-')
+            return 0;
+        name[n++] = c;
+    }
+    name[n] = 0;
+    n = 0;
+    for (const char *p = close + 1; *p && n < rest_cap - 1; p++)
+        if ((*p != ' ' && *p != '\n') || (n && rest[n - 1] != ' '))
+            rest[n++] = *p == '\n' ? ' ' : *p;
+    while (n && rest[n - 1] == ' ')
+        n--;
+    rest[n] = 0;
+    return n > 0;
+}
+
 const char *hudkit_caller(int picture)
 {
     switch (picture) { /* 23, 27, 28, 31, 33, 36 and 37 are the game's own placeholders: a number on white */
@@ -687,7 +710,7 @@ const char *hudkit_test_name(int test)
 {
     static const char *const names[HUDTEST_COUNT] = {"Off",       "Boost ready", "Health",     "Area name",
                                                      "Objective", "Call",        "Items",      "Combo",
-                                                     "Soul",      "Area done",   "Race"};
+                                                     "Soul",      "Area done",   "Race",       "Someone joins"};
     return test >= 0 && test < HUDTEST_COUNT ? names[test] : "Off";
 }
 
