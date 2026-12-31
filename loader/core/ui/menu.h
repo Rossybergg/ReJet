@@ -67,6 +67,7 @@ typedef struct SkaterViews {
 } SkaterViews;
 typedef struct SkaterScreen {
     int sel;                   /* the chosen one's place in the list */
+    int next;                  /* the next there is to pick: the game steps over the ones still locked */
     const char *name[3];       /* the one before, the chosen one, the next, in capitals */
     float stat[SKATER_STATS];  /* 0 to 1 */
     int chosen, busy, can_go_back;

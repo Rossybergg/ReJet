@@ -5552,7 +5552,7 @@ int menu_skater_views(SkaterViews *v)
 
 static struct {
     double last, t_in, t_move, t_chosen; /* last drawn; came up; the skater changed; was chosen (ms) */
-    int sel, dir;
+    int sel, next, dir;
     float stat[SKATER_STATS]; /* the bars, on their way to the skater's */
 } g_skater;
 
@@ -5604,10 +5604,11 @@ int menu_skater_draw(const SkaterScreen *k, SkaterEmblem out[3])
         g_skater.sel = k->sel;
     }
     if (k->sel != g_skater.sel) {
-        g_skater.dir = k->sel == g_skater.sel + 1 || (k->sel < g_skater.sel && k->sel != g_skater.sel - 1) ? 1 : -1;
+        g_skater.dir = k->sel == g_skater.next ? 1 : -1;
         g_skater.sel = k->sel;
         g_skater.t_move = t;
     }
+    g_skater.next = k->next;
     if (!k->chosen)
         g_skater.t_chosen = 0;
     else if (g_skater.t_chosen == 0)

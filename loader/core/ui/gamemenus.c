@@ -217,6 +217,7 @@ static void __fastcall select_draw(void *self, void *edx, int pass)
             k.name[i] = names[i];
         }
         k.sel = sel;
+        k.next = place[2];
         k.chosen = state == STATE_CHOSEN;
         k.busy = state != STATE_CHOOSING;
         k.can_go_back = all && AT(all, 0x7868 + FLAG_FROM_MAP * 4) == 1;
