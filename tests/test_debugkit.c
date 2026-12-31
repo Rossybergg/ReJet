@@ -54,6 +54,9 @@ void test_debugkit(void)
                  0); /* the title's folder, opened to list it */
         CHECK_EQ(debugkit_blocks_save(L"X:\\rejet\\hdd\\Partition1\\UDATA\\49470018\\NEW", u_dir, 0x00100001u, 2, 0x21),
                  1); /* a new save slot */
+        CHECK_EQ(debugkit_blocks_save(L"X:\\rejet\\hdd\\Partition1\\UDATA\\49470018\\ABC\\", u_dir, 0x00110101u, 1, 0x4021),
+                 1); /* a save slot opened to delete it, as after a refused save (the user's design, 2026-12-31) */
+        CHECK_EQ(debugkit_blocks_save(save, u_dir, 0x80100080u, 1, 0x1060), 1); /* deleted on closing */
         CHECK_EQ(debugkit_blocks_save(L"X:\\rejet\\hdd\\Partition5\\Media\\x.dat", u_dir, 0x40000000u, 5, 0), 0);
         CHECK_EQ(debugkit_blocks_save(NULL, u_dir, 0x40000000u, 5, 0), 0);
     }

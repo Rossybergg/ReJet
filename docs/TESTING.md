@@ -32,7 +32,7 @@ With the ReJet menu open, press **LB, RB, LB, RB, Y** on a controller (or type `
 
 Not every mission can be jumped to from anywhere: mission 0252 (a later one in 99th Street) crashed loading after a jump from the Garage (a stale object read at 0x11B6E4, 2026-12-13), probably a story event that needs an earlier step. Go to an area (its first mission) is the safe way.
 
-Once a tool that changes the game is used (the jump, or a player tool), **saving is blocked until ReJet closes**: writing a save is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
+Once a tool that changes the game is used (the jump, or a player tool), **saving is blocked until ReJet closes**: writing or deleting a save or a graffiti design is refused (reading still works), and a DEBUG tag says so. Nothing about it is stored, so the next start saves as usual and the menu is locked again. How it works: docs/SUBSYSTEMS.md ("Areas, stages and missions").
 
 **Restart ReJet** (on the Quit page, not only in debug): ReJet closes and starts again with the same command line, back at the title. The new one waits for the old one to be gone (up to 15 s) before it opens its log and window. Saving works again after a restart.
 
