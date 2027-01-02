@@ -728,4 +728,4 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 ## 2027-01-02 — The single late frames
 
 - **Measured** (`REJET_PERFLOG=1`, the user's play, Windows 11, i9-9900KF): on the Balanced power plan, 4.9 heavy late frames a minute over 12 minutes, 45 of 60 of them in the 1.5% of frames where the processor ran slowest (the probe: 110 us and over, 32 at full speed). On High performance: 0.2 a minute over 5 minutes, and 2.5 ms of work a frame instead of 4.0.
-- **Not ReJet's work, then, but the clock:** a few milliseconds of work a frame leaves Windows free to slow the core. Process power throttling was already off. Next: keep the core awake between frames.
+- **Not ReJet's work, then, but the clock:** a few milliseconds of work a frame leaves Windows free to slow the core. Process power throttling was already off. Keeping the core awake between frames was considered and turned down (the user): the effect is small, and ReJet shouldn't change how people's PCs behave.
