@@ -1,0 +1,93 @@
+# Builds the development branch each night it has changed, and replaces the download on the Nightly page (one
+# pre-release, so nobody is told about each build). Like build.yml, it uses only what is public: nothing of the game.
+#
+# GitHub runs a schedule from the default branch, so this file counts on main. The branch to build is the repository
+# variable NIGHTLY_BRANCH; with none there are no nightlies. docs/TESTING.md, "Nightly builds".
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch: # by hand: builds even if nothing has changed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+
+jobs:
+  build:
+    if: vars.NIGHTLY_BRANCH != ''
+    runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      commit: ${{ steps.look.outputs.commit }}
+      changed: ${{ steps.look.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ vars.NIGHTLY_BRANCH }}
+          fetch-depth: 0 # what has changed since the last release and the last nightly
+          persist-credentials: false
+      - name: Anything new for players?
+        id: look
+        shell: bash
+        run: |
+          changed=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && git rev-parse -q --verify refs/tags/nightly >/dev/null &&
+             git diff --quiet refs/tags/nightly HEAD -- loader include third_party tools/loader docs/release VERSION; then
+            changed=false
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Quick check
+        if: steps.look.outputs.changed == 'true'
+        run: python tools/quick_check.py
+      - name: Package
+        if: steps.look.outputs.changed == 'true'
+        run: python tools/make_release.py --nightly
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.look.outputs.changed == 'true'
+        with:
+          name: nightly
+          path: |
+            dist/ReJet-nightly.zip
+            dist/nightly-notes.md
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.look.outputs.changed == 'true'
+        with: # they name the functions in a crash log from this build
+          name: symbols-${{ steps.look.outputs.commit }}
+          path: build/loader/rejet.pdb
+          if-no-files-found: error
+          retention-days: 90
+
+  # Apart from the build, so that only these few lines may change the repository.
+  publish:
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      COMMIT: ${{ needs.build.outputs.commit }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nightly
+      - name: Replace the nightly
+        run: |
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release upload nightly ReJet-nightly.zip --clobber
+            gh release edit nightly --notes-file nightly-notes.md --prerelease
+            # last: a run that stopped before this is made again the next night
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/nightly" -f sha="$COMMIT" -F force=true >/dev/null
+          else
+            gh release create nightly ReJet-nightly.zip --target "$COMMIT" --prerelease --latest=false \
+              --title "ReJet Nightly (for testers)" --notes-file nightly-notes.md
+          fi

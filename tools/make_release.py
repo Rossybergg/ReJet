@@ -1,6 +1,6 @@
 """Build a ReJet release package for testers: dist/ReJet-<version>/ and dist/ReJet-<version>.zip.
 
-    python tools/make_release.py [--allow-dirty] [--skip-check]
+    python tools/make_release.py [--allow-dirty] [--skip-check] [--nightly]
 
 The version comes from the VERSION file (semantic: MAJOR.MINOR.PATCH; bump it before every
 release). Releases are built from a clean, committed tree, tagged v<version>, so the build
@@ -9,8 +9,14 @@ builds add the commit, tools/loader/gen_version.py); --allow-dirty is for trying
 rejet.dll, a player readme and the GPL-3.0 licence; never game files (the script refuses anything else).
 The release gate (tools/release_check.py: unit tests, a scripted run against this machine's
 performance baseline) must pass first; --skip-check is for trying the packaging only.
+
+--nightly is GitHub's (.github/workflows/nightly.yml): a package of a -dev version, always called
+ReJet-nightly.zip so its link stays the same, with its page's text in dist/nightly-notes.md. The
+release gate needs the game, so a nightly only has the quick check behind it.
 """
+import datetime
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -30,7 +36,24 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
 
+def nightly_notes(version, build):
+    """The nightly page's text: docs/release/NIGHTLY.md with the build, and what has changed since the last release."""
+    last = git("describe", "--tags", "--abbrev=0", "--match", "v*")
+    lines = []
+    for subject in git("log", "--no-merges", "--format=%s", f"{last}..HEAD").splitlines():
+        m = re.fullmatch(r"(feat|fix|perf)(?:\(([^)]*)\))?!?: (.+)", subject)
+        if m:
+            lines.append(f"- {m[3][0].upper()}{m[3][1:]}")
+    text = (ROOT / "docs" / "release" / "NIGHTLY.md").read_text(encoding="utf-8")
+    today = datetime.date.today()
+    for key, value in (("version", version.split("-")[0]), ("build", build), ("date", f"{today.day} {today:%B %Y}"),
+                       ("last", last[1:]), ("changes", "\n".join(lines) or "- Nothing yet")):
+        text = text.replace("{" + key + "}", value)
+    return text
+
+
 def main():
+    nightly = "--nightly" in sys.argv
     allow_dirty = "--allow-dirty" in sys.argv
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     # Every version shown (menu, hints, setup, splash, logs, the exe's version resource) is built
@@ -40,17 +63,23 @@ def main():
     if git("status", "--porcelain", "--untracked-files=no") and not allow_dirty:
         sys.exit("The working tree has uncommitted changes: commit first (or --allow-dirty to test packaging).")
 
-    if "--skip-check" in sys.argv:
+    if nightly != ("-" in version) and not allow_dirty:
+        sys.exit(f"VERSION is {version}: a nightly needs a -dev version, and a release one without.")
+
+    if nightly:
+        subprocess.run(["cmd", "/c", str(ROOT / "tools" / "loader" / "build.bat")], cwd=ROOT, check=True)
+    elif "--skip-check" in sys.argv:
         print("Skipping the release check: this package is for trying the packaging, not for testers.")
         subprocess.run(["cmd", "/c", str(ROOT / "tools" / "loader" / "build.bat")], cwd=ROOT, check=True)
     elif subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "release_check.py")], cwd=ROOT).returncode:
         sys.exit("The release check failed: fix it before packaging (tools/release_check.py).")
     build = (ROOT / "loader" / "core" / "version.gen.h").read_text(encoding="utf-8")
     build = build.split('#define REJET_BUILD "')[1].split('"')[0]
-    if build != version and not (allow_dirty and build.startswith(version + "+")):  # a clean release: the version alone
+    # a clean release: the version alone
+    if build != version and not ((allow_dirty or nightly) and build.startswith(version + "+")):
         sys.exit(f"Built {build}, expected version {version}")
 
-    name = f"ReJet-{version}"
+    name = "ReJet-nightly" if nightly else f"ReJet-{version}"
     # The package is assembled in a staging folder that holds nothing else. dist/ReJet-<version>/
     # may be someone's test install (game files, settings, saves, captures): only the program
     # files there are refreshed, nothing is deleted.
@@ -83,6 +112,10 @@ def main():
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:
             z.write(stage / f, f"{name}/{f}")
+    if nightly:
+        (ROOT / "dist" / "nightly-notes.md").write_text(nightly_notes(version, build), encoding="utf-8", newline="\n")
+        print(f"{archive.relative_to(ROOT)}  build {build}")
+        return
     install = ROOT / "dist" / name
     install.mkdir(parents=True, exist_ok=True)
     for f in files:

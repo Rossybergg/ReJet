@@ -656,3 +656,8 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 
 - **Places that ask for an echo now have one.** The game sends the Xbox's sound library echo settings as an area starts; ReJet ignored them. The mixer now makes that echo for the positioned sounds, the ones the Xbox's library sends to its echo output (docs/SUBSYSTEMS.md, Sound); music, voices and menu sounds have none. Its levels, delay and length are the game's; its exact character is ReJet's own.
 - **Checked** in scripted runs on the PAL disc: on at the bottom of the sewers, off at 99th Street; with it on, the 10-second peaks were 0.27 to 0.45 there. The user listened in the sewers: "sounded good". It takes about 40 microseconds of every 10 milliseconds of sound (2 when nothing is echoing) on this PC. **Not yet checked:** other areas, and against a real console.
+
+## 2027-01-02 — Nightly builds
+
+- **Players will be able to pick nightlies for fixes early** (the user's idea), while everyone else hears only about full alphas: GitHub builds the development branch overnight and replaces one download on one pre-release page (docs/TESTING.md, "Nightly builds").
+- **Saves are copied before a test version's first run**, once per version, since every version shares them (`datadir_backup`, tested).

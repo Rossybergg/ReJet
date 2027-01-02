@@ -76,6 +76,18 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 8. **README badges, before merging into `main`:** the release check has rewritten `docs/badges/tests.json` and `release-check.json`. Check they show the new test count and version, and commit them with the release. When a new alpha branch starts, repoint the "last commit" badge at it on `main` as well, since GitHub shows `main`'s README, then merge `main` into the new branch (tests/README.md, "The README badges").
 9. **The Decomp Buddy listing** (`.decompbuddy.json`): the release check fails if it misses a supported disc or the achievement count; also make sure its description mentions the release's headline features. Decomp Buddy reads it from `main`, so it goes live with the merge. It also fails if the file breaks one of their rules, since they then ignore all of it. Facts such as "playable start to finish" come from sentences in the README. After publishing, tell them there is a new version (they otherwise check once a day; it sends only the project's link): `curl -fsS -X POST https://tanookistudios.com/api/decomp-ping -d "repo=https://github.com/Rossybergg/ReJet"`.
 
+## Nightly builds
+
+For players who want fixes before the next alpha, without telling everyone about each one. `.github/workflows/nightly.yml` looks each night (03:17 UTC) and, if anything players get has changed since the last nightly, builds the development branch, runs the quick check and replaces `ReJet-nightly.zip` on the one page tagged `nightly`. That page stays a pre-release, so "Latest" is always the last real release; Roboy ignores it.
+
+- **Which branch:** the repository variable `NIGHTLY_BRANCH`, set when a new alpha branch starts: `gh variable set NIGHTLY_BRANCH --body feat/alpha14`. Delete it to stop nightlies (`gh variable delete NIGHTLY_BRANCH`). The branch's `VERSION` must end in `-dev`.
+- **The workflow file counts on `main`:** GitHub only runs schedules from there. Keep the development branch's copy the same, as GitHub may refuse to tag a commit whose workflows differ.
+- **One right now:** `gh workflow run nightly.yml`.
+- **The page's text** is `docs/release/NIGHTLY.md`; the list of changes is made from the `feat`, `fix` and `perf` commits since the last release, so write their summaries for players to read.
+- **Not played:** a nightly has no release check behind it (that needs the game), so don't push to the development branch what hasn't been tried in the game.
+- **Logs from a nightly** name the exact commit. Its symbols are kept for 90 days with that night's run (Actions > Nightly > `symbols-<commit>`).
+- **Saves:** the first run of a `-dev` version copies the saves to `save-backups\before-<version>` in the data folder, once per version (`datadir_backup`).
+
 ## Switches for scripted runs (developers)
 
 Set as environment variables before starting `ReJet.exe`:
