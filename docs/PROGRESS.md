@@ -271,7 +271,7 @@ Plan for the next alpha in `docs/ROADMAP.md` (baseline and release gate, then an
 ### 2026-10-29 — Alpha 2, phase 2: frame pacing on the display
 
 - **Why:** ReJet's fixed 60 Hz clock drifts against the monitor's own refresh (often 59.94 Hz), so a 60 Hz display showed one frame twice and skipped the next every few seconds, and a 240 Hz one held frames for 3 or 5 refreshes instead of 4.
-- **Now** (`pacing_sync` in d3d.c): twice a second ReJet reads the compositor's refresh period and last vblank (`DwmGetCompositionTimingInfo`). When the refresh is a whole multiple of 60 Hz (within 0.3 Hz), the vblank grid runs at the display's rate (every k-th refresh) and in its phase, each frame due half a refresh before a display vblank; the phase is nudged at most 0.2 ms a frame, and a new period keeps the vblank count continuous (the game and CRI ADX count vblanks). The grid is now fractional (`g_vb_start`, `g_vb_period`). Other rates (144, 165 Hz) keep the 60 Hz grid. `REJET_PACING=60` forces it.
+- **Now** (`pacing_sync` in d3d.c): twice a second ReJet reads the compositor's refresh period and last vblank (`DwmGetCompositionTimingInfo`). When the refresh is a whole multiple of 60 Hz (within 0.3 Hz), the vblank grid runs at the display's rate (every k-th refresh) and in its phase, each frame due half a refresh before a display vblank; the phase is nudged at most 0.2 ms a frame, and a new period keeps the vblank count continuous (the game and CRI ADX count vblanks). The grid is now fractional (`g_vb_start`, `g_vb_period`). Other rates (144, 165 Hz) keep the 60 Hz grid. `REJET_PACING=60` forces it. (Since 2027-01-02 the readings of a display that is following the game are left out.)
 - **Checked** on the development PC's 240 Hz display: locks at once ("239.987 Hz, every 4 refreshes"), phase error about 0.002 ms after a minute. No cost: the same build with pacing off and on measured the same (median work 5.01 ms both). The phase within the refresh made no measurable difference either (0.1, 0.5 and 0.9 of a refresh tried). Not yet checked on a 60 Hz display, or for audio over a long session at 59.94 Hz.
 
 ### 2026-10-29 — Alpha 2, phase 2: Alt+Enter
@@ -702,3 +702,19 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 
 - **The arrow and sign by a way out** are ReJet's on its HUD (HUD.md): design A of three (the user). The Classic and Refined HUDs, other languages and split screen keep the game's.
 - **Which way:** the game's angle, checked against the matrices in six of the user's captures. **Not yet done:** the US disc.
+
+## 2027-01-02 — The shimmering windows, fixed
+
+- **The depth test runs from far to near** (`d3d/depthkit.c`): docs/SHIMMER.md has the cause, the fix and what didn't work. Gone in the user's play in Shibuya, Chuo Street and 99th Street. **Not yet checked:** the Steam Deck and the US disc.
+
+## 2027-01-02 — The juddering camera on G-Sync displays
+
+- **Cause:** while a G-Sync or FreeSync display follows the game, Windows' readings of its refresh wander: 175 to 238 Hz on the user's 240 Hz display. 180 Hz passed for a multiple of 60, so ReJet kept changing between its grids and nudged its frames to a rhythm the display wasn't keeping. One session of 5 to 6 minutes logged 314 pacing lines; older logs show it on and off since early December, and why it comes and goes isn't known.
+- **Now** (`d3d/pacekit.c`) a reading counts only within 1 Hz of the display mode's rate, or once it has held still for two seconds. Otherwise the grid runs on as it was.
+- **Checked** in two sessions by the user, who found it better, then good: 94 and 95% of frames due exactly one period after the last, and no change of grid in the second. **Still there:** a few single late frames (3 in the last minute of play), most while the processor was running slow.
+
+## 2027-01-02 — The title's jump as the logo forms
+
+- **Cause:** for one frame, a leftover "Now Loading" return address on the stack made the title pass for a menu screen, which ReJet stretches from 4:3. In all four runs that reached it that day, with the shimmer fix and without.
+- **Now** the title's draw doesn't count as a menu screen, as the HUD's pieces already didn't. Gone in a scripted run and in the user's play.
+- **A save refused because a debug tool was used** now says so instead of only "Your game couldn't be saved."

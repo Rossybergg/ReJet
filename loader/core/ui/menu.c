@@ -6705,7 +6705,11 @@ int menu_message(int kind, int port)
         snprintf(line, sizeof line, "Reconnect controller %d.", port + 1);
     else
         snprintf(line, sizeof line, "Reconnect your controller.");
-    answers_band(SAYS[kind].title, SAYS[kind].say ? SAYS[kind].say : line, NULL, 0, 0);
+    if (SAYS[kind].say)
+        snprintf(line, sizeof line, "%s", SAYS[kind].say);
+    if (kind == MESSAGE_CANT_SAVE && io_saves_blocked())
+        snprintf(line, sizeof line, "Saving is off: a debug tool was used.");
+    answers_band(SAYS[kind].title, line, NULL, 0, 0);
     title_footer(SAYS[kind].help, SAYS[kind].keys, 1, 1);
     screen_end();
     return 1;
