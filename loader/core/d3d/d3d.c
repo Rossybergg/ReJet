@@ -41,6 +41,7 @@
 #include "perf.h"
 #include "psh.h"
 #include "settings.h"
+#include "statecache.h"
 #include "tex.h"
 #include "texconv.h"
 #include "ui/hud.h"
@@ -435,12 +436,12 @@ static HRESULT XBAPI hle_Direct3D_CreateDevice(UINT Adapter, DWORD DeviceType, H
     g_depth.Container.Resource.Common = 1 | (XD3DCOMMON_TYPE_SURFACE << XD3DCOMMON_TYPE_SHIFT);
     g_depth.Container.Format = (pp->AutoDepthStencilFormat << 8) | (2 << 4);
     g_depth.Container.Size = g_backbuffer.Container.Size;
-    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_CULLMODE, D3DCULL_NONE);
-    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_LIGHTING, FALSE);
+    st_render(g_dev, D3DRS_CULLMODE, D3DCULL_NONE);
+    st_render(g_dev, D3DRS_LIGHTING, FALSE);
     for (DWORD s = 0; s < 4; s++) {
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+        st_sampler(g_dev, s, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        st_sampler(g_dev, s, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        st_sampler(g_dev, s, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
     }
     { /* screen-space constants for a full-target viewport until SetViewport is called */
         D3DVIEWPORT9 vp = {0, 0, w, h, 0.0f, 1.0f};
@@ -511,7 +512,7 @@ static HRESULT XBAPI hle_D3DDevice_Clear(DWORD Count, const D3DRECT *pRects, DWO
      * the sides kept their old depth, and what's drawn next was hidden there. The next draw sets its own. */
     if (g_vp_partial)
         IDirect3DDevice9Ex_SetScissorRect(g_dev, &g_vp_rect);
-    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
+    st_render(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
     if (Count && pRects) {
         D3DRECT r[16];
         if (Count > 16)
@@ -982,6 +983,7 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
     }
     perf_end(PERF_PRESENT, t0);
     tex_new_frame();
+    st_forget(); /* the overlay and captures have drawn; and a slip lasts a frame at most */
     g_frame++;
     free_finished();
     if (g_frame <= 3 || g_frame % 600 == 0) {
@@ -1711,7 +1713,7 @@ static void rs(D3DRENDERSTATETYPE s, DWORD v)
         g_rs_set[s] = 1;
     }
     if (g_dev)
-        IDirect3DDevice9Ex_SetRenderState(g_dev, s, v);
+        st_render(g_dev, s, v);
 }
 
 /* SetRenderState_Simple(ecx = NV2A push-buffer method, edx = value). XDK 4134 passes the whole
@@ -1874,34 +1876,34 @@ static void apply_texture_stages(void)
 {
     for (DWORD s = 0; s < 4; s++) {
         const DWORD *t = XTEXTURE_STATE[s];
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_ADDRESSU, xbox_address(t[0]));
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_ADDRESSV, xbox_address(t[1]));
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_ADDRESSW, xbox_address(t[2]));
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MAGFILTER, xbox_filter(t[3]));
+        st_sampler(g_dev, s, D3DSAMP_ADDRESSU, xbox_address(t[0]));
+        st_sampler(g_dev, s, D3DSAMP_ADDRESSV, xbox_address(t[1]));
+        st_sampler(g_dev, s, D3DSAMP_ADDRESSW, xbox_address(t[2]));
+        st_sampler(g_dev, s, D3DSAMP_MAGFILTER, xbox_filter(t[3]));
         if (g_settings.anisotropy > 1 && xbox_filter(t[4]) == D3DTEXF_LINEAR) { /* ReJet menu: texture filtering */
-            IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MINFILTER, D3DTEXF_ANISOTROPIC);
-            IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MAXANISOTROPY, (DWORD)g_settings.anisotropy);
+            st_sampler(g_dev, s, D3DSAMP_MINFILTER, D3DTEXF_ANISOTROPIC);
+            st_sampler(g_dev, s, D3DSAMP_MAXANISOTROPY, (DWORD)g_settings.anisotropy);
         }
         else
-            IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MINFILTER, xbox_filter(t[4]));
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MIPFILTER, xbox_filter(t[5]));
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MIPMAPLODBIAS, t[6]);
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MAXMIPLEVEL, t[7]);
+            st_sampler(g_dev, s, D3DSAMP_MINFILTER, xbox_filter(t[4]));
+        st_sampler(g_dev, s, D3DSAMP_MIPFILTER, xbox_filter(t[5]));
+        st_sampler(g_dev, s, D3DSAMP_MIPMAPLODBIAS, t[6]);
+        st_sampler(g_dev, s, D3DSAMP_MAXMIPLEVEL, t[7]);
         if (g_settings.anisotropy <= 1 || xbox_filter(t[4]) != D3DTEXF_LINEAR)
-            IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_MAXANISOTROPY, t[8] ? t[8] : 1);
-        IDirect3DDevice9Ex_SetSamplerState(g_dev, s, D3DSAMP_BORDERCOLOR, t[29]);
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_COLOROP, xbox_top(t[12]));
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_COLORARG0, t[13]);
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_COLORARG1, t[14]);
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_COLORARG2, t[15]);
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAOP, xbox_top(t[16]));
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAARG0, t[17]);
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAARG1, t[18]);
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAARG2, t[19]);
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_RESULTARG, t[20]);
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_TEXTURETRANSFORMFLAGS,
+            st_sampler(g_dev, s, D3DSAMP_MAXANISOTROPY, t[8] ? t[8] : 1);
+        st_sampler(g_dev, s, D3DSAMP_BORDERCOLOR, t[29]);
+        st_stage(g_dev, s, D3DTSS_COLOROP, xbox_top(t[12]));
+        st_stage(g_dev, s, D3DTSS_COLORARG0, t[13]);
+        st_stage(g_dev, s, D3DTSS_COLORARG1, t[14]);
+        st_stage(g_dev, s, D3DTSS_COLORARG2, t[15]);
+        st_stage(g_dev, s, D3DTSS_ALPHAOP, xbox_top(t[16]));
+        st_stage(g_dev, s, D3DTSS_ALPHAARG0, t[17]);
+        st_stage(g_dev, s, D3DTSS_ALPHAARG1, t[18]);
+        st_stage(g_dev, s, D3DTSS_ALPHAARG2, t[19]);
+        st_stage(g_dev, s, D3DTSS_RESULTARG, t[20]);
+        st_stage(g_dev, s, D3DTSS_TEXTURETRANSFORMFLAGS,
                                                 xbox_texture_transform(t[21], g_cur_vs & 1));
-        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_TEXCOORDINDEX, s);
+        st_stage(g_dev, s, D3DTSS_TEXCOORDINDEX, s);
     }
 }
 
@@ -2176,7 +2178,7 @@ static HRESULT XBAPI hle_D3DDevice_SetViewport(const D3DVIEWPORT9 *pViewport)
             g_split_frame = g_frame;
         if (g_vp_partial)
             IDirect3DDevice9Ex_SetScissorRect(g_dev, &g_vp_rect);
-        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
+        st_render(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
         {
             SURVEY(16)
             log_printf("d3d: viewport %lu,%lu %lux%lu z %.2f-%.2f%s\n", v->X, v->Y, v->Width, v->Height,
@@ -2351,7 +2353,7 @@ static void set_target_metrics(UINT w, UINT h, float sx, float sy)
     g_vconst[VSH_C_SCREEN][0] = 2.0f / (float)w;
     g_vconst[VSH_C_SCREEN][1] = -2.0f / (float)h;
     g_vp_partial = 0;
-    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, FALSE);
+    st_render(g_dev, D3DRS_SCISSORTESTENABLE, FALSE);
 }
 
 /* The boost draws the scene into its 512x512 target and its 128x128 one on alternate frames,
@@ -2477,9 +2479,10 @@ static void change_display(void)
         g_xform[1] = *g_proj;
     }
     /* state D3D9 forgot */
+    st_forget();
     for (unsigned i = 0; i < 256; i++)
         if (g_rs_set[i])
-            IDirect3DDevice9Ex_SetRenderState(g_dev, (D3DRENDERSTATETYPE)i, g_rs[i]);
+            st_render(g_dev, (D3DRENDERSTATETYPE)i, g_rs[i]);
     for (DWORD i = 0; i < 10; i++)
         if (g_xform_set & (1u << i))
             IDirect3DDevice9Ex_SetTransform(g_dev, host_transform(i), &g_xform[i]);
@@ -2982,16 +2985,16 @@ static void apply_lazy_states(void)
                     D3DTSS_COLORARG2, D3DTSS_ALPHAARG0, D3DTSS_ALPHAARG1, D3DTSS_ALPHAARG2};
                 static const int idx[6] = {13, 14, 15, 17, 18, 19};
                 if (s == 0 && !g_textures[0]) { /* the empty-stage rule disabled it: vertex colour */
-                    IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-                    IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_COLORARG1, D3DTA_TFACTOR);
-                    IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-                    IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
+                    st_stage(g_dev, s, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+                    st_stage(g_dev, s, D3DTSS_COLORARG1, D3DTA_TFACTOR);
+                    st_stage(g_dev, s, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+                    st_stage(g_dev, s, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
                     break;
                 }
                 for (int k = 0; k < 6; k++) {
                     DWORD v = XTEXTURE_STATE[s][idx[k]];
                     if ((v & D3DTA_SELECTMASK) == D3DTA_DIFFUSE)
-                        IDirect3DDevice9Ex_SetTextureStageState(g_dev, s, arg[k], (v & ~D3DTA_SELECTMASK) | D3DTA_TFACTOR);
+                        st_stage(g_dev, s, arg[k], (v & ~D3DTA_SELECTMASK) | D3DTA_TFACTOR);
                 }
             }
         }
@@ -3023,8 +3026,8 @@ void d3d_own_paint(D3dPaintFn f, float scale, float dx, float dy, int depth)
 {
     if (!f && g_paint.f && g_dev) { /* back to what the game set */
         IDirect3DDevice9Ex_SetMaterial(g_dev, &g_material);
-        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZENABLE, g_rs[D3DRS_ZENABLE]);
-        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZWRITEENABLE, g_rs[D3DRS_ZWRITEENABLE]);
+        st_render(g_dev, D3DRS_ZENABLE, g_rs[D3DRS_ZENABLE]);
+        st_render(g_dev, D3DRS_ZWRITEENABLE, g_rs[D3DRS_ZWRITEENABLE]);
     }
     if (depth == 2 && g_dev)
         IDirect3DDevice9Ex_Clear(g_dev, 0, NULL, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
@@ -3074,8 +3077,8 @@ static int paint_draw(void)
     m.Diffuse.b = (float)(c & 255) / 255 * (1 - flat);
     m.Diffuse.a = (float)(c >> 24) / 255;
     IDirect3DDevice9Ex_SetMaterial(g_dev, &m);
-    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZENABLE, g_paint.depth ? g_rs[D3DRS_ZENABLE] : FALSE);
-    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ZWRITEENABLE, g_paint.depth ? g_rs[D3DRS_ZWRITEENABLE] : FALSE);
+    st_render(g_dev, D3DRS_ZENABLE, g_paint.depth ? g_rs[D3DRS_ZENABLE] : FALSE);
+    st_render(g_dev, D3DRS_ZWRITEENABLE, g_paint.depth ? g_rs[D3DRS_ZWRITEENABLE] : FALSE);
     return 1;
 }
 
@@ -3152,12 +3155,12 @@ static int prepare_draw(void)
             g_skipped++;
             return 0;
         }
-        IDirect3DDevice9Ex_SetVertexShader(g_dev, g_vs_host[i]);
-        IDirect3DDevice9Ex_SetVertexDeclaration(g_dev, g_vs_vdecl[i]);
+        st_vertex_shader(g_dev, g_vs_host[i]);
+        st_declaration(g_dev, g_vs_vdecl[i]);
     }
     else {
-        IDirect3DDevice9Ex_SetVertexShader(g_dev, NULL);
-        IDirect3DDevice9Ex_SetFVF(g_dev, g_cur_vs);
+        st_vertex_shader(g_dev, NULL);
+        st_fvf(g_dev, g_cur_vs);
     }
     for (DWORD s = 0; s < 4; s++) {
         float scale[2] = {1.0f, 1.0f};
@@ -3193,7 +3196,7 @@ static int prepare_draw(void)
             }
         }
         perf_end(PERF_TEX, t0);
-        IDirect3DDevice9Ex_SetTexture(g_dev, s, t);
+        st_texture(g_dev, s, t);
         g_vconst[VSH_C_TEXSCALE + s][0] = scale[0];
         g_vconst[VSH_C_TEXSCALE + s][1] = scale[1];
         g_vconst[VSH_C_TEXSCALE + s][2] = g_vconst[VSH_C_TEXSCALE + s][3] = 1.0f;
@@ -3242,8 +3245,8 @@ static int prepare_draw(void)
                     float (*pc)[4] = g_ps_live;
                     float bump[4];
                     psh_bump_matrix(XTEXTURE_STATE[1], bump);
-                    IDirect3DDevice9Ex_SetPixelShaderConstantF(g_dev, 0, pc[0], 18);
-                    IDirect3DDevice9Ex_SetPixelShaderConstantF(g_dev, PSH_C_BUMP, bump, 1);
+                    st_pixel_constants(g_dev, 0, pc[0], 18);
+                    st_pixel_constants(g_dev, PSH_C_BUMP, bump, 1);
                     if (capture_active()) { /* captures: what each draw gets */
                         const DWORD *def = g_ps_def[i];
                         capture_printf("      ps %u: count %08lX c0map %08lX c1map %08lX fcmap %08lX, constants:",
@@ -3256,7 +3259,7 @@ static int prepare_draw(void)
                 }
             }
         }
-        IDirect3DDevice9Ex_SetPixelShader(g_dev, ps);
+        st_pixel_shader(g_dev, ps);
         /* A fixed-function stage with no Xbox texture whose operation reads the texture is switched
          * off, so the colour passes through (the vertex colour at stage 0) and later stages are off
          * too. That is the one rule that fits every JSRF case: the shadow quad (MODULATE texture x
@@ -3271,15 +3274,16 @@ static int prepare_draw(void)
                                     (t[15] & 0xF) == D3DTA_TEXTURE || (t[17] & 0xF) == D3DTA_TEXTURE ||
                                     (t[18] & 0xF) == D3DTA_TEXTURE || (t[19] & 0xF) == D3DTA_TEXTURE;
                 if (!g_textures[s2] && reads_texture) {
-                    IDirect3DDevice9Ex_SetTextureStageState(g_dev, s2, D3DTSS_COLOROP, D3DTOP_DISABLE);
-                    IDirect3DDevice9Ex_SetTextureStageState(g_dev, s2, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+                    st_stage(g_dev, s2, D3DTSS_COLOROP, D3DTOP_DISABLE);
+                    st_stage(g_dev, s2, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
                     break; /* D3D9 ignores every stage after a disabled one */
                 }
             }
         }
     }
-    IDirect3DDevice9Ex_SetVertexShaderConstantF(g_dev, 0, g_vconst[0], VSH_CONSTANTS);
-    if (!(g_cur_vs & 1))
+    if (g_cur_vs & 1)
+        st_vertex_constants(g_dev, 0, g_vconst[0], VSH_CONSTANTS);
+    else
         apply_lazy_states();
     if ((g_cur_vs & 1) && g_rs[D3DRS_STENCILENABLE] && g_rs[D3DRS_STENCILPASS] >= D3DSTENCILOP_INCRSAT) {
         static BYTE seen[MAX_SHADERS];
@@ -3415,7 +3419,7 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
                 c[1] = ws_2d_pivot(vl, vr, (long)g_hw) / (float)g_hw * 2.0f - 1.0f;
             }
         }
-        IDirect3DDevice9Ex_SetVertexShaderConstantF(g_dev, VSH_C_2D, c, 1);
+        st_vertex_constants(g_dev, VSH_C_2D, c, 1);
         return c[0] != 1.0f;
     }
     if (rhw) {
@@ -3503,13 +3507,13 @@ static void squeeze_2d(const BYTE *verts, UINT first, UINT last, UINT stride)
         r.left = r.left > bl ? r.left : bl;
         r.right = r.right < br ? r.right : br;
         IDirect3DDevice9Ex_SetScissorRect(g_dev, &r);
-        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, TRUE);
+        st_render(g_dev, D3DRS_SCISSORTESTENABLE, TRUE);
         clipped = 1;
     }
     else if (clipped) { /* back to the viewport's own clipping */
         if (g_vp_partial)
             IDirect3DDevice9Ex_SetScissorRect(g_dev, &g_vp_rect);
-        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
+        st_render(g_dev, D3DRS_SCISSORTESTENABLE, g_vp_partial ? TRUE : FALSE);
         clipped = 0;
     }
 }
@@ -3726,7 +3730,7 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
     if (boost_clear)
         g_boost_frame = g_frame;
     if (boost_clear)
-        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, FALSE);
+        st_render(g_dev, D3DRS_ALPHABLENDENABLE, FALSE);
     if (quads) {
         UINT q = count / 4;
         if (q > 65536 / 4)
@@ -3761,7 +3765,7 @@ static void draw_up(DWORD xprim, UINT count, const BYTE *verts, UINT stride, con
         IDirect3DDevice9Ex_DrawPrimitiveUP(g_dev, pt, prims, verts, stride);
     }
     if (boost_clear)
-        IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_ALPHABLENDENABLE, g_rs[D3DRS_ALPHABLENDENABLE]);
+        st_render(g_dev, D3DRS_ALPHABLENDENABLE, g_rs[D3DRS_ALPHABLENDENABLE]);
     perf_end(PERF_DRAW, t0);
 }
 
@@ -4072,7 +4076,7 @@ void d3d_clip_sides(float how)
     r.right -= side;
     if (side)
         IDirect3DDevice9Ex_SetScissorRect(g_dev, &r);
-    IDirect3DDevice9Ex_SetRenderState(g_dev, D3DRS_SCISSORTESTENABLE, side != 0);
+    st_render(g_dev, D3DRS_SCISSORTESTENABLE, side != 0);
 }
 
 int d3d_begin_overlay(void)

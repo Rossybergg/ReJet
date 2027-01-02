@@ -669,3 +669,10 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 - **Result, same run:** Shibuya 101 to 65 ms, Chuo Street 117 to 79, 99th Street 114 to 75, the run's first area 250 to 171. What is left is mostly making the textures on the card and first touching their memory.
 - **Then most of the rest moved behind the loading screen** (`tex_prepare`): the game makes a texture, fills it in and draws it later, so each is uploaded in the time a finished frame waits to be shown. Many are made only 1 to 4 frames before the area shows, so a loading or black screen may run up to four frames late for them, where it can't be felt. If the game changes one afterwards, the check at each draw uploads it again, as always.
 - **Result:** the opening 109 ms, Dogenzaka Hill 21, Shibuya 23, Chuo Street 21 and 99th Street 28. The Garage showed for 44, all but 3 of it waiting: its loading screen ran long just before.
+
+## 2027-01-02 — Less work per frame
+
+- **Measured in Shibuya** (`REJET_PROFILE`, its module lines broken down by function for the run): 6 to 7 ms of work a frame on this PC, four fifths of it in ReJet's own draws. About 40% was Direct3D and the lock it takes on every call, 13% checking textures for changes (`quick_hash`), 6% reading each draw's indices (`draw_up`).
+- **Settings that haven't changed are no longer sent** (`d3d/statecache.c`). Each draw was set up from scratch, about 90 settings. ReJet's own drawing (the menu, the HUD, photo mode) and a new resolution put the device's state back another way, so everything is sent once more after them, and at the start of every frame.
+- **Result, same run side by side:** 6.6 to 4.7 ms a frame, the draws 5.5 to 3.4. **Not yet measured:** the Steam Deck.
+- **Checked** in a temporary build that asked Direct3D for every setting it skipped: 175 million over eight areas, none wrong. The tests do the same against a made-up device with 200,000 random settings.

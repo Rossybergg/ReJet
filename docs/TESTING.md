@@ -127,6 +127,7 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_INI=<file>` | Another settings file instead of `rejet.ini` |
 | `REJET_NOREVERB=1` | The echo of places like the sewers off, as before 0.13 (for comparing) |
 | `REJET_NOPREPARE=1` | Textures uploaded only when first drawn, as before 0.13 (for comparing the freeze on entering an area) |
+| `REJET_ALLSTATES=1` | Every setting sent to Direct3D for every draw, as before 0.13 (for comparing the work per frame, or if something is drawn wrongly) |
 | `REJET_NO3D=1` | 3D sound off: every sound at full volume, centred, as before 0.10 (for comparing) |
 | `REJET_HIDEPATH=vs` or `ff` | Hide every draw by vertex programs (`vs`) or every fixed-function draw (`ff`), to see which path a layer is drawn by |
 | `REJET_XDKDEPTH=0` | Vertex programs' depth the old way (divided in the shader, then multiplied back); for comparing the issue 3 icon fix |

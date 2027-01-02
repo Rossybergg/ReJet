@@ -16,6 +16,7 @@
 #include "photokit.h"
 #include "d3d/d3d.h"
 #include "d3d/shadercache.h"
+#include "d3d/statecache.h"
 #include "disc.h"
 #include "input/pads.h"
 #include "env.h"
@@ -465,6 +466,7 @@ static void look_pass(IDirect3DDevice9Ex *dev, IDirect3DSurface9 *bb, const D3DS
         IDirect3DDevice9Ex_SetRenderTarget(dev, 0, rt);
         IDirect3DDevice9Ex_SetDepthStencilSurface(dev, ds);
         IDirect3DStateBlock9_Apply(sb);
+        st_forget();
         if (rt)
             IDirect3DSurface9_Release(rt);
         if (ds)

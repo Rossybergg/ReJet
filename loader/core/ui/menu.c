@@ -33,6 +33,7 @@
 #include "settings.h"
 #include "audio/radio.h"
 #include "d3d/capture.h"
+#include "d3d/statecache.h"
 #include "d3d/texconv.h"
 #include "ui/hud.h"
 #include "ui/hudkit.h"
@@ -1509,6 +1510,7 @@ static void flush(void)
         IDirect3DDevice9Ex_EndScene(DEV);
     g_nv = 0;
     IDirect3DStateBlock9_Apply(g_state);
+    st_forget();
     if (!g_flush_scene)
         IDirect3DDevice9Ex_SetRenderTarget(DEV, 0, old_rt);
     if (old_rt)
@@ -3367,6 +3369,7 @@ static void run_menu(void)
             IDirect3DStateBlock9_Apply(saved);
             IDirect3DStateBlock9_Release(saved);
         }
+        st_forget();
         { /* 60 frames a second, like the game: a plain Sleep(15) plus the wait for the display
            * missed every other refresh (30 fps) */
             static LARGE_INTEGER freq, next;

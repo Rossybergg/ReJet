@@ -74,6 +74,7 @@ static const struct {
     {"ReJet Radio songs", test_songkit},
     {"texture-stage state", test_xstate},
     {"texture cache lookup", test_ptrmap},
+    {"settings sent to Direct3D", test_statecache},
     {"whole-file writes", test_filewhole},
     {"portable mode", test_datadir},
     {"scripted input", test_inputscript},

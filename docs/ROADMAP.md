@@ -7,7 +7,7 @@ What's being worked on, what comes after, and what each release delivered. Plans
 A small finishing release, planned as the last with new features before 1.0 (the user, 2026-12-30).
 
 - **Hitches:** find and smooth out what's left, starting with the freeze on entering a new area (now a quarter of what it was; KNOWN_BUGS.md).
-- **Less work per frame**, above all for longer draw distances on the Steam Deck.
+- **Less work per frame**, above all for longer draw distances on the Steam Deck. Done so far: settings that haven't changed are no longer sent to the graphics card again for every object (a busy Shibuya: 6.6 to 4.7 ms a frame on the development PC).
 - **Smooth motion above 60 fps, one last trial:** drawing in-between frames, the camera alone first; dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
 - **Shimmering windows and walls, one last try** ([SHIMMER.md](SHIMMER.md)), with **an "Insane" draw distance** to see what drawing everything does, for pop-in too.
 - **The white squares when grinding on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10), [issue 19](https://github.com/Rossybergg/ReJet/issues/19)): fixed in the development build; a player who had them still has to confirm it.
