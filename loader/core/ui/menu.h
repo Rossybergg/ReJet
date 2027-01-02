@@ -221,6 +221,10 @@ struct HudTalk;
 int menu_talk_box(const struct HudTalk *talk);
 /* The icon over someone you can talk to, where d3d_dropped_place says. NULL only asks whether it can be drawn now. */
 int menu_talk_icon(const float *place);
+/* The same by a graffiti spot, with the design's size in it: 0 to 4, SS to XL. */
+int menu_size_icon(const float *place, int size);
+/* The same on a save point, asking for Start. */
+int menu_start_icon(const float *place);
 /* One of the game's yes / no questions (its words, in English), and whether NO is under the cursor. One it asks in a
  * speech bubble goes under the bubble. */
 int menu_question(const char *asks, int no);

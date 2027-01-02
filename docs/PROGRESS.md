@@ -640,6 +640,11 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 - **Ball Hog:** the ball and the "x20" can are on ReJet's item tile, and the match's slim call box is on ReJet's strip, clear of the progress line. Seen in play by the user on the PAL disc; not yet with three or four players, or on the US disc.
 - **A save whose graffiti design is gone:** the game says it can't load the graffiti while the player select already runs behind the message; ReJet's Now Loading picture covered both, so it looked stuck until A was pressed. It gives way now (`loadscreens.c`). Checked in a scripted run on a copy of a save with one design removed. That A closes the message and picks the skater too is the game's own.
 
+## 2027-01-02 — The last two bubbles
+
+- **By a graffiti spot and on a soul stop** the game's old bubbles have ReJet's look too (the user): the design's size, and START with the connected controller's button, both with the game's own bounce. Played by the user on the PAL disc; not tried on the US one (the same field there, by its code).
+- **High frame rate mode no longer rests just after it's switched on:** the graphics card is slow for a moment then, so those frames don't count.
+
 ## 2027-01-02 â€” White squares on Intel graphics
 
 - **The grind sparks' picture is converted to 32-bit** (issues 10 and 19). It's the one thing seen using the Xbox's X1R5G5B5 format, which a host doesn't have to support. Without its picture, the draw fell back to plain white. Seen in the title's demo on the PAL disc, the same frames in two runs: with the format made to fail, the reported white squares; with the fix, the sparks. **Not yet seen:** a PC that had the fault.

@@ -817,19 +817,42 @@ static void __fastcall item_slot_draw(void *self, void *edx, int pass)
     g_drop_draws = 0;
 }
 
-/* The icon over someone you can talk to (0x1017A0, kind 1 at +0x60): ReJet draws its own where the game's would have been,
- * with the game's own movement. Kinds 0 and 2, the game's other markers, stay as they are. */
+/* The size of the design for the graffiti spot a player's by, 0 to 4, as the game's marker picks it (0x101300): at +0xFC0
+ * of the character (player_combo says how that's found). -1 if there's none. */
+static int spot_size(int index)
+{
+    typedef unsigned char *(__fastcall * FindFn)(void *manager, void *edx_unused, int id);
+    unsigned char *manager = *(unsigned char *const *)(UINT_PTR)GA(0x236580), *player, *found, *body = NULL;
+    int size;
+    if (manager && index >= 0 && (player = ((FindFn)(UINT_PTR)GA(0x12890))(manager, NULL, index)) != NULL &&
+        (found = ((FindFn)(UINT_PTR)GA(0x12890))(manager, NULL, *(const int *)(player + 0x16B8))) != NULL)
+        body = *(unsigned char *const *)(found + 0x24);
+    if (!body)
+        return -1;
+    size = *(const int *)(body + 0xFC0);
+    return size == 5 ? 2 : size >= 0 && size < 5 ? size : -1;
+}
+
+/* The icon over someone you can talk to (0x1017A0, kind 1 at +0x60), by a graffiti spot, with the design's size (kind 0),
+ * or on a save point, asking for Start (kind 2): ReJet draws its own where the game's would have been, with the game's own
+ * movement. */
 static int talk_icon(unsigned char *node)
 {
     float place[9];
-    if (*(const DWORD *)(node + 0x60) != 1 || hud_style_now() != 2 || !menu_talk_icon(NULL))
+    const DWORD kind = *(const DWORD *)(node + 0x60);
+    const int size = kind == 0 ? spot_size(*(const int *)(node + 0x90)) : -1;
+    if (kind > 2 || (kind == 0 && size < 0) || hud_style_now() != 2 || !menu_talk_icon(NULL))
         return 0;
     d3d_dropped_place(place); /* forget any older one */
-    g_drop_draws = 3;
+    g_drop_draws = kind == 0 ? 5 : 3; /* the size bubble's model starts with a speck that doesn't move as the bubble does */
     ((NodeDraw)(UINT_PTR)GA(0x1017A0))(node, NULL, 0);
     g_drop_draws = 0;
     if (d3d_dropped_place(place))
-        menu_talk_icon(place);
+        switch (kind) {
+        case 0: menu_size_icon(place, size); break;
+        case 1: menu_talk_icon(place); break;
+        default: menu_start_icon(place); break;
+        }
     return 1;
 }
 

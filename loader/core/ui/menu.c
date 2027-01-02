@@ -7497,28 +7497,77 @@ int menu_talk_box(const HudTalk *said)
     return 1;
 }
 
-/* A shape on the talk icon's model, `grow` larger about its middle and moved by dx, dy, where the game puts it. */
-static void icon_shape(const float *place, const float *p, int n, float grow, float dx, float dy, DWORD c)
+/* A point of the talk icon's model on the canvas, where the game puts it; 0 if it's behind the camera. */
+static int icon_point(const float *place, float x, float y, float out[2])
+{
+    const float w = x * place[2] + y * place[5] + place[8];
+    if (w < 0.0001f)
+        return 0;
+    out[0] = canvas_left() + (canvas_right() - canvas_left()) * (x * place[0] + y * place[3] + place[6]) / w;
+    out[1] = canvas_top() + (canvas_bottom() - canvas_top()) * (x * place[1] + y * place[4] + place[7]) / w;
+    return 1;
+}
+
+/* A shape on the talk icon's model, grow[0] and [1] larger about the bubble's middle and moved by dx, dy, where the game
+ * puts it. */
+static void icon_shape(const float *place, const float *p, int n, const float *mid, const float *grow, float dx, float dy, DWORD c)
 {
     float q[16];
     for (int i = 0; i < n && i < 8; i++) {
-        const float x = 6.72f + (p[2 * i] - 6.72f) * grow + dx, y = 5.9f + (p[2 * i + 1] - 5.9f) * grow + dy;
-        const float w = x * place[2] + y * place[5] + place[8];
-        if (w < 0.0001f)
+        if (!icon_point(place, mid[0] + (p[2 * i] - mid[0]) * grow[0] + dx, mid[1] + (p[2 * i + 1] - mid[1]) * grow[1] + dy, q + 2 * i))
             return;
-        q[2 * i] = canvas_left() + (canvas_right() - canvas_left()) * (x * place[0] + y * place[3] + place[6]) / w;
-        q[2 * i + 1] = canvas_top() + (canvas_bottom() - canvas_top()) * (x * place[1] + y * place[4] + place[7]) / w;
     }
     soft_shape(q, n, 0, 0, 1, c);
 }
 
-/* A little speech bubble with sound bars in it, as the calls' strip has. The icon's model is about 5 units wide, y up. */
-int menu_talk_icon(const float *place)
+/* One of the title menu's letters on it, from x across, `tall` units high with its middle at y. */
+static void icon_letter(const float *place, int i, float x, float y, float tall, DWORD c)
 {
+    const float x1 = x + LETTERS[i].w * tall, from = (float)LETTERS[i].cell / LETTER_CELLS;
+    Vertex *v = g_sv + g_nsv;
+    float p[4][2];
+    if (!icon_point(place, x, y + tall / 2, p[0]) || !icon_point(place, x1, y + tall / 2, p[1]) || !icon_point(place, x, y - tall / 2, p[2]) ||
+        !icon_point(place, x1, y - tall / 2, p[3]) ||
+        sprite_part((p[2][1] - p[0][1] > 44 ? SPR_LETTERS : SPR_LETTERS_S) + LETTERS[i].strip, 0, 0, 10, from, from + LETTERS[i].w / LETTER_CELL / LETTER_CELLS, c) <= 0)
+        return;
+    for (int k = 0; k < 6; k++) { /* sprite_part's corners: 0 1 2, 1 3 2 */
+        static const int CORNER[6] = {0, 1, 2, 1, 3, 2};
+        v[k].x = X(p[CORNER[k]][0]) - 0.5f;
+        v[k].y = Y(p[CORNER[k]][1]) - 0.5f;
+    }
+}
+
+/* The title menu's letters on it, `tall` units high with their middle at x, y, or less where they'd be wider than `most`. */
+static void icon_letters(const float *place, const char *s, float x, float y, float tall, float most, DWORD c)
+{
+    enum { N = sizeof LETTERS / sizeof LETTERS[0] };
+    tall = letters_height(s, most, tall);
+    x -= letters_wide(s) * tall / 2;
+    for (; *s; s++) {
+        int i = 0;
+        while (i < N && LETTERS[i].c != *s)
+            i++;
+        if (i == N)
+            continue;
+        icon_letter(place, i, x, y, tall, c);
+        x += (LETTERS[i].w + LETTER_GAP) * tall;
+    }
+}
+
+/* A little speech bubble, as the game's is: with sound bars in it, as the calls' strip has, a design's size (not below 0),
+ * or START and its button in a wider one. The icon's model is about 5 units wide (that one's 7), y up. */
+enum { BUBBLE_TALK = -1, BUBBLE_START = -2 };
+static int bubble_icon(const float *place, int size)
+{
+    static const float start_body[] = {3.95f, 4.9f, 4.55f, 7.95f, 9.1f, 8.3f, 11.25f, 7.3f, 11.2f, 4.5f, 9.3f, 3.25f, 5.2f, 3.55f};
+    static const float start_tail[] = {4.5f, 4.6f, 6.3f, 4.0f, 5.9f, 3.4f, 4.1f, 2.75f, 5.0f, 3.9f};
     static const float body[] = {4.65f, 5.15f, 5.1f, 7.75f, 7.65f, 8.25f, 8.8f, 7.0f, 8.8f, 4.7f, 7.8f, 3.55f, 5.3f, 3.95f};
     static const float tail[] = {5.0f, 4.7f, 6.0f, 4.0f, 5.5f, 3.8f, 3.8f, 3.15f, 4.95f, 4.2f};
     static const float tall[5] = {1.1f, 2.2f, 1.55f, 2.5f, 1.25f};
-    const float t = (float)fmod(now_ms(), 1e6) / 1000;
+    static const float middle[2][2] = {{6.72f, 5.9f}, {7.6f, 5.8f}}, edge[2][2] = {{1.15f, 1.15f}, {1.085f, 1.13f}}, same[2] = {1, 1};
+    const int wide = size == BUBBLE_START;
+    const float t = (float)fmod(now_ms(), 1e6) / 1000, *const mid = middle[wide];
+    float at[2], top[2];
     unsigned long x, y, w, h, sw, sh;
     int split;
     if (!place)
@@ -7534,20 +7583,41 @@ int menu_talk_icon(const float *place)
         g_view_y0 = (float)y * by, g_view_y1 = (float)(y + h) * by;
     }
     for (int layer = 0; layer < 3; layer++) {
-        const float grow = layer < 2 ? 1.15f : 1, dx = layer ? 0 : 0.14f, dy = layer ? 0 : -0.17f;
+        const float *const grow = layer < 2 ? edge[wide] : same, dx = layer ? 0 : 0.14f, dy = layer ? 0 : -0.17f;
         const DWORD c = layer == 0 ? 0xFF966400u : layer == 1 ? C_INK : V_YELLOW;
-        icon_shape(place, tail, 5, grow, dx, dy, c);
-        icon_shape(place, body, 7, grow, dx, dy, c);
+        icon_shape(place, wide ? start_tail : tail, 5, mid, grow, dx, dy, c);
+        icon_shape(place, wide ? start_body : body, 7, mid, grow, dx, dy, c);
     }
-    for (int i = 0; i < 5; i++) {
+    if (size >= 0)
+        icon_letters(place, graffkit_size_name(size), 6.72f, 5.92f, 1.85f, 2.6f, C_INK);
+    if (wide)
+        icon_letters(place, "START", 7.6f, 7.0f, 1.3f, 5.2f, C_INK);
+    if (wide && icon_point(place, 7.6f, 4.9f, at) && icon_point(place, 7.6f, 6.0f, top))
+        button_icon(BTN_START, at[0] - (at[1] - top[1]), top[1], 2 * (at[1] - top[1]));
+    for (int i = 0; i < 5 && size == BUBBLE_TALK; i++) {
         const float move = 0.62f + 0.38f * fabsf(sinf(t * (3.1f + 0.7f * (float)i) + (float)i * 1.9f));
         const float x0 = 5.5f + 0.54f * (float)i, up = tall[i] / 2 * move;
         const float bar[8] = {x0, 5.92f - up, x0 + 0.3f, 5.92f - up, x0 + 0.3f, 5.92f + up, x0, 5.92f + up};
-        icon_shape(place, bar, 4, 1, 0, 0, C_INK);
+        icon_shape(place, bar, 4, mid, same, 0, 0, C_INK);
     }
     screen_end();
     g_view_on = 0;
     return 1;
+}
+
+int menu_talk_icon(const float *place)
+{
+    return bubble_icon(place, BUBBLE_TALK);
+}
+
+int menu_start_icon(const float *place)
+{
+    return bubble_icon(place, BUBBLE_START);
+}
+
+int menu_size_icon(const float *place, int size)
+{
+    return bubble_icon(place, size);
 }
 
 /* After a mission's been lost: have another go, or leave. It goes up and down, as the game's does. */
