@@ -402,7 +402,7 @@ ReJet was developed independently and does not use code from other JSRF decompil
 
 ### AI-assisted development
 
-I’m a software developer and lifelong JSRF fan. I use [Claude Code](https://claude.com/claude-code) extensively on ReJet, including for most of the code and development notes. I’m responsible for the architecture, design decisions, code review, hands-on testing and releases.
+I’m a software developer and lifelong JSRF fan. I use Claude Code on ReJet to speed up my workflow, including the code and development notes. I’m responsible for the architecture, design decisions, code review, hands-on testing and releases.
 
 ## Disclaimer
 
