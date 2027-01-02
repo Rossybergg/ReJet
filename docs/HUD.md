@@ -79,6 +79,7 @@ Menu: Game > **HUD: Classic / Refined / ReJet** (`rejet.ini` [Display] `Hud=0/1/
 - The combo is a smaller strip: points yellow, multiplier cyan.
 - Score boxes (Graffiti Wars and other matches): a black leaning plate for each player, their colour and number at the left, then their portrait and count, which jumps a little as it changes. A side's colour runs along the foot. They sit across the middle with three or four players, near the bottom otherwise, as the game's do.
 - The area comes in large for two seconds with its picture (the achievements' area icons) on a cyan tile, then shrinks in 0.3 s to a 20 px strip with the picture small. The Garage and the parks have no picture, so just the name.
+- **The way to another area** (`menu_travel`, 2027-01-02, the user's pick of three): a cel-shaded 3D arrow near the top of the screen, and under it the strip the area comes in with: its picture on a cyan tile, its name, the yellow line. The arrow is seen from above, so straight ahead points up; the game's is seen from below, where it points down.
 - Motion only on a change: BOOST READY flashes once, a finished tag blinks its tile white, a new lap's marker pops, a new multiplier kicks.
 - Coverage of the screen, measured on the same frames (before, now): skating 2.8%, 2.6%; combo 3.9%, 3.4%; racing 3.1%, 2.8%; music 3.8%, 3.6%; the area's two-second introduction 3.2%, 3.7%.
 

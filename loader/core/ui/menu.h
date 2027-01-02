@@ -212,6 +212,10 @@ int menu_versus_pause(int over, int choice);
  * the bar and the words are in (0..1), and the object it's drawn for. 0 if ReJet's HUD is off or it has no such words. */
 int menu_result(int kind, float bar, float words, const void *whose);
 #define MENU_RESULT_LESSON 0x100 /* menu_result's kind for a lesson's GO, and OK after it */
+/* The arrow and sign that show the way to another area, on ReJet's HUD: how far the arrow is turned (65536 all the way
+ * round, 0 straight ahead), how far it's in (0..1), the area in the map's order, and the object it's drawn for. 0 if
+ * ReJet's HUD is off or the area has no name here. */
+int menu_travel(int turn, float in, int area, const void *whose);
 /* A speech bubble in ReJet's look, into the game's frame; 0 if it can't be drawn now. */
 struct HudTalk;
 int menu_talk_box(const struct HudTalk *talk);

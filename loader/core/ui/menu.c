@@ -7195,6 +7195,116 @@ static int in_game_begin(void)
     return 1;
 }
 
+/* The arrow: cel-shaded, its top in one flat colour and its sides in two darker ones, with a thick outline. */
+static void travel_arrow(float cx, float cy, float size, int turn)
+{
+    enum { N = 7 };
+    static const float P[N][2] = {{0, -1.05f}, {0.95f, -0.05f}, {0.42f, -0.05f}, {0.42f, 0.95f}, {-0.42f, 0.95f}, {-0.42f, -0.05f}, {-0.95f, -0.05f}};
+    static const float SHAFT[4][2] = {{0.42f, -0.2f}, {0.42f, 0.95f}, {-0.42f, 0.95f}, {-0.42f, -0.2f}};
+    const float thick = 0.24f, a = (float)(turn & 0xFFFF) * (6.2831853f / 65536), line = size * 0.055f;
+    float top[N][2], low[N][2], shaft[8], head[6], shine[2][2];
+    int order[N], n = 0;
+    for (int i = 0; i < N; i++) {
+        hudkit_arrow_point(P[i][0], thick, P[i][1], turn, top[i]);
+        hudkit_arrow_point(P[i][0], -thick, P[i][1], turn, low[i]);
+        for (int j = 0; j < 2; j++) {
+            top[i][j] = (j ? cy : cx) + top[i][j] * size * 0.36f;
+            low[i][j] = (j ? cy : cx) + low[i][j] * size * 0.36f;
+        }
+    }
+    for (int i = 0; i < 4; i++) {
+        hudkit_arrow_point(SHAFT[i][0], thick, SHAFT[i][1], turn, shaft + 2 * i);
+        shaft[2 * i] = cx + shaft[2 * i] * size * 0.36f, shaft[2 * i + 1] = cy + shaft[2 * i + 1] * size * 0.36f;
+    }
+    head[0] = top[0][0], head[1] = top[0][1], head[2] = top[1][0], head[3] = top[1][1], head[4] = top[6][0], head[5] = top[6][1];
+    for (int i = 0; i < N; i++) { /* the sides that face you, the furthest first */
+        const int j = (i + 1) % N;
+        const float q[8] = {top[i][0], top[i][1], top[j][0], top[j][1], low[j][0], low[j][1], low[i][0], low[i][1]};
+        float area = 0;
+        int at = n;
+        for (int k = 0; k < 4; k++)
+            area += q[2 * k] * q[(2 * k + 3) % 8] - q[(2 * k + 2) % 8] * q[2 * k + 1];
+        if (area >= 0)
+            continue;
+        while (at > 0 && low[order[at - 1]][1] + low[(order[at - 1] + 1) % N][1] > low[i][1] + low[j][1])
+            order[at] = order[at - 1], at--;
+        order[at] = i;
+        n++;
+    }
+    for (int pass = 0; pass < 2; pass++) /* the outline round all of it, then the sides, each with a thin line */
+        for (int k = 0; k < n; k++) {
+            const int i = order[k], j = (i + 1) % N;
+            const float q[8] = {top[i][0], top[i][1], top[j][0], top[j][1], low[j][0], low[j][1], low[i][0], low[i][1]};
+            const float nx = P[j][1] - P[i][1], nz = P[i][0] - P[j][0], side = (nx * cosf(a) - nz * sinf(a)) / sqrtf(nx * nx + nz * nz);
+            const float w = pass ? size * 0.012f : line;
+            if (pass)
+                soft_shape(q, 4, 0, 0, 1, side < 0.35f ? 0xFFF39A1Eu : 0xFFBE600Au);
+            for (int e = 0; e < 4; e++) {
+                const int f = (e + 1) % 4;
+                soft_line(q[2 * e], q[2 * e + 1], q[2 * f], q[2 * f + 1], w, 0, 0, 1, C_INK);
+                soft_disc(q[2 * e], q[2 * e + 1], w / 2, 0, 0, 1, C_INK);
+            }
+        }
+    for (int i = 0; i < N; i++) {
+        const int j = (i + 1) % N;
+        soft_line(top[i][0], top[i][1], top[j][0], top[j][1], line, 0, 0, 1, C_INK);
+        soft_disc(top[i][0], top[i][1], line / 2, 0, 0, 1, C_INK);
+    }
+    for (int k = 0; k < n; k++) { /* the sides again, over the inner half of the top's outline */
+        const int i = order[k], j = (i + 1) % N;
+        const float q[8] = {top[i][0], top[i][1], top[j][0], top[j][1], low[j][0], low[j][1], low[i][0], low[i][1]};
+        const float nx = P[j][1] - P[i][1], nz = P[i][0] - P[j][0], side = (nx * cosf(a) - nz * sinf(a)) / sqrtf(nx * nx + nz * nz);
+        soft_shape(q, 4, 0, 0, 1, side < 0.35f ? 0xFFF39A1Eu : 0xFFBE600Au);
+    }
+    soft_shape(head, 3, 0, 0, 1, V_YELLOW);
+    soft_shape(shaft, 4, 0, 0, 1, V_YELLOW);
+    for (int i = 0; i < N; i++)
+        soft_line(top[i][0], top[i][1], top[(i + 1) % N][0], top[(i + 1) % N][1], size * 0.016f, 0, 0, 1, C_INK);
+    hudkit_arrow_point(P[6][0] * 0.62f, thick, P[6][1] * 0.62f - 0.16f, turn, shine[0]); /* a shine on its left edge */
+    hudkit_arrow_point(0, thick, P[0][1] * 0.62f - 0.16f, turn, shine[1]);
+    soft_line(cx + shine[0][0] * size * 0.36f, cy + shine[0][1] * size * 0.36f, cx + shine[1][0] * size * 0.36f,
+              cy + shine[1][1] * size * 0.36f, size * 0.03f, 0, 0, 1, 0xFFFFE178u);
+}
+
+int menu_travel(int turn, float in, int area, const void *whose)
+{
+    static const void *last_whose;
+    static unsigned long last_frame;
+    const char *name = area == MAP_GARAGE ? "GARAGE" : area >= 0 && area < (int)(sizeof AREAS / sizeof AREAS[0]) ? AREAS[area].title : NULL;
+    const float e = ease_out(clamp01(in)), cy = 244, h = 64, half = h / 2, cap = 35.5f;
+    unsigned long x, y, w, vh, sw, sh;
+    float tw, wide, x0, at;
+    int icon, has;
+    if (!name || hud_style_now() != 2 || !ready() || !DEV || !g_spr[SPR_LETTERS].aw)
+        return 0;
+    if (photo_active() || (whose == last_whose && last_frame == d3d_frame())) /* the game draws it in several passes */
+        return 1;
+    d3d_viewport(&x, &y, &w, &vh, &sw, &sh);
+    if ((sw && sh && hudkit_split_viewport(w, vh, sw, sh)) || !in_game_begin())
+        return 0;
+    last_whose = whose, last_frame = d3d_frame();
+    icon = area == MAP_GARAGE ? SPR_PICT_TAG : area_icon(AREAS[area].stage);
+    has = icon != SPR_PICT_TAG; /* the Garage has no picture */
+    tw = letters_wide(name) * cap;
+    at = has ? 98.0f : 40.0f;
+    wide = at + tw + 36;
+    x0 = 640 - wide / 2;
+    g_fade = e;
+    pgram(x0, cy - half, x0 + wide, cy + half, 0.25f, 0xF0111111u);
+    pgram(x0, cy + half - 6, x0 + wide, cy + half, 0.25f, V_YELLOW);
+    if (has) {
+        pgram(x0 - 4.5f, cy - half - 3.5f, x0 + 70, cy + half + 3.5f, 0.25f, C_INK);
+        pgram(x0 + 1, cy - half + 1, x0 + 65, cy + half - 1, 0.25f, V_CYAN);
+        sprite(icon, x0 + 41 - sprite_width(icon, 41) / 2, cy - 20.5f, 41, C_INK);
+    }
+    letters(name, x0 + at, cy - 2, tw + 1, cap, V_IVORY);
+    g_fade = 1;
+    if (e > 0.02f) /* it grows in, and bobs a little */
+        travel_arrow(640, 147 + 3 * sinf((float)fmod(now_ms() / 1000, 1000) * 3.2f), 151 * e, turn);
+    screen_end();
+    return 1;
+}
+
 /* The bubble's body and the two halves of its tail, on the canvas. */
 static void talk_shape(int inner, float dx, float dy, DWORD c)
 {

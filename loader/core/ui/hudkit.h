@@ -100,6 +100,11 @@ int hudkit_area_strip_shown(int stage, float race_time);
  * boost or nothing, and lets the game draw a pickup (a bomb showed nothing, user 2026-12-14). */
 int hudkit_item_slot_hidden(int state, int shown);
 
+/* A point of the arrow that shows the way to another area, turned by `turn` (the game's: 65536 all the way round, 0
+ * straight ahead) and seen from above and behind: x to the right, y down, about 1 either way. In the arrow itself x is
+ * to its right, y up and z back from its tip. */
+void hudkit_arrow_point(float x, float y, float z, int turn, float out[2]);
+
 /* The icon the game's item slot shows (0 boost, 1-8 the pickups), or -1 when it draws nothing: it draws while an item is
  * held (+0x74 >= 0) or while it spins (state +0x8C is 8: the icon is +0x80, counting 0..8, -1 before the first step),
  * otherwise +0x7C (FUN_0010A590 / FUN_0010AB00). */

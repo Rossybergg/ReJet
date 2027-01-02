@@ -1,4 +1,5 @@
 /* The Velocity HUD's pure parts (loader/core/ui/hudkit.c). Synthetic strings and values only. */
+#include <math.h>
 #include <string.h>
 
 #include "test.h"
@@ -470,8 +471,23 @@ static void viewport_players(void)
     }
 }
 
+static void travel_arrow_direction(void)
+{
+    float tip[2], tail[2];
+    hudkit_arrow_point(0, 0, -1, 0, tip); /* straight ahead: up the screen */
+    hudkit_arrow_point(0, 0, 1, 0, tail);
+    CHECK(tip[1] < tail[1] && fabsf(tip[0]) < 0.001f);
+    hudkit_arrow_point(0, 0, -1, 0x4000, tip); /* to the right */
+    CHECK(tip[0] > 0.9f && fabsf(tip[1]) < 0.001f);
+    hudkit_arrow_point(0, 0, -1, 0x8000, tip); /* behind you */
+    CHECK(tip[1] > 0.5f && fabsf(tip[0]) < 0.001f);
+    hudkit_arrow_point(0, 0, -1, -0x4000, tip); /* to the left: the game's angle can be below 0 */
+    CHECK(tip[0] < -0.9f);
+}
+
 void test_hudkit(void)
 {
+    travel_arrow_direction();
     viewport_players();
     timer_label();
     race_and_items();

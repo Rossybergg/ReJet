@@ -697,3 +697,8 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 
 - **Graffiti on the map's list,** under Change Skater, out in the areas and at the save points (issue 18; the user chose the Start menu and the Garage's own page). The choice is stored where the Garage puts it, and the design goes straight into the sheet the walls are drawn from (SUBSYSTEMS.md, "The graffiti you spray").
 - **Checked:** the sheet in a running game held exactly the files expected, for all five sizes; the user changed the game's designs and their own in an area, and a design at a save point.
+
+## 2027-01-02 — ReJet's own arrow to another area
+
+- **The arrow and sign by a way out** are ReJet's on its HUD (HUD.md): design A of three (the user). The Classic and Refined HUDs, other languages and split screen keep the game's.
+- **Which way:** the game's angle, checked against the matrices in six of the user's captures. **Not yet done:** the US disc.

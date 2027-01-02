@@ -2,6 +2,7 @@
  * This code is GPL-3.0 with additional terms (LICENSE-ADDITIONAL-TERMS.md): keep this notice. ReJet's artwork,
  * and its designs recreated other than through this code, are not open source (ASSETS-LICENSE.md). */
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -861,4 +862,14 @@ int hudkit_list_first(int sel, int n, int vis, int first)
 int hudkit_style(int style, int split)
 {
     return split && style == 1 ? 0 : style;
+}
+
+void hudkit_arrow_point(float x, float y, float z, int turn, float out[2])
+{
+    const float a = (float)(turn & 0xFFFF) * (6.2831853f / 65536), c = cosf(a), s = sinf(a);
+    const float X = x * c - z * s, Z = x * s + z * c;
+    const float up = y * 0.743f - Z * 0.669f, near_ = y * 0.669f + Z * 0.743f; /* from 42 degrees above */
+    const float k = 4.2f / (4.2f - 0.9f * near_);
+    out[0] = X * k;
+    out[1] = -up * k;
 }

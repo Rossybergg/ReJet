@@ -481,9 +481,36 @@ static void __fastcall kind_draw(void *self, void *edx, int pass)
     *x = was;
 }
 
+/* The arrow over your head by a way out (0x102EB0) and its sign with the area's name. ReJet's HUD has its own of both
+ * (menu_travel); the arrow of another kind (+0x58), which has no area, stays the game's. */
+#define FIRST_AREA_SIGN 0xF /* the words' number for the first area; they're in the map's order */
+static DrawFn g_way;
+static int g_way_flag; /* where the last arrow ReJet drew keeps its sign's flag (its +0xB0), and when */
+static DWORD g_way_frame;
+
+static void __fastcall way_draw(void *self, void *edx, int pass)
+{
+    const float in = *(float *)&AT(self, 0xA0);
+    if ((pass == 0 || pass == 3 || pass == 5 || pass == 8) && AT(self, 0x58) == 0 && ours() &&
+        menu_travel(AT(self, 0x7C), in, AT(self, 0x5C) - FIRST_AREA_SIGN, self)) {
+        g_way_flag = (int)(INT_PTR)&AT(self, 0xB0);
+        g_way_frame = d3d_frame();
+        return;
+    }
+    g_way(self, edx, pass);
+}
+
+/* Is this that arrow's sign? It points back to the flag (+0x9C), and may outlast the arrow by a few frames. */
+static int way_sign(const void *self)
+{
+    return g_way_flag && AT(self, 0x9C) == g_way_flag && d3d_frame() - g_way_frame <= 30;
+}
+
 static void __fastcall title_draw(void *self, void *edx)
 {
     const int kind = AT(self, 0x54); /* the same method shows the place you finished in, 1st to 4th */
+    if (way_sign(self))
+        return;
     if (kind >= 0x28 && kind <= 0x2B && AT(LANGUAGE, 0) == 1 && menu_result(kind, *(float *)&AT(self, 0x90), *(float *)&AT(self, 0x74), self))
         return;
     if (!map_up() || !map_paged())
@@ -492,6 +519,8 @@ static void __fastcall title_draw(void *self, void *edx)
 
 static void __fastcall title_draw2(void *self, void *edx)
 {
+    if (way_sign(self))
+        return;
     if (!map_up() || !map_paged())
         g_title2(self, edx);
 }
@@ -832,6 +861,7 @@ void gamemenus_install(void)
         {GA(0x1D2344u), GA(0xF8810u), (void *)kind_draw, (void **)&g_kind},
         {GA(0x1D65ECu), GA(0x111D50u), (void *)brief_draw, (void **)&g_brief},
         {GA(0x1D662Cu), GA(0x112EA0u), (void *)brief_map_draw, (void **)&g_brief_map},
+        {GA(0x1D5BA4u), GA(0x102EB0u), (void *)way_draw, (void **)&g_way}, /* vtable 0x1D5B98, slot 3 */
         {GA(0x226388u), GA(0xFDB60u), (void *)title_draw, (void **)&g_title}, /* the area's name, by its two passes */
         {GA(0x22638Cu), GA(0xFDB60u), (void *)title_draw2, (void **)&g_title2},
     };
