@@ -1089,7 +1089,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             }
             if (!skip) {
                 ((MatrixFn)(UINT_PTR)GA(0x1BB480))();
-                g_hud_in_draw = draw >= HUD_CODE_START && draw < HUD_CODE_END;
+                g_hud_in_draw = (draw >= HUD_CODE_START && draw < HUD_CODE_END) || draw == GA(0x7E2D0); /* or the title */
                 if (draw == GA(0x7E2D0)) { /* the title: ReJet's menu goes under the logo */
                     int *state = (int *)(node + 0x44), was = *state;
                     const unsigned char *pads = (const unsigned char *)(UINT_PTR)GA(0x258688); /* just pressed, 0x40 apart */
