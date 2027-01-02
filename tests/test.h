@@ -51,6 +51,7 @@ void test_pickit(void);
 void test_softdraw(void);
 void test_bindkit(void);
 void test_s3dkit(void);
+void test_reverbkit(void);
 void test_achkit(void);
 void test_graffkit(void);
 void test_sfxbank(void);

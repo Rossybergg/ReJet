@@ -651,3 +651,8 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 ## 2027-01-02 — Black water
 
 - **The water is no longer black** (issue 20). Two faults in the pixel shaders. The water's shader looks its picture up where a ripple picture moves it (the Xbox's BUMPENVMAP mode, strength 0.06), which wasn't supported and read as black. With that added it was still one dark colour: the water is drawn through the fixed-function vertex stages, which give no q to divide by, so the projected lookup read the picture at its smallest size. Such stages now use a plain lookup. Checked in play by the user at 99th Street, the Sewage Facility and Rokkaku-dai Heights. The game's shaders use no other unsupported mode; one that turns up is now named in the log.
+
+## 2027-01-02 — The echo in the sewers
+
+- **Places that ask for an echo now have one.** The game sends the Xbox's sound library echo settings as an area starts; ReJet ignored them. The mixer now makes that echo for the positioned sounds, the ones the Xbox's library sends to its echo output (docs/SUBSYSTEMS.md, Sound); music, voices and menu sounds have none. Its levels, delay and length are the game's; its exact character is ReJet's own.
+- **Checked** in scripted runs on the PAL disc: on at the bottom of the sewers, off at 99th Street; with it on, the 10-second peaks were 0.27 to 0.45 there. The user listened in the sewers: "sounded good". It takes about 40 microseconds of every 10 milliseconds of sound (2 when nothing is echoing) on this PC. **Not yet checked:** other areas, and against a real console.

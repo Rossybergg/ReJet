@@ -15,8 +15,9 @@
  * XDK 4134 differs from 4831 here: speaker routing is a mix-bin *mask* (DSBUFFERDESC field 4
  * and SetMixBins(DWORD)), not 4831's DSMIXBINS pointer, and buffers have SetLoopRegion. 3D
  * positioning is modelled as distance and a left/right pan (s3dkit.c; REJET_NO3D=1 turns it
- * off); cones, Doppler, the effects DSP (reverb, I3DL2), envelopes, filters and LFOs are
- * accepted and not modelled yet. Master volume and mute-in-background come from the settings;
+ * off), and the echo of the place the player is in on those same sounds (reverbkit.c;
+ * REJET_NOREVERB=1); cones, Doppler, the rest of the effects DSP, envelopes, filters and LFOs
+ * are accepted and not modelled yet. Master volume and mute-in-background come from the settings;
  * REJET_VOLUME=<percent> overrides the volume, REJET_NOAUDIO=1 mixes without output,
  * REJET_AUDIODUMP=1 records the final mix to mix.wav. */
 #define WIN32_LEAN_AND_MEAN
@@ -37,6 +38,7 @@
 #include "songkit.h"
 #include "photo.h"
 #include "settings.h"
+#include "audio/reverbkit.h"
 #include "audio/s3dkit.h"
 #include "ui/menu.h"
 #include "xboxkrnl_impl.h"
@@ -375,9 +377,12 @@ static void check_clip(Voice *v, float l, float r)
     }
 }
 
-/* `from` and `to` fade the buffer across these frames (1, 1: as it is). */
-static void mix_buffer(Buffer *b, float *out, unsigned frames, float from, float to)
+/* `from` and `to` fade the buffer across these frames (1, 1: as it is). `echo` also gets a 3D buffer, in mono: the
+ * Xbox's default outputs for those (0x1BA8A4) are 6 to 9 for the speakers and 10 for the echo, which hears it as loud as
+ * its distance leaves it (0x1A372D) but from no side. */
+static void mix_buffer(Buffer *b, float *out, float *echo, unsigned frames, float from, float to)
 {
+    float send = echo && b->can3d ? sqrtf((b->g3d[0] * b->g3d[0] + b->g3d[1] * b->g3d[1]) / 2.0f) : 0.0f;
     DWORD total = b->data ? frames_in(&b->v.fmt, b->bytes) : 0;
     DWORD loop_start = 0, loop_end = total;
     double step = (double)b->v.frequency / OUT_RATE;
@@ -416,15 +421,19 @@ static void mix_buffer(Buffer *b, float *out, unsigned frames, float from, float
             check_clip(&b->v, l, r);
             out[2 * i] += l * fade;
             out[2 * i + 1] += r * fade;
+            if (send > 0.0f)
+                echo[i] += amp * send * fade * 0.5f * (a[0] + a[1]);
         }
         b->pos += step;
     }
 }
 
+static Reverb g_reverb; /* under g_lock */
+
 /* Render `frames` of output (48 kHz stereo 16-bit). */
 static void mix_chunk(short *out, unsigned frames)
 {
-    static float acc[CHUNK * 2];
+    static float acc[CHUNK * 2], echo[CHUNK];
     /* While the ReJet menu or photo mode holds the game still, nothing in it can stop a looping sound (a grind, a
      * spray can), so the effects wait where they are and carry on afterwards; the music plays on. One chunk's fade
      * each way, so there is no click. */
@@ -434,6 +443,7 @@ static void mix_chunk(short *out, unsigned frames)
     float radio_to = 0.0f;
     int on_air = radio_on_air();
     memset(acc, 0, frames * 2 * sizeof acc[0]);
+    memset(echo, 0, frames * sizeof echo[0]);
     EnterCriticalSection(&g_lock);
     for (unsigned i = 0; i < g_buffer_count; i++) {
         Buffer *b = g_buffers[i];
@@ -448,12 +458,13 @@ static void mix_chunk(short *out, unsigned frames)
                 radio_to = heard * voice_amp(&b->v);
             if (heard > 0.0f)
                 b->heard += frames;
-            mix_buffer(b, acc, frames, b->level, to);
+            mix_buffer(b, acc, NULL, frames, b->level, to);
             b->level = to;
         }
         else if (effects > 0.0f || effects_to > 0.0f)
-            mix_buffer(b, acc, frames, effects, effects_to);
+            mix_buffer(b, acc, echo, frames, effects, effects_to);
     }
+    reverb_mix(&g_reverb, echo, acc, frames);
     radio_to *= g_settings.radio_volume / 100.0f;
     if (on_air && (radio > 0.0f || radio_to > 0.0f)) /* silent: it holds its place */
         radio_mix(acc, frames, radio, radio_to);
@@ -461,7 +472,7 @@ static void mix_chunk(short *out, unsigned frames)
     if (g_ui.playing)
     { /* not dimmed with the game: the menu's own sounds are as loud as in the game's menus */
         float to = menu_is_open() ? 1.0f / MENU_DIM : 1.0f;
-        mix_buffer(&g_ui, acc, frames, to, to);
+        mix_buffer(&g_ui, acc, NULL, frames, to, to);
     }
     effects = effects_to;
     LeaveCriticalSection(&g_lock);
@@ -1237,7 +1248,7 @@ static HRESULT XBAPI hle_IDirectSoundBuffer_SetAllParameters(Buffer *b, const BY
     }
 #define D DWORD
 NOOP(SetEffectData, D a, D b, D c, D d, D e, D f)
-NOOP(Listener_3args, D a, D b, D c)                    /* SetAllParameters, distance/doppler/rolloff, I3DL2 */
+NOOP(Listener_3args, D a, D b, D c)                    /* SetAllParameters, distance/doppler/rolloff */
 NOOP(Listener_5args, D a, D b, D c, D d, D e)          /* SetPosition, SetVelocity */
 NOOP(Buffer_2args, D a, D b)                           /* SetLFO, SetEG, SetFilter */
 NOOP(Buffer_3args, D a, D b, D c)                      /* SetAllParameters, cone volume, distances, mode, I3DL2 */
@@ -1245,6 +1256,30 @@ NOOP(Buffer_4args, D a, D b, D c, D d)                 /* SetConeAngles */
 NOOP(Buffer_5args, D a, D b, D c, D d, D e)            /* SetConeOrientation, SetPosition, SetVelocity */
 #undef D
 #undef NOOP
+
+/* The echo of the place the player is in: the game sets it as an area starts (0x16E705). */
+static HRESULT XBAPI hle_IDirectSound_SetI3DL2Listener(DsObject *ds, const ReverbEnv *env, DWORD apply)
+{
+    static ReverbEnv last;
+    (void)ds;
+    (void)apply; /* the commit follows within the frame */
+    if (!env || env_flag("REJET_NOREVERB"))
+        return S_OK;
+    if (memcmp(&last, env, sizeof last)) {
+        last = *env;
+        if (reverb_audible(env))
+            log_printf("dsound: echo on: room %d/%d, decay %.2f s x%.2f, reflections %d at %.3f s, reverb %d at +%.3f s, "
+                       "diffusion %.0f density %.0f\n", env->room, env->room_hf, env->decay, env->decay_hf_ratio,
+                       env->reflections, env->reflections_delay, env->reverb, env->reverb_delay, env->diffusion,
+                       env->density);
+        else
+            log_printf("dsound: echo off\n");
+    }
+    EnterCriticalSection(&g_lock);
+    reverb_set(&g_reverb, env);
+    LeaveCriticalSection(&g_lock);
+    return S_OK;
+}
 
 /* 0x19EFE3 (unnamed; called once after DirectSoundCreate, 0x168F9F): takes DirectSound's
  * internal lock and configures the APU. */
@@ -1275,7 +1310,7 @@ const HlePatch g_audio_patches[] = {
     P(IDirectSound_SetDistanceFactor, noop_Listener_3args),
     P(IDirectSound_SetDopplerFactor, noop_Listener_3args),
     P(IDirectSound_SetRolloffFactor, hle_IDirectSound_SetRolloffFactor),
-    P(IDirectSound_SetI3DL2Listener, noop_Listener_3args),
+    P(IDirectSound_SetI3DL2Listener, hle_IDirectSound_SetI3DL2Listener),
     P(IDirectSound_SetPosition, hle_IDirectSound_SetPosition),
     P(IDirectSound_SetVelocity, noop_Listener_5args),
     P(IDirectSound_SetOrientation, hle_IDirectSound_SetOrientation),

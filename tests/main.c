@@ -63,6 +63,7 @@ static const struct {
     {"the setup window's shapes", test_softdraw},
     {"button and key layout", test_bindkit},
     {"3D sound", test_s3dkit},
+    {"echo", test_reverbkit},
     {"right-stick camera", test_camkit},
     {"photo mode camera", test_photokit},
     {"photo mode look", test_photokit_look},
