@@ -643,3 +643,7 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 ## 2027-01-02 — White squares on Intel graphics
 
 - **The grind sparks' picture is converted to 32-bit** (issues 10 and 19). It's the one thing seen using the Xbox's X1R5G5B5 format, which a host doesn't have to support. Without its picture, the draw fell back to plain white. Seen in the title's demo on the PAL disc, the same frames in two runs: with the format made to fail, the reported white squares; with the fix, the sparks. **Not yet seen:** a PC that had the fault.
+
+## 2027-01-02 — Work in Progress and All City could not be earned
+
+- **The Stadium's save point counts as its tag** (reported on Discord: every other Graffiti achievement earned, 70 of 72). The game counts tag spots of kinds 3 and up (FUN_0003EEF0), and the Stadium has one spot, its save point, of kind 0: always 0 of 0, so neither its achievement nor All City (all 14 areas) could unlock. ReJet now reads that spot with the game's own test for a finished tag (FUN_0003EF30), in the Stadium only. Its state was recorded while the user sprayed it: three parts, FFFFFFFF to FFFFFE00, now in the tests. **Not yet seen:** the achievement popping in normal play (area jumps block achievements), and whether a tag sprayed on an earlier visit counts on the next one.

@@ -540,6 +540,14 @@ int hudkit_tag_popup_is_area(int popup_total, int area_total)
     return area_total > 0 && popup_total == area_total;
 }
 
+int hudkit_tag_done(unsigned parts, unsigned bits)
+{
+    for (unsigned i = 0; i < parts && i * 3 < 32; i++)
+        if ((bits >> (i * 3) & 7) == 7)
+            return 0;
+    return 1;
+}
+
 int hudkit_mission_text_file(const char *path)
 {
     size_t n;

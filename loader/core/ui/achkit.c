@@ -94,6 +94,8 @@ static const AchDef DEFS[] = {
 #define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
 typedef char ach_fits[NDEFS <= (int)sizeof(((AchState *)0)->unlocked) ? 1 : -1];
 
+#define STADIUM 32 /* the Future Site of Rokkaku Expo Stadium's stage */
+
 int achkit_count(void) { return NDEFS; }
 const AchDef *achkit_def(int i) { return i >= 0 && i < NDEFS ? &DEFS[i] : 0; }
 
@@ -279,16 +281,19 @@ int achkit_race(AchRace *r, const AchSnapshot *s)
 
 int achkit_update(AchState *st, const AchSnapshot *s, int *out, int cap)
 {
-    int n = 0, area;
+    int n = 0, area, tags, tags_done;
     if (!s)
         return 0;
-    if (s->in_story && (area = achkit_area_of_stage(s->stage)) >= 2 && s->tags_total > 0 &&
-        s->tags_done >= 0 && s->tags_done <= s->tags_total && s->tags_total < 1000) {
-        if (st->tags_total[area] != s->tags_total) { /* a new count (another visit can have other tags) */
-            st->tags_total[area] = (short)s->tags_total;
-            st->tags_done[area] = (short)s->tags_done;
-        } else if (s->tags_done > st->tags_done[area])
-            st->tags_done[area] = (short)s->tags_done;
+    tags = s->tags_total, tags_done = s->tags_done;
+    if (s->stage == STADIUM && tags == 0) /* its only tag is the save point's, which the game doesn't count */
+        tags = s->save_tags, tags_done = s->save_tags_done;
+    if (s->in_story && (area = achkit_area_of_stage(s->stage)) >= 2 && tags > 0 &&
+        tags_done >= 0 && tags_done <= tags && tags < 1000) {
+        if (st->tags_total[area] != tags) { /* a new count (another visit can have other tags) */
+            st->tags_total[area] = (short)tags;
+            st->tags_done[area] = (short)tags_done;
+        } else if (tags_done > st->tags_done[area])
+            st->tags_done[area] = (short)tags_done;
     }
     for (int i = 0; i < NDEFS; i++) {
         if (st->unlocked[i])

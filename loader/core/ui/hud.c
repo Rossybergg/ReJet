@@ -180,6 +180,20 @@ static void stage_tags(int *done, int *total)
     *done = (int)summary[1];
 }
 
+/* The stage's save-point tags: kind 0 (+0xBC) in the list FUN_0004DC00 counts, which takes kinds 3 and up only
+ * (FUN_0003EEF0). +0x98 is the spot's parts and +0xA4 their state, as FUN_0003EF30 reads them. */
+static void save_point_tags(int *done, int *total)
+{
+    const unsigned char *spot = *(const unsigned char *const *)(UINT_PTR)(GA(0x237D50) + 0x808);
+    *done = *total = 0;
+    for (; spot; spot = *(const unsigned char *const *)(spot + 0x10C)) {
+        if (*(const unsigned *)(spot + 0xC4) || *(const unsigned *)(spot + 0xBC))
+            continue;
+        ++*total;
+        *done += hudkit_tag_done(*(const unsigned *)(spot + 0x98), *(const unsigned *)(spot + 0xA4));
+    }
+}
+
 void hud_stage_tags(int *done, int *total) { stage_tags(done, total); }
 
 static int g_hud_log = -1; /* REJET_HUDLOG, or the debug menu's HUD log */
@@ -908,6 +922,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
                     g_values.tricks = player_stat(index, 0xA);
                     if (d3d_frame() % 30 == 0) { /* walks the stage's tag spots: twice a second is plenty */
                         stage_tags(&g_values.tags_done, &g_values.tags_total);
+                        save_point_tags(&g_values.save_tags_done, &g_values.save_tags);
                         g_area_tags_total = g_values.tags_total;
                         g_tags_frame = d3d_frame();
                     }
@@ -1237,7 +1252,7 @@ static int hud_values_of(HudValues *out, ULONG f)
     }
     out->stage = (int)g_stage;
     if (!hudkit_tags_current(g_tags_frame, (ULONG)g_stage_frame)) /* not walked since entering: the last area's */
-        out->tags_done = out->tags_total = 0;
+        out->tags_done = out->tags_total = out->save_tags_done = out->save_tags = 0;
     out->stage_age = (float)(f - (ULONG)g_stage_frame) / 60.0f;
     if (g_objective_clear)
         out->objective[0] = 0;

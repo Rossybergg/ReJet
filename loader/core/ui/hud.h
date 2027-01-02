@@ -21,6 +21,7 @@ typedef struct HudValues {
     int combo_tricks;                   /* the combo running now: its tricks so far (0: none) */
     int tricks;                         /* stat 0xA: tricks in the last combo ("TRICKS" popup) */
     int tags_done, tags_total;          /* the stage's tag spots (FUN_0004DC00), as the "5/16" popup */
+    int save_tags_done, save_tags;      /* the stage's save-point tags, which the game leaves out of that count */
     /* the game's popups, as their nodes draw them (0 when not drawing): fade, and slide in (0..1) */
     float combo_fade, combo_slide, combo_total_fade; /* 0x1009F0: points x multiplier, then the total */
     float tricks_fade, tricks_slide;                 /* 0x102940: "N TRICKS" */

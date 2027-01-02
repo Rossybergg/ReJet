@@ -154,6 +154,11 @@ static void stages(void)
     CHECK_EQ(hudkit_tag_popup_is_area(9, 16), 0);  /* the police in a fight, counted on their own */
     CHECK_EQ(hudkit_tag_popup_is_area(9, 0), 0);   /* the area's total not known yet */
     CHECK_EQ(hudkit_tag_popup_is_area(0, 0), 0);
+    /* the Stadium's save point as it's sprayed: three parts (2027-01-02) */
+    CHECK_EQ(hudkit_tag_done(3, 0xFFFFFFFFu), 0);
+    CHECK_EQ(hudkit_tag_done(3, 0xFFFFFFC7u), 0);
+    CHECK_EQ(hudkit_tag_done(3, 0xFFFFFE07u), 0);
+    CHECK_EQ(hudkit_tag_done(3, 0xFFFFFE00u), 1);
     { /* a line break the file already has: the game types it as it is */
         static const unsigned char file[] = "\0Ride the$nlong rail\0";
         CHECK_EQ(hudkit_banner_in_file((const unsigned char *)"$x150Ride the$n$x160long rail", file, sizeof file - 1, 1), 1);

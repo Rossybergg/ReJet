@@ -205,6 +205,16 @@ void test_achkit(void)
     for (int a = 0; a < ACH_AREAS; a++)
         CHECK(a == 4 || st.tags_total[a] == 0);
 
+    /* the Stadium: its only tag is the save point's, which the game counts as 0 of 0 (found 2027-01-02) */
+    s.stage = 32, s.tags_done = s.tags_total = 0, s.save_tags_done = 0, s.save_tags = 1;
+    CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "tags_expo_stadium"));
+    s.save_tags_done = 1;
+    CHECK(has(out, achkit_update(&st, &s, out, ACH_MAX), "tags_expo_stadium"));
+    s.stage = 13; /* anywhere else a save point's tag doesn't count */
+    CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "tags_hikage_street"));
+    CHECK_EQ(st.tags_total[5], 0);
+    s.stage = 50, s.save_tags_done = s.save_tags = 0;
+
     /* skill: in the story only */
     s.in_story = 0, s.combo_mult = 8;
     CHECK(!has(out, achkit_update(&st, &s, out, ACH_MAX), "combo_x8"));

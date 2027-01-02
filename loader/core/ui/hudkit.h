@@ -41,6 +41,8 @@ const char *hudkit_caller(int picture);
  * police in a fight shows a popup counting them instead (seen 2026-12-13: the counter flicked between 35/35 and
  * 6/21). */
 int hudkit_tag_popup_is_area(int popup_total, int area_total);
+/* A tag spot is done when none of its parts is unsprayed: three bits a part, 7 until it's sprayed (as FUN_0003EF30). */
+int hudkit_tag_done(unsigned parts, unsigned bits);
 
 /* Whether the game's centre banner shows an objective: objectives are lines of the mission file (mssnNNNN.bin), while
  * the same banner also announces other things ("X has joined you!", from the talk-event files), which the game should

@@ -68,6 +68,7 @@ typedef struct AchSnapshot {
     const int *soul_area;           /* each design's area (the game's table at 0x1FE900; -1: not a soul), or 0 */
     int in_story;                   /* playing a story mission (not versus, practice or a test run) */
     int stage, tags_done, tags_total; /* the area played and its tags (the HUD's count; stage -1: none) */
+    int save_tags_done, save_tags;  /* its save-point tags, which that count leaves out */
     int combo_mult, combo_tricks, combo_points; /* the combo on screen */
     int flow_state;                 /* the story mission's state (the game-flow object's +0x5C; -1: none) */
     int race_mode;                  /* the race timer's mode: 3 racing, 6 finished; -1 when no timer is shown */

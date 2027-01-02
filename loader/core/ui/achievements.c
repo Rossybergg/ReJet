@@ -159,6 +159,8 @@ static void read_game(AchSnapshot *s)
         s->stage = v.stage;
         s->tags_done = v.tags_done;
         s->tags_total = v.tags_total;
+        s->save_tags_done = v.save_tags_done;
+        s->save_tags = v.save_tags;
         s->combo_mult = v.trick_mult;
         s->combo_tricks = v.tricks;
         s->combo_points = v.trick_total;
@@ -211,7 +213,8 @@ void achievements_frame(void)
         if (!seen || s.have_save != last.have_save || s.mission != last.mission || s.chapter != last.chapter ||
             s.characters != last.characters ||
             memcmp(s.graffiti, last.graffiti, sizeof s.graffiti) || s.in_story != last.in_story ||
-            (s.stage >= 0 && (s.stage != last.stage || s.tags_done != last.tags_done || s.tags_total != last.tags_total))) {
+            (s.stage >= 0 && (s.stage != last.stage || s.tags_done != last.tags_done || s.tags_total != last.tags_total ||
+                              s.save_tags_done != last.save_tags_done || s.save_tags != last.save_tags))) {
             int souls = 0, all = 0;
             for (int i = 0; s.soul_area && i < ACH_SOULS_MAX; i++)
                 if (s.soul_area[i] >= 0) {
@@ -219,8 +222,8 @@ void achievements_frame(void)
                     souls += (int)(s.graffiti[i >> 5] >> (i & 31) & 1);
                 }
             log_printf("achievements: read: save %d, mission %04d, chapter %d, characters %08X, souls %d/%d, story %d, stage %d, "
-                       "tags %d/%d, frame %lu\n", s.have_save, s.mission, s.chapter, s.characters, souls, all, s.in_story, s.stage,
-                       s.tags_done, s.tags_total, d3d_frame());
+                       "tags %d/%d, save point %d/%d, frame %lu\n", s.have_save, s.mission, s.chapter, s.characters, souls, all, s.in_story, s.stage,
+                       s.tags_done, s.tags_total, s.save_tags_done, s.save_tags, d3d_frame());
             last = s;
             seen = 1;
         }
