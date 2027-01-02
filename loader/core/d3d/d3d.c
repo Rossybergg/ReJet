@@ -782,6 +782,22 @@ static int warning_skip(void)
     return skipping;
 }
 
+/* Textures ahead of their first draw, in the time this frame waits for its moment (if it isn't late). A loading screen
+ * may come up to four frames late for them: the game makes many just before the area shows, where the same wait would
+ * be a freeze with everything moving. */
+#define LOADING_DRAWS 8 /* a loading or black screen draws 0 to 4 things */
+#define LOADING_LATE 4
+static void prepare_textures(void)
+{
+    const int loading = g_frame_draws <= LOADING_DRAWS;
+    const ULONG now = vblank_now();
+    const ULONG target = (now < g_swap_due ? g_swap_due : now + 1) + (loading ? LOADING_LATE : 0); /* as wait_swap will choose */
+    if (now == g_swap_due && g_swap_due && !loading)
+        return;
+    tex_prepare((IDirect3DDevice9 *)g_dev, (LONGLONG)(g_vb_start + (double)target * g_vb_period -
+                                                      0.003 * (double)g_qpf.QuadPart), loading);
+}
+
 /* Returns 1 when the frame isn't to be shown (skipping the warning). */
 static int wait_swap(void)
 {
@@ -950,6 +966,8 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
         send_to_card();
     }
     perf_end(PERF_PRESENT, t0);
+    if (g_dev)
+        prepare_textures();
     hidden = wait_swap(); /* presentation interval ONE */
     perf_wait_done();
     t0 = perf_now();
@@ -1097,6 +1115,7 @@ static HRESULT XBAPI hle_D3DDevice_CreateTexture(UINT Width, UINT Height, UINT L
     (void)Usage;
     (void)Pool;
     *ppTexture = make_texture(Width, Height, 1, Levels, Format, 0, 0);
+    tex_expect(*ppTexture);
     return S_OK;
 }
 

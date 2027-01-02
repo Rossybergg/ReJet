@@ -6,7 +6,7 @@ What's being worked on, what comes after, and what each release delivered. Plans
 
 A small finishing release, planned as the last with new features before 1.0 (the user, 2026-12-30).
 
-- **Hitches:** find and smooth out what's left, starting with the quarter of a second on entering a new area (KNOWN_BUGS.md).
+- **Hitches:** find and smooth out what's left, starting with the freeze on entering a new area (now a quarter of what it was; KNOWN_BUGS.md).
 - **Less work per frame**, above all for longer draw distances on the Steam Deck.
 - **Smooth motion above 60 fps, one last trial:** drawing in-between frames, the camera alone first; dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
 - **Shimmering windows and walls, one last try** ([SHIMMER.md](SHIMMER.md)), with **an "Insane" draw distance** to see what drawing everything does, for pop-in too.

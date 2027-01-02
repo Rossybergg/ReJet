@@ -62,9 +62,45 @@ unsigned long long tex_name(const XD3DPixelContainer *x)
     return i >= 0 ? g_tex[i].hash : 0;
 }
 
+/* Textures made but not uploaded yet, for tex_prepare. Only compressed ones: the game's art, which it loads once. The
+ * others are few, or drawn into, or written by the game as it plays. */
+typedef struct Coming {
+    const XD3DPixelContainer *x;
+    unsigned long long quick; /* its contents when last looked at */
+    unsigned long since;      /* the frame it was made in */
+} Coming;
+static Coming g_coming[1024];
+static int g_coming_n;
+static SRWLOCK g_coming_lock = SRWLOCK_INIT; /* the game may load on another thread */
+#define COMING_FRAMES 3600 /* not filled in after a minute: leave it until it's drawn, if ever */
+
+void tex_expect(const XD3DPixelContainer *x)
+{
+    FormatInfo fi;
+    if (!format_info(XFMT_FORMAT(x->Format), &fi) || !fi.dxt || (x->Format & XFMT_CUBEMAP) ||
+        XFMT_DIMENSION(x->Format) == 3 || x->Size)
+        return;
+    AcquireSRWLockExclusive(&g_coming_lock);
+    if (g_coming_n < (int)(sizeof g_coming / sizeof g_coming[0])) /* full: uploaded when drawn, as it used to be */
+        g_coming[g_coming_n++] = (Coming){x, 0, g_tex_frame};
+    ReleaseSRWLockExclusive(&g_coming_lock);
+}
+
+static void not_coming(const XD3DPixelContainer *x)
+{
+    AcquireSRWLockExclusive(&g_coming_lock);
+    for (int i = 0; i < g_coming_n; i++)
+        if (g_coming[i].x == x) {
+            g_coming[i] = g_coming[--g_coming_n];
+            break;
+        }
+    ReleaseSRWLockExclusive(&g_coming_lock);
+}
+
 void tex_forget(const XD3DPixelContainer *x)
 {
     int i = ptrmap_remove(&g_map, x);
+    not_coming(x);
     if (i < 0)
         return;
     if (g_tex[i].host)
@@ -311,7 +347,8 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
     }
     e->checked = g_tex_frame;
     t_up = perf_now();
-    if (e->host && (e->hd || e->format != x->Format || e->size != x->Size)) {
+    if (e->host && (e->hd || e->format != x->Format || e->size != x->Size ||
+                    (!volume && faces == 1 && hdtex_has(hash)))) { /* it was still being filled in, and now has one */
         release_host(e);
     }
     e->hd = 0;
@@ -539,6 +576,85 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
     }
     perf_end(PERF_TEXUP, t_up);
     return e->host;
+}
+
+static int blank(const unsigned char *p, unsigned bytes)
+{
+    for (unsigned i = 0; i + 4 <= bytes; i += 4)
+        if (*(const unsigned *)(p + i))
+            return 0;
+    return 1;
+}
+
+void tex_prepare(IDirect3DDevice9 *dev, LONGLONG until, int loading)
+{
+    static int off = -1; /* REJET_NOPREPARE=1: every texture as it's drawn, as before 0.13 (for comparing) */
+    static int next;
+    static double per_byte; /* how long an upload takes, beyond what any one does: the slowest lately, in counter ticks */
+    static LONGLONG any;    /* what any one does: 0.2 ms */
+    if (off < 0)
+        off = env_flag("REJET_NOPREPARE");
+    if (off)
+        return;
+    if (!any) {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        any = f.QuadPart / 5000;
+    }
+    for (int looked = 0; looked < g_coming_n; looked++) {
+        Coming c;
+        FormatInfo fi;
+        unsigned w, h, total = 0;
+        unsigned long long quick;
+        const unsigned char *data;
+        float scale[2];
+        int i, blank_yet;
+        LONGLONG now = perf_now();
+        if (now >= until)
+            return;
+        AcquireSRWLockShared(&g_coming_lock);
+        next = next < g_coming_n ? next : 0;
+        c = g_coming[next];
+        ReleaseSRWLockShared(&g_coming_lock);
+        i = ptrmap_find(&g_map, c.x);
+        data = (const unsigned char *)(UINT_PTR)c.x->Resource.Data;
+        if ((i >= 0 && g_tex[i].host) || !data || !(c.x->Resource.Common & XD3DCOMMON_REFCOUNT_MASK) ||
+            g_tex_frame - c.since > COMING_FRAMES || !format_info(XFMT_FORMAT(c.x->Format), &fi)) {
+            not_coming(c.x); /* the last one takes its place: look at `next` again */
+            looked--;
+            continue;
+        }
+        w = 1u << XFMT_USIZE(c.x->Format);
+        h = 1u << XFMT_VSIZE(c.x->Format);
+        for (unsigned l = 0; l < (XFMT_MIPMAPS(c.x->Format) ? XFMT_MIPMAPS(c.x->Format) : 1); l++) {
+            total += level_bytes(&fi, w, h);
+            w = w > 1 ? w / 2 : 1;
+            h = h > 1 ? h / 2 : 1;
+        }
+        /* Filled in: something is there, and the same as a frame ago. If more comes after all, the check each
+         * time it's drawn uploads it again. */
+        quick = quick_hash(data, total);
+        blank_yet = blank(data, total);
+        if (blank_yet || (quick != c.quick && !loading)) {
+            AcquireSRWLockExclusive(&g_coming_lock);
+            g_coming[next].quick = blank_yet ? 0 : quick;
+            ReleaseSRWLockExclusive(&g_coming_lock);
+            next++;
+            continue;
+        }
+        if (now + any + (LONGLONG)(per_byte * total) >= until) { /* no time for this one: first in the next frame */
+            per_byte *= 0.98; /* one slow upload mustn't put them off for good */
+            return;
+        }
+        tex_get(dev, c.x, scale);
+        {
+            const LONGLONG took = perf_now() - now - any;
+            const double rate = took > 0 ? (double)took / (double)(total > 16384 ? total : 16384) : 0;
+            per_byte = rate > per_byte ? rate : per_byte * 0.95 + rate * 0.05;
+        }
+        not_coming(c.x);
+        looked--;
+    }
 }
 
 /* ------------------------------------------------------------------ PNG dump (REJET_HUDTEX) */

@@ -16,6 +16,15 @@ int tex_is_depth(const XD3DPixelContainer *x);
 /* The game has freed this texture header: drop its host texture. Render thread only, like the rest. */
 void tex_forget(const XD3DPixelContainer *x);
 
+/* The game has made this texture, and will fill it in and draw it later. Any thread. */
+void tex_expect(const XD3DPixelContainer *x);
+
+/* Upload textures the game has filled in but not drawn yet, until `until` (performance counter) at the latest: for the
+ * time a finished frame waits to be shown. Otherwise an area's 60 to 95 textures are all uploaded in the frame that
+ * first shows it, a freeze. `loading`: nothing but a loading screen shows, and the area may come in the next frame, so
+ * don't wait a frame to see that they have been filled in. Render thread only. */
+void tex_prepare(IDirect3DDevice9 *dev, LONGLONG until, int loading);
+
 /* Call once per presented frame: texture contents are re-checked at most once per frame. */
 void tex_new_frame(void);
 
