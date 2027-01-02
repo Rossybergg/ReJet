@@ -750,10 +750,16 @@ static ULONG g_join_frame = (ULONG)-1000;
 
 static int join_taken(const unsigned char *node, DWORD draw)
 {
-    static const unsigned char *parent;
+    static const unsigned char *parent, *banner, *caption;
+    static ULONG banner_frame, caption_frame;
     const DWORD state = draw == GA(0xF8A40) ? *(const DWORD *)(node + 0x170) : 0;
     if (hud_style_now() != 2 || d3d_split_screen() || photo_active() || !*(const int *)(UINT_PTR)GA(0x258818)) /* Japanese */
         return 0;
+    /* once A is pressed the page is over, but the game fades its words for half a second more */
+    if (banner && node == banner && draw == GA(0xF8A40) && d3d_frame() - banner_frame <= 2 && state >= 6) {
+        banner_frame = d3d_frame();
+        return 1;
+    }
     if (draw == GA(0xF8A40) && (*(const DWORD *)(node + 0x48) & 0x40000000u) && state >= 2 && state <= 7) {
         const unsigned char *pages = *(const unsigned char *const *)(node + 0x50);
         HudJoin j;
@@ -767,16 +773,22 @@ static int join_taken(const unsigned char *node, DWORD draw)
         if (hud_logging() && d3d_frame() - g_join_frame > 60)
             log_printf("hud: %s joins, frame %lu\n", j.name, d3d_frame());
         parent = *(const unsigned char *const *)(node + 0x24);
+        banner = node, banner_frame = d3d_frame();
         g_join = j;
         if (state < 7) /* closing: ReJet's goes at once */
             g_join_frame = d3d_frame();
+        return 1;
+    }
+    if (draw == GA(0xF8A40) && !strncmp((const char *)node + 0x54, "$x320$n$x", 9) && /* the caption's place */
+        (d3d_frame() - g_join_frame <= 40 || (node == caption && d3d_frame() - caption_frame <= 2))) { /* the scene's: it outlasts the banner */
+        caption = node, caption_frame = d3d_frame();
         return 1;
     }
     if (d3d_frame() - g_join_frame > 40) /* past the banner's own fade */
         return 0;
     if (*(const DWORD *)node == GA(0x1D2338))
         return *(const unsigned char *const *)(node + 0x24) == parent;
-    return draw == GA(0xF8A40) && !strncmp((const char *)node + 0x54, "$x320$n$x", 9); /* the caption's place */
+    return 0;
 }
 
 int hud_join(HudJoin *out)
