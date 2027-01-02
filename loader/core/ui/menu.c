@@ -5887,9 +5887,10 @@ int menu_map_front(const MapScreen *m)
         {"BACK TO GAME", "Get back on the streets.", SPR_MENU_RESUME},
         {"RESTART MISSION", "Try this mission again from the beginning.", SPR_PICT_BOLT},
         {"START MISSION", "Hit the streets when you're ready.", SPR_MENU_RESUME},
+        {"GRAFFITI", "Change the graffiti you spray.", game_picture(SPR_GAME_PICK)},
     };
     const double t = now_ms();
-    const float x0 = map_split(), R = board_right() + 300, y = 410;
+    const float x0 = map_split(), R = board_right() + 300, y = 410, step = m->n > 4 ? 128.0f : 140.0f; /* five just fit */
     float in, e;
     int v0, s0, n = m->n;
     char number[24];
@@ -5962,7 +5963,7 @@ int menu_map_front(const MapScreen *m)
                 g_fade = 1;
             }
             else {
-                const float yy = y + 286 + (float)(i - 1) * 140 + 60 * back, x = x0 + 150;
+                const float yy = y + 286 + (float)(i - 1) * step + 60 * back, x = x0 + 150;
                 g_fade = dim;
                 soft_box(TX(x), TB(yy), TX(R), TB(yy + 118), C_INK);
                 menu_tile(TX(x + 20), TB(yy + 17), TB(84), DO[w].id, 0, 1, 0);
@@ -5976,7 +5977,7 @@ int menu_map_front(const MapScreen *m)
     }
     if (m->kind > 0 && m->kind <= 5) { /* what kind of mission it is, after them */
         static const char *const KIND[5] = {"CITY RUSH", "BALL HOG", "FLAG", "GRAFFITI WARS", "TAGGER'S TAG"};
-        const float yy = y + 286 + (float)(n - 1) * 140 + 24, x = x0 + 150;
+        const float yy = y + 286 + (float)(n - 1) * step + 24, x = x0 + 150;
         soft_box(TX(x), TB(yy), TX(R), TB(yy + 118), C_INK);
         menu_tile(TX(x + 20), TB(yy + 17), TB(84), SPR_VS_MISSION + m->kind - 1, 0, 1, 0);
         letters(KIND[m->kind - 1], TX(x + 140), TB(yy + 59), TX(board_right() - 50) - TX(x + 140), TB(60), C_FIELD);
@@ -6573,6 +6574,7 @@ static void sprite_piece(int id, float x0, float y0, float x1, float y1, float u
     }
 }
 
+#define C_WALL 0xFFA9A59Au /* concrete, behind a design */
 static const float PICK_WIDE[PICK_SIZES] = {1, 1, 1.5f, 2, 4}; /* a design's width, in heights */
 
 /* Where the design in use goes, in board units: top right, under the heading where the screen is narrow. */
@@ -6711,6 +6713,8 @@ int menu_message(int kind, int port)
 
 int menu_pick_ready(void) { return g_spr[SPR_LETTERS].aw && screen_begin(); }
 
+static void versus_shown(const VersusPicture *p, float x0, float y0, float x1, float y1);
+
 int menu_garage_pick(const PickPage *p)
 {
     static const char *const SIZE[PICK_SIZES] = {"SS", "S", "M", "L", "XL"};
@@ -6729,6 +6733,8 @@ int menu_garage_pick(const PickPage *p)
     else
         head = 1; /* from one part of the page to the other the heading stays */
     pop = 0.6f + 0.4f * ease_back((float)((t - anim[grid].t_move) / 260));
+    if (p->picture)
+        paper_back(t);
     page_heading(p->saving ? "SAVE GRAFFITI" : p->editing ? "EDIT GRAFFITI" : "PICK GRAFFITI", game_picture(p->saving ? SPR_GAME_SAVE : p->editing ? SPR_GAME_EDIT : SPR_GAME_PICK), head);
     if (p->shown >= 0 && p->shown < PICK_SIZES) { /* the design, framed: the game has drawn it already */
         float f[4], w;
@@ -6737,7 +6743,12 @@ int menu_garage_pick(const PickPage *p)
         soft_box(TX(f[0] - 20), TB(f[3]), TX(f[2] + 20), TB(f[3] + 20), C_INK);
         soft_box(TX(f[0] - 20), TB(f[1]), TX(f[0]), TB(f[3]), C_INK);
         soft_box(TX(f[2]), TB(f[1]), TX(f[2] + 20), TB(f[3]), C_INK);
-        if (!p->drawn)
+        if (p->picture) {
+            const VersusPicture shown = {p->picture, 0, 0, p->picture_u, p->picture_v, 0};
+            soft_box(TX(f[0]), TB(f[1]), TX(f[2]), TB(f[3]), C_WALL);
+            versus_shown(&shown, f[0], f[1], f[2], f[3]);
+        }
+        else if (!p->drawn)
             soft_box(TX(f[0]), TB(f[1]), TX(f[2]), TB(f[3]), C_INK);
         if (p->shown_name) {
             w = text_width(FONT_SMALL, p->shown_name) * 1.2f * 1.5f + 60;

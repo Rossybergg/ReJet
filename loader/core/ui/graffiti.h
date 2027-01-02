@@ -26,6 +26,10 @@ int graffiti_pictures(char (*names)[64], int max);
 unsigned char *graffiti_picture(const char *name, unsigned *w, unsigned *h);
 /* The design as the editor shows it, B8G8R8A8 at its canvas size (free() it); NULL if unreadable. */
 unsigned char *graffiti_design_picture(const GraffDesign *d, unsigned *w, unsigned *h);
+/* What walls show of the player's design GRAFFITI`number` (DXT3, free() it); NULL if there's none of that size. */
+unsigned char *graffiti_wall(int number, int size, size_t *len);
+/* A whole file (free() it); NULL if it can't be read. */
+unsigned char *graffiti_read_file(const wchar_t *path, size_t *len);
 /* Open the graffiti folder on the desktop; 0 if it couldn't be. */
 int graffiti_open_folder(void);
 /* A new design of `size` (0 SS .. 4 XL) from picture `name`, in the first free slot. 1 on success, with

@@ -92,6 +92,7 @@ add_library(rejet SHARED
   core/ui/uisound.c
   core/ui/achkit.c
   core/ui/graffiti.c
+  core/ui/tags.c
   core/ui/graffkit.c
   core/audio/sfxbank.c
   core/audio/songkit.c

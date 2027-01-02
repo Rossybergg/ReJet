@@ -150,6 +150,8 @@ You may share the songs for free and use them in videos and streams about ReJet,
 
 Put your own pictures on the walls of Tokyo-to. Drop in a PNG or JPEG, choose a size and save it as a design. You don't need to draw anything in the game's editor.
 
+You can change what you spray without going back to the Garage: press **Start** and choose **Graffiti**. Tags of that size you've already sprayed in the area change too.
+
 **[Guide → Add your own graffiti](docs/guides/CUSTOM_GRAFFITI.md)**
 
 ![Turning a picture into a graffiti design](docs/images/custom-graffiti.png)

@@ -692,3 +692,8 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 
 - **Audio has three volumes:** Master, Music (the game's songs or the player's own) and Sound effects (everything else but recorded speech, ReJet's menu sounds included). Music volume takes the place of Custom music volume; a lower one set in 0.12 is kept if custom music was on. Separate volumes for the skaters and passers-by were dropped (the user).
 - **Checked:** recordings of the mix at 4%, one with the music at 0 and one with the effects at 0: with the music at 0, the stretches with only music were silent. **Not yet done:** a listen in play; a new picture of the Audio page for the custom music guide.
+
+## 2027-01-02 — Changing graffiti from the Start menu
+
+- **Graffiti on the map's list,** under Change Skater, out in the areas and at the save points (issue 18; the user chose the Start menu and the Garage's own page). The choice is stored where the Garage puts it, and the design goes straight into the sheet the walls are drawn from (SUBSYSTEMS.md, "The graffiti you spray").
+- **Checked:** the sheet in a running game held exactly the files expected, for all five sizes; the user changed the game's designs and their own in an area, and a design at a save point.

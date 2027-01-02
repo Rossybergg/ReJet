@@ -17,7 +17,7 @@ Turn any picture into graffiti you can spray around Tokyo-to. ReJet does the fid
 
 ## Spray it in the game
 
-1. In the Garage, open **Graffiti > Pick**.
+1. In the Garage, open **Graffiti > Pick**. Anywhere else, press **Start** and choose **Graffiti** (with **Game > Menus** set to ReJet).
 2. Choose the size, then find your design among **your own graffiti**.
 3. Pick it, head out and spray a tag of that size.
 

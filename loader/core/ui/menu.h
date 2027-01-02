@@ -95,7 +95,7 @@ typedef struct MapScreen {
     int counts, souls_all, souls, tags, percent;
     int souls_total, souls_here, tags_here; /* how many there are; 0 if not known */
     int can_change;             /* L R shows the other map */
-    int n, list[4], enabled[4]; /* what there is to do: 0 skater, 1 save, 2 notebook, 3 back to the game, 4 restart, 5 start (a briefing) */
+    int n, list[5], enabled[5]; /* what there is to do: 0 skater, 1 save, 2 notebook, 3 back to the game, 4 restart, 5 start (a briefing), 6 graffiti */
     int choice;
     int kind; /* what kind of mission it is: 1 + VS Mode's (City Rush, Ball Hog, Flag, Graffiti Wars, Tagger's Tag), 0 if unknown */
     const char *news; /* what there is to do now, or NULL: it scrolls under the area's name */
@@ -130,7 +130,7 @@ int menu_garage_options(int row, int vibration, float music, float effects); /* 
 #define PRACTICE_LESSONS 13
 int menu_garage_practice(int sel, const int state[PRACTICE_LESSONS]); /* 0 new, 1 done, else locked */
 #define PICK_SIZES 5 /* SS, S, M, L and XL */
-typedef struct {
+typedef struct PickPage {
     int page;                 /* the size being changed; PICK_SIZES: the player's own graffiti */
     int choosing;             /* 0 the size, 1 a design, 2 asked if it's the one */
     int no;                   /* the answer under the cursor */
@@ -142,6 +142,8 @@ typedef struct {
     int editing;              /* choosing the one to edit */
     int shown, drawn;         /* the size of the design on show, or -1; the game has drawn it where menu_garage_pick_place says */
     const char *name, *shown_name; /* the game's names for the one under the cursor and the one on show */
+    const void *picture;      /* away from the Garage there's no wall behind: the page has its own, with this texture's */
+    float picture_u, picture_v; /* top left corner as the design */
 } PickPage;
 enum { SAVE_NO, SAVE_CHOOSING, SAVE_BUSY, SAVE_CANT_LOAD, SAVE_FULL };
 int menu_garage_pick(const PickPage *p);

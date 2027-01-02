@@ -219,6 +219,48 @@ static void preview(void)
 
 /* New designs: the save names and folders XCreateSaveGame gives them, and an empty design as the editor
  * starts one (its reset at 0x122D80, from the tables at 0x22C650 and 0x22C8A8). */
+/* A design goes in its own place on the sheet and nowhere else. */
+static void wall_sheet(void)
+{
+    enum { SHEET = 1024 * 1024 };
+    unsigned char *sheet = (unsigned char *)malloc(SHEET), *wall = (unsigned char *)malloc(1024 * 256);
+    CHECK(sheet && wall);
+    for (int size = 0; sheet && wall && size < GRAFF_SIZES; size++) {
+        unsigned w, h;
+        size_t changed = 0;
+        graffkit_design_size(size, &w, &h);
+        memset(sheet, 0, SHEET);
+        for (unsigned i = 0; i < w * h; i++)
+            wall[i] = (unsigned char)(1 + i % 251);
+        CHECK(!graffkit_sheet_put(sheet, size, wall, w * h - 16)); /* not one of this size */
+        CHECK(graffkit_sheet_put(sheet, size, wall, w * h));
+        CHECK(graffkit_sheet_is(sheet, size, wall, w * h));
+        for (size_t i = 0; i < SHEET; i++)
+            changed += sheet[i] != 0;
+        CHECK_EQ(changed, w * h);
+        for (size_t i = 256 * 1024; i < SHEET; i++) /* the other players' strips */
+            changed += sheet[i] != 0;
+        CHECK_EQ(changed, w * h);
+    }
+    if (sheet && wall) { /* SS to L share a sheet without touching */
+        static const unsigned char FILL[4] = {1, 2, 3, 4};
+        unsigned w, h;
+        memset(sheet, 0, SHEET);
+        for (int size = 0; size < 4; size++) {
+            graffkit_design_size(size, &w, &h);
+            memset(wall, FILL[size], w * h);
+            graffkit_sheet_put(sheet, size, wall, w * h);
+        }
+        for (int size = 0; size < 4; size++) {
+            graffkit_design_size(size, &w, &h);
+            memset(wall, FILL[size], w * h);
+            CHECK(graffkit_sheet_is(sheet, size, wall, w * h));
+        }
+    }
+    free(sheet);
+    free(wall);
+}
+
 static void new_designs(void)
 {
     /* folders from real saves: GRAFFITI001 to 005, and the main save */
@@ -284,4 +326,5 @@ void test_graffkit(void)
     canvas();
     wall_copy();
     new_designs();
+    wall_sheet();
 }

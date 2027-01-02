@@ -36,7 +36,7 @@ const wchar_t *graffiti_folder(void)
     return dir;
 }
 
-static unsigned char *read_file(const WCHAR *path, size_t *len)
+unsigned char *graffiti_read_file(const WCHAR *path, size_t *len)
 {
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     LARGE_INTEGER size;
@@ -70,7 +70,7 @@ static int design_number(const WCHAR *dir)
     const WCHAR *at;
     int n = 0;
     swprintf(path, MAX_PATH, L"%ls\\SaveMeta.xbx", dir);
-    if (!(meta = read_file(path, &len)))
+    if (!(meta = graffiti_read_file(path, &len)))
         return 0;
     memcpy(text, meta, len < sizeof text - 2 ? len : sizeof text - 2);
     free(meta);
@@ -104,7 +104,7 @@ int graffiti_designs(GraffDesign *out, int max)
         swprintf(d->dir, sizeof d->dir / sizeof d->dir[0], L"%ls%08X\\%ls", io_udata_dir(), disc_title_id(),
                  fd.cFileName);
         swprintf(path, MAX_PATH, L"%ls\\save.dat", d->dir);
-        if (!(file = read_file(path, &len)))
+        if (!(file = graffiti_read_file(path, &len)))
             continue;
         if (graffkit_layout(file, len, &l)) {
             d->size = l.size;
@@ -212,7 +212,7 @@ unsigned char *graffiti_design_picture(const GraffDesign *d, unsigned *w, unsign
     size_t len;
     GraffLayout l;
     save_path(d, path, MAX_PATH);
-    if ((file = read_file(path, &len)) != NULL && graffkit_layout(file, len, &l) &&
+    if ((file = graffiti_read_file(path, &len)) != NULL && graffkit_layout(file, len, &l) &&
         (px = (unsigned char *)malloc(l.len[GRAFF_PICTURE])) != NULL) {
         memcpy(px, file + l.off[GRAFF_PICTURE], l.len[GRAFF_PICTURE]);
         *w = l.w;
@@ -268,7 +268,7 @@ static unsigned char next_counter(void)
         size_t len;
         slot_dir(slot, path, MAX_PATH);
         wcscat_s(path, MAX_PATH, L"\\save.dat");
-        if ((file = read_file(path, &len)) != NULL) {
+        if ((file = graffiti_read_file(path, &len)) != NULL) {
             if (len > 1 && file[1] > top)
                 top = file[1];
             free(file);
@@ -367,4 +367,28 @@ int graffiti_delete(const GraffDesign *d, char *msg, size_t n)
     log_printf("graffiti: %s deleted\n", d->label);
     snprintf(msg, n, "%s is deleted.", d->label);
     return 1;
+}
+
+unsigned char *graffiti_wall(int number, int size, size_t *len)
+{
+    WCHAR path[MAX_PATH];
+    wchar_t name[12];
+    char folder[13];
+    unsigned char *file;
+    GraffLayout l;
+    size_t bytes;
+    unsigned w, h;
+    graffkit_save_name(number, name);
+    graffkit_folder_name(name, folder);
+    swprintf(path, MAX_PATH, L"%ls%08X\\%hs\\save.dat", io_udata_dir(), disc_title_id(), folder);
+    if (!(file = graffiti_read_file(path, &bytes)))
+        return NULL;
+    graffkit_design_size(size, &w, &h);
+    if (!graffkit_layout(file, bytes, &l) || l.size != size || l.len[GRAFF_WALL] < w * h) {
+        free(file);
+        return NULL;
+    }
+    *len = w * h; /* the rest of M's part is unused */
+    memmove(file, file + l.off[GRAFF_WALL], *len);
+    return file;
 }

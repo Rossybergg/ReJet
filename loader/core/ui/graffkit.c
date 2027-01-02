@@ -504,3 +504,34 @@ void graffkit_dxt3(const unsigned char *bgra, unsigned w, unsigned h, unsigned c
         }
     free(px);
 }
+
+/* Where a size is in the first player's strip (the game's table at 0x1F4240), and how wide the sheet is, in bytes: a
+ * row of 4 x 4 blocks is 4096. */
+static unsigned char *sheet_at(unsigned char *sheet, int size)
+{
+    static const struct { unsigned x, y; } AT[GRAFF_SIZES] = {{896, 0}, {896, 128}, {512, 0}, {0, 0}, {0, 0}};
+    return sheet + AT[size].y / 4 * 4096 + AT[size].x * 4;
+}
+
+int graffkit_sheet_put(unsigned char *sheet, int size, const unsigned char *wall, size_t len)
+{
+    unsigned w, h;
+    graffkit_design_size(size, &w, &h);
+    if (!w || len != w * h)
+        return 0;
+    for (unsigned y = 0; y < h / 4; y++)
+        memcpy(sheet_at(sheet, size) + y * 4096, wall + y * w * 4, w * 4);
+    return 1;
+}
+
+int graffkit_sheet_is(const unsigned char *sheet, int size, const unsigned char *wall, size_t len)
+{
+    unsigned w, h;
+    graffkit_design_size(size, &w, &h);
+    if (!w || len != w * h)
+        return 0;
+    for (unsigned y = 0; y < h / 4; y++)
+        if (memcmp(sheet_at((unsigned char *)sheet, size) + y * 4096, wall + y * w * 4, w * 4))
+            return 0;
+    return 1;
+}

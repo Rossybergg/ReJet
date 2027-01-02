@@ -59,6 +59,11 @@ void graffkit_thumbnail(const unsigned char *bgra, unsigned w, unsigned dw, unsi
 void graffkit_write_design(const unsigned char *bgra, const GraffLayout *l, unsigned char *file);
 /* graffkit_fit into the used part of a size's canvas, the rest see-through: bgra is the whole canvas. */
 void graffkit_fit_design(const unsigned char *rgba, unsigned sw, unsigned sh, unsigned char *bgra, int size, int mode);
+/* The sheet walls are drawn from: 1024 x 1024 DXT3, a 256-high strip for each player with a place for each size (XL
+ * has a sheet of its own). Puts a design's wall copy in the first player's strip; 0 if it isn't one of that size. */
+int graffkit_sheet_put(unsigned char *sheet, int size, const unsigned char *wall, size_t len);
+/* Whether the design there is this one. */
+int graffkit_sheet_is(const unsigned char *sheet, int size, const unsigned char *wall, size_t len);
 /* A picture over a checked grey wall, as B8G8R8A8 opaque: how the menu shows a design. */
 void graffkit_preview(const unsigned char *bgra, unsigned w, unsigned h, unsigned char *out);
 

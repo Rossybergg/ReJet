@@ -22,6 +22,7 @@
 #include "ui/gamemenus.h"
 #include "ui/hud.h"
 #include "ui/menu.h"
+#include "ui/tags.h"
 
 #define GAME_OBJECTS GA(0x236580u) /* the game's objects by number, from +0x98; its flags from +0x7868 */
 #define FLAG_FROM_MAP 0x1B0        /* the select was opened from the map: B goes back */
@@ -250,6 +251,8 @@ static Fn g_title, g_title2;
 static MapScreen g_map;
 static DWORD g_map_frame; /* when ReJet's page last went under the map */
 
+static int graffiti_open(const unsigned char *map);
+static int map_paged(void);
 static unsigned char *map_object(void)
 {
     unsigned char *all = *(unsigned char **)(UINT_PTR)GAME_OBJECTS;
@@ -412,6 +415,8 @@ static int draws(int pass) { return pass == 0 || pass == 8 || pass == PASS_SCENE
 static void __fastcall area_draw(void *self, void *edx, int pass)
 {
     const unsigned char *map = map_object();
+    if (graffiti_open(map) && map_paged())
+        return; /* the page covers it */
     if (map && draws(pass)) {
         const int *area = *(const int *const *)(map + 0x1C4);
         g_label_n = 0;
@@ -428,6 +433,8 @@ static void __fastcall area_draw(void *self, void *edx, int pass)
 
 static void __fastcall city_draw(void *self, void *edx, int pass)
 {
+    if (graffiti_open(map_object()) && map_paged())
+        return;
     if (map_object() && draws(pass)) {
         g_label_n = 0;
         for (int i = 0; i < 23; i++)
@@ -540,6 +547,78 @@ static int map_enabled(const unsigned char *map, int number)
     return 0;
 }
 
+/* ReJet's own line in the map's list, Graffiti: the game's code moves through the list and, when a line is chosen, keeps
+ * the page it leads to at +0x458. It does nothing on a page it doesn't know, so ReJet runs this one (ui/tags.c). */
+#define GAME_ALLOC ((void *(__cdecl *)(unsigned))(UINT_PTR)GA(0x4B080u))
+#define GAME_FREE ((void(__cdecl *)(void *))(UINT_PTR)GA(0x4B090u))
+#define GAME_SOUND ((void(__cdecl *)(int, int, int))(UINT_PTR)GA(0x119F10u))
+#define PAD_PRESSED GA(0x258788u)
+#define PAD_HELD GA(0x258784u)
+#define PAD_STICK GA(0x258794u) /* x, y */
+#define PAD_NOW GA(0x2587C0u)   /* whose */
+#define PAD_THERE GA(0x2586BCu) /* by port, 0x40 bytes apart */
+enum { LINE = 0x20, LINES = 4, LINE_GRAFFITI = 9, AT_GRAFFITI = 1, PAGE_GRAFFITI = 7, MAP_RUNNING = 3 };
+static Fn g_map_step;
+
+static void map_lines(unsigned char *map)
+{
+    int *list = *(int **)(map + 0xA0);
+    unsigned char *line = *(unsigned char **)(map + 0xA4), *more;
+    const int kind = AT(map, 0x454); /* 0 out in an area, 1 at a save point, 2 in a test run */
+    const int want = ours() && (kind == 0 || kind == 1) && tags_ready();
+    if (!list || !line || want == (list[1] == LINES + 1) || (list[1] != LINES && list[1] != LINES + 1) || (kind != 0 && kind != 1))
+        return;
+    if (!want) { /* the game's own menus came back on with the map up */
+        memmove(line + LINE * AT_GRAFFITI, line + LINE * (AT_GRAFFITI + 1), LINE * (LINES - AT_GRAFFITI));
+        list[1] = LINES;
+        list[2] -= list[2] >= AT_GRAFFITI && list[2] > 0;
+        if (AT(map, 0x458) == PAGE_GRAFFITI)
+            AT(map, 0x458) = 0;
+        return;
+    }
+    if (!(more = (unsigned char *)GAME_ALLOC(LINE * (LINES + 1))))
+        return;
+    memcpy(more, line, LINE * AT_GRAFFITI);
+    memset(more + LINE * AT_GRAFFITI, 0, LINE);
+    AT(more, LINE * AT_GRAFFITI) = LINE_GRAFFITI;
+    AT(more, LINE * AT_GRAFFITI + 4) = PAGE_GRAFFITI;
+    AT(more, LINE * AT_GRAFFITI + 8) = 1;
+    memcpy(more + LINE * (AT_GRAFFITI + 1), line + LINE * AT_GRAFFITI, LINE * (LINES - AT_GRAFFITI));
+    *(unsigned char **)(map + 0xA4) = more;
+    list[1] = LINES + 1;
+    list[2] += list[2] >= AT_GRAFFITI;
+    GAME_FREE(line);
+}
+
+static int graffiti_open(const unsigned char *map) { return map && ours() && AT(map, 0x458) == PAGE_GRAFFITI; }
+
+static void __fastcall map_step(void *self, void *edx)
+{
+    unsigned char *map = (unsigned char *)self;
+    static int open;
+    map_lines(map);
+    if (graffiti_open(map) && AT(map, 0x128) == MAP_RUNNING && AT(PAD_THERE, (AT(PAD_NOW, 0) & 3) * 0x40)) {
+        const float *stick = (const float *)(UINT_PTR)PAD_STICK;
+        const int held = AT(PAD_HELD, 0);
+        const int dir = (held & 0x1000) || stick[1] < -0.5f ? TAG_UP : (held & 0x2000) || stick[1] > 0.5f ? TAG_DOWN
+                        : (held & 0x4000) || stick[0] < -0.5f ? TAG_LEFT : (held & 0x8000) || stick[0] > 0.5f ? TAG_RIGHT : 0;
+        int sound = -1;
+        if (!open)
+            tags_page_open();
+        open = 1;
+        if (!tags_page_step(dir, (AT(PAD_PRESSED, 0) & 5) != 0, (AT(PAD_PRESSED, 0) & 10) != 0, &sound)) {
+            AT(map, 0x458) = 0;
+            open = 0;
+        }
+        if (sound >= 0)
+            GAME_SOUND(8, sound, 0);
+        return;
+    }
+    if (!graffiti_open(map))
+        open = 0;
+    g_map_step(self, edx);
+}
+
 static DWORD g_counted; /* when the choices were last drawn */
 
 static int panels(int test_run)
@@ -568,10 +647,13 @@ static int panels(int test_run)
     m->can_change = !test_run && AT(map, 0x144) != 0;
     m->news = g_news[0] && d3d_frame() - g_news_frame <= 1 ? g_news : NULL;
     m->kind = mission_kind();
-    m->n = test_run ? 2 : 4;
+    m->n = AT(*(unsigned char *const *)(map + 0xA0), 4);
+    if (m->n < 1 || m->n > (int)(sizeof m->list / sizeof m->list[0]))
+        return 0;
     for (int i = 0; i < m->n; i++) {
-        m->list[i] = test_run ? i + 3 : i;
-        m->enabled[i] = map_enabled(map, m->list[i]);
+        const int number = AT(*(unsigned char *const *)(map + 0xA4), i * LINE);
+        m->list[i] = number == LINE_GRAFFITI ? 6 : test_run ? i + 3 : number;
+        m->enabled[i] = map_enabled(map, number);
     }
     m->choice = AT(*(unsigned char *const *)(map + 0xA0), 8);
     if (m->choice < 0 || m->choice >= m->n)
@@ -581,6 +663,11 @@ static int panels(int test_run)
 
 static void __fastcall panels_draw(void *self, void *edx, int pass)
 {
+    PickPage p;
+    if ((pass == 0 || pass == 8) && graffiti_open(map_object()) && tags_page(&p) && menu_garage_pick(&p)) {
+        g_map_frame = d3d_frame();
+        return;
+    }
     if ((pass != 0 && pass != 8) || !panels(0))
         g_panels(self, edx, pass);
 }
@@ -735,6 +822,7 @@ void gamemenus_install(void)
         {GA(0x1DC97Cu), GA(0x11B620u), (void *)select_draw, (void **)&g_select}, /* vtable 0x1DC970, slot 3 */
         {GA(0x1D6A0Cu), GA(0x1154B0u), (void *)area_draw, (void **)&g_area},
         {GA(0x1D69CCu), GA(0x1141E0u), (void *)city_draw, (void **)&g_city},
+        {GA(0x1CE3DCu), GA(0x79260u), (void *)map_step, (void **)&g_map_step},
         {GA(0x1D689Cu), GA(0x113410u), (void *)panels_draw, (void **)&g_panels},
         {GA(0x1D698Cu), GA(0x113DD0u), (void *)run_panels_draw, (void **)&g_run_panels},
         {GA(0x1D6A4Cu), GA(0x115A60u), (void *)book_draw, (void **)&g_book},
