@@ -58,8 +58,37 @@ static void shared_constant(void)
         CHECK_NEAR(live[st][0], 1.0, 1e-6);
 }
 
+/* The water (issue 20): stage 1 is looked up where stage 0's texture moves it. Read as black until 2027-01-02. */
+static void bump_env_map(void)
+{
+    static char hlsl[32 * 1024];
+    DWORD def[64], state[32] = {0};
+    const float game[4] = {0.06f, 0.01f, 0.05f, 0.02f}; /* as the states are kept: 00, 01, 11, 10 */
+    float m[4];
+    memset(def, 0, sizeof def);
+    def[53] = 1;
+    def[54] = 1 | 6 << 5; /* PROJECT2D, BUMPENVMAP */
+    CHECK(psh_to_hlsl(def, 0, hlsl, sizeof hlsl));
+    CHECK(strstr(hlsl, "float4 t1 = tex2Dproj(s1, float4(i.t1.xy + bump") != NULL);
+    CHECK(psh_to_hlsl(def, PSH_NO_Q(0) | PSH_NO_Q(1), hlsl, sizeof hlsl)); /* as the water is drawn */
+    CHECK(strstr(hlsl, "t0 = tex2D(s0, i.t0.xy)") != NULL);
+    CHECK(strstr(hlsl, "t1 = tex2D(s1, i.t1.xy + bump)") != NULL);
+    def[54] = 1 | 1 << 5;
+    CHECK(psh_to_hlsl(def, 0, hlsl, sizeof hlsl));
+    CHECK(strstr(hlsl, "bump") == NULL); /* every other shader is as it was */
+    CHECK(psh_mode_known(0, 3) && psh_mode_known(1, 0) && psh_mode_known(6, 1));
+    CHECK(!psh_mode_known(6, 2) && !psh_mode_known(7, 1) && !psh_mode_known(17, 1));
+    memcpy(&state[22], game, sizeof game);
+    psh_bump_matrix(state, m);
+    CHECK_NEAR(m[0], 0.06, 1e-6);
+    CHECK_NEAR(m[1], 0.01, 1e-6);
+    CHECK_NEAR(m[2], 0.02, 1e-6);
+    CHECK_NEAR(m[3], 0.05, 1e-6);
+}
+
 void test_psh(void)
 {
+    bump_env_map();
     constants_follow_the_xbox();
     shared_constant();
 }

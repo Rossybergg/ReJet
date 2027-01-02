@@ -186,7 +186,19 @@ static void final_input(char *buf, size_t cap, unsigned byte, int rgb)
         snprintf(buf, cap, (byte & 0x20) ? "(1 - saturate(%s.%s))" : "saturate(%s.%s)", reg, alpha ? "a" : "b");
 }
 
-static const char *TEX_SAMPLE(unsigned mode, unsigned kind, unsigned i, char *buf, size_t cap)
+#define MODE_BUMPENVMAP 6u
+
+int psh_mode_known(unsigned mode, unsigned stage) { return mode <= 4 || (mode == MODE_BUMPENVMAP && stage == 1); }
+
+void psh_bump_matrix(const DWORD state[32], float out[4])
+{
+    memcpy(&out[0], &state[22], sizeof out[0]);
+    memcpy(&out[1], &state[23], sizeof out[1]);
+    memcpy(&out[2], &state[25], sizeof out[2]);
+    memcpy(&out[3], &state[24], sizeof out[3]);
+}
+
+static const char *TEX_SAMPLE(unsigned mode, unsigned kind, unsigned i, int no_q, char *buf, size_t cap)
 {
     /* What is actually bound wins: NV2A depth textures are shadow-compared (lit = 1; shadow maps
      * are not rendered yet), and a cube map is looked up as one whatever the mode says. */
@@ -200,10 +212,22 @@ static const char *TEX_SAMPLE(unsigned mode, unsigned kind, unsigned i, char *bu
     case 0x10: snprintf(buf, cap, "float4(1, 1, 1, 1)"); break;
     case 0x11: snprintf(buf, cap, "tex3Dproj(s%u, i.t%u)", i, i); break; /* volume (e.g. animated particles) */
     /* NV2A lookups are projective: PROJECT2D divides s,t by q (w). */
-    case 1: snprintf(buf, cap, "tex2Dproj(s%u, float4(i.t%u.xy, 0, i.t%u.w))", i, i, i); break;
+    case 1:
+        if (no_q) {
+            snprintf(buf, cap, "tex2D(s%u, i.t%u.xy)", i, i);
+            break;
+        }
+        snprintf(buf, cap, "tex2Dproj(s%u, float4(i.t%u.xy, 0, i.t%u.w))", i, i, i); break;
     case 2: snprintf(buf, cap, "tex2Dproj(s%u, i.t%u)", i, i); break; /* project 3D (2D texture: shadow map) */
     case 3: snprintf(buf, cap, "texCUBE(s%u, i.t%u.xyz)", i, i); break;                     /* cube map */
     case 4: snprintf(buf, cap, "saturate(i.t%u)", i); break;                                /* pass-through */
+    case MODE_BUMPENVMAP: /* the lookup moved by stage 0's texture: the water's ripples (the game's only use) */
+        if (i == 1) {
+            snprintf(buf, cap, no_q ? "tex2D(s1, i.t1.xy + bump)"
+                                    : "tex2Dproj(s1, float4(i.t1.xy + bump * i.t1.w, 0, i.t1.w))");
+            break;
+        }
+        /* fall through */
     default: snprintf(buf, cap, "float4(0, 0, 0, 0)"); break;                              /* unsupported */
     }
     return buf;
@@ -218,15 +242,21 @@ int psh_to_hlsl(const DWORD *def, unsigned bound, char *hlsl, size_t cap)
 
     if (stages > 8)
         stages = 8;
-    emit(&o, "float4 c[18] : register(c0);\n");
+    emit(&o, "float4 c[%d] : register(c0);\n", PSH_CONSTANTS);
     emit(&o, "sampler s0 : register(s0); sampler s1 : register(s1); sampler s2 : register(s2);"
              " sampler s3 : register(s3);\n");
     emit(&o, "struct PIn { float4 d0 : COLOR0; float4 d1 : COLOR1; float4 t0 : TEXCOORD0; float4 t1 : TEXCOORD1;"
              " float4 t2 : TEXCOORD2; float4 t3 : TEXCOORD3; };\n");
     emit(&o, "float4 main(PIn i) : COLOR {\n");
     emit(&o, "    float4 v0 = i.d0, v1 = i.d1, fog = float4(0, 0, 0, 0), ef = float4(0, 0, 0, 0);\n");
-    for (unsigned k = 0; k < 4; k++)
-        emit(&o, "    float4 t%u = %s;\n", k, TEX_SAMPLE((modes >> (5 * k)) & 0x1F, (bound >> (2 * k)) & 3, k, s, sizeof s));
+    for (unsigned k = 0; k < 4; k++) {
+        if (k == 1 && ((modes >> 5) & 0x1F) == MODE_BUMPENVMAP)
+            /* X8R8G8B8 is also X8L8V8U8: u is blue and v green, as signed bytes */
+            emit(&o, "    float2 uv = t0.bg * 255; uv = (uv - 256 * step(127.5, uv)) / 127;\n"
+                     "    float2 bump = uv.x * c[%d].xy + uv.y * c[%d].zw;\n", PSH_C_BUMP, PSH_C_BUMP);
+        emit(&o, "    float4 t%u = %s;\n", k,
+             TEX_SAMPLE((modes >> (5 * k)) & 0x1F, (bound >> (2 * k)) & 3, k, (bound & PSH_NO_Q(k)) != 0, s, sizeof s));
+    }
     /* r0.a starts as t0.a on NV2A. */
     emit(&o, "    float4 r0 = float4(0, 0, 0, t0.a), r1 = float4(0, 0, 0, 0);\n");
     for (unsigned st = 0; st < stages; st++) {
@@ -280,6 +310,10 @@ IDirect3DPixelShader9 *psh_compile(IDirect3DDevice9 *dev, const DWORD *def, unsi
     if (!psh_to_hlsl(def, bound, hlsl, sizeof hlsl))
         return NULL;
     shader_dump("ps", index, hlsl);
+    for (unsigned k = 0; k < 4; k++)
+        if (!psh_mode_known((def[54] >> (5 * k)) & 0x1F, k))
+            log_printf("psh: shader %u stage %u has texture mode %lu, not supported: read as black\n", index, k,
+                       (def[54] >> (5 * k)) & 0x1F);
     if ((code = shader_compile(hlsl, "nv2a_psh", "ps_2_b", err, sizeof err)) == NULL) {
         log_printf("psh: shader %u failed to compile: %s\n--\n%s\n", index, err, hlsl);
         return NULL;

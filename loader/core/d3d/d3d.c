@@ -3196,6 +3196,8 @@ static int prepare_draw(void)
                         bound |= (tex_is_depth(t) ? PSH_BOUND_DEPTH
                                   : (t->Format & XFMT_CUBEMAP) ? PSH_BOUND_CUBE
                                   : XFMT_DIMENSION(t->Format) == 3 ? PSH_BOUND_VOLUME : PSH_BOUND_2D) << (2 * k);
+                    if (!(g_cur_vs & 1) && !(XTEXTURE_STATE[k][21] & D3DTTFF_PROJECTED))
+                        bound |= PSH_NO_Q(k);
                 }
                 for (v = 0; v < PS_VARIANTS && g_ps_var[i][v].state && g_ps_var[i][v].key != bound; v++)
                     ;
@@ -3219,7 +3221,10 @@ static int prepare_draw(void)
                 ps = pv->state == 1 ? pv->host : NULL;
                 if (ps) {
                     float (*pc)[4] = g_ps_live;
+                    float bump[4];
+                    psh_bump_matrix(XTEXTURE_STATE[1], bump);
                     IDirect3DDevice9Ex_SetPixelShaderConstantF(g_dev, 0, pc[0], 18);
+                    IDirect3DDevice9Ex_SetPixelShaderConstantF(g_dev, PSH_C_BUMP, bump, 1);
                     if (capture_active()) { /* captures: what each draw gets */
                         const DWORD *def = g_ps_def[i];
                         capture_printf("      ps %u: count %08lX c0map %08lX c1map %08lX fcmap %08lX, constants:",
