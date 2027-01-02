@@ -295,6 +295,34 @@ static void change_check(void)
     free(p);
 }
 
+/* Between whole checks: a glance sees art replaced at once, and no texture goes unread for longer than CHECK_EVERY
+ * frames; what is new, back in view or written by the game is read whole every time. */
+static void change_check_between(void)
+{
+    enum { N = 43 * 1024 };
+    unsigned char *p = (unsigned char *)malloc(N);
+    for (unsigned bytes = 4; bytes <= N; bytes = bytes * 2 + 12) {
+        unsigned h;
+        for (unsigned i = 0; i < N; i++)
+            p[i] = (unsigned char)(i * 7 + (i >> 9));
+        h = light_hash(p, bytes);
+        CHECK(light_hash(p, bytes) == h);
+        for (unsigned i = 0; i < bytes; i++)
+            p[i] ^= 0x55;
+        CHECK(light_hash(p, bytes) != h);
+    }
+    free(p);
+    for (unsigned slot = 0; slot < 100; slot++) {
+        int due = 0;
+        for (unsigned long f = 0xFFFFFFF0ul; f != 0xFFFFFFF0ul + CHECK_EVERY; f++)
+            due += whole_check_due(f, slot, CHECKS_NEW, 0, 1);
+        CHECK_EQ(due, 1);
+        CHECK(whole_check_due(slot, 0, CHECKS_NEW - 1, 0, 1)); /* new */
+        CHECK(whole_check_due(slot, 0, 9999, 1, 1));           /* the game writes it */
+        CHECK(whole_check_due(slot, 0, 9999, 0, 0));           /* wasn't drawn last frame */
+    }
+}
+
 /* A render target read back for the CPU (the graffiti sheet a stage builds from a custom
  * design): the host's 32-bit pixels in the game's format and pitch, padding left alone. */
 static void render_target_read_back(void)
@@ -329,4 +357,5 @@ void test_texconv(void)
     x1r5g5b5_is_widened();
     hd_texture_names();
     change_check();
+    change_check_between();
 }

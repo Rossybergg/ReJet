@@ -29,6 +29,9 @@ typedef struct Entry {
     unsigned long long hash; /* sample_hash: the texture's name for HD replacements */
     unsigned long long quick; /* quick_hash: the per-frame change check */
     unsigned long checked; /* tex frame of the last content check */
+    unsigned light;        /* light_hash: the check in between whole ones */
+    unsigned same;         /* whole checks since it last changed */
+    int rewritten;         /* it changed after an upload: the game writes it, so check it whole every frame */
     IDirect3DBaseTexture9 *host;
     IDirect3DBaseTexture9 *stage; /* system-memory copy, kept for textures that are re-uploaded */
     int hd; /* host is an HD replacement (hdtex.c), not sized like the original */
@@ -245,6 +248,15 @@ int tex_is_depth(const XD3DPixelContainer *x)
            xf == XD3DFMT_LIN_D16 || xf == XD3DFMT_F16;
 }
 
+/* REJET_TEXCHECK=1: every texture checked whole every frame, as before 0.13 (for comparing). REJET_TEXFULL too. */
+static int check_all(void)
+{
+    static int all = -1;
+    if (all < 0)
+        all = env_flag("REJET_TEXCHECK") || env_present("REJET_TEXFULL");
+    return all;
+}
+
 IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *x, float texcoord_scale[2])
 {
     FormatInfo fi;
@@ -331,21 +343,35 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
     }
     if (e->host && btnart_want(e->hash) != e->art) /* another controller is in use now */
         release_host(e);
-    /* Contents are checked (sampled hash) at most once per frame per texture. */
+    /* Contents are checked at most once per frame per texture, and not always whole (whole_check_due). */
     if (e->host && e->data == x->Resource.Data && e->format == x->Format && e->size == x->Size) {
         if (e->checked == g_tex_frame)
             return e->host;
-        e->checked = g_tex_frame;
+        {
+            /* linear ones are what the game writes as it plays: the graffiti menus load each design into one */
+            const int written = x->Size || e->rewritten;
+            const int whole = check_all() || whole_check_due(g_tex_frame, (unsigned)(e - g_tex), e->same, written,
+                                                             e->checked + 1 == g_tex_frame);
+            e->checked = g_tex_frame;
+            if (!whole && e->light == light_hash(data, total))
+                return e->host;
+        }
         quick = quick_hash(data, total);
-        if (e->quick == quick)
+        if (e->quick == quick) {
+            e->same++;
             return e->host;
+        }
         hash = sample_hash(data, total);
+        e->rewritten = 1;
     }
     else {
+        e->rewritten = 0;
         hash = sample_hash(data, total);
         quick = quick_hash(data, total);
     }
     e->checked = g_tex_frame;
+    e->light = light_hash(data, total);
+    e->same = 0;
     t_up = perf_now();
     if (e->host && (e->hd || e->format != x->Format || e->size != x->Size ||
                     (!volume && faces == 1 && hdtex_has(hash)))) { /* it was still being filled in, and now has one */

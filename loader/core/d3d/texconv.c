@@ -317,6 +317,25 @@ unsigned long long quick_hash(const unsigned char *p, unsigned bytes)
     return (unsigned long long)a << 32 | b;
 }
 
+/* A glance: LIGHT_WORDS words spread over the texture (all of a tiny one). It sees art being replaced; a small edit can
+ * slip past it until the next whole check. An odd step, so that it lands on every part of a DXT block. */
+unsigned light_hash(const unsigned char *p, unsigned bytes)
+{
+    const unsigned words = bytes / 4, step = words > LIGHT_WORDS * 2 ? (words / LIGHT_WORDS - 1) | 1 : 1;
+    unsigned a = 2166136261u;
+    for (unsigned i = step / 2; i < words; i += step)
+        a = (a ^ *(const unsigned *)(p + i * 4)) * 16777619u;
+    return a;
+}
+
+/* Is the whole texture read this frame? The game's art doesn't change once loaded, and reading all of it every frame
+ * was an eighth of a frame's work. `written`: the game writes this one as it plays (tex.c). `same`: whole checks in a row that
+ * found no change; `slot` spreads the textures over the frames. */
+int whole_check_due(unsigned long frame, unsigned slot, unsigned same, int written, int seen_last_frame)
+{
+    return written || !seen_last_frame || same < CHECKS_NEW || (frame + slot) % CHECK_EVERY == 0;
+}
+
 unsigned level_bytes(const FormatInfo *fi, unsigned w, unsigned h)
 {
     if (fi->dxt)

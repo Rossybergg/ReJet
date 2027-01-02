@@ -36,6 +36,12 @@ int dxt_has_transparency(const FormatInfo *fi, const unsigned char *src, unsigne
 unsigned long long sample_hash(const unsigned char *p, unsigned bytes);
 /* The per-frame change check (32-bit arithmetic; REJET_TEXFULL=1 reads every word). */
 unsigned long long quick_hash(const unsigned char *p, unsigned bytes);
+/* Between whole checks: a glance at a few words, and when the whole check is due. */
+#define LIGHT_WORDS 16
+#define CHECK_EVERY 8 /* frames */
+#define CHECKS_NEW 60 /* a new texture is checked whole this many times first */
+unsigned light_hash(const unsigned char *p, unsigned bytes);
+int whole_check_due(unsigned long frame, unsigned slot, unsigned same, int written, int seen_last_frame);
 /* Write a render target's host pixels (32-bit, src_pitch_px per row) in Xbox format f (linear
  * R5G6B5, A8R8G8B8 or X8R8G8B8) with the game's pitch; 0 for any other format. 16-bit colour keeps
  * each channel's top bits, as the Xbox does. */

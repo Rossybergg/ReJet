@@ -29,7 +29,7 @@ python tools/release_check.py
 
 | Group | Guards against |
 |---|---|
-| texture conversion | scrambled textures (the per-axis unswizzle tables must equal the Xbox swizzle, for every shape); dark seams around 2D art (colour bleed into transparent texels); DXT1 transparency detection; HD texture names changing (`sample_hash` pinned to release 0.2.1's values); missed texture updates (the change check sees a one-word change) |
+| texture conversion | scrambled textures (the per-axis unswizzle tables must equal the Xbox swizzle, for every shape); dark seams around 2D art (colour bleed into transparent texels); DXT1 transparency detection; HD texture names changing (`sample_hash` pinned to release 0.2.1's values); missed texture updates (the change check sees a one-word change; between whole checks, a glance sees art replaced and none waits over eight frames) |
 | pixel shader constants | invisible graffiti: `SetPixelShader` loads the definition's own constants and `SetPixelShaderConstant` overwrites only mapped stages, as on the Xbox |
 | widescreen | the projection widened twice (compounding); culling planes not widened (pop-in at the edges); 2D and other matrices touched; front-end screens widened instead of stretched (issue 3: the Garage's Graffiti and System pages) while gameplay cameras stay widened |
 | disc images | setup failing on trimmed or full disc images (synthetic images at each partition offset, nested directories); non-images half-read |

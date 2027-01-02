@@ -680,3 +680,10 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 ## 2027-01-02 — The crash in photo mode
 
 - **Photo mode no longer crashes as the camera turns** (seen twice, 2026-12-22 and today, at 0xB0320). The cause and the fix are in docs/SUBSYSTEMS.md, "Photo mode". Crashed on purpose in a scripted run first, then not with the fix, in Shibuya and Chuo Street. The user then tried it in play, while grinding too: fine. **Not yet checked:** the US disc (the addresses are mapped).
+
+## 2027-01-02 — Textures checked less often
+
+- **The game's art doesn't change once it's loaded,** yet every texture in use was read whole every frame to see (up to 64 KB each).
+- **Now** a glance at 16 words each frame, and the whole texture every eighth frame, spread over the frames. Still whole every frame: new ones, ones not drawn the frame before, any that has ever changed (`whole_check_due`, texconv.c), and every linear texture. Those are what the game writes as it plays: the graffiti menus load each design into a 1024x1024 sheet (fmt 12).
+- **Checked** in a temporary build that read everything anyway. Seven areas by script: over 200,000 glances, nothing missed. The user's session, asked to spray and change designs: 600,000 glances, and only that sheet missed, for two frames at the first design loaded; hence the rule for linear textures. Out in the areas, nothing changed or was missed.
+- **Result in Shibuya,** each run alone: 4.4 to 4.0 ms of work in the middle frame, the draws 3.3 to 2.8. **Not yet measured:** the Steam Deck.
