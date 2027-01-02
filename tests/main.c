@@ -76,6 +76,7 @@ static const struct {
     {"texture cache lookup", test_ptrmap},
     {"settings sent to Direct3D", test_statecache},
     {"depth from far to near", test_depthkit},
+    {"the display's refresh rate", test_pacekit},
     {"whole-file writes", test_filewhole},
     {"portable mode", test_datadir},
     {"scripted input", test_inputscript},

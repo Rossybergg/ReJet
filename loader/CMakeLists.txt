@@ -53,6 +53,7 @@ add_library(rejet SHARED
   core/d3d/psh.c
   core/d3d/ptrmap.c
   core/d3d/depthkit.c
+  core/d3d/pacekit.c
   core/d3d/statecache.c
   core/d3d/shadercache.c
   core/d3d/tex.c
@@ -150,16 +151,18 @@ add_executable(rejet_tests
   core/d3d/boost.c
   ../tests/test_xstate.c
   ../tests/test_ptrmap.c
-  ../tests/test_statecache.c
   ../tests/test_depthkit.c
+  ../tests/test_pacekit.c
+  ../tests/test_statecache.c
   ../tests/test_filewhole.c
   ../tests/test_datadir.c
   core/filewhole.c
   core/datadir.c
   core/d3d/ptrmap.c
+  core/d3d/depthkit.c
+  core/d3d/pacekit.c
   core/d3d/statecache.c
   ../tests/test_fontmetrics.c
-  core/d3d/depthkit.c
   ../tests/test_debugkit.c
   ../tests/test_inputscript.c
   core/input/inputscript.c

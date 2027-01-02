@@ -29,6 +29,7 @@
 #include "boost.h"
 #include "capture.h"
 #include "depthkit.h"
+#include "pacekit.h"
 #include "gputime.h"
 #include "photo.h"
 #include "d3d.h"
@@ -444,8 +445,8 @@ static HRESULT XBAPI hle_Direct3D_CreateDevice(UINT Adapter, DWORD DeviceType, H
         st_sampler(g_dev, s, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
         st_sampler(g_dev, s, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
     }
-    { /* screen-space constants for a full-target viewport until SetViewport is called */
     st_render(g_dev, D3DRS_ZFUNC, depth_func(D3DCMP_LESSEQUAL)); /* until the game sets it */
+    { /* screen-space constants for a full-target viewport until SetViewport is called */
         D3DVIEWPORT9 vp = {0, 0, w, h, 0.0f, 1.0f};
         set_screen_constants(&vp);
     }
@@ -668,7 +669,8 @@ static ULONG g_swap_due; /* the vblank the next frame is due at; 0 = none yet */
  * compositor's deadline either way, or on a fast display 3 ms (at most 3/4 of a refresh): at 240 Hz half
  * was 2 ms, and a card saving power can take up to 4 for the copy to a window (gputime.c, 2026-12-29). The phase is nudged at most 0.2 ms a frame, and a new period
  * keeps the vblank count continuous (the game and CRI ADX count vblanks). Other refresh rates
- * (144, 165 Hz) can't divide evenly and keep the 60 Hz grid. REJET_PACING=60 forces it. */
+ * (144, 165 Hz) can't divide evenly and keep the 60 Hz grid. While a G-Sync or FreeSync display follows the game, its
+ * readings wander (pacekit.h): the grid then runs on as it was. REJET_PACING=60 forces the 60 Hz grid. */
 static int g_pacing = -1; /* -1 not decided yet, 0 the 60 Hz grid, 1 on the display */
 static double g_disp_period, g_disp_vblank;
 static double g_pacing_err_sum;
@@ -685,7 +687,7 @@ static void set_vblank_period(double period, double now)
 
 static void pacing_sync(void)
 {
-    static int forced = -1;
+    static int forced = -1, held;
     static ULONG calls;
     LARGE_INTEGER now;
     if (forced < 0) {
@@ -701,19 +703,30 @@ static void pacing_sync(void)
         memset(&ti, 0, sizeof ti);
         ti.cbSize = sizeof ti;
         if (SUCCEEDED(DwmGetCompositionTimingInfo(NULL, &ti)) && ti.qpcRefreshPeriod) {
-            double hz = (double)g_qpf.QuadPart / (double)ti.qpcRefreshPeriod;
-            int k = (int)floor(hz / 60.0 + 0.5), lock = k >= 1 && k <= 8 && fabs(hz / k - 60.0) < 0.3;
-            if (lock != g_pacing)
-                log_printf(lock ? "pacing: on the display (%.3f Hz, every %d refresh%s)\n"
-                                : "pacing: 60 Hz grid (display %.3f Hz isn't a multiple of 60)\n",
-                           hz, k, k == 1 ? "" : "es");
-            g_pacing = lock;
-            g_disp_period = (double)ti.qpcRefreshPeriod;
-            g_disp_vblank = (double)ti.qpcVBlank;
-            set_vblank_period(lock ? k * g_disp_period : (double)g_qpf.QuadPart / 60.0, (double)now.QuadPart);
+            static PaceReadings seen;
+            static int wandered;
+            const double hz = (double)g_qpf.QuadPart / (double)ti.qpcRefreshPeriod;
+            D3DDISPLAYMODE mode = {0};
+            if (g_dev)
+                IDirect3DDevice9Ex_GetDisplayMode(g_dev, 0, &mode);
+            held = !pace_reading(&seen, hz, mode.RefreshRate);
+            if (held && !wandered++)
+                log_printf("pacing: the display reads %.3f Hz, its mode %u (G-Sync or FreeSync?): readings like it are left out\n",
+                           hz, mode.RefreshRate);
+            if (!held) {
+                const int k = pace_refreshes(hz), lock = k != 0;
+                if (lock != g_pacing)
+                    log_printf(lock ? "pacing: on the display (%.3f Hz, every %d refresh%s)\n"
+                                    : "pacing: 60 Hz grid (display %.3f Hz isn't a multiple of 60)\n",
+                               hz, k, k == 1 ? "" : "es");
+                g_pacing = lock;
+                g_disp_period = (double)ti.qpcRefreshPeriod;
+                g_disp_vblank = (double)ti.qpcVBlank;
+                set_vblank_period(lock ? k * g_disp_period : (double)g_qpf.QuadPart / 60.0, (double)now.QuadPart);
+            }
         }
     }
-    if (g_pacing == 1 && g_swap_due) { /* due `lead` before a display vblank */
+    if (g_pacing == 1 && g_swap_due && !held) { /* due `lead` before a display vblank */
         double half = 0.5 * g_disp_period, three = 0.003 * (double)g_qpf.QuadPart;
         double lead = fmax(half, fmin(0.75 * g_disp_period, three));
         double due = g_vb_start + (double)g_swap_due * g_vb_period;
@@ -2482,6 +2495,7 @@ static void change_display(void)
     }
     /* state D3D9 forgot */
     st_forget();
+    st_render(g_dev, D3DRS_ZFUNC, depth_func(D3DCMP_LESSEQUAL));
     for (unsigned i = 0; i < 256; i++)
         if (g_rs_set[i])
             st_render(g_dev, (D3DRENDERSTATETYPE)i, i == D3DRS_ZFUNC ? depth_func(g_rs[i]) : g_rs[i]);
@@ -2495,7 +2509,6 @@ static void change_display(void)
         IDirect3DDevice9Ex_LightEnable(g_dev, i, g_light_on[i]);
     }
     g_rt_shrink_to = NULL; /* the rest of this pass goes to the small target itself */
-    st_render(g_dev, D3DRS_ZFUNC, depth_func(D3DCMP_LESSEQUAL));
     if (g_cur_rt) {
         IDirect3DDevice9Ex_SetRenderTarget(g_dev, 0, g_cur_rt->surf);
         IDirect3DDevice9Ex_SetDepthStencilSurface(g_dev, g_cur_rt->depth);
@@ -3488,6 +3501,7 @@ static int squeeze_2d_draw(const BYTE *verts, UINT first, UINT last, UINT stride
             capture_printf("      squeeze: x %.3f..%.3f, scale %.3f, projection _31 %.3f\n", mn, mx, sq, p._31);
         if (g_paint.f)
             paint_place(&p);
+        depth_projection(&p.m[0][0]);
         IDirect3DDevice9Ex_SetTransform(g_dev, D3DTS_PROJECTION, &p);
         return sq != 1.0f;
     }
@@ -3501,7 +3515,6 @@ static void squeeze_2d(const BYTE *verts, UINT first, UINT last, UINT stride)
 {
     static int clipped;
     int squeezed = squeeze_2d_draw(verts, first, last, stride);
-        depth_projection(&p.m[0][0]);
     if (squeezed) {
         float k = widescreen_k();
         RECT r = g_vp_partial ? g_vp_rect : (RECT){0, 0, (LONG)g_hw, (LONG)g_hh};
@@ -3578,6 +3591,7 @@ static const BYTE *fix_ff_vertices(const BYTE *verts, UINT first, UINT last, UIN
             ((float *)v)[0] = (g_squeeze != 1.0f ? (((float *)v)[0] * g_tsx - at) * g_squeeze + at
                                                  : ((float *)v)[0] * g_tsx) - half_px;
             ((float *)v)[1] = ((float *)v)[1] * g_tsy - half_px;
+            ((float *)v)[2] = depth_value(((float *)v)[2]);
         }
         for (int k = 0; k < nscale; k++) {
             float *uv = (float *)(v + off[k]);
@@ -3591,7 +3605,6 @@ static const BYTE *fix_ff_vertices(const BYTE *verts, UINT first, UINT last, UIN
 /* Textured quads (2D art: text boxes, "Press Start", icons) drawn above 640x480: their
  * outermost pixels sample up to half a texel past the quad's edge, into the next image of the
  * game's texture atlases (a thin coloured line along the edge; at 640x480 the Xbox samples
-            ((float *)v)[2] = depth_value(((float *)v)[2]);
  * texel centres there). Pull each quad's texture coordinates in by half a texel. Vertex
  * programs whose texcoord 0 is a copy of an input register only, a single quad or a batch of
  * them (`group` vertices each: 6 for triangle-list pairs, 4 for quad lists); a copy is drawn,
