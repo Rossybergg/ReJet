@@ -111,6 +111,23 @@ DataDirResult datadir_choose(const wchar_t *exe_dir, const wchar_t *usual, wchar
     return result;
 }
 
+int datadir_backup(const wchar_t *data, const wchar_t *version)
+{
+    WCHAR from[MAX_PATH], dir[MAX_PATH], part[MAX_PATH], done[MAX_PATH];
+    if (!wcschr(version, L'-'))
+        return 0;
+    if (swprintf(from, MAX_PATH, L"%ls\\hdd\\Partition1\\UDATA", data) < 0 ||
+        swprintf(dir, MAX_PATH, L"%ls\\save-backups", data) < 0 ||
+        swprintf(part, MAX_PATH, L"%ls\\copying", dir) < 0 ||
+        swprintf(done, MAX_PATH, L"%ls\\before-%ls", dir, version) < 0)
+        return -1;
+    if (exists(done) || !exists(from))
+        return 0;
+    if (!CreateDirectoryW(dir, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+        return -1;
+    return copy_tree(from, part) && MoveFileW(part, done) ? 1 : -1; /* as import: renamed once it's whole */
+}
+
 static WCHAR g_dir[MAX_PATH];
 static DataDirResult g_result;
 

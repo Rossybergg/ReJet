@@ -18,3 +18,8 @@ DataDirResult datadir_choose(const wchar_t *exe_dir, const wchar_t *usual, wchar
 const wchar_t *datadir(void);
 DataDirResult datadir_result(void);
 int datadir_portable(void);
+
+/* Before a test version's (0.13.0-dev: a nightly) first run, copies the saves to save-backups\before-<version> in
+ * `data`: everyone's versions share the saves, so there is a set from before it to go back to. Once per version, and
+ * nothing for a release. 1: copied, 0: nothing to do, -1: failed. */
+int datadir_backup(const wchar_t *data, const wchar_t *version);

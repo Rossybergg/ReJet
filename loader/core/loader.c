@@ -768,6 +768,12 @@ static int run(void *image_base, unsigned image_size)
                : datadir_result() == DATADIR_PORTABLE   ? " (portable)"
                : datadir_result() == DATADIR_CANT_WRITE ? " (portable.txt is there, but its data folder can't be used)"
                                                         : "");
+    {
+        int copied = datadir_backup(datadir(), L"" REJET_VERSION);
+        if (copied)
+            log_printf("data: the saves %s before this test version's first run (save-backups)\n",
+                       copied > 0 ? "were copied" : "could not be copied");
+    }
     if (datadir_result() == DATADIR_IMPORTED)
         menu_start_notice("Portable: your saves were copied into ReJet's folder");
     else if (datadir_result() == DATADIR_CANT_WRITE)

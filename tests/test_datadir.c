@@ -118,5 +118,16 @@ void test_datadir(void)
     }
     CHECK(datadir_choose(at(L"blocked"), at(L"app"), out, MAX_PATH) == DATADIR_IMPORTED);
     CHECK(holds(L"blocked\\data\\" SAVE, "mine"));
+
+    /* a release backs nothing up; a test version does, once, from before it was first run */
+    CHECK(datadir_backup(at(L"app"), L"0.12.0") == 0 && !there(L"app\\save-backups"));
+    CHECK(datadir_backup(at(L"app"), L"0.13.0-dev") == 1);
+    CHECK(holds(L"app\\save-backups\\before-0.13.0-dev\\49470018\\save.dat", "mine"));
+    CHECK(!there(L"app\\save-backups\\copying"));
+    put(L"app\\" SAVE, "changed");
+    CHECK(datadir_backup(at(L"app"), L"0.13.0-dev") == 0);
+    CHECK(holds(L"app\\save-backups\\before-0.13.0-dev\\49470018\\save.dat", "mine"));
+    CHECK(datadir_backup(at(L"app"), L"0.14.0-dev") == 1);
+    CHECK(datadir_backup(at(L"none"), L"0.13.0-dev") == 0 && !there(L"none\\save-backups")); /* no saves yet */
     clear(g_base);
 }
