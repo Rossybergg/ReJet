@@ -1,4 +1,20 @@
-# Shimmering windows: research so far (parked 2026-12-17)
+# Shimmering windows (fixed 2027-01-02, for 0.13.0)
+
+**The fix: the depth test runs from far to near** (`d3d/depthkit.c`). The far plane is 0 and the near plane 1, so every
+part of the test is turned round: the projection (z' = w - z, per fixed-function draw and at the end of each vertex
+program), the compare functions, the clear values, the depth bias and screen-space vertices. The game's own state
+values are kept as it set them.
+
+- **Why it works (most likely):** a float near 1 has steps as coarse as the depth buffer's own, so working out the depth
+  of a distant wall and of the window on it rounded differently from pixel to pixel. Near 0, where distant things now
+  are, floats are far finer: two surfaces on one plane come out the same, and the later one wins everywhere.
+- **Checked:** the user played Shibuya, Chuo Street and 99th Street and the shimmer was gone. `REJET_REVERSEDEPTH=0` goes
+  back to the old way, for comparing. **Not yet checked:** the Steam Deck (issue 9), the US disc, and the patches on
+  grind rails (KNOWN_BUGS.md).
+- **Tried the same day:** a further near plane cuts into the skater, so it's out. Direct3D 9 silently ignores a viewport
+  with MinZ above MaxZ, the simple way to turn depth round, which is why each part is turned by itself.
+
+The research that led here, as it stood:
 
 Distant windows, signs and wall panels flicker as the camera moves: half of a window shows, half doesn't, and it
 changes from frame to frame. Seen in Chuo Street (the shop front under the blue pipe, the lit windows) and 99th
@@ -58,7 +74,7 @@ rasteriser rounds differently from a PC's, so how visible it was on a real Xbox 
    may not take effect (check that D3D9's DEPTHBIAS is honoured on this driver; try a much larger bias to see whether
    anything changes at all).
 
-## Next steps, when picked up
+## Next steps, as planned then (no longer needed)
 
 1. On the wip branch, at the window: an F11 capture with the setting on. Does the window's pass have a layer? If not,
    why isn't it paired (its partner may be outside the 8-partner limit, or not FF/XYZ)?

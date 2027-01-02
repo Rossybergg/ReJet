@@ -131,6 +131,7 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_ALLSTATES=1` | Every setting sent to Direct3D for every draw, as before 0.13 (for comparing the work per frame, or if something is drawn wrongly) |
 | `REJET_NO3D=1` | 3D sound off: every sound at full volume, centred, as before 0.10 (for comparing) |
 | `REJET_HIDEPATH=vs` or `ff` | Hide every draw by vertex programs (`vs`) or every fixed-function draw (`ff`), to see which path a layer is drawn by |
+| `REJET_REVERSEDEPTH=0` | The depth test from near to far, as before 0.13 (for comparing the shimmering windows, or if something is drawn in the wrong order) |
 | `REJET_XDKDEPTH=0` | Vertex programs' depth the old way (divided in the shader, then multiplied back); for comparing the issue 3 icon fix |
 | `REJET_ADXSTRESS=1`, `REJET_ADXSTRESSFILE=<D:\...adx>` | Stops and starts the last sound (or this one) again and again at the worst moments for CRI ADX's threads. `2`: the same without the lock around the game's calls, which must log `adx: BUFFER INCONSISTENT`. `3`: the lock sticks for good after 20 s, to check that the game goes on. The release check runs `1` |
 | `REJET_ADXLOCK=0` | CRI ADX's original lock instead of ReJet's real one (the default everywhere since 0.6.2, issue 4). Wins over `[Audio] AudioLock` in `rejet.ini`, the players' way back; the log says which is in use (`hle: CRI ADX ...`) |

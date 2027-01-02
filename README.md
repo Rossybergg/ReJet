@@ -316,7 +316,7 @@ With most of the big features in place, I’m focusing on performance, compatibi
 **Alpha 13 · Performance and polish**
 
 - Reduce hitches during gameplay, especially on Steam Deck.
-- Investigate shimmering windows and signs, and flickering patches on grind rails.
+- Investigate flickering patches on grind rails.
 - Test whether [frame interpolation](docs/HIGH_FRAME_RATE.md) can make motion smoother above 60 Hz while keeping the game logic at 60 updates per second.
 
 **Longer term** I’d like to support the Japanese release and HD texture packs.
@@ -329,7 +329,7 @@ With most of the big features in place, I’m focusing on performance, compatibi
 
 ReJet is still in development. The following limitations are currently worth being aware of:
 
-- Distant windows and signs on walls shimmer during movement, particularly in Chuo Street and 99th Street. The game's own models place them right on the wall, so this most likely happened on the Xbox too; a fix is being looked into. Some grind rails also show flickering dark patches during the intro.
+- Some grind rails show flickering dark patches during the intro.
 - Custom graffiti saved with ReJet 0.9.0 or earlier shows as a box on walls. Open it in the graffiti editor and save it again, then choose it again in the graffiti select menu. Choosing again is also needed after saving over any design, as on the original Xbox.
 - On Steam Deck, a thumbnail on the Garage's Graffiti page may disappear while selected, with **Game > Menus** set to Classic.
 - Three- and four-player versus, and PlayStation and Nintendo controllers, have only been tested with simulated controllers so far. Reports from real ones are very welcome.

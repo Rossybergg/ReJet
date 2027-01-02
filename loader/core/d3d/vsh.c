@@ -26,6 +26,7 @@
 #include "env.h"
 #include "kernel.h"
 #include "shadercache.h"
+#include "depthkit.h"
 #include "vsh.h"
 
 typedef struct Out {
@@ -338,6 +339,8 @@ int vsh_to_hlsl(const DWORD *program, const DWORD *decl, char *hlsl, size_t cap)
          g_reads_viewport ? "" : "    ndc.x = (ndc.x - c[197].y) * c[197].x + c[197].y; // 2D program: squeezed around its viewport's centre\n");
     emit(&o, g_clip_saved ? "    o.pos = float4(ndc * w, clip.z * c[58].z + c[59].z * w, w); // XDK depth, one divide\n"
                           : "    o.pos = float4(ndc * w, opos.z * w, w);\n");
+    if (depth_reversed())
+        emit(&o, "    o.pos.z = w - o.pos.z; // from far to near (depthkit.h)\n");
     emit(&o,
              "    o.d0 = saturate(od0); o.d1 = saturate(od1); o.fog = ofog.x; o.pts = opts.x;\n"
              "%s"

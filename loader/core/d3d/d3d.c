@@ -28,6 +28,7 @@
 #include "env.h"
 #include "boost.h"
 #include "capture.h"
+#include "depthkit.h"
 #include "gputime.h"
 #include "photo.h"
 #include "d3d.h"
@@ -344,7 +345,7 @@ static void msaa_setup(void)
         IDirect3DSurface9_AddRef(g_host_depth);
         IDirect3DDevice9Ex_SetRenderTarget(g_dev, 0, g_host_bb);
         IDirect3DDevice9Ex_SetDepthStencilSurface(g_dev, g_host_depth);
-        IDirect3DDevice9Ex_Clear(g_dev, 0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, 0, 1.0f, 0);
+        IDirect3DDevice9Ex_Clear(g_dev, 0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, 0, depth_value(1.0f), 0);
     }
     else {
         if (g_ms_bb) { /* the depth surface failed */
@@ -444,6 +445,7 @@ static HRESULT XBAPI hle_Direct3D_CreateDevice(UINT Adapter, DWORD DeviceType, H
         st_sampler(g_dev, s, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
     }
     { /* screen-space constants for a full-target viewport until SetViewport is called */
+    st_render(g_dev, D3DRS_ZFUNC, depth_func(D3DCMP_LESSEQUAL)); /* until the game sets it */
         D3DVIEWPORT9 vp = {0, 0, w, h, 0.0f, 1.0f};
         set_screen_constants(&vp);
     }
@@ -523,13 +525,13 @@ static HRESULT XBAPI hle_D3DDevice_Clear(DWORD Count, const D3DRECT *pRects, DWO
             r[i].x2 = (LONG)(pRects[i].x2 * g_tsx);
             r[i].y2 = (LONG)(pRects[i].y2 * g_tsy);
         }
-        return IDirect3DDevice9Ex_Clear(g_dev, Count, r, f, Color, Z, Stencil);
+        return IDirect3DDevice9Ex_Clear(g_dev, Count, r, f, Color, depth_value(Z), Stencil);
     }
     if (g_vp_partial) { /* the Xbox clears the viewport only (split screen: one player's area) */
         D3DRECT r = {g_vp_rect.left, g_vp_rect.top, g_vp_rect.right, g_vp_rect.bottom};
-        return IDirect3DDevice9Ex_Clear(g_dev, 1, &r, f, Color, Z, Stencil);
+        return IDirect3DDevice9Ex_Clear(g_dev, 1, &r, f, Color, depth_value(Z), Stencil);
     }
-    return IDirect3DDevice9Ex_Clear(g_dev, 0, NULL, f, Color, Z, Stencil);
+    return IDirect3DDevice9Ex_Clear(g_dev, 0, NULL, f, Color, depth_value(Z), Stencil);
 }
 
 /* ------------------------------------------------------------------ vertical blank and Swap */
@@ -1713,7 +1715,7 @@ static void rs(D3DRENDERSTATETYPE s, DWORD v)
         g_rs_set[s] = 1;
     }
     if (g_dev)
-        st_render(g_dev, s, v);
+        st_render(g_dev, s, s == D3DRS_ZFUNC ? depth_func(v) : v);
 }
 
 /* SetRenderState_Simple(ecx = NV2A push-buffer method, edx = value). XDK 4134 passes the whole
@@ -1833,7 +1835,7 @@ static void XBAPI hle_D3DDevice_SetRenderState_NormalizeNormals(DWORD v)
  * D3D8 to D3D9 one (as d3d8to9). */
 static void XBAPI hle_D3DDevice_SetRenderState_ZBias(DWORD v)
 {
-    float bias = (float)v * -0.000005f;
+    float bias = depth_bias((float)v * -0.000005f);
     SURVEY(8) log_printf("d3d: ZBias %lu\n", v);
     rs(D3DRS_DEPTHBIAS, *(DWORD *)&bias);
 }
@@ -2482,7 +2484,7 @@ static void change_display(void)
     st_forget();
     for (unsigned i = 0; i < 256; i++)
         if (g_rs_set[i])
-            st_render(g_dev, (D3DRENDERSTATETYPE)i, g_rs[i]);
+            st_render(g_dev, (D3DRENDERSTATETYPE)i, i == D3DRS_ZFUNC ? depth_func(g_rs[i]) : g_rs[i]);
     for (DWORD i = 0; i < 10; i++)
         if (g_xform_set & (1u << i))
             IDirect3DDevice9Ex_SetTransform(g_dev, host_transform(i), &g_xform[i]);
@@ -2493,6 +2495,7 @@ static void change_display(void)
         IDirect3DDevice9Ex_LightEnable(g_dev, i, g_light_on[i]);
     }
     g_rt_shrink_to = NULL; /* the rest of this pass goes to the small target itself */
+    st_render(g_dev, D3DRS_ZFUNC, depth_func(D3DCMP_LESSEQUAL));
     if (g_cur_rt) {
         IDirect3DDevice9Ex_SetRenderTarget(g_dev, 0, g_cur_rt->surf);
         IDirect3DDevice9Ex_SetDepthStencilSurface(g_dev, g_cur_rt->depth);
@@ -3030,7 +3033,7 @@ void d3d_own_paint(D3dPaintFn f, float scale, float dx, float dy, int depth)
         st_render(g_dev, D3DRS_ZWRITEENABLE, g_rs[D3DRS_ZWRITEENABLE]);
     }
     if (depth == 2 && g_dev)
-        IDirect3DDevice9Ex_Clear(g_dev, 0, NULL, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+        IDirect3DDevice9Ex_Clear(g_dev, 0, NULL, D3DCLEAR_ZBUFFER, 0, depth_value(1.0f), 0);
     g_paint.f = f;
     g_paint.scale = scale;
     g_paint.dx = dx;
@@ -3498,6 +3501,7 @@ static void squeeze_2d(const BYTE *verts, UINT first, UINT last, UINT stride)
 {
     static int clipped;
     int squeezed = squeeze_2d_draw(verts, first, last, stride);
+        depth_projection(&p.m[0][0]);
     if (squeezed) {
         float k = widescreen_k();
         RECT r = g_vp_partial ? g_vp_rect : (RECT){0, 0, (LONG)g_hw, (LONG)g_hh};
@@ -3528,7 +3532,7 @@ static const BYTE *fix_ff_vertices(const BYTE *verts, UINT first, UINT last, UIN
     if (g_cur_vs & 1)
         return verts;
     rhw = (g_cur_vs & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW &&
-          (g_tsx != 1.0f || g_tsy != 1.0f || g_squeeze != 1.0f || (g_ms_type && !g_cur_rt));
+          (g_tsx != 1.0f || g_tsy != 1.0f || g_squeeze != 1.0f || (g_ms_type && !g_cur_rt) || depth_reversed());
     for (unsigned s = 0; s < 4; s++) {
         const XD3DPixelContainer *t = g_textures[s];
         const RenderTarget *r = t ? rt_find(t->Resource.Data) : NULL;
@@ -3587,6 +3591,7 @@ static const BYTE *fix_ff_vertices(const BYTE *verts, UINT first, UINT last, UIN
 /* Textured quads (2D art: text boxes, "Press Start", icons) drawn above 640x480: their
  * outermost pixels sample up to half a texel past the quad's edge, into the next image of the
  * game's texture atlases (a thin coloured line along the edge; at 640x480 the Xbox samples
+            ((float *)v)[2] = depth_value(((float *)v)[2]);
  * texel centres there). Pull each quad's texture coordinates in by half a texel. Vertex
  * programs whose texcoord 0 is a copy of an input register only, a single quad or a batch of
  * them (`group` vertices each: 6 for triangle-list pairs, 4 for quad lists); a copy is drawn,
