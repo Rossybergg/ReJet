@@ -25,6 +25,13 @@
 
 #define FREEZE_CALL GA(0x1248Eu) /* in the frame (0x123B0): call 0x11070, the object tree's update walk */
 #define UPDATE_WALK GA(0x11070u)
+#define STEP_CALL GA(0x12517u) /* further on: call 0x11CE0, the second pass */
+#define STEP_WALK GA(0x11CE0u)
+#define MATRIX_RESET GA(0x1BB360u) /* the matrix stack's top to identity, as the second pass does before each step */
+#define CAMERA_STEP_SLOT GA(0x1CED10u) /* the camera's vtable (0x1CED08) slot 2 (camera.c wraps it) */
+#define OBJ_FLAGS 0x04 /* an object in the tree: negative once it's to be deleted */
+#define OBJ_CHILD 0x28
+#define OBJ_NEXT 0x30
 #define SKATER_STEP_SLOT GA(0x1CE7F0u) /* the player's vtable (0x1CE7E8) slot 2: its second-pass step (0x81470) */
 #define SKATER_STEP GA(0x81470u)
 #define TRAIL_DRAW_SLOT GA(0x1C4FCCu) /* the skate trails' vtable (0x1C4FC0) slot 3: their draw (0x146F0, ret 4) */
@@ -38,6 +45,7 @@ static volatile LONG g_active;  /* the game is frozen and the camera is ours */
 static volatile LONG g_shot;    /* a photo asked for */
 static int g_waiting;           /* frames g_want has waited for the follow camera */
 static unsigned char g_kept[5]; /* the update call, put back on leaving */
+static unsigned char g_kept_step[5]; /* and the second pass's */
 static float g_game_eye[3], g_game_target[3];
 static PhotoCam g_cam;
 static int g_help = 1;          /* the controls line shows */
@@ -111,13 +119,55 @@ static int hold_skater(int on)
     return swap_slot(SKATER_STEP_SLOT, SKATER_STEP, (void *)skater_still, on);
 }
 
-/* Leaves out the object tree's update call (a 5-byte call 0x11070, put back on leaving) and holds the player still. */
+/* The second pass while frozen: the camera's step alone (the photo camera is set in it). Other objects' steps read the
+ * lists of what touches them that the collision manager (0x236588) fills each frame, for the objects the update walk
+ * gave it: with no update walk, an object first seen as photo mode's camera turned to it read a list from long ago,
+ * its memory used again since (crashes at 0xB0320, 2026-12-22 and 2027-01-02). The game's own pass also deletes what
+ * is marked for it; that waits until photo mode closes. */
+static void __fastcall step_camera_only(unsigned char *obj, void *edx)
+{
+    (void)edx;
+    for (; obj; obj = *(unsigned char **)(obj + OBJ_NEXT)) {
+        void **vtable = *(void ***)obj;
+        if (*(int *)(obj + OBJ_FLAGS) < 0)
+            continue;
+        if ((UINT_PTR)(vtable + 2) == CAMERA_STEP_SLOT) {
+            ((void(__cdecl *)(void))MATRIX_RESET)();
+            ((void(__fastcall *)(void *, void *))vtable[2])(obj, NULL);
+        }
+        step_camera_only(*(unsigned char **)(obj + OBJ_CHILD), NULL);
+    }
+}
+
+static int is_call(UINT_PTR at, UINT_PTR target)
+{
+    return *(unsigned char *)at == 0xE8 && at + 5 + *(int *)(at + 1) == target;
+}
+
+/* Five bytes of the game's code: `with` in, or what was kept back. */
+static int swap_code(UINT_PTR at, const unsigned char with[5], unsigned char kept[5], int on)
+{
+    DWORD old;
+    if (!VirtualProtect((void *)at, 5, PAGE_EXECUTE_READWRITE, &old))
+        return 0;
+    if (on)
+        memcpy(kept, (void *)at, 5);
+    memcpy((void *)at, on ? with : kept, 5);
+    VirtualProtect((void *)at, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), (void *)at, 5);
+    return 1;
+}
+
+/* Leaves out the object tree's update call, has the second pass step the camera alone, and holds the player still
+ * (the game has other second passes, for its own pauses, that still run whole). All put back on leaving. */
 static int freeze(int on)
 {
-    unsigned char *at = (unsigned char *)(UINT_PTR)FREEZE_CALL;
-    DWORD old;
-    if (on && (at[0] != 0xE8 || (UINT_PTR)at + 5 + *(int *)(at + 1) != UPDATE_WALK)) {
-        log_printf("photo: the game's update call isn't where expected; no photo mode\n");
+    static const unsigned char none[5] = {0x90, 0x90, 0x90, 0x90, 0x90};
+    unsigned char ours[5] = {0xE8};
+    const int to = (int)((UINT_PTR)step_camera_only - (STEP_CALL + 5));
+    memcpy(ours + 1, &to, sizeof to);
+    if (on && (!is_call(FREEZE_CALL, UPDATE_WALK) || !is_call(STEP_CALL, STEP_WALK))) {
+        log_printf("photo: the game's update calls aren't where expected; no photo mode\n");
         return 0;
     }
     if (!hold_skater(on) && on) {
@@ -126,17 +176,7 @@ static int freeze(int on)
     }
     /* no skate trails: once the camera is ours their far end follows its aim point (the user, 2026-12-22) */
     swap_slot(TRAIL_DRAW_SLOT, TRAIL_DRAW, (void *)trails_hidden, on);
-    if (!VirtualProtect(at, 5, PAGE_EXECUTE_READWRITE, &old))
-        return 0;
-    if (on) {
-        memcpy(g_kept, at, 5);
-        memset(at, 0x90, 5);
-    }
-    else
-        memcpy(at, g_kept, 5);
-    VirtualProtect(at, 5, old, &old);
-    FlushInstructionCache(GetCurrentProcess(), at, 5);
-    return 1;
+    return swap_code(FREEZE_CALL, none, g_kept, on) && swap_code(STEP_CALL, ours, g_kept_step, on);
 }
 
 /* Keys count only while ReJet's window is in front. */

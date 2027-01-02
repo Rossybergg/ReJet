@@ -676,3 +676,7 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 - **Settings that haven't changed are no longer sent** (`d3d/statecache.c`). Each draw was set up from scratch, about 90 settings. ReJet's own drawing (the menu, the HUD, photo mode) and a new resolution put the device's state back another way, so everything is sent once more after them, and at the start of every frame.
 - **Result, same run side by side:** 6.6 to 4.7 ms a frame, the draws 5.5 to 3.4. **Not yet measured:** the Steam Deck.
 - **Checked** in a temporary build that asked Direct3D for every setting it skipped: 175 million over eight areas, none wrong. The tests do the same against a made-up device with 200,000 random settings.
+
+## 2027-01-02 — The crash in photo mode
+
+- **Photo mode no longer crashes as the camera turns** (seen twice, 2026-12-22 and today, at 0xB0320). The cause and the fix are in docs/SUBSYSTEMS.md, "Photo mode". Crashed on purpose in a scripted run first, then not with the fix, in Shibuya and Chuo Street. **Not yet checked:** the US disc (the addresses are mapped).
