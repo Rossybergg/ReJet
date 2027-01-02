@@ -34,7 +34,8 @@ def main():
     if not m:
         raise SystemExit(f"VERSION is not a semantic version: {version!r}")
     commit = git("rev-parse", "--short=7", "HEAD") or "nogit"
-    dirty = "-dirty" if git("status", "--porcelain", "--untracked-files=no") else ""
+    # git diff, not git status: a generated file written again with other line endings is not a change
+    dirty = "-dirty" if git("diff", "HEAD", "--name-only") else ""
     build = version if not m.group(4) and not dirty else f"{version}+{commit}{dirty}"
     date = datetime.date.today().isoformat()
     text = "\n".join([
