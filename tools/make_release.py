@@ -36,18 +36,27 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def nightly_notes(version, build):
-    """The nightly page's text: docs/release/NIGHTLY.md with the build, and what has changed since the last release."""
-    last = git("describe", "--tags", "--abbrev=0", "--match", "v*")
+def changes(since):
+    """What players get that `since` hasn't, as a list: the summaries of the feat, fix and perf commits."""
     lines = []
-    for subject in git("log", "--no-merges", "--format=%s", f"{last}..HEAD").splitlines():
+    for subject in git("log", "--no-merges", "--format=%s", f"{since}..HEAD").splitlines():
         m = re.fullmatch(r"(feat|fix|perf)(?:\(([^)]*)\))?!?: (.+)", subject)
         if m:
             lines.append(f"- {m[3][0].upper()}{m[3][1:]}")
+    return "\n".join(lines)
+
+
+def nightly_notes(version, build):
+    """The nightly page's text: docs/release/NIGHTLY.md with the build, and what has changed since the last nightly and
+    the last release. Roboy reads the build and the first of those lists for Discord, and posts only if it's there."""
+    last = git("describe", "--tags", "--abbrev=0", "--match", "v*")
+    everything = changes(last)
+    new = changes("refs/tags/nightly") if git("tag", "--list", "nightly") else everything
     text = (ROOT / "docs" / "release" / "NIGHTLY.md").read_text(encoding="utf-8")
     today = datetime.date.today()
     for key, value in (("version", version.split("-")[0]), ("build", build), ("date", f"{today.day} {today:%B %Y}"),
-                       ("last", last[1:]), ("changes", "\n".join(lines) or "- Nothing yet")):
+                       ("last", last[1:]), ("new", f"### New in this build\n\n{new}\n\n" if new else ""),
+                       ("changes", everything or "- Nothing yet")):
         text = text.replace("{" + key + "}", value)
     return text
 

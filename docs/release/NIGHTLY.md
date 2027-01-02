@@ -18,7 +18,7 @@ On a Steam Deck, copy the nightly's files over your existing ReJet folder instea
 
 **Found a problem?** Please [report it](https://github.com/Rossybergg/ReJet/issues/new/choose) or tell us on [Discord](https://discord.gg/BWtm7c2KBj), and include the build name above. It's also in the bottom corner of the ReJet menu.
 
-### Changed since {last}
+{new}### Everything since {last}
 
 {changes}
 

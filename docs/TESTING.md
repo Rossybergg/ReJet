@@ -78,7 +78,7 @@ Parked problems are listed in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 
 ## Nightly builds
 
-For players who want fixes before the next alpha, without telling everyone about each one. `.github/workflows/nightly.yml` looks each night (03:17 UTC) and, if anything players get has changed since the last nightly, builds the development branch, runs the quick check and replaces `ReJet-nightly.zip` on the one page tagged `nightly`. That page stays a pre-release, so "Latest" is always the last real release; Roboy ignores it.
+For players who want fixes before the next alpha, without telling everyone about each one. `.github/workflows/nightly.yml` looks each night (03:17 UTC) and, if anything players get has changed since the last nightly, builds the development branch, runs the quick check and replaces `ReJet-nightly.zip` on the one page tagged `nightly`. That page stays a pre-release, so "Latest" is always the last real release. Roboy posts each new one in the nightly channel on Discord, with what is new in it, and nowhere else.
 
 - **Which branch:** the repository variable `NIGHTLY_BRANCH`, set when a new alpha branch starts: `gh variable set NIGHTLY_BRANCH --body feat/alpha14`. Delete it to stop nightlies (`gh variable delete NIGHTLY_BRANCH`). The branch's `VERSION` must end in `-dev`.
 - **The workflow file counts on `main`:** GitHub only runs schedules from there. Keep the development branch's copy the same, as GitHub may refuse to tag a commit whose workflows differ.
