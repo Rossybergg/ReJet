@@ -718,3 +718,14 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 - **Cause:** for one frame, a leftover "Now Loading" return address on the stack made the title pass for a menu screen, which ReJet stretches from 4:3. In all four runs that reached it that day, with the shimmer fix and without.
 - **Now** the title's draw doesn't count as a menu screen, as the HUD's pieces already didn't. Gone in a scripted run and in the user's play.
 - **A save refused because a debug tool was used** now says so instead of only "Your game couldn't be saved."
+
+## 2027-01-02 — Names and ReJet's own letters on speech bubbles
+
+- **The user's picks:** small letters drawn to go with the menus' capitals, thin (E), and the speaker's name on a yellow tab on the bubble (4), "less for the eye to move". English only; the other languages keep Barlow for the words and get the tab.
+- **Fit:** the 857 pages of English dialogue in the mission files were measured against the bubble: none reaches the button, and only 5 pages of one or two lines shrink by more than a tenth.
+- **Once A is pressed** the game moves past a message's page before its words have faded, so nothing told ReJet whose it was and the old lettering showed for half a second. What ReJet took stays taken until it's gone. The caption under a joining banner belongs to the scene and outlasts the banner, so it is followed by itself (that last part not seen in play yet).
+
+## 2027-01-02 — The single late frames
+
+- **Measured** (`REJET_PERFLOG=1`, the user's play, Windows 11, i9-9900KF): on the Balanced power plan, 4.9 heavy late frames a minute over 12 minutes, 45 of 60 of them in the 1.5% of frames where the processor ran slowest (the probe: 110 us and over, 32 at full speed). On High performance: 0.2 a minute over 5 minutes, and 2.5 ms of work a frame instead of 4.0.
+- **Not ReJet's work, then, but the clock:** a few milliseconds of work a frame leaves Windows free to slow the core. Process power throttling was already off. Next: keep the core awake between frames.

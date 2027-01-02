@@ -18,6 +18,8 @@ A small finishing release, planned as the last with new features before 1.0 (the
 - **Music and sound effects volumes in the ReJet menu** (suggested by Ya3se7r, [issue 17](https://github.com/Rossybergg/ReJet/issues/17)): done; calls and other recorded speech stay as they are, so turning both down brings them out. Separate ones for the skaters and passers-by are left out (the user, 2027-01-02).
 - **Change your graffiti without going back to the Garage** (suggested on Discord, [issue 18](https://github.com/Rossybergg/ReJet/issues/18)): done. Press Start and choose Graffiti, out in the areas and at the save points: the Garage's Pick page, for the game's designs and the player's own. Needs ReJet's menus.
 - **The arrow and sign for travelling to another area, in ReJet's style** (the user, 2027-01-02): done.
+- **Who's speaking on their speech bubble, and ReJet's own small letters in it** (the user, 2027-01-02): done.
+- **The single late frames left** (the user, 2027-01-02): on Windows' Balanced power plan the processor drops to a fraction of its speed between frames. To try: keeping ReJet's core awake, off on a Steam Deck.
 - **What players report** from 0.12.0, above all what hasn't been tried with the real thing yet: PlayStation and Nintendo controllers ([issue 11](https://github.com/Rossybergg/ReJet/issues/11)), three and four-player matches, and custom music on the Steam Deck.
 - If there's time: the Classic Garage's Graffiti icon on the Steam Deck. ReJet's own Garage menu comes first.
 
