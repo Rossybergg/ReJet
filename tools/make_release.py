@@ -76,6 +76,8 @@ def main():
     if nightly != ("-" in version) and not allow_dirty:
         sys.exit(f"VERSION is {version}: a nightly needs a -dev version, and a release one without.")
 
+    if not fetch_sdl.right(fetch_sdl.KEPT):
+        fetch_sdl.fetch()  # the build leaves it out on GitHub, where only a package needs it
     if nightly:
         subprocess.run(["cmd", "/c", str(ROOT / "tools" / "loader" / "build.bat")], cwd=ROOT, check=True)
     elif "--skip-check" in sys.argv:
