@@ -32,4 +32,5 @@ int photo_camera(unsigned char *cam, const float centre[3]);
  * draw over the picture: 0 nothing, 1 the controls line. */
 int photo_frame(int back_pressed);
 /* Before ReJet draws anything over the frame (d3d.c): a photo asked for is saved now. */
+void photo_device_reset(void);   /* before the device is reset */
 void photo_before_overlay(void);

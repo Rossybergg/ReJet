@@ -119,6 +119,7 @@ Set as environment variables before starting `ReJet.exe`:
 | `REJET_TEXFULL=1` | Texture change checks read every word instead of a sample (to rule out missed CPU writes); texture changes after the first upload are always logged (`tex: changed`) |
 | `REJET_PERFLOG=1` (also) | `logs\gpu_<time>.csv`: when each frame was due, handed over and finished by the graphics card, with the display's refresh, to see how evenly frames can be shown |
 | `REJET_PACING=60` | Frame pacing on a fixed 60 Hz clock instead of the display's refresh (for comparisons) |
+| `REJET_SMOOTHSHOT=<n>` | High frame rate mode: twelve pictures drawn between frames, from the nth on (`smooth_NNh.bmp`), each with the frame after it (`smooth_NNn.bmp`). F9 saves them too, as `frame_NNNh.bmp` |
 | `REJET_SKIPWARNING=1` | Skip the graffiti warning at start-up without pressing anything |
 | `REJET_MEMDUMP=1` | Each F10 marker writes the game's memory to `memdump\mark<N>.bin` (hundreds of MB, game data: stays local); `python tools/memdiff.py <marks> --steps +,-1` finds a value from how it changed between marks |
 | `REJET_PROFILE=1` | Samples the game thread while it works on a frame and logs where the time goes every 30 s (ReJet functions by name from `rejet.pdb`, other modules by name, game code by address) |

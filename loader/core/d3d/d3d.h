@@ -6,6 +6,9 @@ struct IDirect3DDevice9Ex;
 
 unsigned long d3d_frame(void);
 struct IDirect3DDevice9Ex *d3d_device(void); /* NULL before the device exists */
+/* High frame rate mode: whether the display is fast enough, and its rate (0 = not known yet); pictures shown so far. */
+int d3d_hfr_display(unsigned *hz);
+unsigned long d3d_hfr_extra(void);
 /* The game is drawing its boost composite: a boost is on. */
 int d3d_boosting(void);
 /* 1 while the game draws split screen (a viewport narrower than the screen in the last frames). */

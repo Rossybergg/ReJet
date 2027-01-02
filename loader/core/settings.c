@@ -80,6 +80,7 @@ void settings_original(Settings *s)
     s->hud_style = 0;
     s->title_menu = 0;
     s->draw_distance = 0;
+    s->high_frame_rate = 0;
     s->ach_popups = 0; /* achievements still unlock, quietly: the menu lists them */
     s->ach_sound = 0;
     s->radio = 0;
@@ -139,6 +140,7 @@ void settings_load(void)
     GET("Display", "Antialiasing", antialiasing, 1, 8);
     GET("Display", "Hud", hud_style, 0, 2);
     GET("Display", "DrawDistance", draw_distance, 0, 2);
+    GET("Display", "HighFrameRate", high_frame_rate, 0, 1);
     GET("Game", "AchievementPopups", ach_popups, 0, 1);
     GET("Game", "AchievementSound", ach_sound, 0, 1);
     if (!g_settings_fresh && !s->hud_style && !s->ach_popups && !s->ach_sound &&
@@ -200,6 +202,7 @@ void settings_save(void)
     PUT("Display", "Antialiasing", antialiasing);
     PUT("Display", "Hud", hud_style);
     PUT("Display", "DrawDistance", draw_distance);
+    PUT("Display", "HighFrameRate", high_frame_rate);
     PUT("Game", "AchievementPopups", ach_popups);
     PUT("Game", "AchievementSound", ach_sound);
     PUT("Game", "HudSize", hud_size);

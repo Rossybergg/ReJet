@@ -43,6 +43,7 @@
 #include "perf.h"
 #include "psh.h"
 #include "settings.h"
+#include "smooth.h"
 #include "statecache.h"
 #include "tex.h"
 #include "texconv.h"
@@ -425,6 +426,7 @@ static HRESULT XBAPI hle_Direct3D_CreateDevice(UINT Adapter, DWORD DeviceType, H
         return hr;
     }
     g_hp = hp;
+    smooth_set(g_dev, g_settings.high_frame_rate);
 
     /* Stand-in Xbox device object: original helpers that still run read fields through it. */
     g_xdevice = (unsigned char *)calloc(1, XDEVICE_SIZE);
@@ -673,6 +675,7 @@ static ULONG g_swap_due; /* the vblank the next frame is due at; 0 = none yet */
  * readings wander (pacekit.h): the grid then runs on as it was. REJET_PACING=60 forces the 60 Hz grid. */
 static int g_pacing = -1; /* -1 not decided yet, 0 the 60 Hz grid, 1 on the display */
 static double g_disp_period, g_disp_vblank;
+static UINT g_disp_hz; /* its mode's; 0 = not known yet */
 static double g_pacing_err_sum;
 static ULONG g_pacing_err_n;
 
@@ -690,15 +693,21 @@ static void pacing_sync(void)
     static int forced = -1, held;
     static ULONG calls;
     LARGE_INTEGER now;
+    if (g_dev && calls % 30 == 0) {
+        D3DDISPLAYMODE mode = {0};
+        IDirect3DDevice9Ex_GetDisplayMode(g_dev, 0, &mode);
+        g_disp_hz = mode.RefreshRate;
+    }
     if (forced < 0) {
         forced = env_long("REJET_PACING", 0) == 60;
         if (forced)
             log_printf("pacing: fixed 60 Hz (REJET_PACING=60)\n");
     }
+    calls++;
     if (forced)
         return;
     QueryPerformanceCounter(&now);
-    if (calls++ % 30 == 0) { /* the display's timing, twice a second */
+    if (calls % 30 == 1) { /* the display's timing, twice a second */
         DWM_TIMING_INFO ti;
         memset(&ti, 0, sizeof ti);
         ti.cbSize = sizeof ti;
@@ -706,13 +715,10 @@ static void pacing_sync(void)
             static PaceReadings seen;
             static int wandered;
             const double hz = (double)g_qpf.QuadPart / (double)ti.qpcRefreshPeriod;
-            D3DDISPLAYMODE mode = {0};
-            if (g_dev)
-                IDirect3DDevice9Ex_GetDisplayMode(g_dev, 0, &mode);
-            held = !pace_reading(&seen, hz, mode.RefreshRate);
+            held = !pace_reading(&seen, hz, g_disp_hz);
             if (held && !wandered++)
                 log_printf("pacing: the display reads %.3f Hz, its mode %u (G-Sync or FreeSync?): readings like it are left out\n",
-                           hz, mode.RefreshRate);
+                           hz, g_disp_hz);
             if (!held) {
                 const int k = pace_refreshes(hz), lock = k != 0;
                 if (lock != g_pacing)
@@ -911,6 +917,7 @@ static void present(void)
 {
     RECT c, d;
     if (menu_is_open()) {
+        smooth_drop();
         capture_menu_shot();
         capture_f12_screenshot(); /* the menu presents here too, so F12 captures it */
     }
@@ -957,10 +964,70 @@ static void send_to_card(void)
     }
 }
 
+/* Sleeps until half a frame after the vblank this frame was due at; 0 if that has gone. */
+static int wait_half_frame(void)
+{
+    const LONGLONG at = (LONGLONG)(g_vb_start + ((double)g_swap_due - 0.5) * g_vb_period);
+    LARGE_INTEGER now, due;
+    QueryPerformanceCounter(&now);
+    if (now.QuadPart >= at)
+        return 0;
+    for (; now.QuadPart < at; QueryPerformanceCounter(&now)) {
+        due.QuadPart = -(LONGLONG)((at - now.QuadPart) * 10000000 / g_qpf.QuadPart);
+        if (!due.QuadPart || !t_vblank_timer || !SetWaitableTimer(t_vblank_timer, &due, 0, NULL, NULL, FALSE))
+            Sleep(0);
+        else
+            WaitForSingleObject(t_vblank_timer, INFINITE);
+    }
+    return 1;
+}
+
+/* High frame rate mode (smooth.h). Not in split screen: each view has a camera of its own. A machine that can't draw
+ * both pictures in time has the game's own frames for a while: even at 60 is better than uneven above it. */
+#define HFR_LATE 10   /* this many late frames ... */
+#define HFR_SPAN 600  /* ... in so many, and it rests for as long */
+static ULONG g_hfr_rest;  /* until this frame */
+static ULONG g_hfr_extra; /* pictures shown between frames */
+
+int d3d_hfr_display(unsigned *hz)
+{
+    *hz = g_disp_hz;
+    return pace_doubles(g_disp_hz);
+}
+
+unsigned long d3d_hfr_extra(void)
+{
+    return g_hfr_extra;
+}
+
+static int hfr_running(void)
+{
+    return smooth_is_set() && pace_doubles(g_disp_hz) && g_frame >= g_hfr_rest && !d3d_split_screen();
+}
+
+static int hfr_halfway(void)
+{
+    static ULONG span;
+    static int misses;
+    const int late = g_swap_due && vblank_now() >= g_swap_due;
+    if (!hfr_running()) {
+        smooth_drop();
+        return 0;
+    }
+    if (g_frame - span >= HFR_SPAN)
+        span = g_frame, misses = 0;
+    if (late && g_frame_draws > LOADING_DRAWS && ++misses >= HFR_LATE) {
+        log_printf("smooth: %d late frames in %lu: resting\n", misses, g_frame - span);
+        g_hfr_rest = g_frame + HFR_SPAN;
+        misses = 0;
+    }
+    return g_real_bb && smooth_halfway(g_real_bb, late);
+}
+
 static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
 {
     LONGLONG t0;
-    int hidden;
+    int hidden, halfway = 0;
     perf_frame(g_frame, g_frame_draws);
     /* The frame is finished and sent to the card before the wait, so that only the copy to the window is left when it's
      * due. Resolving and drawing the HUD after the wait took a card saving power (a 4070 Ti at 400 MHz) 1 to 6 ms, a
@@ -979,6 +1046,7 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
     if (g_dev) {
         menu_frame(g_frame_draws); /* splash, messages, FPS; runs the menu (game paused) when opened */
         capture_after_overlay();
+        halfway = hfr_halfway();
         send_to_card();
     }
     perf_end(PERF_PRESENT, t0);
@@ -995,12 +1063,23 @@ static DWORD XBAPI hle_D3DDevice_Swap(DWORD Flags)
             present();
             gputime_after_present(g_dev);
         }
+        if (halfway) { /* that was the picture halfway here, and this is the frame */
+            smooth_whole(g_real_bb);
+            if (!hidden) {
+                send_to_card();
+                wait_half_frame();
+                present();
+                g_hfr_extra++;
+            }
+        }
     }
     perf_end(PERF_PRESENT, t0);
     tex_new_frame();
     st_forget(); /* the overlay and captures have drawn; and a slip lasts a frame at most */
     g_frame++;
     free_finished();
+    if (g_dev && hfr_running())
+        smooth_frame_begin();
     if (g_frame <= 3 || g_frame % 600 == 0) {
         log_printf("d3d: frame %lu at vblank %lu (Swap flags %lX), draws %lu (untextured %lu), skipped %lu\n", g_frame,
                    vblank_now(), Flags, g_draws, g_untextured, g_skipped);
@@ -2464,8 +2543,11 @@ static void change_display(void)
     hp.BackBufferHeight = h;
     hp.PresentationInterval = g_settings.vsync ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
     if (hp.BackBufferWidth == g_hp.BackBufferWidth && hp.BackBufferHeight == g_hp.BackBufferHeight &&
-        hp.PresentationInterval == g_hp.PresentationInterval && msaa_wanted() == g_ms_type)
+        hp.PresentationInterval == g_hp.PresentationInterval && msaa_wanted() == g_ms_type &&
+        g_settings.high_frame_rate == smooth_is_set())
         return;
+    photo_device_reset();
+    smooth_lost();
     msaa_release(); /* the scene surfaces are made again at the new size */
     winframe_release(); /* and the window-sized frame at the next present */
     g_win_failed = 0;
@@ -2485,6 +2567,7 @@ static void change_display(void)
         g_sx = (float)g_hw / (float)g_xw;
         g_sy = (float)g_hh / (float)g_xh;
     }
+    smooth_set(g_dev, g_settings.high_frame_rate); /* before any state is set again */
     msaa_setup();
     for (unsigned i = 0; i < g_rt_count; i++)
         if (g_rt[i].data && !rt_create_host(&g_rt[i]))

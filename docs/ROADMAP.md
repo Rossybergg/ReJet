@@ -8,7 +8,7 @@ A small finishing release, planned as the last with new features before 1.0 (the
 
 - **Hitches:** find and smooth out what's left, starting with the freeze on entering a new area (now a quarter of what it was; KNOWN_BUGS.md).
 - **Less work per frame**, above all for longer draw distances on the Steam Deck. Done so far: settings that haven't changed are no longer sent to the graphics card again for every object (a busy Shibuya: 6.6 to 4.7 ms a frame on the development PC).
-- **Smooth motion above 60 fps, one last trial:** drawing in-between frames, the camera alone first; dropped if it looks wrong or feels late ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)).
+- **Smooth motion above 60 fps, one last trial:** it worked ("love it, it looks great", the user, 2027-01-02). In as High frame rate mode, experimental and off by default ([HIGH_FRAME_RATE.md](HIGH_FRAME_RATE.md)). Still to do: a slower PC and the US disc.
 - **Shimmering windows and walls:** fixed ([SHIMMER.md](SHIMMER.md)); still to check on the Steam Deck. **An "Insane" draw distance** is no longer needed for it, but may be worth a try for pop-in.
 - **Steady frames on G-Sync and FreeSync displays:** done; ReJet could follow a wrong refresh rate while the display followed the game.
 - **The white squares when grinding on some Intel graphics** ([issue 10](https://github.com/Rossybergg/ReJet/issues/10), [issue 19](https://github.com/Rossybergg/ReJet/issues/19)): fixed in the development build; a player who had them still has to confirm it.

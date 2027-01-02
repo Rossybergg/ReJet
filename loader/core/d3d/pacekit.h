@@ -15,4 +15,7 @@ int pace_reading(PaceReadings *p, double hz, double mode_hz);
 /* Refreshes a frame is shown for at 60 fps, or 0 if the rate isn't a whole multiple of 60. */
 int pace_refreshes(double hz);
 
+/* 1 if the display can show two pictures a frame: 120 Hz (119, as some modes round 119.88 down) or more. */
+int pace_doubles(double hz);
+
 #endif

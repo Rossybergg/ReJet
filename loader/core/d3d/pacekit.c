@@ -16,6 +16,11 @@ int pace_reading(PaceReadings *p, double hz, double mode_hz)
     return p->same >= STEADY;
 }
 
+int pace_doubles(double hz)
+{
+    return hz >= 118.5;
+}
+
 int pace_refreshes(double hz)
 {
     const int k = (int)floor(hz / 60.0 + 0.5);

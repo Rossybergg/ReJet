@@ -430,10 +430,17 @@ static IDirect3DPixelShader9 *g_ps;
 static IDirect3DTexture9 *g_copy;
 static UINT g_copy_w, g_copy_h;
 static int g_pass_failed;
+static IDirect3DStateBlock9 *sb;
+
+void photo_device_reset(void)
+{
+    if (sb)
+        IDirect3DStateBlock9_Release(sb);
+    sb = NULL;
+}
 
 static void look_pass(IDirect3DDevice9Ex *dev, IDirect3DSurface9 *bb, const D3DSURFACE_DESC *d)
 {
-    static IDirect3DStateBlock9 *sb;
     IDirect3DSurface9 *copy = NULL, *rt = NULL, *ds = NULL;
     float aspect = (float)d->Width / (float)d->Height, rad = (float)(g_look.roll * PHOTO_ROLL_STEP) * 3.14159265f / 180.0f;
     float k = photokit_lens_strength(g_look.lens);

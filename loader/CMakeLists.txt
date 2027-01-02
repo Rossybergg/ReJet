@@ -55,6 +55,7 @@ add_library(rejet SHARED
   core/d3d/depthkit.c
   core/d3d/pacekit.c
   core/d3d/statecache.c
+  core/d3d/smooth.c
   core/d3d/shadercache.c
   core/d3d/tex.c
   core/d3d/texconv.c

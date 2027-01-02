@@ -28,3 +28,15 @@ Question: can ReJet run Jet Set Radio Future above 60 fps, and if not directly, 
 - **Now:** keep the locked 60 Hz simulation, which is correct. Make 60 fps look its best on high-refresh monitors: VRR (G-Sync / FreeSync) in borderless full screen shows 60 fps evenly; without VRR, 60 on a 144 Hz screen judders slightly. **Done in 0.3.0:** ReJet locks its frames to the display's refresh when that is a multiple of 60 Hz (60, 120, 240), so each game frame is shown for the same number of refreshes; other rates keep ReJet's own 60 Hz clock.
 - **Players who want more today** can use external frame generation that works on any window (for example Lossless Scaling); it doesn't need anything from ReJet.
 - **Later (research, behind an "Experimental: smooth motion" switch):** prototype draw-call interpolation for the 3D scene only (camera, characters, world objects), drawing particles, effects and 2D unchanged, with camera-cut detection. Start with the camera alone, which gives most of the perceived smoothness when skating (a large part of what moves on screen is the view). Estimate: weeks of work, and quality depends on how cleanly draws can be matched; worth a time-boxed spike once the alpha is stable.
+
+## The result: High frame rate mode (2027-01-02)
+
+Built as a trial, tried by the user ("love it, it looks great") and kept: Graphics > High frame rate mode (experimental), off by default (`loader/core/d3d/smooth.c`).
+
+- **How:** the Direct3D device's methods are replaced by ones that also write each call down, vertices included. At Swap every draw is paired with the one like it a frame ago, and the calls are made again with the matrices and the vertex programs' constants (the bones) halfway. That picture is shown when the frame would have been, and the frame itself half a frame later. The game runs as ever.
+- **Pairing:** by the vertices, texture and shader, then by place. The first version took the nearest lookalike, and in a crowd people and cones flickered. Now the camera's own move is worked out first (the one most of the scenery made), and a pair has to be where that puts it. What's new this frame gets half the camera's move. In the user's play 98 to 99.9% of the draws in the world were paired.
+- **No picture between frames** across a camera cut, when a frame is already late, in ReJet's own menu, or in split screen, where each view has a camera of its own. After ten late frames in ten seconds it rests for ten.
+- **Not halfway:** what the game works out afresh each frame (sparks, spray). It shows at 60.
+- **Cost on the development PC, Shibuya Terminal:** 1 to 2.5 ms of processor time a frame, and about twice the graphics card's work. Controls react about 8 ms later.
+- **Displays:** 120 Hz or more by Windows' mode. 120 and 240 Hz are even; between (144, 165 Hz) the pictures can't all be on screen for the same time.
+- **Not tried:** the Steam Deck, slower PCs, and a display of 144 or 165 Hz.

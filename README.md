@@ -227,6 +227,7 @@ Follow the new race countdown, keep an eye on everyone’s score in Graffiti War
 ### Gameplay and quality of life
 
 - **60 FPS** with even frame pacing on 60, 120 and 240 Hz displays. The PAL version runs at 60 Hz too.
+- **High frame rate mode (experimental):** up to 120 FPS for smoother motion, on a 120 Hz or faster display. Off by default. See [how it works](docs/guides/GRAPHICS.md#high-frame-rate-mode).
 - Hold Start (Enter on a keyboard) to skip any cutscene, even the first time.
 - Skip the graffiti warning and the logos with Start or A.
 - An optional right-stick camera, and rumble with adjustable strength.
@@ -307,7 +308,7 @@ ReJet supports [local split-screen matches](#local-multiplayer) for up to four p
 
 **Why does the game run at 60 FPS on a high-refresh display?**
 
-The original game updates 60 times per second. See the [roadmap](#roadmap) for details on higher frame rates.
+The original game updates 60 times per second. For smoother motion, try the experimental [High frame rate mode](docs/guides/GRAPHICS.md#high-frame-rate-mode) under **Graphics**.
 
 ## Roadmap
 
@@ -317,7 +318,7 @@ With most of the big features in place, I’m focusing on performance, compatibi
 
 - Reduce hitches during gameplay, especially on Steam Deck.
 - Investigate flickering patches on grind rails.
-- Test whether [frame interpolation](docs/HIGH_FRAME_RATE.md) can make motion smoother above 60 Hz while keeping the game logic at 60 updates per second.
+- Polish the new experimental [High frame rate mode](docs/guides/GRAPHICS.md#high-frame-rate-mode) (up to 120 FPS) with feedback from players.
 
 **Longer term** I’d like to support the Japanese release and HD texture packs.
 
@@ -338,7 +339,7 @@ ReJet is still in development. The following limitations are currently worth bei
 - OBS Game Capture may omit the ReJet HUD when anti-aliasing is enabled. Use Window Capture or disable anti-aliasing as a workaround.
 - Practice Flag matches may briefly switch to 4:3.
 - The original Graffiti Soul pickup text may occasionally appear alongside the ReJet notification. Please report this while it is visible if you encounter it.
-- Gameplay is currently limited to 60 FPS, as on the original Xbox at 60 Hz.
+- The game itself updates 60 times a second, as on the original Xbox at 60 Hz. The experimental High frame rate mode draws extra frames between those, and may flicker in places.
 
 Some quirks, including environmental pop-in, are inherited from the original game rather than introduced by ReJet. Where possible, ReJet offers optional improvements without changing the original gameplay.
 

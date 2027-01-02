@@ -29,6 +29,10 @@ void test_pacekit(void)
     CHECK_EQ(pace_refreshes(59.94), 1);
     CHECK_EQ(pace_refreshes(119.88), 2);
     CHECK_EQ(pace_refreshes(144), 0);
+    CHECK_EQ(pace_doubles(119), 1);
+    CHECK_EQ(pace_doubles(144), 1);
+    CHECK_EQ(pace_doubles(100), 0);
+    CHECK_EQ(pace_doubles(0), 0); /* not known */
     CHECK_EQ(pace_refreshes(165), 0);
     CHECK_EQ(pace_refreshes(30), 0);
 }

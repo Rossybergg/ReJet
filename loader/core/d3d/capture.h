@@ -19,3 +19,6 @@ void capture_menu_shot(void); /* the ReJet menu, open: REJET_SHOTS' pictures go 
 int capture_active(void);
 void capture_printf(const char *fmt, ...);
 void capture_save_surface(struct IDirect3DSurface9 *surface, const char *path);
+
+/* If F9 saved this frame: where, without the ".bmp" (once). */
+int capture_burst_shot(char *path, size_t cap);

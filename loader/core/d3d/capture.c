@@ -240,6 +240,16 @@ void capture_f12_screenshot(void)
     menu_toast("Screenshot saved");
 }
 
+static char g_burst_shot[MAX_PATH];
+
+int capture_burst_shot(char *path, size_t cap)
+{
+    const int any = g_burst_shot[0] != 0;
+    strcpy_s(path, cap, g_burst_shot);
+    g_burst_shot[0] = 0;
+    return any;
+}
+
 /* F9: every 4th frame for 4 s (60 shots) into Screenshots\burst_<time>. */
 static void burst_screenshots(ULONG frame)
 {
@@ -262,6 +272,8 @@ static void burst_screenshots(ULONG frame)
     if (frame < end && (frame - start) % 4 == 0) {
         snprintf(path, sizeof path, "%s\\frame_%03lu.bmp", dir, (frame - start) / 4);
         save_backbuffer(path);
+        path[strlen(path) - 4] = 0;
+        strcpy_s(g_burst_shot, sizeof g_burst_shot, path);
     }
 }
 

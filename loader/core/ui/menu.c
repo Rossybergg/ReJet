@@ -1643,7 +1643,8 @@ static void draw_toasts(void)
 static void draw_fps(void)
 {
     static LARGE_INTEGER last, freq;
-    static float fps;
+    static float fps, whole; /* with the pictures between frames; the game's own */
+    static unsigned long extra;
     static int frames;
     static ULONGLONG since;
     char s[32];
@@ -1655,7 +1656,9 @@ static void draw_fps(void)
     }
     frames++;
     if (GetTickCount64() - since >= 500) { /* average over half a second */
-        fps = (float)frames * (float)freq.QuadPart / (float)(now.QuadPart - last.QuadPart);
+        whole = (float)frames * (float)freq.QuadPart / (float)(now.QuadPart - last.QuadPart);
+        fps = whole * (1 + (float)(d3d_hfr_extra() - extra) / (float)frames);
+        extra = d3d_hfr_extra();
         frames = 0;
         since = GetTickCount64();
         last = now;
@@ -1666,7 +1669,7 @@ static void draw_fps(void)
         return;
     snprintf(s, sizeof s, "%.0f FPS", fps);
     box(24, 18, 24 + text_width(FONT_SMALL, s) + 32, 56, 8, C_INK); /* black tag; cyan at full speed */
-    text(FONT_SMALL, 40, 37 - g_font_px[FONT_SMALL] / g_scale / 2, 0, fps >= 58.5f ? C_CYAN : C_ORANGE, s); /* centred in 18..56 */
+    text(FONT_SMALL, 40, 37 - g_font_px[FONT_SMALL] / g_scale / 2, 0, whole >= 58.5f ? C_CYAN : C_ORANGE, s); /* centred in 18..56 */
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1898,6 +1901,7 @@ static char g_res_text[SIZE_COUNT + 1][32], g_win_text[SIZE_COUNT][16];
 static const char *RES_NAMES[SIZE_COUNT + 1], *WIN_NAMES[SIZE_COUNT];
 static char g_recommended_label[48]; /* "Use recommended settings (Steam Deck)" */
 static void display_items_update(void);
+static void graphics_items_update(void);
 static const char *const DRAW_NAMES[] = {"Original", "Nearby", "Far"};
 static const char *const ASPECT_NAMES[] = {"4:3 (original)", "16:10", "16:9", "21:9"};
 static const int ANISO[] = {1, 2, 4, 8, 16};
@@ -1948,6 +1952,7 @@ static void size_names(void)
         WIN_NAMES[i] = g_win_text[i];
     }
     display_items_update();
+    graphics_items_update();
 }
 static char g_note[160];
 
@@ -2387,6 +2392,7 @@ static Item g_display[] = {
 };
 /* How the game looks and what it costs. Anything still on trial goes at the bottom, with "(experimental)" in its
  * label and help, until it's proven (the user, 2026-12-14). */
+static char g_hfr_help[240];
 static Item g_graphics[] = {
     CHOICE("Anti-aliasing", g_aa_i, AA_NAMES, 0, changed_aa,
            "Smooths jagged edges on outlines, buildings and rails. Higher costs more graphics card time."),
@@ -2394,7 +2400,20 @@ static Item g_graphics[] = {
            "Keeps textures sharp on surfaces seen at an angle, like floors and roads."),
     CHOICE("Draw distance", g_settings.draw_distance, DRAW_NAMES, 0, changed_save,
            "Shows buildings and items from further away, so fewer pop in. Original is the Xbox's. Costly on a Steam Deck."),
+    TOGGLE("High frame rate mode (experimental)", g_settings.high_frame_rate, 0, changed_display, g_hfr_help),
 };
+static void graphics_items_update(void)
+{
+    unsigned hz;
+    if (d3d_hfr_display(&hz) || !hz) /* the first 100 letters or so fit without scrolling */
+        snprintf(g_hfr_help, sizeof g_hfr_help,
+                 "Smoother motion, up to 120 FPS. Needs a 120 Hz display and a fast PC. Experimental: may flicker in places, "
+                 "and controls react slightly later.");
+    else
+        snprintf(g_hfr_help, sizeof g_hfr_help,
+                 "Smoother motion, but it needs a 120 Hz display and yours is at %u Hz. If it can go faster, set that in "
+                 "Windows' display settings. Experimental.", hz);
+}
 static void display_items_update(void)
 {
     g_display[0].label = g_recommended_label;
