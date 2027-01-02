@@ -289,6 +289,43 @@ int hudkit_joined(const char *text, char *name, int name_cap, char *rest, int re
     return n > 0;
 }
 
+void hudkit_talk_wrap(char *text, float most, float (*wide)(const char *s, int n))
+{
+    for (;;) {
+        int lines = 1, long_at = -1, long_n = 0, cut = -1;
+        for (const char *s = text;;) {
+            const int n = (int)strcspn(s, "\n");
+            if (long_at < 0 && wide(s, n) > most)
+                long_at = (int)(s - text), long_n = n;
+            if (!s[n])
+                break;
+            s += n + 1;
+            lines++;
+        }
+        if (long_at < 0 || lines >= 3)
+            return;
+        for (int i = long_at + 1; i < long_at + long_n - 1; i++)
+            if (text[i] == ' ' && (cut < 0 || abs(2 * (i - long_at) - long_n) < abs(2 * (cut - long_at) - long_n)))
+                cut = i;
+        if (cut < 0)
+            return;
+        text[cut] = '\n';
+    }
+}
+
+int hudkit_talk_name(const char *name, char *out, int cap)
+{
+    int n = 0;
+    for (; *name; name++) {
+        const char c = *name >= 'a' && *name <= 'z' ? (char)(*name - 32) : *name;
+        if (n >= cap - 1 || !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-' || c == '.' || c == '\''))
+            return 0;
+        out[n++] = c;
+    }
+    out[n] = 0;
+    return n > 0;
+}
+
 const char *hudkit_caller(int picture)
 {
     switch (picture) { /* 23, 27, 28, 31, 33, 36 and 37 are the game's own placeholders: a number on white */

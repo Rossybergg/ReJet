@@ -9,6 +9,12 @@
 /* Trick names come from the game's string tables: ASCII with Shift-JIS full-width letters (one trick's name ends in a
  * full-width X). They must convert, and anything else (the Japanese tables) must be refused so the game draws its
  * own name rather than ReJet showing garbage (2026-12-13). */
+static float ten_wide(const char *s, int n)
+{
+    (void)s;
+    return 10.0f * (float)n;
+}
+
 static void trick_names(void)
 {
     char out[64];
@@ -182,6 +188,24 @@ static void stages(void)
     CHECK(strcmp(hudkit_area_short_name(34), hudkit_area_name(34)) != 0); /* a long one: shortened */
     CHECK(strcmp(hudkit_area_short_name(12), hudkit_area_name(12)) == 0); /* a short one: the same */
     CHECK(hudkit_area_short_name(99) == NULL);
+    { /* a speech bubble's lines: only the ones far too wide are split, at the space nearest the middle */
+        char fits[] = "short\nlines", wide[] = "abcd ef ghij", both[] = "abcdefgh ij\nkl mnopqrst", solid[] = "abcdefghijklm", three[] = "a\nb\nabcd efgh ijkl";
+        char name[24], small[5];
+        hudkit_talk_wrap(fits, 100, ten_wide);
+        CHECK(!strcmp(fits, "short\nlines"));
+        hudkit_talk_wrap(wide, 100, ten_wide);
+        CHECK(!strcmp(wide, "abcd ef\nghij") || !strcmp(wide, "abcd\nef ghij"));
+        hudkit_talk_wrap(both, 100, ten_wide); /* three lines are the most there's room for */
+        CHECK(!strcmp(both, "abcdefgh\nij\nkl mnopqrst"));
+        hudkit_talk_wrap(solid, 100, ten_wide);
+        CHECK(!strcmp(solid, "abcdefghijklm"));
+        hudkit_talk_wrap(three, 100, ten_wide);
+        CHECK(!strcmp(three, "a\nb\nabcd efgh ijkl"));
+        CHECK(hudkit_talk_name("Poison Jam", name, sizeof name) && !strcmp(name, "POISON JAM"));
+        CHECK(!hudkit_talk_name("Caf\xE9", name, sizeof name)); /* an accent: the game keeps it */
+        CHECK(!hudkit_talk_name("Combo", small, sizeof small));  /* never cut */
+        CHECK(!hudkit_talk_name("", name, sizeof name));
+    }
     { /* strips slide fully off screen for a talk box, however long (a long objective peeked out, 2026-12-13) */
         static const float widths[] = {120, 400, 900, 1600};
         static const float edges[] = {0, -213, -400}; /* the screen's left edge: 4:3, 16:9 and wider (2026-12-13) */

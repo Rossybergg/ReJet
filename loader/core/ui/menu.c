@@ -41,6 +41,7 @@
 #include "ui/graffiti.h"
 #include "ui/graffkit.h"
 #include "ui/letters.gen.h"
+#include "ui/talk_letters.gen.h"
 #include "ui/tape.h"
 #include "ui/uisound.h"
 #include "ui/pickit.h"
@@ -314,6 +315,8 @@ enum {
     SPR_TITLE_SAVE, SPR_TITLE_LOADING, SPR_TITLE_FILE, SPR_TITLE_FILE_S = SPR_TITLE_FILE + 3, SPR_TITLE_YES = SPR_TITLE_FILE_S + 3, SPR_TITLE_NO,
     /* the title menu's whole alphabet, a strip each, for names (letters.gen.h): large then small */
     SPR_LETTERS, SPR_LETTERS_S = SPR_LETTERS + 3, SPR_LETTERS_END = SPR_LETTERS_S + 2,
+    /* the speech bubbles', a strip each (talk_letters.gen.h): for two lines, then for three */
+    SPR_TALK, SPR_TALK_S = SPR_TALK + 6, SPR_TALK_END = SPR_TALK_S + 5,
     SPR_TITLE_ICON_NEW, SPR_TITLE_ICON_LOAD, SPR_TITLE_ICON_VS, /* its tiles, drawn far bigger than the menu's */
     /* the menu's tile icons (white, tinted when drawn) */
     SPR_MENU_RESUME, SPR_MENU_REPORT, SPR_MENU_DISPLAY, SPR_MENU_GRAPHICS, SPR_MENU_AUDIO, SPR_MENU_GAME, SPR_MENU_CONTROLS, SPR_MENU_QUIT, SPR_MENU_ACH,
@@ -350,6 +353,8 @@ static struct {
     {L"TITLE_FILE_1", 36}, {L"TITLE_FILE_2", 36}, {L"TITLE_FILE_3", 36}, {L"TITLE_YES", 26}, {L"TITLE_NO", 26},
     {L"TITLE_LETTERS_1", 87}, {L"TITLE_LETTERS_2", 87}, {L"TITLE_LETTERS_3", 87},
     {L"TITLE_LETTERS_1", 44}, {L"TITLE_LETTERS_2", 44}, {L"TITLE_LETTERS_3", 44},
+    {L"TALK_LETTERS_1", 37}, {L"TALK_LETTERS_2", 37}, {L"TALK_LETTERS_3", 37}, {L"TALK_LETTERS_4", 37}, {L"TALK_LETTERS_5", 37}, {L"TALK_LETTERS_6", 37},
+    {L"TALK_LETTERS_1", 28}, {L"TALK_LETTERS_2", 28}, {L"TALK_LETTERS_3", 28}, {L"TALK_LETTERS_4", 28}, {L"TALK_LETTERS_5", 28}, {L"TALK_LETTERS_6", 28},
     {L"TITLE_ICON_NEW", 112}, {L"MENU_GAME", 112}, {L"TITLE_ICON_VS", 112},
     {L"MENU_RESUME", 155}, {L"MENU_REPORT", 155}, {L"MENU_DISPLAY", 155}, {L"MENU_GRAPHICS", 155}, {L"MENU_AUDIO", 155},
     {L"MENU_GAME", 155}, {L"MENU_CONTROLS", 155}, {L"MENU_QUIT", 155}, {L"MENU_ACHIEVEMENTS", 155},
@@ -998,7 +1003,7 @@ static float canvas_top(void) { return g_view_on ? (g_view_y0 - g_oy) / g_scale 
 static float canvas_bottom(void) { return g_view_on ? (g_view_y1 - g_oy) / g_scale : 960.0f + g_oy / g_scale; }
 static float Y(float y) { return g_oy + y * g_scale; }
 
-#define MAX_SPR_VERTS 1200
+#define MAX_SPR_VERTS 2400
 static Vertex g_sv[MAX_SPR_VERTS]; /* HUD sprites, drawn after the batch with g_spr_tex */
 static int g_nsv;
 
@@ -7321,6 +7326,67 @@ static void talk_shape(int inner, float dx, float dy, DWORD c)
     soft_shape(lower[inner], 3, dx, dy, 1, c);
 }
 
+/* The bubbles' own letters, capitals and small (tools/art/talk_letters.py): -1 if there isn't one. */
+static int talk_letter(char c)
+{
+    for (int i = 0; i < (int)(sizeof TALK_LETTERS / sizeof TALK_LETTERS[0]); i++)
+        if (TALK_LETTERS[i].c == c)
+            return i;
+    return -1;
+}
+
+/* English only, and all of it: the other languages' accents aren't drawn, so they keep the plain font. */
+static int talk_lettered(const char *s)
+{
+    if (*(const int *)(UINT_PTR)GA(0x258818) != 1 || !g_spr[SPR_TALK].aw)
+        return 0;
+    for (; *s; s++)
+        if (*s != ' ' && *s != '\n' && talk_letter(*s) < 0)
+            return 0;
+    return 1;
+}
+
+#define TALK_H 34.0f  /* a capital's height */
+#define TALK_W 850.0f /* the widest line */
+#define TALK_W_BUTTON 800.0f /* and beside the button, which the first line is above */
+#define TALK_SMALL 0.76f /* three lines */
+
+static float talk_wide(const char *s, int n)
+{
+    float w = 0;
+    for (int i = 0; i < n && s[i]; i++) {
+        const int l = talk_letter(s[i]);
+        w += (l < 0 ? TALK_SPACE : TALK_LETTERS[l].w + TALK_GAP) * TALK_H;
+    }
+    return w;
+}
+
+/* As talk_words below, in those letters, with the line at y. */
+static void talk_drawn(const HudTalk *k, int first, int end, float x, float y)
+{
+    const float h = TALK_H * g_tscale;
+    for (int i = first; i < end; i++) {
+        const int l = talk_letter(k->text[i]);
+        if (l < 0) {
+            x += TALK_SPACE * h;
+            continue;
+        }
+        sprite_part((g_tscale > 0.8f ? SPR_TALK : SPR_TALK_S) + TALK_LETTERS[l].strip, x, y - h, h * TALK_ROOM, (float)TALK_LETTERS[l].cell / TALK_CELLS,
+                    ((float)TALK_LETTERS[l].cell + TALK_LETTERS[l].w / TALK_CELL) / TALK_CELLS, k->marked[i] ? C_FIELD_TEAL : C_INK);
+        x += (TALK_LETTERS[l].w + TALK_GAP) * h;
+    }
+}
+
+/* Who's speaking, on a yellow tab at the bubble's top left. */
+static void talk_tab(const char *name)
+{
+    const float h = 29, w = letters_wide(name) * h, x0 = 190, x1 = x0 + w + 44;
+    const float edge[] = {x0 - 1, 67, x1 + 5, 57, x1 - 1, 109, x0 - 7, 113}, face[] = {x0 + 3, 71, x1, 61.5f, x1 - 5, 105, x0 - 2, 109};
+    soft_shape(edge, 4, 0, 0, 1, C_INK);
+    soft_shape(face, 4, 0, 0, 1, V_YELLOW);
+    letters(name, x0 + 20, 86.5f, w + 1, h, C_INK);
+}
+
 /* Part of what's said, on one line; returns how wide it is. Its letters are black, or teal where the game colours them. */
 static float talk_words(const HudTalk *k, int first, int end, float x, float y, int draw)
 {
@@ -7339,15 +7405,18 @@ static float talk_words(const HudTalk *k, int first, int end, float x, float y, 
     return x - x0;
 }
 
-int menu_talk_box(const HudTalk *k)
+int menu_talk_box(const HudTalk *said)
 {
+    static HudTalk page;
+    const HudTalk *const k = &page;
     static const void *bubble;
     static unsigned long last;
     static double t_in, t_button;
     const unsigned long f = d3d_frame();
     const double t = now_ms();
-    int v0, start[5], lines = 0;
+    int v0, sv0, ours, start[5], lines = 0;
     float in, wide = 0;
+    page = *said;
     if (k->bubble == bubble && f == last) /* the game goes over it more than once a frame */
         return 1;
     if (!in_game_begin())
@@ -7357,25 +7426,33 @@ int menu_talk_box(const HudTalk *k)
     bubble = k->bubble, last = f;
     if (!k->button)
         t_button = t;
-    v0 = g_nv;
+    v0 = g_nv, sv0 = g_nsv;
+    ours = talk_lettered(k->text);
+    if (ours)
+        hudkit_talk_wrap(page.text, TALK_W_BUTTON / 0.8f, talk_wide);
     talk_shape(0, 6.5f, 8, V_YELLOW);
     talk_shape(0, 0, 0, C_INK);
     talk_shape(1, 0, 0, V_IVORY);
+    if (k->name[0])
+        talk_tab(k->name);
     start[0] = 0;
     for (int i = 0; k->text[i] && lines < 3; i++)
         if (k->text[i] == '\n')
             start[++lines] = i + 1;
     start[++lines] = (int)strlen(k->text) + 1;
     for (int i = 0; i < lines; i++)
-        wide = fmaxf(wide, talk_words(k, start[i], start[i + 1] - 1, 0, 0, 0));
+        wide = fmaxf(wide, (ours ? talk_wide(k->text + start[i], start[i + 1] - 1 - start[i]) : talk_words(k, start[i], start[i + 1] - 1, 0, 0, 0)) /
+                               (i ? TALK_W_BUTTON : TALK_W));
     g_fade = k->fade;
-    g_tscale = wide > 860 ? 860 / wide : 1;
-    if (lines > 2 && g_tscale > 0.76f)
-        g_tscale = 0.76f;
+    g_tscale = wide > 1 ? 1 / wide : 1;
+    if (lines > 2 && g_tscale > TALK_SMALL)
+        g_tscale = TALK_SMALL;
     for (int i = 0; i < lines; i++) {
         const int end = start[i + 1] - 1 < k->shown ? start[i + 1] - 1 : k->shown;
         const float y = lines > 2 ? 148 + 39 * (float)i : 166 + 53 * (float)i;
-        if (end > start[i])
+        if (end > start[i] && ours)
+            talk_drawn(k, start[i], end, 222, y + 3);
+        else if (end > start[i])
             talk_words(k, start[i], end, 222, y, 1);
     }
     g_tscale = 1;
@@ -7387,11 +7464,16 @@ int menu_talk_box(const HudTalk *k)
             button_icon(BTN_A, 1062 - 17, 203 + bob - 17, 34);
     }
     in = ease_back((float)((t - t_in) / 200)); /* it pops out of its tail */
-    if (in < 1 || t - t_in < 200)
+    if (in < 1 || t - t_in < 200) {
         for (Vertex *v = g_v + v0; v < g_v + g_nv; v++) {
             v->x = X(891) + (v->x - X(891)) * in;
             v->y = Y(300) + (v->y - Y(300)) * in;
         }
+        for (Vertex *v = g_sv + sv0; v < g_sv + g_nsv; v++) { /* its letters */
+            v->x = X(891) + (v->x - X(891)) * in;
+            v->y = Y(300) + (v->y - Y(300)) * in;
+        }
+    }
     screen_end();
     return 1;
 }

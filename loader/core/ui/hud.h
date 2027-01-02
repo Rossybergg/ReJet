@@ -92,6 +92,7 @@ typedef struct HudTalk {
     int shown;
     float fade;                /* the words', 0..1 */
     int button;                /* it waits for A */
+    char name[24];             /* who says it, or empty: the game shows it */
 } HudTalk;
 
 #define HUD_PLAYERS 4

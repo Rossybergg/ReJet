@@ -36,6 +36,13 @@ void hudkit_call_lines(char *text, const unsigned char *marked, int one_line);
 /* A caller's name by the number of their picture (Media\Disp\charicon; the names are the user's), or NULL. */
 const char *hudkit_caller(int picture);
 
+/* The page for the speech bubble's own letters: for as long as it has under 3 lines, one wider than `most` is split at the
+ * space nearest its middle (that space in `text` becomes a '\n', so nothing else moves). `wide` measures `n` letters. */
+void hudkit_talk_wrap(char *text, float most, float (*wide)(const char *s, int n));
+
+/* A speaker's name as ReJet's capitals: 1 if all of it can be (letters, digits, spaces, - . and '). */
+int hudkit_talk_name(const char *name, char *out, int cap);
+
 /* Whether a tag popup's numbers ("N/M" when something is sprayed) are the area's tags, so the counter can take
  * them at once: its total must be the area's (`area_total`, from walking the area's tag spots). Spraying the
  * police in a fight shows a popup counting them instead (seen 2026-12-13: the counter flicked between 35/35 and

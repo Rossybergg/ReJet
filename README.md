@@ -198,7 +198,7 @@ Choose **Game > HUD** to switch styles and **Game > HUD size** to adjust the sca
 
 **Velocity 2.0** gives each area its own illustrated introduction, then shrinks it into the corner as you skate. The combo strip tracks your tricks and multiplier, and a flash lets you know when you can boost.
 
-The arrow and sign that lead you to another area are ReJet's own too, and radio calls show who’s on air. Speech bubbles use the button icons for your controller.
+The arrow and sign that lead you to another area are ReJet's own too, and radio calls show who’s on air. Speech bubbles say who’s talking and use the button icons for your controller.
 
 | Radio calls | Speech bubbles |
 |---|---|

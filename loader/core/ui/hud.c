@@ -661,10 +661,86 @@ static int read_talk(const unsigned char *bubble, HudTalk *t)
     return 1;
 }
 
+/* The caption with the speaker's name, in the lower black bar: a message window in a bubble of its own (with nothing to
+ * see), which is beside the speech bubble and before it in the tree. ReJet has the name on the bubble, where it's being
+ * read already. */
+static int is_caption(const unsigned char *node)
+{
+    return (*(DWORD *const *)node)[3] == GA(0xF8A40) && *(const char *const *)(node + 0x50) &&
+           !strncmp(*(const char *const *)(node + 0x50) + *(const DWORD *)(node + 0x15C) * 0x114u, "$x320$n$x", 9);
+}
+
+static int caption_name(const unsigned char *node, char *out, int cap)
+{
+    char plain[64];
+    return hudkit_message_text(*(const unsigned char *const *)(node + 0x50) + *(const DWORD *)(node + 0x15C) * 0x114u, plain, sizeof plain) &&
+           hudkit_talk_name(plain, out, cap);
+}
+
+/* The first child of `parent` that `want` picks, or NULL. */
+static const unsigned char *child(const unsigned char *parent, int (*want)(const unsigned char *))
+{
+    const unsigned char *k = parent ? *(const unsigned char *const *)(parent + 0x28) : NULL;
+    for (int n = 0; k && n < 64; k = *(const unsigned char *const *)(k + 0x30), n++)
+        if (!(*(const DWORD *)(k + 4) & 0x40000) && want(k))
+            return k;
+    return NULL;
+}
+
+static int holds_caption(const unsigned char *node)
+{
+    return (*(DWORD *const *)node)[3] == GA(0xFE6E0) && child(node, is_caption);
+}
+
 static int take_talk(const unsigned char *bubble)
 {
     static HudTalk t;
-    return read_talk(bubble, &t) && menu_talk_box(&t);
+    static const void *named; /* its caption goes first: the name stays until the bubble does */
+    static char last[sizeof t.name];
+    static ULONG frame;
+    const unsigned char *caption;
+    char name[sizeof t.name];
+    if (!read_talk(bubble, &t))
+        return 0;
+    if (named != bubble || d3d_frame() - frame > 2)
+        last[0] = 0;
+    named = bubble, frame = d3d_frame();
+    caption = child(*(const unsigned char *const *)(bubble + 0x24), holds_caption);
+    if (caption && (caption = child(caption, is_caption)) != NULL && caption_name(caption, name, sizeof name))
+        memcpy(last, name, sizeof name);
+    memcpy(t.name, last, sizeof last);
+    return menu_talk_box(&t);
+}
+
+static int is_talk_bubble(const unsigned char *node)
+{
+    static HudTalk t;
+    return (*(DWORD *const *)node)[3] == GA(0xFE6E0) && read_talk(node, &t);
+}
+
+/* Whether the node is the caption of a bubble ReJet draws. Once A is pressed its page is over, with nothing to tell it by,
+ * but it takes half a second more to fade: one that was taken stays so until it's gone (the user saw it flash). */
+static int caption_taken(const unsigned char *node, DWORD draw)
+{
+    static const unsigned char *taken;
+    static ULONG frame;
+    const ULONG f = d3d_frame();
+    const int before = taken == node && f - frame <= 2;
+    const unsigned char *const holder = *(const unsigned char *const *)(node + 0x24);
+    char name[sizeof((HudTalk *)0)->name];
+    if (draw != GA(0xF8A40) || hud_style_now() != 2 || photo_active() || d3d_split_screen())
+        return 0;
+    if (!is_caption(node)) {
+        if (!before)
+            return 0;
+    }
+    else if (!caption_name(node, name, sizeof name) ||
+             !(before || (holder && child(*(const unsigned char *const *)(holder + 0x24), is_talk_bubble))))
+        return 0;
+    if (hud_logging() && !before)
+        log_printf("hud: %s's name is on the bubble, frame %lu\n", name, f);
+    taken = node, frame = f;
+    return 1;
 }
 
 /* Whether the node is part of someone joining, which ReJet draws (menu.c): the banner that says so, its button (a child of
@@ -849,7 +925,8 @@ static void hud_draw_held(unsigned char *node, int slot)
 {
     for (; node; node = *(unsigned char **)(node + 0x30)) {
         const DWORD *methods = *(const DWORD **)node;
-        if (!(*(DWORD *)(node + 4) & 0x40000) && !bubble_taken(node, methods[3]) && !join_taken(node, methods[3])) {
+        if (!(*(DWORD *)(node + 4) & 0x40000) && !bubble_taken(node, methods[3]) && !join_taken(node, methods[3]) &&
+            !caption_taken(node, methods[3])) {
             ((MatrixFn)(UINT_PTR)GA(0x1BB480))();
             ((NodeDraw)(UINT_PTR)methods[slot])(node, NULL, 0);
             ((MatrixFn)(UINT_PTR)GA(0x1BB510))();
@@ -891,7 +968,7 @@ static void __fastcall hud_draw_tree_walk(unsigned char *node)
             if (photo_active() && (draw == GA(0xF8A40) || draw == GA(0xFE6E0) || draw == GA(0x46540) || draw == GA(0xFBD40) || draw == GA(0xFAF20) ||
                                    draw == GA(0xFA1D0) || gamemenus_news_method(draw)))
                 skip = 1;
-            if (bubble_taken(node, draw) || join_taken(node, draw))
+            if (bubble_taken(node, draw) || join_taken(node, draw) || caption_taken(node, draw))
                 skip = 1;
             if (draw == GA(0x10D480) && hud_style_now() == 2 && menu_scores_ready() && read_scores(node))
                 skip = 1;
