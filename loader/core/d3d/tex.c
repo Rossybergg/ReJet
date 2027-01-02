@@ -86,7 +86,13 @@ static void upload_level(const FormatInfo *fi, const unsigned char *src, unsigne
 {
     unsigned char *dst = (unsigned char *)lr->pBits;
     if (fi->decode) {
-        DWORD *px = (DWORD *)malloc((size_t)w * h * 4);
+        DWORD *px;
+        if (lr->Pitch == (INT)(w * 4)) { /* as it is for these: in place, with no copy */
+            dxt_decode(fi, src, w, h, (DWORD *)dst);
+            bleed_colour((DWORD *)dst, w, h);
+            return;
+        }
+        px = (DWORD *)malloc((size_t)w * h * 4);
         if (!px)
             return;
         dxt_decode(fi, src, w, h, px);

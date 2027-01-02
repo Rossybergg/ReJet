@@ -661,3 +661,9 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 
 - **Players can pick nightlies for fixes early** (the user's idea), while everyone else hears only about full alphas: GitHub builds the development branch overnight and replaces one download on one pre-release page (docs/TESTING.md, "Nightly builds").
 - **Saves are copied before a test version's first run**, once per version, since every version shares them (`datadir_backup`, tested).
+
+## 2027-01-02 — The freeze on entering an area
+
+- **Measured** (`REJET_TOUR` through five areas, timers on each step of an upload): one frame of 70 to 130 ms as an area appears, 80 to 95% of it uploading its 60 to 95 textures. Over half of that, often three quarters, went on unpacking the 15 to 30 with transparent parts (`dxt_decode`, `bleed_colour`).
+- **Both rewritten for speed:** whole blocks at a time, colour spread only along the edges instead of four passes over every texel, and unpacked straight into the staging texture. The plain versions live on in `tests/test_texconv.c`, and the new ones must match them texel for texel.
+- **Result, same run:** Shibuya 101 to 65 ms, Chuo Street 117 to 79, 99th Street 114 to 75, the run's first area 250 to 171. What is left is mostly making the textures on the card and first touching their memory.
