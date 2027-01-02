@@ -986,6 +986,8 @@ static int wait_half_frame(void)
  * both pictures in time has the game's own frames for a while: even at 60 is better than uneven above it. */
 #define HFR_LATE 10   /* this many late frames ... */
 #define HFR_SPAN 600  /* ... in so many, and it rests for as long */
+#define HFR_PAUSE 30  /* vblanks without a frame: the menu or loading. The card is slow for a moment after (up to 16 late */
+#define HFR_SETTLE 120 /* frames in 17 as the mode was switched on, 2027-01-02), so these frames don't count */
 static ULONG g_hfr_rest;  /* until this frame */
 static ULONG g_hfr_extra; /* pictures shown between frames */
 
@@ -1007,16 +1009,20 @@ static int hfr_running(void)
 
 static int hfr_halfway(void)
 {
-    static ULONG span;
+    static ULONG span, last, settled;
     static int misses;
-    const int late = g_swap_due && vblank_now() >= g_swap_due;
+    const ULONG now = vblank_now();
+    const int late = g_swap_due && now >= g_swap_due;
+    if (now - last > HFR_PAUSE)
+        settled = g_frame + HFR_SETTLE;
+    last = now;
     if (!hfr_running()) {
         smooth_drop();
         return 0;
     }
     if (g_frame - span >= HFR_SPAN)
         span = g_frame, misses = 0;
-    if (late && g_frame_draws > LOADING_DRAWS && ++misses >= HFR_LATE) {
+    if (late && g_frame >= settled && g_frame_draws > LOADING_DRAWS && ++misses >= HFR_LATE) {
         log_printf("smooth: %d late frames in %lu: resting\n", misses, g_frame - span);
         g_hfr_rest = g_frame + HFR_SPAN;
         misses = 0;
@@ -3190,13 +3196,13 @@ volatile int g_drop_draws; /* the game's item slot is drawing, and ReJet draws i
 IDirect3DBaseTexture9 *g_dropped_tex;
 static const XD3DPixelContainer *g_dropped_sheet;
 static float g_dropped_place[9];
-static int g_dropped_placed;
+static int g_dropped_placed, g_dropped_first;
 
 int d3d_dropped_place(float place[9])
 {
     const int is = g_dropped_placed;
     memcpy(place, g_dropped_place, sizeof g_dropped_place);
-    g_dropped_placed = 0;
+    g_dropped_placed = g_dropped_first = 0;
     return is;
 }
 
@@ -3220,8 +3226,9 @@ static int prepare_draw(void)
         return 0;
     if (g_drop_draws) {
         float scale[2];
-        if (g_drop_draws == 3 && !g_dropped_placed && !(g_cur_vs & 1))
+        if ((g_drop_draws == 3 || (g_drop_draws == 5 && g_dropped_first)) && !g_dropped_placed && !(g_cur_vs & 1))
             dropped_place();
+        g_dropped_first = 1;
         if (g_drop_draws != 4)
             g_dropped_sheet = NULL;
         else if (!g_dropped_sheet)
