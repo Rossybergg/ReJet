@@ -659,5 +659,5 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 
 ## 2027-01-02 — Nightly builds
 
-- **Players will be able to pick nightlies for fixes early** (the user's idea), while everyone else hears only about full alphas: GitHub builds the development branch overnight and replaces one download on one pre-release page (docs/TESTING.md, "Nightly builds").
+- **Players can pick nightlies for fixes early** (the user's idea), while everyone else hears only about full alphas: GitHub builds the development branch overnight and replaces one download on one pre-release page (docs/TESTING.md, "Nightly builds").
 - **Saves are copied before a test version's first run**, once per version, since every version shares them (`datadir_backup`, tested).

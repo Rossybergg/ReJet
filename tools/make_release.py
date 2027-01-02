@@ -37,11 +37,12 @@ def git(*args):
 
 
 def changes(since):
-    """What players get that `since` hasn't, as a list: the summaries of the feat, fix and perf commits."""
+    """What players get that `since` hasn't, as a list: the summaries of the feat, fix and perf commits,
+    but for those on the build itself."""
     lines = []
     for subject in git("log", "--no-merges", "--format=%s", f"{since}..HEAD").splitlines():
         m = re.fullmatch(r"(feat|fix|perf)(?:\(([^)]*)\))?!?: (.+)", subject)
-        if m:
+        if m and m[2] != "build":
             lines.append(f"- {m[3][0].upper()}{m[3][1:]}")
     return "\n".join(lines)
 

@@ -83,7 +83,7 @@ For players who want fixes before the next alpha, without telling everyone about
 - **Which branch:** the repository variable `NIGHTLY_BRANCH`, set when a new alpha branch starts: `gh variable set NIGHTLY_BRANCH --body feat/alpha14`. Delete it to stop nightlies (`gh variable delete NIGHTLY_BRANCH`). The branch's `VERSION` must end in `-dev`.
 - **The workflow file counts on `main`:** GitHub only runs schedules from there. Keep the development branch's copy the same, as GitHub may refuse to tag a commit whose workflows differ.
 - **One right now:** `gh workflow run nightly.yml`.
-- **The page's text** is `docs/release/NIGHTLY.md`; the list of changes is made from the `feat`, `fix` and `perf` commits since the last release, so write their summaries for players to read.
+- **The page's text** is `docs/release/NIGHTLY.md`; the list of changes is made from the `feat`, `fix` and `perf` commits since the last release (not `fix(build)`), so write their summaries for players to read.
 - **Not played:** a nightly has no release check behind it (that needs the game), so don't push to the development branch what hasn't been tried in the game.
 - **Logs from a nightly** name the exact commit. Its symbols are kept for 90 days with that night's run (Actions > Nightly > `symbols-<commit>`).
 - **Saves:** the first run of a `-dev` version copies the saves to `save-backups\before-<version>` in the data folder, once per version (`datadir_backup`).
