@@ -687,3 +687,8 @@ From `hotfix/0.10.2`, off main: alpha 11's memory counters and tour, and its fix
 - **Now** a glance at 16 words each frame, and the whole texture every eighth frame, spread over the frames. Still whole every frame: new ones, ones not drawn the frame before, any that has ever changed (`whole_check_due`, texconv.c), and every linear texture. Those are what the game writes as it plays: the graffiti menus load each design into a 1024x1024 sheet (fmt 12).
 - **Checked** in a temporary build that read everything anyway. Seven areas by script: over 200,000 glances, nothing missed. The user's session, asked to spray and change designs: 600,000 glances, and only that sheet missed, for two frames at the first design loaded; hence the rule for linear textures. Out in the areas, nothing changed or was missed.
 - **Result in Shibuya,** each run alone: 4.4 to 4.0 ms of work in the middle frame, the draws 3.3 to 2.8. **Not yet measured:** the Steam Deck.
+
+## 2027-01-02 — Music and sound effects volumes
+
+- **Audio has three volumes:** Master, Music (the game's songs or the player's own) and Sound effects (everything else but recorded speech, ReJet's menu sounds included). Music volume takes the place of Custom music volume; a lower one set in 0.12 is kept if custom music was on. Separate volumes for the skaters and passers-by were dropped (the user).
+- **Checked:** recordings of the mix at 4%, one with the music at 0 and one with the effects at 0: with the music at 0, the stretches with only music were silent. **Not yet done:** a listen in play; a new picture of the Audio page for the custom music guide.

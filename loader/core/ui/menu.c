@@ -2417,10 +2417,12 @@ static void music_next(void)
         menu_toast(g_settings.radio ? "No songs yet: put some in the music folder" : "Set Music to Custom first");
 }
 static Item g_audio[] = {
-    {IT_SLIDER, "Volume", &g_settings.volume, NULL, 0, 0, -1, changed_save, "Master volume."},
+    {IT_SLIDER, "Master volume", &g_settings.volume, NULL, 0, 0, -1, changed_save, "Turns everything up or down together."},
+    {IT_SLIDER, "Music volume", &g_settings.music_volume, NULL, 0, 0, -1, changed_save,
+     "How loud the music is, the game's or your own. The game still turns it down when the DJ talks."},
+    {IT_SLIDER, "Sound effects volume", &g_settings.effects_volume, NULL, 0, 0, -1, changed_save,
+     "How loud everything but the music and the recorded calls is. Turn it down to hear the calls better."},
     CHOICE("Music", g_settings.radio, MUSIC_NAMES, 0, changed_music, g_music_help),
-    {IT_SLIDER, "Custom music volume", &g_settings.radio_volume, NULL, 0, 0, -1, changed_save,
-     "How loud your own songs are. The game still turns them down when the DJ talks."},
     TOGGLE("Shuffle", g_settings.radio_shuffle, 0, changed_save, "Your songs in any order. Off, in order of their file names."),
     ACTION("Next song", -2, music_next, "Skips to the next of your songs."),
     ACTION("Open the music folder", -2, music_open_folder,

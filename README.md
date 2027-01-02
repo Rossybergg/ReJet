@@ -228,7 +228,7 @@ Follow the new race countdown, keep an eye on everyone’s score in Graffiti War
 - Hold Start (Enter on a keyboard) to skip any cutscene, even the first time.
 - Skip the graffiti warning and the logos with Start or A.
 - An optional right-stick camera, and rumble with adjustable strength.
-- Positional sound, as on the Xbox, volume controls and mute in the background.
+- Positional sound, as on the Xbox, separate music and sound effects volumes, and mute in the background.
 - Recommended settings chosen for your PC or Steam Deck, and built-in bug reporting.
 
 ## Guides

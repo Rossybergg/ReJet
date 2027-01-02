@@ -129,6 +129,15 @@ static void game_songs(void)
     double at;
     CHECK(songkit_replaced(BGM "s_set_01a.adx") && songkit_replaced(BGM "grace.adx") && songkit_replaced(BGM "g_park.adx"));
     CHECK(!songkit_replaced(BGM "title.adx") && !songkit_replaced(BGM "ending_l.adx") && !songkit_replaced(BGM "g_over.adx"));
+    CHECK_EQ(songkit_kind(BGM "s_set_01a.adx"), SOUND_MUSIC);
+    CHECK_EQ(songkit_kind("d:\\media\\z_adx\\bgm\\TITLE.ADX"), SOUND_MUSIC);
+    CHECK_EQ(songkit_kind("D:\\Media\\Z_ADX\\Env\\effect_005.adx"), SOUND_EFFECT);
+    CHECK_EQ(songkit_kind("D:\\Media\\Z_ADX\\DJ\\djse001.adx"), SOUND_SPEECH);
+    CHECK_EQ(songkit_kind("D:\\Media\\Z_ADX\\MUSEN\\ev001.adx"), SOUND_SPEECH);
+    CHECK_EQ(songkit_kind("D:\\XBGM\\a.adx"), SOUND_SPEECH); /* the whole folder name */
+    CHECK_EQ(songkit_kind("bgm\\a.adx"), SOUND_SPEECH);
+    CHECK_EQ(songkit_kind("a.adx"), SOUND_SPEECH);
+    CHECK_EQ(songkit_kind(NULL), SOUND_SPEECH);
     CHECK(!songkit_replaced("D:\\Media\\Z_ADX\\DJ\\grace.adx") && !songkit_replaced("grace.adx") && !songkit_replaced(NULL));
     CHECK(songkit_playing(BGM "g_park.adx", 0, &at) == 0);
     CHECK(songkit_playing(BGM "GRACE.ADX", 500, &at) == 29 && at == 0);

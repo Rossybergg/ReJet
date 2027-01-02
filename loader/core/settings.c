@@ -14,7 +14,7 @@ Settings g_settings = {
     .width = 1280, .height = 960, .window_height = 960, .aspect = ASPECT_4_3,
     .vsync = 0, /* host vsync off: the emulated vblank paces the game */
     .fullscreen = 0, .anisotropy = 1, .show_fps = 0, .antialiasing = 1, .hud_style = 0,
-    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .game_buttons = 1, .title_menu = 1, .volume = 100, .mute_in_background = 0, .radio = 0, .radio_shuffle = 1, .radio_volume = 100, .now_playing = 1,
+    .ach_popups = 1, .ach_sound = 1, .hud_size = 100, .rumble = 100, .camera = 0, .camera_speed = 1, .other_pads = 1, .game_buttons = 1, .title_menu = 1, .volume = 100, .music_volume = 100, .effects_volume = 100, .mute_in_background = 0, .radio = 0, .radio_shuffle = 1, .now_playing = 1,
     .language = GAME_LANG_ENGLISH,
 };
 
@@ -164,10 +164,13 @@ void settings_load(void)
     }
     bind_check(&s->binds);
     GET("Audio", "Volume", volume, 0, 100);
+    GET("Audio", "EffectsVolume", effects_volume, 0, 100);
     GET("Audio", "MuteInBackground", mute_in_background, 0, 1);
     GET("Audio", "MyMusic", radio, 0, 1);
+    if (s->radio) /* 0.12 had a volume for the player's own songs alone */
+        GET("Audio", "MyMusicVolume", music_volume, 0, 100);
+    GET("Audio", "MusicVolume", music_volume, 0, 100);
     GET("Audio", "MyMusicShuffle", radio_shuffle, 0, 1);
-    GET("Audio", "MyMusicVolume", radio_volume, 0, 100);
     GET("Audio", "NowPlaying", now_playing, 0, 1);
     GET("Console", "Language", language, GAME_LANG_JAPANESE, GAME_LANG_ITALIAN);
 #undef GET
@@ -222,10 +225,11 @@ void settings_save(void)
         }
     }
     PUT("Audio", "Volume", volume);
+    PUT("Audio", "MusicVolume", music_volume);
+    PUT("Audio", "EffectsVolume", effects_volume);
     PUT("Audio", "MuteInBackground", mute_in_background);
     PUT("Audio", "MyMusic", radio);
     PUT("Audio", "MyMusicShuffle", radio_shuffle);
-    PUT("Audio", "MyMusicVolume", radio_volume);
     PUT("Audio", "NowPlaying", now_playing);
     PUT("Console", "Language", language);
 #undef PUT

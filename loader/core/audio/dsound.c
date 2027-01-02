@@ -336,6 +336,7 @@ typedef struct Buffer {
     void *player;                  /* the CRI ADX player it belongs to (dsound_adx_end) */
     char file[64];                 /* what that player last started */
     int song;                      /* ... which is one of the songs ReJet Radio stands in for */
+    SoundKind kind;                /* which volume in the menu it follows */
     LONGLONG heard;                /* how much of it has been mixed, in output frames */
     float level;                   /* music: how much of it the last chunk ended on (0 while the radio stands in) */
 } Buffer;
@@ -380,13 +381,21 @@ static void check_clip(Voice *v, float l, float r)
 /* `from` and `to` fade the buffer across these frames (1, 1: as it is). `echo` also gets a 3D buffer, in mono: the
  * Xbox's default outputs for those (0x1BA8A4) are 6 to 9 for the speakers and 10 for the echo, which hears it as loud as
  * its distance leaves it (0x1A372D) but from no side. */
+/* How loud a buffer is: as the game set it, by the menu's volumes. */
+static float buffer_amp(const Buffer *b)
+{
+    const int percent = b->kind == SOUND_MUSIC ? g_settings.music_volume
+                      : b->kind == SOUND_EFFECT ? g_settings.effects_volume : 100;
+    return voice_amp(&b->v) * (float)percent / 100.0f;
+}
+
 static void mix_buffer(Buffer *b, float *out, float *echo, unsigned frames, float from, float to)
 {
     float send = echo && b->can3d ? sqrtf((b->g3d[0] * b->g3d[0] + b->g3d[1] * b->g3d[1]) / 2.0f) : 0.0f;
     DWORD total = b->data ? frames_in(&b->v.fmt, b->bytes) : 0;
     DWORD loop_start = 0, loop_end = total;
     double step = (double)b->v.frequency / OUT_RATE;
-    float amp = voice_amp(&b->v);
+    float amp = buffer_amp(b);
     if (!total) {
         b->playing = 0;
         return;
@@ -454,8 +463,8 @@ static void mix_chunk(short *out, unsigned frames)
              * better than the same bit over and over. It still moves on, and is heard again once it's written to. */
             float heard = g_mixed - b->fed > OUT_RATE ? 0.0f : 1.0f;
             float to = on_air && b->song ? 0.0f : heard;
-            if (on_air && b->song && heard * voice_amp(&b->v) > radio_to)
-                radio_to = heard * voice_amp(&b->v);
+            if (on_air && b->song && heard * buffer_amp(b) > radio_to)
+                radio_to = heard * buffer_amp(b);
             if (heard > 0.0f)
                 b->heard += frames;
             mix_buffer(b, acc, NULL, frames, b->level, to);
@@ -465,7 +474,6 @@ static void mix_chunk(short *out, unsigned frames)
             mix_buffer(b, acc, echo, frames, effects, effects_to);
     }
     reverb_mix(&g_reverb, echo, acc, frames);
-    radio_to *= g_settings.radio_volume / 100.0f;
     if (on_air && (radio > 0.0f || radio_to > 0.0f)) /* silent: it holds its place */
         radio_mix(acc, frames, radio, radio_to);
     radio = radio_to;
@@ -743,6 +751,7 @@ void dsound_adx_start(void *player, const char *path)
             continue;
         strncpy_s(b->file, sizeof b->file, path, _TRUNCATE);
         b->song = songkit_replaced(path);
+        b->kind = songkit_kind(path);
         b->heard = 0;
     }
     LeaveCriticalSection(&g_lock);
@@ -787,6 +796,7 @@ static HRESULT XBAPI hle_IDirectSound_CreateSoundBuffer(DsObject *ds, const XDSB
     if (t_adx_making && t_adx_n < ADX_BUFFERS)
         t_adx_made[t_adx_n++] = b;
     b->effect = !b->bytes; /* the engine makes its buffers empty and calls SetBufferData; ADX asks for its rings */
+    b->kind = b->effect ? SOUND_EFFECT : SOUND_SPEECH; /* a recording's is known once it starts (dsound_adx_start) */
     if (b->bytes)
         b->data = (BYTE *)calloc(1, b->bytes);
     {
@@ -1366,6 +1376,7 @@ void dsound_play_ui(const SfxWave *w)
     g_ui.data = (BYTE *)w->data;
     g_ui.bytes = w->bytes;
     g_ui.looping = 0;
+    g_ui.kind = SOUND_EFFECT;
     g_ui.g3d[0] = g_ui.g3d[1] = 1.0f;
     g_ui.pos = 0;
     g_ui.playing = 1;

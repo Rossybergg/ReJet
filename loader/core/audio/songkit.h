@@ -12,6 +12,10 @@ typedef struct SongName {
 /* Does a file the game starts (its Xbox path) give way to the player's songs? The songs and the areas' long sets do; the
  * title, jingles, the DJ, the ending and everything that isn't music stay. */
 int songkit_replaced(const char *path);
+/* What one of the game's recordings is, by its folder, for the volumes in the menu: its music, the sound of a place
+ * (an effect), or speech (anything else: the DJ, calls and scenes). */
+typedef enum SoundKind { SOUND_SPEECH, SOUND_MUSIC, SOUND_EFFECT } SoundKind;
+SoundKind songkit_kind(const char *path);
 
 /* Can this be one of the player's songs, by its ending? */
 int songkit_is_audio(const wchar_t *file);

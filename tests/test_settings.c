@@ -34,6 +34,8 @@ static void load_clamp_and_round_trip(void)
     CHECK_EQ(g_settings.hud_size, 150); /* clamped */
     CHECK_EQ(g_settings.vsync, defaults.vsync); /* missing: the default */
     CHECK_EQ(g_settings.language, defaults.language);
+    CHECK_EQ(g_settings.music_volume, 100); /* a settings file from before they existed: as loud as it was */
+    CHECK_EQ(g_settings.effects_volume, 100);
     CHECK_EQ(defaults.hud_size, 100); /* a fresh install: the HUD at its designed size */
     CHECK_EQ(defaults.other_pads, 1); /* PlayStation and D-Input pads work out of the box */
     CHECK_EQ(defaults.pad_icons, 0);  /* with their own buttons shown */
@@ -45,6 +47,8 @@ static void load_clamp_and_round_trip(void)
     g_settings.height = 1440;
     g_settings.show_fps = 1;
     CHECK_EQ(defaults.title_menu, 1); /* the ReJet title menu, the original one choice away */
+    g_settings.music_volume = 40;
+    g_settings.effects_volume = 0;
     g_settings.hud_size = 70;
     g_settings.title_menu = 0;
     settings_save();
@@ -52,6 +56,18 @@ static void load_clamp_and_round_trip(void)
     g_settings = defaults;
     settings_load();
     CHECK(memcmp(&g_settings, &saved, sizeof saved) == 0);
+    g_settings = defaults; /* 0.12's volume for the player's own songs becomes the music's, if they were playing */
+    write_ini(path, "[Audio]\nMyMusic=1\nMyMusicVolume=60\n");
+    settings_load();
+    CHECK_EQ(g_settings.music_volume, 60);
+    g_settings = defaults;
+    write_ini(path, "[Audio]\nMyMusic=0\nMyMusicVolume=60\n");
+    settings_load();
+    CHECK_EQ(g_settings.music_volume, 100);
+    g_settings = defaults;
+    write_ini(path, "[Audio]\nMyMusic=1\nMyMusicVolume=60\nMusicVolume=80\n");
+    settings_load();
+    CHECK_EQ(g_settings.music_volume, 80);
     settings_set_game_folder(L"D:\\Games\\JSRF");
     settings_game_folder(folder, MAX_PATH);
     CHECK(wcscmp(folder, L"D:\\Games\\JSRF") == 0);

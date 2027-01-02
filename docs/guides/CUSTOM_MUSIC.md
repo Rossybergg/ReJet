@@ -16,7 +16,7 @@ Your songs now play in place of the game's. Set **Music** back to **Original** w
 
 | Setting | What it does |
 |---|---|
-| **Custom music volume** | How loud your songs are, separate from the game |
+| **Music volume** | How loud the music is, your songs or the game's. Everything else stays as it is |
 | **Shuffle** | On: any order. Off: in order of folder and file name |
 | **Next song** | Skips to the next one |
 | **Now playing pop-up** | Shows the song and artist when a song starts. Works for the game's own songs too |

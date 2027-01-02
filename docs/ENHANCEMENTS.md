@@ -17,7 +17,7 @@ What ReJet adds to the original game, done and planned. Every enhancement is a s
 | Full screen, window size | Borderless full screen, and a window size independent of the resolution, live. DPI aware (sharp on scaled displays). |
 | Texture filtering | Anisotropic 2x-16x, live. |
 | FPS counter | Live. |
-| Volume, mute in background | Live; music is lowered while the menu is open. |
+| Master volume, music volume, sound effects volume, mute in background | Live; the game is lowered while the menu is open. Recorded speech (calls, the DJ, scenes) follows only the master volume. |
 | Always 60 Hz | The PAL disc runs as PAL60; 50 Hz is gone. |
 | Anti-aliasing (MSAA 2x, 4x, 8x) | Smooth edges on outlines and geometry; Graphics page, live, off by default. The game draws into a multisampled colour and depth surface, resolved into the back buffer at Swap and before screen copies (d3d.c, `msaa_*`); render-to-texture targets stay single-sampled. |
 | Recommended settings | A first start (no display settings in `rejet.ini`) sets ReJet up for the machine: full screen at the display's resolution and closest shape, ReJet HUD, 16x filtering, 4x MSAA, the game in Windows' language (`settings_recommended`). Display > Use recommended / Use original settings (the Xbox's look, keeping the resolution). Players' saved settings are never replaced. |

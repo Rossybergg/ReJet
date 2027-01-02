@@ -10,18 +10,31 @@ static int lower(int c)
     return c >= 'A' && c <= 'Z' ? c + 32 : c;
 }
 
+/* The file in `path` if the folder it's in is `dir` (three letters, lower case). */
+static const char *in_folder(const char *path, const char *dir)
+{
+    const char *file = path ? strrchr(path, '\\') : NULL;
+    if (!file || file - path < 4 || file[-4] != '\\')
+        return NULL;
+    for (int i = 0; i < 3; i++)
+        if (lower((unsigned char)file[i - 3]) != dir[i])
+            return NULL;
+    return file + 1;
+}
+
+SoundKind songkit_kind(const char *path)
+{
+    return in_folder(path, "bgm") ? SOUND_MUSIC : in_folder(path, "env") ? SOUND_EFFECT : SOUND_SPEECH;
+}
+
 /* "D:\Media\Z_ADX\BGM\s_set_01a.adx" -> "s_set_01a" if it is in the BGM folder. */
 static int bgm_name(const char *path, char out[16])
 {
-    static const char dir[] = "\\bgm\\";
-    const char *file = path ? strrchr(path, '\\') : NULL;
+    const char *file = in_folder(path, "bgm");
     size_t n = 0;
-    if (!file || file - path < 4)
+    if (!file)
         return 0;
-    for (int i = 0; i < 5; i++)
-        if (lower((unsigned char)file[i - 4]) != dir[i])
-            return 0;
-    for (file++; file[n] && file[n] != '.'; n++) {
+    for (; file[n] && file[n] != '.'; n++) {
         if (n >= 15)
             return 0;
         out[n] = (char)lower((unsigned char)file[n]);
