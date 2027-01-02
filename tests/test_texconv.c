@@ -72,6 +72,25 @@ static void dxt1_transparency(void)
     CHECK_EQ(out[15], 0xFFFFFFFF);
 }
 
+/* The grind sparks' format goes to the host as 32-bit: some Intel graphics have no X1R5G5B5 textures, and the sparks
+ * were white squares there (issues 10 and 19). The data is still read, and measured, as 16-bit. */
+static void x1r5g5b5_is_widened(void)
+{
+    static const uint32_t formats[] = {XD3DFMT_X1R5G5B5, XD3DFMT_LIN_X1R5G5B5};
+    for (int i = 0; i < 2; i++) {
+        FormatInfo fi;
+        CHECK(format_info(formats[i], &fi));
+        CHECK_EQ(fi.host, D3DFMT_X8R8G8B8);
+        CHECK_EQ(fi.widen, D3DFMT_X1R5G5B5);
+        CHECK_EQ(level_bytes(&fi, 256, 256), 256 * 256 * 2);
+    }
+    CHECK_EQ(expand_texel(D3DFMT_X1R5G5B5, 0x0000), 0xFF000000);
+    CHECK_EQ(expand_texel(D3DFMT_X1R5G5B5, 0x7FFF), 0xFFFFFFFF);
+    CHECK_EQ(expand_texel(D3DFMT_X1R5G5B5, 0xFC00), 0xFFFF0000); /* the top bit is not colour */
+    CHECK_EQ(expand_texel(D3DFMT_X1R5G5B5, 0x03E0), 0xFF00FF00);
+    CHECK_EQ(expand_texel(D3DFMT_X1R5G5B5, 0x001F), 0xFF0000FF);
+}
+
 /* sample_hash names textures for HD replacement packs (hdtex.c): if its value for the same
  * data ever changes, every existing pack and texture dump silently stops matching. Pinned for
  * a small (every word) and a large (sampled) texture, with the values of release 0.2.1. */
@@ -130,6 +149,7 @@ void test_texconv(void)
     swizzle_tables();
     colour_bleed();
     dxt1_transparency();
+    x1r5g5b5_is_widened();
     hd_texture_names();
     change_check();
 }

@@ -11,12 +11,15 @@ typedef struct FormatInfo {
     unsigned bpp;     /* bits per pixel (DXT: per pixel of a 4x4 block) */
     int linear, dxt;
     int expand_al8;   /* AL8: one byte is both luminance and alpha */
+    D3DFORMAT widen;  /* the Xbox's 16-bit format, when the host's is 32-bit (expand_texel); else 0 */
     D3DFORMAT host_dxt; /* the DXT kind (DXT1/3/5), kept when decoding */
     int decode;       /* DXT with transparency: decoded to A8R8G8B8 with colour bled into transparent texels */
 } FormatInfo;
 
 /* Host format for an Xbox format; 0 if unsupported. */
 int format_info(uint32_t f, FormatInfo *fi);
+/* One texel of a 16- or 8-bit format as A8R8G8B8. */
+DWORD expand_texel(D3DFORMAT f, unsigned v);
 /* Bytes in one level (one slice) of w x h. */
 unsigned level_bytes(const FormatInfo *fi, unsigned w, unsigned h);
 /* Offset in texels of (x, y) in a swizzled w x h surface, and of (x, y, z) in a swizzled volume. */

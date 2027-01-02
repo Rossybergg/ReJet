@@ -158,6 +158,21 @@ int dxt_has_transparency(const FormatInfo *fi, const unsigned char *src, unsigne
     return 0;
 }
 
+DWORD expand_texel(D3DFORMAT f, unsigned v)
+{
+    unsigned a = 255, r, g, b;
+    switch (f) {
+    case D3DFMT_A1R5G5B5: a = v & 0x8000 ? 255 : 0; /* fall through */
+    case D3DFMT_X1R5G5B5: r = (v >> 10 & 31) * 255 / 31; g = (v >> 5 & 31) * 255 / 31; b = (v & 31) * 255 / 31; break;
+    case D3DFMT_R5G6B5: r = (v >> 11 & 31) * 255 / 31; g = (v >> 5 & 63) * 255 / 63; b = (v & 31) * 255 / 31; break;
+    case D3DFMT_A4R4G4B4: a = (v >> 12 & 15) * 17; r = (v >> 8 & 15) * 17; g = (v >> 4 & 15) * 17; b = (v & 15) * 17; break;
+    case D3DFMT_A8: a = v; r = g = b = 255; break;
+    case D3DFMT_A8L8: a = v >> 8; r = g = b = v & 255; break;
+    default: r = g = b = v & 255; break; /* L8 */
+    }
+    return (DWORD)a << 24 | r << 16 | g << 8 | b;
+}
+
 int format_info(uint32_t f, FormatInfo *fi)
 {
     memset(fi, 0, sizeof *fi);
@@ -170,8 +185,11 @@ int format_info(uint32_t f, FormatInfo *fi)
     case XD3DFMT_LIN_R5G6B5: fi->host = D3DFMT_R5G6B5; fi->bpp = 16; fi->linear = 1; return 1;
     case XD3DFMT_A1R5G5B5: fi->host = D3DFMT_A1R5G5B5; fi->bpp = 16; return 1;
     case XD3DFMT_LIN_A1R5G5B5: fi->host = D3DFMT_A1R5G5B5; fi->bpp = 16; fi->linear = 1; return 1;
-    case XD3DFMT_X1R5G5B5: fi->host = D3DFMT_X1R5G5B5; fi->bpp = 16; return 1;
-    case XD3DFMT_LIN_X1R5G5B5: fi->host = D3DFMT_X1R5G5B5; fi->bpp = 16; fi->linear = 1; return 1;
+    /* The host's own X1R5G5B5 is optional, and some Intel graphics seem to lack it: with no texture the
+     * grind sparks, the one thing seen using it, were solid white squares (issues 10 and 19). */
+    case XD3DFMT_X1R5G5B5: fi->host = D3DFMT_X8R8G8B8; fi->widen = D3DFMT_X1R5G5B5; fi->bpp = 16; return 1;
+    case XD3DFMT_LIN_X1R5G5B5:
+        fi->host = D3DFMT_X8R8G8B8; fi->widen = D3DFMT_X1R5G5B5; fi->bpp = 16; fi->linear = 1; return 1;
     case XD3DFMT_A4R4G4B4: fi->host = D3DFMT_A4R4G4B4; fi->bpp = 16; return 1;
     case XD3DFMT_LIN_A4R4G4B4: fi->host = D3DFMT_A4R4G4B4; fi->bpp = 16; fi->linear = 1; return 1;
     case XD3DFMT_L8: fi->host = D3DFMT_L8; fi->bpp = 8; return 1;

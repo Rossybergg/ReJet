@@ -109,6 +109,11 @@ static void upload_level(const FormatInfo *fi, const unsigned char *src, unsigne
                 for (unsigned x = 0; x < w; x++)
                     ((unsigned short *)(dst + y * lr->Pitch))[x] = (unsigned short)(src[y * pitch + x] * 0x0101);
             }
+            else if (fi->widen) {
+                for (unsigned x = 0; x < w; x++)
+                    ((DWORD *)(dst + y * lr->Pitch))[x] =
+                        expand_texel(fi->widen, ((const unsigned short *)(src + y * pitch))[x]);
+            }
             else {
                 memcpy(dst + y * lr->Pitch, src + y * pitch, row);
             }
@@ -133,6 +138,9 @@ static void upload_level(const FormatInfo *fi, const unsigned char *src, unsigne
             if (fi->expand_al8)
                 for (unsigned x = 0; x < w; x++)
                     ((unsigned short *)d)[x] = (unsigned short)(src[sx[x] | yo] * 0x0101);
+            else if (fi->widen)
+                for (unsigned x = 0; x < w; x++)
+                    ((DWORD *)d)[x] = expand_texel(fi->widen, ((const unsigned short *)src)[sx[x] | yo]);
             else if (bpp == 4)
                 for (unsigned x = 0; x < w; x++)
                     ((DWORD *)d)[x] = ((const DWORD *)src)[sx[x] | yo];
@@ -179,6 +187,8 @@ static void upload_volume_level(const FormatInfo *fi, const unsigned char *src, 
                 const unsigned char *t = src + swizzle3(x, y, z, w, h, d) * bpp;
                 if (fi->expand_al8)
                     ((unsigned short *)row)[x] = (unsigned short)(t[0] * 0x0101);
+                else if (fi->widen)
+                    ((DWORD *)row)[x] = expand_texel(fi->widen, *(const unsigned short *)t);
                 else
                     memcpy(row + x * bpp, t, bpp);
             }
@@ -379,7 +389,7 @@ IDirect3DBaseTexture9 *tex_get(IDirect3DDevice9 *dev, const XD3DPixelContainer *
             e->host = NULL;
             return NULL;
         }
-        host_made(e, fi.dxt && fi.decode ? total * 32 / fi.bpp : total);
+        host_made(e, (fi.dxt && fi.decode) || fi.widen ? total * 32 / fi.bpp : total);
     }
     if (!e->stage) {
         HRESULT hr;
@@ -563,22 +573,6 @@ static int save_png(const char *path, const DWORD *px, unsigned w, unsigned h)
     return ok;
 }
 
-/* One Xbox texel of a 16- or 8-bit host format as A8R8G8B8. */
-static DWORD expand_texel(D3DFORMAT f, unsigned v)
-{
-    unsigned a = 255, r, g, b;
-    switch (f) {
-    case D3DFMT_A1R5G5B5: a = v & 0x8000 ? 255 : 0; /* fall through */
-    case D3DFMT_X1R5G5B5: r = (v >> 10 & 31) * 255 / 31; g = (v >> 5 & 31) * 255 / 31; b = (v & 31) * 255 / 31; break;
-    case D3DFMT_R5G6B5: r = (v >> 11 & 31) * 255 / 31; g = (v >> 5 & 63) * 255 / 63; b = (v & 31) * 255 / 31; break;
-    case D3DFMT_A4R4G4B4: a = (v >> 12 & 15) * 17; r = (v >> 8 & 15) * 17; g = (v >> 4 & 15) * 17; b = (v & 15) * 17; break;
-    case D3DFMT_A8: a = v; r = g = b = 255; break;
-    case D3DFMT_A8L8: a = v >> 8; r = g = b = v & 255; break;
-    default: r = g = b = v & 255; break; /* L8 */
-    }
-    return (DWORD)a << 24 | r << 16 | g << 8 | b;
-}
-
 int tex_dump_png(const XD3DPixelContainer *x, const char *path)
 {
     FormatInfo fi;
@@ -611,7 +605,7 @@ int tex_dump_png(const XD3DPixelContainer *x, const char *path)
                 if (fi.bpp == 32)
                     v = ((const DWORD *)data)[i] | (fi.host == D3DFMT_X8R8G8B8 ? 0xFF000000u : 0);
                 else if (fi.bpp == 16)
-                    v = expand_texel(fi.host, ((const WORD *)data)[i]);
+                    v = expand_texel(fi.widen ? fi.widen : fi.host, ((const WORD *)data)[i]);
                 else
                     v = expand_texel(fi.expand_al8 ? D3DFMT_A8L8 : fi.host,
                                      fi.expand_al8 ? data[i] * 0x101u : data[i]);
